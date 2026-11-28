@@ -510,4 +510,123 @@ describe('StageApp', () => {
     fireEvent.click(screen.getByRole('button', { name: '暗い表示' }))
     expect(document.documentElement.classList.contains('dark')).toBe(true)
   })
+
+  describe('保存した後の次の段階', () => {
+    /** 雛形を開いた状態から学習のプロジェクトに保存する (失敗させるなら PUT を 500 にする) */
+    async function saveToProject(
+      props: Partial<StageAppProps>,
+      put?: (accept: boolean) => Response | null,
+    ) {
+      const fetchMock = stubApi('/api/model', 'tabular_mlp')
+      if (put) {
+        const base = fetchMock.getMockImplementation()!
+        fetchMock.mockImplementation(async (input, init) => {
+          if (String(input) === '/api/model/project/model' && init?.method === 'PUT') {
+            const accept = (JSON.parse(String(init.body)) as { accept_contract: boolean })
+              .accept_contract
+            return put(accept) ?? base(input, init)
+          }
+          return base(input, init)
+        })
+      }
+      const view = renderStage({ project: 'aaaaaaaaaaaa', ...props })
+      const dialog = await openProjectDialog()
+      await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
+      const saving = within(dialog).getByRole('region', { name: '学習のプロジェクトに保存' })
+      fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
+      return { ...view, saving }
+    }
+
+    it('nextStage があれば, その段階の名前のボタンを出し, 押すとその鍵で移り, 進みを知らせる', async () => {
+      const onStageChange = vi.fn()
+      const onProgressChange = vi.fn()
+      const { saving } = await saveToProject({
+        onStageChange,
+        nextStage: 'train',
+        onProgressChange,
+      })
+      await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
+      expect(within(saving).getByText(/学習・評価の段階へ進みます/)).toBeInTheDocument()
+      expect(onProgressChange).toHaveBeenCalledTimes(1)
+      expect(onStageChange).not.toHaveBeenCalled()
+      fireEvent.click(within(saving).getByRole('button', { name: '学習・評価の段階へ' }))
+      expect(onStageChange).toHaveBeenCalledWith('train')
+    })
+
+    it('nextStage が null ならボタンを出さず, 要る段階が無い文を出す', async () => {
+      const { saving } = await saveToProject({ onStageChange: vi.fn(), nextStage: null })
+      await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
+      expect(within(saving).getByText(/後ろに要る段階はありません/)).toBeInTheDocument()
+      expect(within(saving).queryByRole('button', { name: /の段階へ/ })).toBeNull()
+    })
+
+    it('nextStage が undefined でもボタンを出さない', async () => {
+      const { saving } = await saveToProject({ onStageChange: vi.fn() })
+      await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
+      expect(
+        within(saving).getByText(/学習・評価の段階で, 保存した定義を使って/),
+      ).toBeInTheDocument()
+      expect(within(saving).queryByText(/後ろに要る段階はありません/)).toBeNull()
+      expect(within(saving).queryByRole('button', { name: /の段階へ/ })).toBeNull()
+    })
+
+    it('単独 (onStageChange が無い) では, 学習・評価の段階を名前で書いた文だけを出す', async () => {
+      const { saving } = await saveToProject({ nextStage: 'train' })
+      await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
+      expect(
+        within(saving).getByText(/学習・評価の段階で, 保存した定義を使って/),
+      ).toBeInTheDocument()
+      expect(within(saving).queryByRole('button', { name: /の段階へ/ })).toBeNull()
+    })
+
+    it('保存に失敗したら進みを知らせず, ボタンも出さない', async () => {
+      const onProgressChange = vi.fn()
+      const { saving } = await saveToProject(
+        { onStageChange: vi.fn(), nextStage: 'train', onProgressChange },
+        () => Response.json({ detail: '書けません' }, { status: 500 }),
+      )
+      await within(saving).findByText('書けません')
+      expect(onProgressChange).not.toHaveBeenCalled()
+      expect(within(saving).queryByRole('button', { name: /の段階へ/ })).toBeNull()
+    })
+
+    it('「直さずに保存」で書けたら, 進みを知らせてボタンを出す', async () => {
+      const onProgressChange = vi.fn()
+      const { saving } = await saveToProject(
+        { onStageChange: vi.fn(), nextStage: 'train', onProgressChange },
+        (accept) =>
+          accept
+            ? null
+            : Response.json(
+                {
+                  detail: {
+                    message: '骨組みに合いません',
+                    findings: [{ level: 'error', id: 'x', message: '形が違います' }],
+                  },
+                },
+                { status: 409 },
+              ),
+      )
+      fireEvent.click(await screen.findByRole('button', { name: '直さずに保存' }))
+      await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
+      expect(onProgressChange).toHaveBeenCalledTimes(1)
+      expect(within(saving).getByRole('button', { name: '学習・評価の段階へ' })).toBeInTheDocument()
+    })
+
+    it('409 で保存先を確かめ直した経路では, 進みを知らせず, ボタンも出さない', async () => {
+      const onProgressChange = vi.fn()
+      let first = true
+      const { saving } = await saveToProject(
+        { onStageChange: vi.fn(), nextStage: 'train', onProgressChange },
+        () => {
+          if (!first) return new Response(null, { status: 500 })
+          first = false
+          return Response.json({ detail: '保存先が変わりました' }, { status: 409 })
+        },
+      )
+      await within(saving).findByText(/保存先が変わりました/)
+      expect(onProgressChange).not.toHaveBeenCalled()
+      expect(within(saving).queryByRole('button', { name: /の段階へ/ })).toBeNull()
+    })
+  })
 })

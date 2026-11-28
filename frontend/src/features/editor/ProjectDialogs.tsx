@@ -18,7 +18,7 @@ import {
 import { Button, Dialog, ErrorBox, Spinner } from '../../components/ui'
 import { templateValues, type TemplateApplied } from '../../lib/dataset'
 import type { Spec } from '../../lib/graph'
-import { problemIdOf, useStage } from '../../lib/stage'
+import { nextStepText, problemIdOf, STAGE_NAMES, useStage } from '../../lib/stage'
 import { templateAction, templateConfirm, templateReason } from '../../lib/template'
 
 // 最後に確かめたプロジェクトとデータセットの場所を覚えるブラウザの保存場所
@@ -691,6 +691,8 @@ function ProjectSaveSection({
   onSavingChange: (saving: boolean) => void
 }) {
   const api = useApi()
+  const stageValue = useStage()
+  const { onStageChange, nextStage, onProgressChange } = stageValue
   const [path, setPath] = useState(() => remembered(PROJECT_KEY))
   // models/ の下の名前 (候補ごとに変えるので覚えない. 空なら既定の保存先)
   const [name, setName] = useState('')
@@ -788,6 +790,8 @@ function ProjectSaveSection({
       api.saveProjectModel(text, named, saved, checkedPath, overwrite, accept),
     onSuccess: (saved, { text, named, saved: spec }) => {
       onSaved(saved.path, spec)
+      // 学習のプロジェクトに書いたので, 殻に進みを読み直させる
+      onProgressChange()
       // 書いた後は既にある扱い (続けて保存すると上書きを確かめる). 保存の
       // 間に別の場所を確かめた場合は, その場所には付けない
       markExists(text, named)
@@ -935,6 +939,16 @@ function ProjectSaveSection({
             <li key={index}>{note}</li>
           ))}
         </ul>
+      )}
+      {written && (
+        <div className="text-sm">
+          <p>{nextStepText(stageValue)}</p>
+          {onStageChange && nextStage && (
+            <Button variant="primary" className="mt-2" onClick={() => onStageChange(nextStage)}>
+              {STAGE_NAMES[nextStage]}の段階へ
+            </Button>
+          )}
+        </div>
       )}
     </section>
   )
