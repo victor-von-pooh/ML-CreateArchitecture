@@ -22,10 +22,11 @@ export const STAGE_NAME = STAGE_NAMES.model
  * 単独では, 学習・評価の段階を名前で書く
  */
 export function nextStepText(stage: Pick<StageValue, 'onStageChange' | 'nextStage'>): string {
-  if (stage.onStageChange === undefined) {
+  // 殻が nextStage を渡していない (undefined) 状態は, 後ろに要る段階が無い (null) と分ける
+  if (stage.onStageChange === undefined || stage.nextStage === undefined) {
     return `次にすること: ${STAGE_NAMES.train}の段階で, 保存した定義を使って学習します.`
   }
-  if (!stage.nextStage) return '次にすること: 後ろに要る段階はありません.'
+  if (stage.nextStage === null) return '次にすること: 後ろに要る段階はありません.'
   return `次にすること: ${STAGE_NAMES[stage.nextStage]}の段階へ進みます.`
 }
 
