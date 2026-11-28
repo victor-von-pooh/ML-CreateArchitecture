@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -688,18 +688,39 @@ describe('StageApp', () => {
     })
 
     it('skip では前提の文を出さず, 定義が要らないことだけを出す', async () => {
-      stubApi('/api/model', null, { state: 'skip', summary: '要りません', back: null })
+      stubApi('/api/model', null, {
+        state: 'skip',
+        summary: 'この問題ではモデルの定義は要りません',
+        back: null,
+      })
       renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn() })
-      expect(await screen.findByText('この問題ではモデルの定義が要りません')).toBeInTheDocument()
+      expect(await screen.findByText('この問題ではモデルの定義は要りません')).toBeInTheDocument()
       expect(screen.queryByRole('region', { name: '前提が足りません' })).toBeNull()
     })
 
+    /** 進みの応答が全て返り, 画面に反映されるまで待つ */
+    async function progressSettled(fetchMock: ReturnType<typeof stubApi>) {
+      const calls = () =>
+        fetchMock.mock.calls
+          .map(([input], index) => [String(input), index] as const)
+          .filter(([url]) => url.includes('/progress?'))
+      await waitFor(() => expect(calls().length).toBeGreaterThan(0))
+      await Promise.all(calls().map(([, index]) => fetchMock.mock.results[index]!.value))
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+    }
+
     it('stale と none では何も出さない', async () => {
-      stubApi('/api/model', null, { state: 'stale', summary: '古い', back: 'data' })
-      renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn() })
-      await screen.findByRole('button', { name: 'データセットと学習のプロジェクト' })
-      await waitFor(() => expect(screen.queryByText('古い')).toBeNull())
-      expect(screen.queryByRole('button', { name: /の段階へ戻る/ })).toBeNull()
+      for (const state of ['stale', 'none'] as const) {
+        const fetchMock = stubApi('/api/model', null, { state, summary: '古い', back: 'data' })
+        const view = renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn() })
+        await screen.findByRole('button', { name: 'データセットと学習のプロジェクト' })
+        await progressSettled(fetchMock)
+        expect(screen.queryByText('古い')).toBeNull()
+        expect(screen.queryByRole('button', { name: /の段階へ戻る/ })).toBeNull()
+        view.unmount()
+      }
     })
 
     it('進みを読めない (404, 422) ときと問題を選んでいないときは何も出さず, 読みもしない', async () => {
@@ -707,11 +728,7 @@ describe('StageApp', () => {
         const fetchMock = stubApi('/api/model', null, status)
         const view = renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn() })
         await screen.findByRole('button', { name: 'データセットと学習のプロジェクト' })
-        await waitFor(() =>
-          expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/progress?'))).toBe(
-            true,
-          ),
-        )
+        await progressSettled(fetchMock)
         expect(screen.queryByRole('region', { name: '前提が足りません' })).toBeNull()
         view.unmount()
       }
@@ -722,6 +739,26 @@ describe('StageApp', () => {
       expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/progress'))).toBe(
         false,
       )
+    })
+
+    it('読み直しが失敗したら古い文を消す', async () => {
+      const fetchMock = stubApi('/api/model', 'tabular_mlp', DATA)
+      const base = fetchMock.getMockImplementation()!
+      let failing = false
+      fetchMock.mockImplementation(async (input, init) =>
+        failing && String(input).includes('/progress?')
+          ? new Response(JSON.stringify({ detail: '読めません' }), { status: 422 })
+          : base(input, init),
+      )
+      renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn() })
+      expect(await screen.findByText(DATA.summary)).toBeInTheDocument()
+      const dialog = await openProjectDialog()
+      await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
+      failing = true
+      const saving = within(dialog).getByRole('region', { name: '学習のプロジェクトに保存' })
+      fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
+      await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
+      await waitFor(() => expect(screen.queryByText(DATA.summary)).toBeNull())
     })
 
     it('学習のプロジェクトに保存すると進みを読み直す', async () => {

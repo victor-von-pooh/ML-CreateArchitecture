@@ -40,7 +40,7 @@ import { applyDatasetInputs, datasetSummary, sameDefinition } from './lib/datase
 import { useDebounced } from './lib/debounce'
 import { clearDraft, readDraft, tabId, useDraftWriter, type Draft } from './lib/draft'
 import { useHistory } from './lib/history'
-import { backStage, SKIP_TEXT, useProgress } from './lib/progress'
+import { backStage, useProgress } from './lib/progress'
 import { outsideStage, STAGE_NAME, STAGE_NAMES, useStage } from './lib/stage'
 import { withStateVersion } from './lib/state'
 import { arrangeSpec, freeSpot, placeMissing, unitSize } from './lib/layout'
@@ -227,7 +227,7 @@ function Editor() {
   const dirty = useMemo(() => JSON.stringify(whole) !== saved, [whole, saved])
   const { project, onStageChange } = useStage()
   // 前提が足りない文と戻るボタンの元 (読めないときは何も出さない)
-  const progress = useProgress(project).data
+  const progress = useProgress(project)
   const back = backStage(progress?.back)
   // 最後にプロジェクトに書いた定義と, 書いたときの殻の問題の設定 (書いていなければ null).
   // 置き場の定義とは別のファイルなので保存していない変更の印は変えないが, 書いたものと
@@ -798,7 +798,7 @@ function Editor() {
         />
         {progress?.state === 'skip' && (
           <p role="status" className="border-b border-line bg-surface-2 px-3 py-1.5 text-xs">
-            {SKIP_TEXT}
+            {progress.summary}
           </p>
         )}
         {progress?.state === 'blocked' && (

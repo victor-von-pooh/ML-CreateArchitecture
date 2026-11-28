@@ -4,9 +4,6 @@ import { useCallback } from 'react'
 import { useApi } from '../api/client'
 import { STAGE_NAMES, type StageKey } from './stage'
 
-/** この段階が要らない問題 (`skip`) で出す文 */
-export const SKIP_TEXT = 'この問題ではモデルの定義が要りません'
-
 /** 戻る段階の鍵に絞る (知らない鍵は null. ボタンを出さず文だけにする) */
 export function backStage(back: string | null | undefined): StageKey | null {
   if (back === undefined || back === null) return null
@@ -16,16 +13,18 @@ export function backStage(back: string | null | undefined): StageKey | null {
 
 /**
  * 殻で選んだ問題の進み (`GET /api/progress`) を読む. 問題を選んでいないときは読まない.
- * 読めない (404, 422 など) ときは再読み込みをせず, 呼び出し側は何も出さない
+ * 読めない (404, 422 など) ときは再読み込みをせず, 読み直しが失敗したときも古い値は使わず,
+ * 呼び出し側は何も出さない (undefined)
  */
 export function useProgress(project: string | null) {
   const api = useApi()
-  return useQuery({
+  const query = useQuery({
     queryKey: ['progress', project],
     queryFn: () => api.getProgress(project ?? ''),
     enabled: project !== null,
     retry: false,
   })
+  return query.isError ? undefined : query.data
 }
 
 /**
