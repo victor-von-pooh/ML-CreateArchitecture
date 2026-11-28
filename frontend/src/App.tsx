@@ -4,7 +4,7 @@ import { PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from '
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 
 import { useApi } from './api/client'
-import { ErrorBox, PageHeader, Spinner } from './components/ui'
+import { Button, ErrorBox, PageHeader, Spinner } from './components/ui'
 import { Canvas } from './features/editor/Canvas'
 import { Inspector } from './features/editor/Inspector'
 import { Palette } from './features/editor/Palette'
@@ -40,7 +40,8 @@ import { applyDatasetInputs, datasetSummary, sameDefinition } from './lib/datase
 import { useDebounced } from './lib/debounce'
 import { clearDraft, readDraft, tabId, useDraftWriter, type Draft } from './lib/draft'
 import { useHistory } from './lib/history'
-import { outsideStage, STAGE_NAME, useStage } from './lib/stage'
+import { backStage, SKIP_TEXT, useProgress } from './lib/progress'
+import { outsideStage, STAGE_NAME, STAGE_NAMES, useStage } from './lib/stage'
 import { withStateVersion } from './lib/state'
 import { arrangeSpec, freeSpot, placeMissing, unitSize } from './lib/layout'
 
@@ -224,7 +225,10 @@ function Editor() {
   const [notice, setNotice] = useState<{ text: string } | null>(null)
   const notify = (text: string) => setNotice({ text })
   const dirty = useMemo(() => JSON.stringify(whole) !== saved, [whole, saved])
-  const { project } = useStage()
+  const { project, onStageChange } = useStage()
+  // 前提が足りない文と戻るボタンの元 (読めないときは何も出さない)
+  const progress = useProgress(project).data
+  const back = backStage(progress?.back)
   // 最後にプロジェクトに書いた定義と, 書いたときの殻の問題の設定 (書いていなければ null).
   // 置き場の定義とは別のファイルなので保存していない変更の印は変えないが, 書いたものと
   // 同じ定義 (保存する名前は除いて比べる) は下書きに残さない (段階を移って戻ったときに,
@@ -792,6 +796,24 @@ function Editor() {
             setSelected(null)
           }}
         />
+        {progress?.state === 'skip' && (
+          <p role="status" className="border-b border-line bg-surface-2 px-3 py-1.5 text-xs">
+            {SKIP_TEXT}
+          </p>
+        )}
+        {progress?.state === 'blocked' && (
+          <section
+            aria-label="前提が足りません"
+            className="flex flex-wrap items-center gap-2 border-b border-line bg-surface-2 px-3 py-1.5 text-xs text-warning-text"
+          >
+            <span role="status">{progress.summary}</span>
+            {onStageChange && back && (
+              <Button variant="secondary" onClick={() => onStageChange(back)}>
+                {STAGE_NAMES[back]}の段階へ戻る
+              </Button>
+            )}
+          </section>
+        )}
         {draft && (
           <section
             aria-label="保存していない定義の下書き"

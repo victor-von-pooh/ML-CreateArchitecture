@@ -16,6 +16,7 @@ import {
   type ProjectTarget,
 } from '../../api/client'
 import { Button, Dialog, ErrorBox, Spinner } from '../../components/ui'
+import { useProgressChange } from '../../lib/progress'
 import { templateValues, type TemplateApplied } from '../../lib/dataset'
 import type { Spec } from '../../lib/graph'
 import { nextStepText, problemIdOf, STAGE_NAMES, useStage } from '../../lib/stage'
@@ -692,7 +693,9 @@ function ProjectSaveSection({
 }) {
   const api = useApi()
   const stageValue = useStage()
-  const { onStageChange, nextStage, onProgressChange } = stageValue
+  const { onStageChange, nextStage } = stageValue
+  // 進みを読み直させてから殻に知らせる
+  const onProgressChange = useProgressChange(useQueryClient(), stageValue.onProgressChange)
   const [path, setPath] = useState(() => remembered(PROJECT_KEY))
   // models/ の下の名前 (候補ごとに変えるので覚えない. 空なら既定の保存先)
   const [name, setName] = useState('')

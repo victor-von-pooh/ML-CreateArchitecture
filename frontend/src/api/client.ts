@@ -28,6 +28,13 @@ export type ExperimentSpec = Schemas['ExperimentSpec']
 export type TemplateMatch = Schemas['TemplateMatch']
 export type TemplateAdapted = Schemas['TemplateAdapted']
 
+/** この段階の進み (`GET /progress`. back は戻る段階の鍵で, 無いときは null) */
+export interface StageProgress {
+  state: 'skip' | 'blocked' | 'none' | 'stale' | 'done'
+  summary: string
+  back: string | null
+}
+
 /** API がエラーを返したときの例外 (detail は文でない detail の中身. 文なら null) */
 export class ApiError extends Error {
   readonly status: number
@@ -161,6 +168,9 @@ export function createApi(base: string) {
       }),
     /** ML-Pathfinder の置き場の問題の設定 (更新の新しい順. 使えないものは理由付き) */
     listProblems: () => request<ProblemList>(`${base}/problems`),
+    /** 殻で選んだ問題の, この段階の進み (識別子は問題の置き場のディレクトリの名前) */
+    getProgress: (problem: string) =>
+      request<StageProgress>(`${base}/progress?problem=${encodeURIComponent(problem)}`),
     /** プロジェクトのディレクトリか問題の設定から, 定義の保存先を求める (name は models/ の下の名前. 空なら既定) */
     projectTarget: (path: string, name: string) =>
       request<ProjectTarget>(`${base}/project/target`, {
