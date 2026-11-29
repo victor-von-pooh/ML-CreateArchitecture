@@ -86,7 +86,7 @@ COPY_REASONS = {
     "写していません",
     "invalid": "config の model.spec が場所として読めない書き方だったので, "
     "写していません",
-    "write_failed": "実験のディレクトリに書けなかったので, 写していません",
+    "write_failed": "実験のフォルダに書けなかったので, 写していません",
 }
 
 
@@ -177,12 +177,12 @@ def project_dir(text: str) -> Path:
         return project
     problem = path if path.is_file() else path / PROBLEM_FILE
     if not path.exists():
-        raise HTTPException(404, f"ファイルかディレクトリ {path} が見つかりません")
+        raise HTTPException(404, f"ファイルかフォルダ {path} が見つかりません")
     if not problem.is_file():
         raise HTTPException(
             422,
             f"{path} は学習のプロジェクト ({PROJECT_CONFIG} を持つ"
-            "ディレクトリ) ではありません. 学習のプロジェクトのディレクトリ"
+            "フォルダ) ではありません. 学習のプロジェクトのフォルダ"
             "か問題のファイルを選んでください"
         )
     found = from_problem(problem)
@@ -705,7 +705,7 @@ def walk_runs(roots: list[Path], notes: list[str]) -> Iterator[
                     visits += 1
                     if visits > MAX_VISITS:
                         notes.append(
-                            f"ディレクトリが {MAX_VISITS} を超えるので, "
+                            f"フォルダが {MAX_VISITS} を超えるので, "
                             "途中までの実験だけを並べます"
                         )
                         return

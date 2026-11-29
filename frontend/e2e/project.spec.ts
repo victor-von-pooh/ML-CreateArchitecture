@@ -98,7 +98,7 @@ test('データセットから入力と出力を作ると, 誤り無しで形が
   await page.goto('/')
   const dialog = await openDialog(page)
   const section = dialog.getByRole('region', { name: 'データセットから入力と出力を作る' })
-  await section.getByLabel('データセットのディレクトリ').fill(dataset)
+  await section.getByLabel('データセットのフォルダ').fill(dataset)
   await section.getByRole('button', { name: '入力と出力を作る' }).click()
 
   // 入れた結果 (入力の形, 出す値の数, 置いた head) をダイアログに出す
@@ -132,7 +132,7 @@ test('同梱の U-Net の例を, ファイルの組のデータセットのチ�
 
   const dialog = await openDialog(page)
   const section = dialog.getByRole('region', { name: 'データセットから入力と出力を作る' })
-  await section.getByLabel('データセットのディレクトリ').fill(masks)
+  await section.getByLabel('データセットのフォルダ').fill(masks)
   await section.getByRole('button', { name: '入力と出力を作る' }).click()
 
   // チャンネルは 1, 決まらない高さと幅は例の 32 のまま, クラスは背景を含む 3
@@ -167,7 +167,7 @@ test('同梱の点群の例を, ファイルの組のデータセットの入力
 
   const dialog = await openDialog(page)
   const section = dialog.getByRole('region', { name: 'データセットから入力と出力を作る' })
-  await section.getByLabel('データセットのディレクトリ').fill(clouds)
+  await section.getByLabel('データセットのフォルダ').fill(clouds)
   await section.getByRole('button', { name: '入力と出力を作る' }).click()
 
   // 入力の点の数 128 と出す点の数 64 を, 雛形の書き換えで関わる場所にそろえて入れる
@@ -191,7 +191,7 @@ test('同梱の点群の例を, ファイルの組のデータセットの入力
   // 入れた後の雛形にも, 入れ直せる (今の値を雛形の引数として読む)
   const again = await openDialog(page)
   const retry = again.getByRole('region', { name: 'データセットから入力と出力を作る' })
-  await retry.getByLabel('データセットのディレクトリ').fill(clouds)
+  await retry.getByLabel('データセットのフォルダ').fill(clouds)
   await retry.getByRole('button', { name: '入力と出力を作る' }).click()
   await expect(retry.getByRole('status')).toContainText(
     '雛形の引数 points_out (出す点の数) は 64 のままです',
@@ -209,7 +209,7 @@ test('同梱の拡散の例に表のデータセットを入れると, 残す時
 
   const dialog = await openDialog(page)
   const section = dialog.getByRole('region', { name: 'データセットから入力と出力を作る' })
-  await section.getByLabel('データセットのディレクトリ').fill(dataset)
+  await section.getByLabel('データセットのフォルダ').fill(dataset)
   await section.getByRole('button', { name: '入力と出力を作る' }).click()
 
   // データセットに無い時刻の入力 t は残し, バッチの次元を x と同じ例の大きさ 4 にする
@@ -238,7 +238,7 @@ test('データセットでない場所は, 理由を出して定義を変えな
   await page.goto('/')
   const dialog = await openDialog(page)
   const section = dialog.getByRole('region', { name: 'データセットから入力と出力を作る' })
-  await section.getByLabel('データセットのディレクトリ').fill(project)
+  await section.getByLabel('データセットのフォルダ').fill(project)
   await section.getByRole('button', { name: '入力と出力を作る' }).click()
   await expect(section.getByRole('alert')).toContainText('dataset.yaml がありません')
 })
@@ -249,7 +249,7 @@ test('学習のプロジェクトに保存すると, 学習のスクリプトが
   await page.goto('/')
   let dialog = await openDialog(page)
   const data = dialog.getByRole('region', { name: 'データセットから入力と出力を作る' })
-  await data.getByLabel('データセットのディレクトリ').fill(dataset)
+  await data.getByLabel('データセットのフォルダ').fill(dataset)
   await data.getByRole('button', { name: '入力と出力を作る' }).click()
   await expect(data.getByRole('status')).toContainText('出す値 3')
 
@@ -275,7 +275,7 @@ test('学習のプロジェクトに保存すると, 学習のスクリプトが
   await expect(
     dialog
       .getByRole('region', { name: 'データセットから入力と出力を作る' })
-      .getByLabel('データセットのディレクトリ'),
+      .getByLabel('データセットのフォルダ'),
   ).toHaveValue(dataset)
   await save.getByRole('button', { name: '保存先を確かめる' }).click()
   target = save.getByRole('group', { name: '保存先' })
@@ -370,7 +370,7 @@ test('記録の無いプロジェクトでも, 保存先を確かめると confi
   // 打つ前のデータセットの欄に, config の data.dataset (プロジェクトから) が入る
   const field = dialog
     .getByRole('region', { name: 'データセットから入力と出力を作る' })
-    .getByLabel('データセットのディレクトリ')
+    .getByLabel('データセットのフォルダ')
   await expect(field).toHaveValue(`${project}/outputs/dataset`)
 })
 
@@ -393,7 +393,7 @@ test('問題の設定を一覧から選ぶと, 記録のデータセットと保
 
   // 打った後のデータセットの欄も, 選んだ記録の場所に変わる
   const data = dialog.getByRole('region', { name: 'データセットから入力と出力を作る' })
-  const field = data.getByLabel('データセットのディレクトリ')
+  const field = data.getByLabel('データセットのフォルダ')
   await field.fill('/somewhere/else')
   const recorded = list.getByRole('button', { name: /e2e の売上/ })
   await recorded.click()
@@ -533,7 +533,7 @@ test('異常の検知の問題の設定を新しく始めるときに選ぶと�
 
   // 記録のデータセットから入力と出力を作ると, 幅を学習に使う 3 列にする (正解の列は数えない)
   const data = dialog.getByRole('region', { name: 'データセットから入力と出力を作る' })
-  await expect(data.getByLabel('データセットのディレクトリ')).toHaveValue(
+  await expect(data.getByLabel('データセットのフォルダ')).toHaveValue(
     `${anomalyProject}/outputs/dataset`,
   )
   await data.getByRole('button', { name: '入力と出力を作る' }).click()
@@ -597,7 +597,7 @@ test('効果の見積もりの問題の設定を新しく始めるときに選�
   // 記録のデータセットから入力と出力を作ると, 入力の幅を 2 列にし (処置の列, 結果の列,
   // 行の id の列は数えない), 2 つの出力はどちらも 1
   const data = dialog.getByRole('region', { name: 'データセットから入力と出力を作る' })
-  await expect(data.getByLabel('データセットのディレクトリ')).toHaveValue(
+  await expect(data.getByLabel('データセットのフォルダ')).toHaveValue(
     `${upliftProject}/outputs/dataset`,
   )
   await data.getByRole('button', { name: '入力と出力を作る' }).click()
@@ -668,7 +668,7 @@ test('値段を変える判断の問題の設定を新しく始めるときに�
   // 記録のデータセットから入力と出力を作ると, 入力の幅を特徴の 2 列と値段の 1 列の 3 にし
   // (売れた数, 原価, 商品の id, 行の id の列は数えない), 出力 units の値の数 1 はそのまま
   const data = dialog.getByRole('region', { name: 'データセットから入力と出力を作る' })
-  await expect(data.getByLabel('データセットのディレクトリ')).toHaveValue(
+  await expect(data.getByLabel('データセットのフォルダ')).toHaveValue(
     `${priceProject}/outputs/dataset`,
   )
   await data.getByRole('button', { name: '入力と出力を作る' }).click()
@@ -741,7 +741,7 @@ test('時間をまたぐ量の判断の問題の設定を新しく始めると�
   // 記録のデータセットから入力と出力を作ると, 入力の幅を学習に使う 5 列にし, 出力 quantiles
   // の値の数を学習の設定の学ぶ水準 (答えた 0.1 と 0.9 に, 0.5 と水準 τ 0.75 を足したもの) の数 4 にする
   const data = dialog.getByRole('region', { name: 'データセットから入力と出力を作る' })
-  await expect(data.getByLabel('データセットのディレクトリ')).toHaveValue(
+  await expect(data.getByLabel('データセットのフォルダ')).toHaveValue(
     `${demandProject}/outputs/dataset`,
   )
   await data.getByRole('button', { name: '入力と出力を作る' }).click()
@@ -806,7 +806,7 @@ test('並べるの問題の設定を選んで入力と出力を作ると, 入力
 
   // 欄には記録の反応の表のファイルが入り, 問題の設定も渡す
   const data = dialog.getByRole('region', { name: 'データセットから入力と出力を作る' })
-  await expect(data.getByLabel('データセットのディレクトリ')).toHaveValue(
+  await expect(data.getByLabel('データセットのフォルダ')).toHaveValue(
     /rank_project\/outputs\/interactions\.csv$/,
   )
   await expect(data).toContainText('並べるなら, 入力 user と item の大きさを')

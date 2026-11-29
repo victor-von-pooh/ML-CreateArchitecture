@@ -528,9 +528,9 @@ describe('StageApp', () => {
     const note = await within(dialog).findByRole('region', { name: '選んだ問題' })
     expect(within(note).getByText(/総菜を作る量/)).toBeInTheDocument()
     await waitFor(() =>
-      expect(
-        within(dialog).getByRole('textbox', { name: 'データセットのディレクトリ' }),
-      ).toHaveValue('/work/aaaaaaaaaaaa/outputs/dataset'),
+      expect(within(dialog).getByRole('textbox', { name: 'データセットのフォルダ' })).toHaveValue(
+        '/work/aaaaaaaaaaaa/outputs/dataset',
+      ),
     )
     expect(within(dialog).getByRole('textbox', { name: '学習のプロジェクトか問題' })).toHaveValue(
       `${ROOT}/aaaaaaaaaaaa/problem.yaml`,
@@ -579,7 +579,7 @@ describe('StageApp', () => {
     )
     fireEvent.click(within(dialog).getByRole('button', { name: /解約の予測/ }))
     await waitFor(() => expect(onProjectChange).toHaveBeenCalledWith('bbbbbbbbbbbb'))
-    expect(within(dialog).getByRole('textbox', { name: 'データセットのディレクトリ' })).toHaveValue(
+    expect(within(dialog).getByRole('textbox', { name: 'データセットのフォルダ' })).toHaveValue(
       '/work/bbbbbbbbbbbb/outputs/dataset',
     )
     expect(onProjectChange).toHaveBeenCalledTimes(1)
@@ -643,8 +643,7 @@ describe('StageApp', () => {
     stubApi()
     renderStage({ project: 'aaaaaaaaaaaa' })
     let dialog = await openProjectDialog()
-    const dataset = () =>
-      within(dialog).getByRole('textbox', { name: 'データセットのディレクトリ' })
+    const dataset = () => within(dialog).getByRole('textbox', { name: 'データセットのフォルダ' })
     await waitFor(() => expect(dataset()).toHaveValue('/work/aaaaaaaaaaaa/outputs/dataset'))
     fireEvent.change(dataset(), { target: { value: '/other' } })
     fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
@@ -685,7 +684,7 @@ describe('StageApp', () => {
     // 殻が B に選び直すと入れる
     rerender(<StageApp {...props} project="bbbbbbbbbbbb" />)
     await waitFor(() => expect(field).toHaveValue(`${ROOT}/bbbbbbbbbbbb/problem.yaml`))
-    expect(within(dialog).getByRole('textbox', { name: 'データセットのディレクトリ' })).toHaveValue(
+    expect(within(dialog).getByRole('textbox', { name: 'データセットのフォルダ' })).toHaveValue(
       '/work/bbbbbbbbbbbb/outputs/dataset',
     )
     expect(onProjectChange).toHaveBeenCalledTimes(1)

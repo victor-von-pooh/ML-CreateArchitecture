@@ -181,7 +181,7 @@ def test_dataset_inputs_stub(
     )
     assert response.status_code == 404
     assert response.json()["detail"] == (
-        f"ディレクトリ {tmp_path / 'none'} が見つかりません. 絶対のパスを確かめてください"
+        f"フォルダ {tmp_path / 'none'} が見つかりません. 絶対のパスを確かめてください"
     )
     response = client.post("/api/dataset/inputs", json={"path": "ds"})
     assert response.status_code == 422
@@ -440,7 +440,7 @@ def test_project_target_errors(client: TestClient, tmp_path: Path) -> None:
     )
     assert response.status_code == 404
     assert response.json()["detail"] == (
-        f"ファイルかディレクトリ {tmp_path / 'none'} が見つかりません"
+        f"ファイルかフォルダ {tmp_path / 'none'} が見つかりません"
     )
 
     # 保存先にディレクトリがある場合は 422
@@ -1381,7 +1381,7 @@ def test_project_named_models_file(client: TestClient, tmp_path: Path) -> None:
         "/api/project/target", json={"path": str(project), "name": "cand"}
     )
     assert response.status_code == 422
-    assert "ディレクトリではありません" in response.json()["detail"]
+    assert "フォルダではありません" in response.json()["detail"]
 
 
 def test_project_deep_spec(client: TestClient, tmp_path: Path) -> None:
