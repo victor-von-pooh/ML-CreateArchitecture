@@ -1591,7 +1591,7 @@ provides-extras = ["geometric", "huggingface", "torchvision", "timm", "torchaudi
 [[package]]
 name = "ml-quest"
 version = "0.1.0"
-source = { git = "https://github.com/victor-von-pooh/ML-Quest.git#53ec9e43efdf03e8556f513af1e8f0a25d309c05" }
+source = { git = "https://github.com/victor-von-pooh/ML-Quest.git#c2d3b5c6179e3398bcd55b44f05130b7ae23addc" }
 dependencies = [
     { name = "pandas", version = "2.3.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "pandas", version = "3.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },

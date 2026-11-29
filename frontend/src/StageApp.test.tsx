@@ -36,7 +36,7 @@ function entryOf(id: string, name: string, reason: string | null = null): Proble
 const PROBLEMS: ProblemList = {
   root: ROOT,
   problems: [
-    entryOf('aaaaaaaaaaaa', '総菜の作る量'),
+    entryOf('aaaaaaaaaaaa', '総菜を作る量'),
     entryOf('bbbbbbbbbbbb', '解約の予測'),
     entryOf('cccccccccccc', '書き出していない課題', '学習のプロジェクトを書き出していません'),
   ],
@@ -344,7 +344,7 @@ describe('StageApp', () => {
     const { onProjectChange } = renderStage({ project: 'aaaaaaaaaaaa' })
     const dialog = await openProjectDialog()
     const note = await within(dialog).findByRole('region', { name: '選んだ問題' })
-    expect(within(note).getByText(/総菜の作る量/)).toBeInTheDocument()
+    expect(within(note).getByText(/総菜を作る量/)).toBeInTheDocument()
     await waitFor(() =>
       expect(
         within(dialog).getByRole('textbox', { name: 'データセットのディレクトリ' }),
@@ -494,7 +494,7 @@ describe('StageApp', () => {
     // B を選んで知らせ (殻は受け付けない), A に戻す (殻の選びと同じなので知らせない)
     fireEvent.click(within(dialog).getByRole('button', { name: /解約の予測/ }))
     await waitFor(() => expect(field).toHaveValue(`${ROOT}/bbbbbbbbbbbb/problem.yaml`))
-    fireEvent.click(within(dialog).getByRole('button', { name: /総菜の作る量/ }))
+    fireEvent.click(within(dialog).getByRole('button', { name: /総菜を作る量/ }))
     await waitFor(() => expect(field).toHaveValue(`${ROOT}/aaaaaaaaaaaa/problem.yaml`))
     // 同じ保存先を確かめ直しても知らせない
     fireEvent.click(within(dialog).getByRole('button', { name: '保存先を確かめる' }))
@@ -616,7 +616,7 @@ describe('StageApp', () => {
       screen.getByRole('heading', { level: 1, name: 'モデルの作成・選定' }),
     ).toBeInTheDocument()
     const dialog = await openProjectDialog()
-    await within(dialog).findByRole('button', { name: /総菜の作る量/ })
+    await within(dialog).findByRole('button', { name: /総菜を作る量/ })
     expect(within(dialog).queryByRole('region', { name: '選んだ問題' })).toBeNull()
     expect(within(dialog).getByRole('textbox', { name: '学習のプロジェクトか問題' })).toHaveValue(
       '',

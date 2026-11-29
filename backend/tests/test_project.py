@@ -1757,7 +1757,7 @@ def table_generation_problem(ml_quest: Any) -> dict[str, Any]:
         受け持ちを表の生成に答え直した問題の設定
     """
     # 受け持ちの答えだけを作り直す
-    problem = ml_quest.example_problem("総菜の作る量")
+    problem = ml_quest.example_problem("総菜を作る量")
     problem["ml"]["parts"] = [{}]
     for key, value in [("role", "generate"), ("unit", "row"),
                        ("output", "table"), ("target.source", "self"),
@@ -1823,12 +1823,12 @@ def test_dataset_inputs_table_generation(
     assert body["outputs"] == 7
     assert body["table"] == {
         "width": 7, "numbers": 2, "categories": 2, "values": 5,
-        "columns": 4, "problem": "総菜の作る量"
+        "columns": 4, "problem": "総菜を作る量"
     }
 
     # 渡さないか, 表の生成でない問題の設定なら列の数のまま
     other = tmp_path / "other.yaml"
-    ml_quest.save_problem(ml_quest.example_problem("総菜の作る量"), other)
+    ml_quest.save_problem(ml_quest.example_problem("総菜を作る量"), other)
     for extra in ({}, {"problem": str(other)}):
         response = client.post(
             "/api/dataset/inputs", json={"path": str(dataset), **extra}
@@ -2213,7 +2213,7 @@ def test_dataset_inputs_without_rank_encoding(
     places = {}
     for name, problem in (
         ("table", table_generation_problem(ml_quest)),
-        ("column", ml_quest.example_problem("総菜の作る量")),
+        ("column", ml_quest.example_problem("総菜を作る量")),
         ("rank", rank_problem(ml_quest)),
     ):
         places[name] = tmp_path / f"{name}.yaml"
@@ -2362,7 +2362,7 @@ def test_dataset_inputs_anomaly(client: TestClient, tmp_path: Path) -> None:
         ("few", anomaly_problem(ml_quest)),
         ("none", anomaly_problem(ml_quest, source="none")),
         ("distance", anomaly_problem(ml_quest, score="distance")),
-        ("column", ml_quest.example_problem("総菜の作る量")),
+        ("column", ml_quest.example_problem("総菜を作る量")),
     ):
         places[name] = tmp_path / f"{name}.yaml"
         ml_quest.save_problem(problem, places[name])
@@ -2647,7 +2647,7 @@ def test_dataset_inputs_uplift(client: TestClient, tmp_path: Path) -> None:
     places = {}
     for name, problem in (
         ("uplift", uplift_problem(ml_quest)),
-        ("column", ml_quest.example_problem("総菜の作る量")),
+        ("column", ml_quest.example_problem("総菜を作る量")),
     ):
         places[name] = tmp_path / f"{name}.yaml"
         ml_quest.save_problem(problem, places[name])
@@ -3076,7 +3076,7 @@ def test_dataset_inputs_price(client: TestClient, tmp_path: Path) -> None:
     for name, problem in (
         ("price", price_problem(ml_quest)),
         ("uplift", uplift_problem(ml_quest)),
-        ("column", ml_quest.example_problem("総菜の作る量")),
+        ("column", ml_quest.example_problem("総菜を作る量")),
     ):
         places[name] = tmp_path / f"{name}.yaml"
         ml_quest.save_problem(problem, places[name])
@@ -3368,7 +3368,7 @@ def test_dataset_inputs_demand(client: TestClient, tmp_path: Path) -> None:
     for name, problem in (
         ("demand", demand_problem(ml_quest)),
         ("price", price_problem(ml_quest)),
-        ("column", ml_quest.example_problem("総菜の作る量")),
+        ("column", ml_quest.example_problem("総菜を作る量")),
     ):
         places[name] = tmp_path / f"{name}.yaml"
         ml_quest.save_problem(problem, places[name])
