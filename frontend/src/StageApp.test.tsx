@@ -455,6 +455,7 @@ describe('StageApp', () => {
     fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
     await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
     fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
+    expect(screen.getByText('学習のプロジェクトに保存済み')).toBeInTheDocument()
     // 保存した後に定義を変える (入力を足す)
     fireEvent.click(screen.getByRole('button', { name: '入力' }))
     // 保存した後に変えたので, 保存済みの表示は消える

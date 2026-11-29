@@ -453,6 +453,7 @@ export function Toolbar({
         data-save
         disabled={!validName || save.isPending || asking}
         onClick={() => void requestSave()}
+        aria-describedby={describedBy(inProject && `${nameId}-in-project`)}
         title={
           validName
             ? inProject
@@ -464,7 +465,7 @@ export function Toolbar({
         保存{dirty ? ' *' : ''}
       </Button>
       {inProject && (
-        <span className="max-xl:sr-only text-xs text-ink-2" data-testid="in-project">
+        <span id={`${nameId}-in-project`} className="max-xl:sr-only text-xs text-ink-2">
           学習のプロジェクトに保存済み
         </span>
       )}
