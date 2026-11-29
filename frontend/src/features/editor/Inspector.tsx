@@ -107,7 +107,7 @@ export function Inspector({
           線とノードは選んで Delete で消せます.
         </p>
         <p className="text-ink-3">
-          口 (ノードの左右の点) は, 左が入る口, 右が出る口. 名前の後の{' '}
+          口 (ノードの左右の点) は左が入る口, 右が出る口. 名前の後の{' '}
           <span className="font-mono">?</span> は省略できる口, <span className="font-mono">…</span>{' '}
           は複数つなげる口. 引数の <span className="text-critical-text">*</span> は必須.
         </p>
@@ -257,7 +257,7 @@ export function Inspector({
           }}
         />
         <p className="text-xs text-ink-3">
-          モデルの入力. 形 (バッチの次元も含めて書いたとおり) と型は, 形の推定にだけ使います. 1
+          モデルの入力. 形 (バッチの次元も含めて書いたとおり) と型は形の推定にだけ使います. 1
           の次元は他の大きさに合ってしまうので避けてください.
         </p>
         <ParamField

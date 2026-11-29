@@ -242,8 +242,8 @@ export function NodeState({
             checked={node.train !== false}
             hint={
               node.share === undefined
-                ? '外すと凍結 (勾配が来ず, 更新されない)'
-                : '外すと凍結. 共有するパラメータは共有の元のノードの設定に従います'
+                ? '外すと凍結します (勾配が来ず, 更新されません)'
+                : '外すと凍結します. 共有するパラメータは共有の元のノードの設定に従います'
             }
             onChange={(checked) => set('train', checked ? undefined : false)}
           />
@@ -635,7 +635,7 @@ function ReadWeights({ onRead, stamp }: { onRead: () => Promise<WeightsResult>; 
           read.mutate()
         }}
         disabled={read.isPending}
-        title="定義全体を組み立てて外部の重みを読む (ファイルとネットワークを使う)"
+        title="定義全体を組み立てて外部の重みを読みます (ファイルとネットワークを使います)"
       >
         {read.isPending ? '重みを読んでいます' : '重みを読んで確かめる'}
       </Button>
@@ -657,8 +657,8 @@ function ReadWeights({ onRead, stamp }: { onRead: () => Promise<WeightsResult>; 
 
 // 申請制の重みを読めなかった理由ごとのリンクの文 (トークンが無効なら申請ではなく設定を直すので, ページを開くだけ)
 const GATED_LINK: Record<string, string> = {
-  no_token: '配布元のページで申請する',
-  not_granted: '配布元のページで申請する',
+  no_token: '配布元のページで申請してください',
+  not_granted: '配布元のページで申請してください',
   invalid_token: '配布元のページを開く',
 }
 

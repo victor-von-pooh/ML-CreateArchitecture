@@ -88,7 +88,7 @@ export function Palette({
           <button
             type="button"
             onClick={onImport}
-            title="保存した定義か例を, この定義の中で 1 つの部品 (部分モデル) として使えるようにする"
+            title="保存した定義か例を, この定義の中で 1 つの部品 (部分モデル) として使えるようにします"
             className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-xs text-ink-2 hover:bg-surface-2"
           >
             <Layers className="size-3.5 text-ink-3" aria-hidden />

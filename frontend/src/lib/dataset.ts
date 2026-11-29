@@ -377,7 +377,7 @@ function templateNotes(template: TemplateApplied, info: DatasetInfo): string[] {
       const output = Object.keys(template.spec.outputs).join(', ')
       notes.push(
         arg.before === arg.after
-          ? `出力 ${output} の値の数は, ${reason} のままです (雛形の引数 ${arg.name}: ${places})`
+          ? `出力 ${output} の値の数は${reason} のままです (雛形の引数 ${arg.name}: ${places})`
           : `出力 ${output} の値の数を, ${reason} にしました ` +
               `(雛形の引数 ${arg.name} を ${arg.before} から ${arg.after} に: ${places})`,
       )
@@ -414,7 +414,7 @@ function templateNotes(template: TemplateApplied, info: DatasetInfo): string[] {
   } else if (info.uplift) {
     const outputs = Object.keys(template.spec.outputs)
     notes.push(
-      `出力 ${outputs.join(' と ')} の値の数は, 雛形の 1 のままです ` +
+      `出力 ${outputs.join(' と ')} の値の数は雛形の 1 のままです ` +
         (outputs.length > 1
           ? '(効果の見積もりの 2 つの出力は, どちらも 1 行に 1 つの値を出します)'
           : '(結果の予測は 1 行に 1 つの値を出します)'),
@@ -641,7 +641,7 @@ export function priceWidthNote(price: PriceWidth): string {
   const named = (role: string, name: string | null | undefined) => (name ? `${role} ${name}` : role)
   const width =
     price.columns === null
-      ? '入力の幅は, データセットの入力の幅のままにしました (商品の特徴の列と値段の列を合わせた数)'
+      ? '入力の幅はデータセットの入力の幅のままにしました (商品の特徴の列と値段の列を合わせた数)'
       : `入力の幅を, 商品の特徴の列と値段の列を合わせた ${price.columns} 列にしました`
   const skipped = [
     named('売れた数 (予測する値) の列', price.units),
@@ -653,7 +653,7 @@ export function priceWidthNote(price: PriceWidth): string {
   ].join(', ')
   return (
     `${from}なので, ${width}. ` +
-    `値段 (商品の売り値) の列${price.price ? ` ${price.price} ` : ''}は, 入力の最後の列です. ` +
+    `値段 (商品の売り値) の列${price.price ? ` ${price.price} ` : ''}は入力の最後の列です. ` +
     `次の列は入力に入れません: ${skipped}`
   )
 }
@@ -669,7 +669,7 @@ export function demandWidthNote(demand: DemandWidth): string {
   const named = (role: string, name: string | null | undefined) => (name ? `${role} ${name}` : role)
   const width =
     demand.columns === null
-      ? '入力の幅は, データセットの入力の幅のままにしました'
+      ? '入力の幅はデータセットの入力の幅のままにしました'
       : `入力の幅を, 学習に使う ${demand.columns} 列にしました`
   const skipped = [
     named('日ごとの売れた数 (先の期間の合計が予測する値) の列', demand.units),
@@ -736,7 +736,7 @@ function fitDemandOutputs(
   }
   const before = node.params?.out_features
   if (before === size) {
-    notes.push(`出力 ${output} の値の数は, ${reason} のままです (${name} の out_features)`)
+    notes.push(`出力 ${output} の値の数は${reason} のままです (${name} の out_features)`)
     return { spec, notes }
   }
   notes.push(
@@ -898,7 +898,7 @@ export function applyDatasetInputs(
     shapes.set(item.name, shape)
     if (kept) {
       notes.push(
-        `入力 ${item.name} のデータセットで決まらない次元は, 定義の値のままにしました (${shapeText(shape)})`,
+        `入力 ${item.name} のデータセットで決まらない次元は定義の値のままにしました (${shapeText(shape)})`,
       )
     }
     inputs[item.name] = {
@@ -987,7 +987,7 @@ export function applyDatasetInputs(
       )
       return { spec: next, notes }
     }
-    notes.push(`出力の大きさ ${outputs} は, 最後の部品の引数に入れてください`)
+    notes.push(`出力の大きさ ${outputs} は最後の部品の引数に入れてください`)
     return { spec: next, notes }
   }
   // 値段を変える判断の売れた数の予測の値の数 (常に 1 つなので変えない)
@@ -1004,7 +1004,7 @@ export function applyDatasetInputs(
       const from = parseRef(next.outputs[output]!).name
       const node = nodes[from]
       if (!node || !hasParam(units, node.unit, 'out_features')) {
-        notes.push(`出力 ${output} の大きさ ${outputs} は, 最後の部品の引数に手で入れてください`)
+        notes.push(`出力 ${output} の大きさ ${outputs} は最後の部品の引数に手で入れてください`)
         continue
       }
       if (node.params?.out_features !== outputs) {
@@ -1042,8 +1042,8 @@ export function applyDatasetInputs(
   } else {
     notes.push(
       cloud
-        ? `正解の点の数 ${outputs} は, 最後に点の数と 3 の形にする部品 (op.Reshape) を置いて手で合わせてください`
-        : `出力の大きさ ${outputs} は, 最後の部品の引数に手で入れてください`,
+        ? `正解の点の数 ${outputs} は最後に点の数と 3 の形にする部品 (op.Reshape) を置いて手で合わせてください`
+        : `出力の大きさ ${outputs} は最後の部品の引数に手で入れてください`,
     )
   }
   return { spec: next, notes }

@@ -136,7 +136,7 @@ function OpenDialog({
                 icon={Trash2}
                 disabled={remove.isPending}
                 onClick={() => {
-                  if (window.confirm(`保存した定義 ${model.name} を消しますか? 元に戻せません.`)) {
+                  if (window.confirm(`保存した定義 ${model.name} を消しますか. 元に戻せません.`)) {
                     remove.mutate(model.name)
                   }
                 }}
@@ -280,7 +280,7 @@ export function Toolbar({
         .finally(() => setAsking(false))
       if (
         models.some((model) => model.name === target.name) &&
-        !window.confirm(`保存した定義 ${target.name} があります. 上書きしますか?`)
+        !window.confirm(`保存した定義 ${target.name} があります. 上書きしますか`)
       ) {
         return
       }
@@ -411,7 +411,7 @@ export function Toolbar({
         icon={FileText}
         disabled={save.isPending}
         onClick={() => {
-          if (!dirty || window.confirm('保存していない変更を捨てて, 新しい定義を作りますか?')) {
+          if (!dirty || window.confirm('保存していない変更を捨てて, 新しい定義を作りますか')) {
             onLoad('model', emptySpec(), 'new')
           }
         }}
@@ -539,7 +539,7 @@ export function Toolbar({
         onClick={() => setDialog('project')}
         data-return="project"
         aria-label="データセットと学習のプロジェクト"
-        title="データセットから入力と出力を作る, 学習のプロジェクトに保存する"
+        title="データセットから入力と出力を作り, 学習のプロジェクトに保存します"
       >
         <span className="max-[1800px]:sr-only">データセットと学習のプロジェクト</span>
       </Button>
@@ -596,12 +596,12 @@ export function Toolbar({
             if (deleted === ownFile) onDeletedOwn()
           }}
           onOpen={(source, target) => {
-            if (!dirty || window.confirm('保存していない変更を捨てて, 定義を開きますか?')) {
+            if (!dirty || window.confirm('保存していない変更を捨てて, 定義を開きますか')) {
               open.mutate({ source, target })
             }
           }}
           onOpenExperiment={(project, run, root) => {
-            if (!dirty || window.confirm('保存していない変更を捨てて, 実験の定義を開きますか?')) {
+            if (!dirty || window.confirm('保存していない変更を捨てて, 実験の定義を開きますか')) {
               open.mutate({ source: 'experiment', target: run, project, root })
             }
           }}

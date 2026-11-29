@@ -164,7 +164,7 @@ export function ParamField({
         }
         className="h-7 w-full rounded-md border border-line bg-bg px-1 font-mono text-xs"
       >
-        <option value="">(未設定)</option>
+        <option value="">指定しない</option>
         {param.choices.map((choice) => (
           <option key={String(choice)} value={String(choice)}>
             {String(choice)}
@@ -595,7 +595,7 @@ export function PortRefs({
           onChange={(event) => onChange(event.target.value ? [event.target.value] : [])}
           className="h-7 w-full rounded-md border border-line bg-bg px-1 font-mono text-xs"
         >
-          <option value="">(未接続)</option>
+          <option value="">接続しない</option>
           {refs[0] && !options.some((option) => option.value === refs[0]) && (
             <option value={refs[0]}>{refs[0]} (候補に無い書き方)</option>
           )}

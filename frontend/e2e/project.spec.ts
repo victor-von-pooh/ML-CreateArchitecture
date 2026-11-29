@@ -619,7 +619,7 @@ test('効果の見積もりの問題の設定を新しく始めるときに選�
   await expect(result).toContainText(
     '雛形の引数 features (特徴の数) を 16 から 2 にしました (入力 x の形の 2 番目, treated1 の in_features, control1 の in_features)',
   )
-  await expect(result).toContainText('出力 treated と control の値の数は, 雛形の 1 のままです')
+  await expect(result).toContainText('出力 treated と control の値の数は雛形の 1 のままです')
 
   // 作った定義は骨組みに合うので, 合わない所を出さずに書く
   await expectSaved(page, dialog, file)
@@ -679,7 +679,7 @@ test('値段を変える判断の問題の設定を新しく始めるときに�
   await expect(result).toContainText(
     '問題 e2e の値段の見直し が値段を変える判断なので, ' +
       '入力の幅を, 商品の特徴の列と値段の列を合わせた 3 列にしました. ' +
-      '値段 (商品の売り値) の列 price は, 入力の最後の列です. ' +
+      '値段 (商品の売り値) の列 price は入力の最後の列です. ' +
       '次の列は入力に入れません: 売れた数 (予測する値) の列 units, ' +
       '原価 (仕入れか作るのにかかる値段. 利益の計算に使う) の列 unit_cost, ' +
       '商品の id (値段を選ぶ単位) の列 product_id, 行を見分ける id の列 record_id',

@@ -73,7 +73,7 @@ describe('WeightsError', () => {
       />,
     )
     expect(screen.getByRole('alert')).toHaveTextContent(/^ノード bert の部品を作れません/)
-    expect(screen.getByRole('link', { name: /配布元のページで申請する/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /配布元のページで申請してください/ })).toHaveAttribute(
       'href',
       'https://huggingface.co/org/gated',
     )
@@ -91,7 +91,7 @@ describe('WeightsError', () => {
     const { rerender } = render(
       <WeightsError result={gatedResult('no_token', 'https://huggingface.co/org/gated')} />,
     )
-    expect(screen.getByRole('link')).toHaveTextContent('配布元のページで申請する')
+    expect(screen.getByRole('link')).toHaveTextContent('配布元のページで申請してください')
     rerender(
       <WeightsError result={gatedResult('invalid_token', 'https://huggingface.co/org/gated')} />,
     )

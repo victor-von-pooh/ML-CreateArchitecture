@@ -1446,7 +1446,7 @@ def demand_levels(
         if asked is not None and len(asked) != len(written):
             notes.append(
                 f"学習の設定 ({PROJECT_CONFIG}) の学ぶ水準の数 "
-                f"{len(written)} は, 問題の水準の数 {len(asked)} と"
+                f"{len(written)} は問題の水準の数 {len(asked)} と"
                 "違います. 学習のスクリプトが読む学習の設定の水準の数にし"
                 "ました (問題に合わせるなら, 学習の設定の "
                 "demand.levels を直してください)"
@@ -1653,7 +1653,7 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
 
     # 説明の版と読み方は ML-EDA に任せる
     if not path.is_dir():
-        raise HTTPException(404, f"ディレクトリ {path} が見つかりません")
+        raise HTTPException(404, f"ディレクトリ {path} が見つかりません. 絶対のパスを確かめてください")
     eda = load_library("ml_eda", "model_inputs")
     try:
         info = eda.model_inputs(path)
@@ -2547,7 +2547,7 @@ def make_parents(path: Path, project: Optional[str]) -> None:
     if root is None or not root.is_dir():
         raise HTTPException(
             422, f"保存先の学習のプロジェクトのディレクトリ {root} が"
-            "ありません"
+            "ありません. 問題の設定の段階で書き出したディレクトリを選んでください"
         )
     if not path.parent.is_relative_to(root):
         raise HTTPException(
@@ -2946,7 +2946,7 @@ def progress_of(problem: Any) -> dict[str, Any]:
     spec = record_place(recorded)
     if recorded and (spec is None or not spec.is_relative_to(root)):
         progress = progress_state(
-            "blocked", "記録したモデルの定義の保存先が, 絶対のパスでないか"
+            "blocked", "記録したモデルの定義の保存先が絶対のパスでないか"
             "学習のプロジェクトの外にあります (問題の設定の段階で書き出し"
             "直してください)", "problem"
         )
@@ -3601,7 +3601,8 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
     if body.target is not None and body.target != target.path:
         raise HTTPException(
             409,
-            f"保存先が, 確かめた {body.target} から {path} に変わりました"
+            f"保存先が確かめた {body.target} から {path} に変わりました. "
+            "保存先を選び直してください"
         )
     if path.exists() and not body.overwrite:
         raise HTTPException(409, f"{path} が既にあります")

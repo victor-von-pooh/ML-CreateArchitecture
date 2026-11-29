@@ -844,7 +844,7 @@ describe('applyDatasetInputs (効果を見積もる)', () => {
         '(入力 x の形の 2 番目, treated1 の in_features, control1 の in_features)',
     )
     expect(notes.at(-1)).toBe(
-      '出力 treated と control の値の数は, 雛形の 1 のままです ' +
+      '出力 treated と control の値の数は雛形の 1 のままです ' +
         '(効果の見積もりの 2 つの出力は, どちらも 1 行に 1 つの値を出します)',
     )
   })
@@ -880,7 +880,7 @@ describe('applyDatasetInputs (効果を見積もる)', () => {
       outputs: { treated: 'treated2', control: 'act' },
     }
     const { notes } = applyDatasetInputs(relu, log, units)
-    expect(notes).toContain('出力 control の大きさ 1 は, 最後の部品の引数に手で入れてください')
+    expect(notes).toContain('出力 control の大きさ 1 は最後の部品の引数に手で入れてください')
   })
   /** 同梱の例 tabular_uplift_s の形 (特徴の 16 列と処置の 1 列を 1 つの予測に通す) */
   const oneHead: Spec = {
@@ -930,7 +930,7 @@ describe('applyDatasetInputs (効果を見積もる)', () => {
         '(入力 x の形の 2 番目, outcome1 の in_features)',
     )
     expect(notes.at(-1)).toBe(
-      '出力 outcome の値の数は, 雛形の 1 のままです (結果の予測は 1 行に 1 つの値を出します)',
+      '出力 outcome の値の数は雛形の 1 のままです (結果の予測は 1 行に 1 つの値を出します)',
     )
   })
 })
@@ -983,7 +983,7 @@ describe('applyDatasetInputs (値段を変える判断)', () => {
     expect(notes[0]).toBe(
       '問題 値段の見直し が値段を変える判断なので, ' +
         '入力の幅を, 商品の特徴の列と値段の列を合わせた 5 列にしました. ' +
-        '値段 (商品の売り値) の列 price は, 入力の最後の列です. ' +
+        '値段 (商品の売り値) の列 price は入力の最後の列です. ' +
         '次の列は入力に入れません: 売れた数 (予測する値) の列 units, ' +
         '原価 (仕入れか作るのにかかる値段. 利益の計算に使う) の列 unit_cost, ' +
         '商品の id (値段を選ぶ単位) の列 product_id, 行を見分ける id の列 record_id',
@@ -1022,8 +1022,8 @@ describe('applyDatasetInputs (値段を変える判断)', () => {
     expect(spec.nodes.units2!.params).toEqual({ in_features: 32, out_features: 3 })
     expect(notes[0]).toBe(
       '値段を変える判断のデータセットなので, ' +
-        '入力の幅は, データセットの入力の幅のままにしました (商品の特徴の列と値段の列を合わせた数). ' +
-        '値段 (商品の売り値) の列は, 入力の最後の列です. ' +
+        '入力の幅はデータセットの入力の幅のままにしました (商品の特徴の列と値段の列を合わせた数). ' +
+        '値段 (商品の売り値) の列は入力の最後の列です. ' +
         '次の列は入力に入れません: 売れた数 (予測する値) の列 units, 行を見分ける id の列',
     )
     expect(notes.at(-1)).toBe(kept)
@@ -1033,7 +1033,7 @@ describe('applyDatasetInputs (値段を変える判断)', () => {
     const regression: DatasetInfo = { ...record, task: 'regression', price: null }
     const { spec, notes } = applyDatasetInputs(sales, regression, units)
     expect(spec.nodes.units2!.params).toEqual({ in_features: 32, out_features: 1 })
-    expect(notes).toContain('出力の大きさ 1 は, 最後の部品の引数に手で入れてください')
+    expect(notes).toContain('出力の大きさ 1 は最後の部品の引数に手で入れてください')
   })
 })
 
@@ -1146,7 +1146,7 @@ describe('applyDatasetInputs (時間をまたぐ量の判断)', () => {
     expect(spec.nodes.demand2!.params).toEqual({ in_features: 32, out_features: 3 })
     expect(notes[1]).toBe('学習の設定の水準の数 3 は, 問題の水準の数 4 と違います')
     expect(notes.at(-1)).toBe(
-      '出力 quantiles の値の数は, 学ぶ分位点の水準 0.25, 0.5, 0.75 の数 3 ' +
+      '出力 quantiles の値の数は学ぶ分位点の水準 0.25, 0.5, 0.75 の数 3 ' +
         '(学習のプロジェクトの学習の設定の水準. 水準ごとに 1 つの値) のままです (demand2 の out_features)',
     )
   })
@@ -1160,7 +1160,7 @@ describe('applyDatasetInputs (時間をまたぐ量の判断)', () => {
     const { spec, notes } = applyDatasetInputs(quantiles, bare, units)
     expect(spec.nodes.demand2!.params).toEqual({ in_features: 32, out_features: 9 })
     expect(notes[0]).toBe(
-      '需要の記録のデータセットなので, 入力の幅は, データセットの入力の幅のままにしました ' +
+      '需要の記録のデータセットなので, 入力の幅はデータセットの入力の幅のままにしました ' +
         '(商品の特徴, 過去の売れた数のずらしと移動平均, 曜日などの列). ' +
         '次の列は入力に入れません: ' +
         '日ごとの売れた数 (先の期間の合計が予測する値) の列 units, ' +
