@@ -5,9 +5,9 @@ import { contractInputs } from './dataset'
 import type { Spec } from './graph'
 import { problemIdOf } from './stage'
 
-/** 形の文 (決まらない次元 (バッチ) は「バッチ」と書く) */
+/** 形の文 (決まらない次元 (バッチなど) は「?」と書く) */
 function shapeLabel(dims: (number | null)[]): string {
-  return `[${dims.map((dim) => (dim === null ? 'バッチ' : String(dim))).join(', ')}]`
+  return `[${dims.map((dim) => (dim === null ? '?' : String(dim))).join(', ')}]`
 }
 
 /** データセットの入力の形 (読んだ形. 骨組みが足す分は入れる) */
@@ -18,26 +18,24 @@ function datasetDims(item: DatasetInputs['inputs'][number]): (number | null)[] {
 
 /**
  * 開いている定義の入力の形が, データセットの入力の形と違うときの知らせの文 (同じなら null).
- * 先頭の次元 (バッチ) は比べず, 同じ名前の入力だけを比べる. 同じ名前が 1 つも無ければ,
- * 先頭の入力どうしを比べる
+ * 先頭の次元 (バッチ) は比べない. 定義の入力が空 (新しい空の定義) のときと, 形を書いていない
+ * 入力は比べない. データセットの入力で, 定義に無い名前は違うとみなす
  */
 export function datasetMismatch(spec: Spec, raw: DatasetInputs): string | null {
-  const info = contractInputs(raw)
   const names = Object.keys(spec.inputs)
-  const pairs = info.inputs.filter((item) => names.includes(item.name))
-  const targets = pairs.length > 0 ? pairs : info.inputs.slice(0, 1)
-  for (const item of targets) {
-    const name = pairs.length > 0 ? item.name : names[0]
-    const shape = name === undefined ? undefined : spec.inputs[name]?.shape
+  if (names.length === 0) return null
+  for (const item of contractInputs(raw).inputs) {
     const dims = datasetDims(item)
+    const input = spec.inputs[item.name]
+    if (item.name in spec.inputs && input?.shape === undefined) continue
+    const shape = input?.shape
     const same =
       shape !== undefined &&
       shape.length === dims.length &&
       dims.every((dim, at) => at === 0 || dim === null || dim === shape[at])
     if (!same) {
-      const now =
-        name === undefined ? '無し' : `${name} ${shape ? `[${shape.join(', ')}]` : '(形なし)'}`
-      return `データセットの入力の形 ${shapeLabel(datasetDims(item))} と今の定義の入力 ${now} が違います. 「データセットと学習のプロジェクト」の「入力と出力を作る」で作り直してください`
+      const now = shape ? `${item.name} [${shape.join(', ')}]` : `${item.name} 無し`
+      return `データセットの入力の形 ${item.name} ${shapeLabel(dims)} と今の定義の入力 ${now} が違います. 「データセットと学習のプロジェクト」の「入力と出力を作る」で作り直してください`
     }
   }
   return null

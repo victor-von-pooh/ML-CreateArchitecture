@@ -96,6 +96,20 @@ function targetOf(text: string): ProjectTarget {
   }
 }
 
+/** データセットの入力の応答の本文を読み終えた印 (試しごとに作り直す) */
+let inputsRead: { promise: Promise<void>; resolve: () => void } = {
+  promise: Promise.resolve(),
+  resolve: () => undefined,
+}
+
+/** データセットの入力の応答を画面が受け取るまで待つ */
+async function inputsReceived() {
+  await inputsRead.promise
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+}
+
 /** API の頭 `/api/model` の下だけに答える fetch (他の場所を呼べば 404) */
 function stubApi(
   base = '/api/model',
@@ -103,6 +117,8 @@ function stubApi(
   progress: StageProgress | number = 404,
   dataset: DatasetInputs | number | null = null,
 ) {
+  let resolve = () => undefined as void
+  inputsRead = { promise: new Promise<void>((done) => (resolve = done)), resolve: () => resolve() }
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     const method = init?.method ?? 'GET'
@@ -118,9 +134,20 @@ function stubApi(
         : Response.json(progress)
     }
     if (path === '/dataset/inputs' && method === 'POST' && dataset !== null) {
-      return typeof dataset === 'number'
-        ? new Response(JSON.stringify({ detail: '読めません' }), { status: dataset })
-        : Response.json(dataset)
+      const response =
+        typeof dataset === 'number'
+          ? new Response(JSON.stringify({ detail: '読めません' }), { status: dataset })
+          : Response.json(dataset)
+      // 本文を読み終えたら印を立てる (画面が結果を受け取った後に不在を確かめるため)
+      for (const name of ['json', 'text'] as const) {
+        const read = response[name].bind(response)
+        response[name] = async () => {
+          const body = await read()
+          inputsRead.resolve()
+          return body as never
+        }
+      }
+      return response
     }
     if (path === '/project/target' && method === 'POST') {
       const { path: text } = JSON.parse(String(init?.body)) as { path: string }
@@ -207,7 +234,8 @@ const IMAGE_INPUTS: DatasetInputs = {
 
 describe('データセットの入力の形の食い違い', () => {
   const MISMATCH =
-    /データセットの入力の形 \[バッチ, 1, 28, 28\] と今の定義の入力 x \[4, 16\] が違います/
+    /データセットの入力の形 x \[\?, 1, 28, 28\] と今の定義の入力 x \[4, 16\] が違います/
+  const BAND = /データセットの入力の形/
 
   it('記録したデータセットの入力の形が定義の入力と違えば, 作り直しを知らせる', async () => {
     stubApi('/api/model', null, 404, IMAGE_INPUTS)
@@ -219,36 +247,42 @@ describe('データセットの入力の形の食い違い', () => {
   })
 
   it('形が同じなら出さない', async () => {
-    const fetchMock = stubApi('/api/model', null, 404, {
+    stubApi('/api/model', null, 404, {
       ...IMAGE_INPUTS,
       inputs: [{ name: 'x', shape: [4, 16], dtype: 'float32', dataset_shape: [null, 16] }],
     })
     renderStage({ project: 'aaaaaaaaaaaa' })
-    await waitFor(() =>
-      expect(
-        fetchMock.mock.calls.some(([input]) => String(input).endsWith('/dataset/inputs')),
-      ).toBe(true),
-    )
-    await screen.findByRole('button', { name: 'データセットと学習のプロジェクト' })
-    expect(screen.queryByText(/データセットの入力の形/)).toBeNull()
+    await inputsReceived()
+    expect(screen.queryByText(BAND)).toBeNull()
   })
 
-  it('取得に失敗した間と, 問題を選んでいない間は出さない', async () => {
-    const failing = stubApi('/api/model', null, 404, 422)
-    const view = renderStage({ project: 'aaaaaaaaaaaa' })
-    await waitFor(() =>
-      expect(failing.mock.calls.some(([input]) => String(input).endsWith('/dataset/inputs'))).toBe(
-        true,
-      ),
-    )
-    expect(screen.queryByText(/データセットの入力の形/)).toBeNull()
-    view.unmount()
-    cleanup()
+  it('取得に失敗した間は出さない', async () => {
+    stubApi('/api/model', null, 404, 422)
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    await inputsReceived()
+    expect(screen.queryByText(BAND)).toBeNull()
+  })
+
+  it('問題を選んでいない間は読まず, 出さない', async () => {
     const none = stubApi('/api/model', null, 404, IMAGE_INPUTS)
     renderStage()
     await screen.findByRole('button', { name: 'データセットと学習のプロジェクト' })
     expect(none.mock.calls.some(([input]) => String(input).endsWith('/dataset/inputs'))).toBe(false)
-    expect(screen.queryByText(/データセットの入力の形/)).toBeNull()
+    expect(screen.queryByText(BAND)).toBeNull()
+  })
+
+  it('データセットの入力で定義に無い名前は, 違うに数える', async () => {
+    stubApi('/api/model', null, 404, {
+      ...IMAGE_INPUTS,
+      inputs: [
+        { name: 'x', shape: [4, 16], dtype: 'float32', dataset_shape: [null, 16] },
+        { name: 'mask', shape: [4, 8], dtype: 'float32', dataset_shape: [null, 8] },
+      ],
+    })
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    expect(
+      await screen.findByText(/データセットの入力の形 mask \[\?, 8\] と今の定義の入力 mask 無し/),
+    ).toBeVisible()
   })
 })
 
