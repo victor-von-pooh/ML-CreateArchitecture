@@ -519,7 +519,7 @@ function WeightsField({
           <CheckField
             label="合わない重みがあれば止める (strict. 既定で入)"
             checked={weights.strict !== false}
-            hint="外すと, 形の違う重みと新しい重みは今の値のまま読みます (頭を差し替える場合など)"
+            hint="外すと, 形の不一致の重みとファイルに無い重みは今の値のまま読みます (頭を差し替える場合など)"
             onChange={(checked) => update({ strict: checked ? undefined : false })}
           />
           {onRead && <ReadWeights onRead={onRead} stamp={stamp} />}
@@ -688,10 +688,10 @@ export function WeightsError({ result }: { result: WeightsResult }) {
 /** 1 つのノードの読み込みの報告 (数, 出どころ, キーの一部, ライセンス) */
 function ReportCard({ report }: { report: WeightsReport }) {
   const counts: [string, number][] = [
-    ['読めた', report.loaded],
-    ['形の違う', report.mismatched],
-    ['新しい', report.new],
-    ['使わない', report.unused],
+    ['読み込み済み', report.loaded],
+    ['形の不一致', report.mismatched],
+    ['ファイルに無い', report.new],
+    ['未使用', report.unused],
   ]
   return (
     <div className="space-y-1 rounded-md bg-surface-2 p-2 text-xs">
@@ -710,7 +710,7 @@ function ReportCard({ report }: { report: WeightsReport }) {
         ))}
       </dl>
       <KeyList
-        label="形の違う重み (キー: ファイル → ノード)"
+        label="形の不一致の重み (キー: ファイル → ノード)"
         keys={(report.mismatched_keys ?? []).map((item) =>
           Array.isArray(item)
             ? `${String(item[0])}: ${JSON.stringify(item[1])} → ${JSON.stringify(item[2])}`
@@ -718,13 +718,9 @@ function ReportCard({ report }: { report: WeightsReport }) {
         )}
         total={report.mismatched}
       />
+      <KeyList label="ファイルに無い重み" keys={report.new_keys ?? []} total={report.new} />
       <KeyList
-        label="新しい重み (ファイルに無い)"
-        keys={report.new_keys ?? []}
-        total={report.new}
-      />
-      <KeyList
-        label="使わない重み (付け替えた後のキー)"
+        label="未使用の重み (付け替えた後のキー)"
         keys={report.unused_keys ?? []}
         total={report.unused}
       />

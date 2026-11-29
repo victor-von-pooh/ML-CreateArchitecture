@@ -499,8 +499,8 @@ function DatasetSection({
         }}
       >
         <PathField
-          label="データセットのディレクトリ"
-          hint="データの分析の段階で書き出したディレクトリ (dataset.yaml を持つもの) の絶対のパス. 並べるの問題では, 学習のスクリプトが読む反応の表のファイル. 入力の名前, 形, 型と出力の大きさを定義に入れます (元に戻すで戻せます)"
+          label="データセットのフォルダ"
+          hint="データの分析の段階で書き出したフォルダ (dataset.yaml を持つもの) の絶対のパス. 並べるの問題では, 学習のスクリプトが読む反応の表のファイル. 入力の名前, 形, 型と出力の大きさを定義に入れます (元に戻すで戻せます)"
           value={path}
           onChange={(value) => {
             setTouched(true)
@@ -894,7 +894,7 @@ function ProjectSaveSection({
       >
         <PathField
           label="学習のプロジェクトか問題"
-          hint="問題の設定の段階で書き出した学習のプロジェクトのディレクトリか, 問題のファイル (problem.yaml など) の絶対のパス. 定義全体を, 学習のスクリプトが読む場所 (下の名前を書いた場合は, この学習のプロジェクトの models/<名前>.yaml) に書きます"
+          hint="問題の設定の段階で書き出した学習のプロジェクトのフォルダか, 問題のファイル (problem.yaml など) の絶対のパス. 定義全体を, 学習のスクリプトが読む場所 (下の名前を書いた場合は, この学習のプロジェクトの models/<名前>.yaml) に書きます"
           value={path}
           onChange={setPath}
           placeholder="/path/to/project"

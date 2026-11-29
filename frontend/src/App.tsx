@@ -960,7 +960,7 @@ function Editor() {
         )}
         {progress?.state === 'blocked' && (
           <section
-            aria-label="前提が足りません"
+            aria-label="前提が不足"
             className="flex flex-wrap items-center gap-2 border-b border-line bg-surface-2 px-3 py-1.5 text-xs text-warning-text"
           >
             <span role="status">{progress.summary}</span>

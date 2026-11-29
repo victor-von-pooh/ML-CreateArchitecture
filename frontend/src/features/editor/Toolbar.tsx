@@ -56,7 +56,7 @@ function TextView({ text, fileName }: { text: string; fileName?: string }) {
           }}
         >
           {copied === 'done'
-            ? 'コピーしました'
+            ? 'コピー済み'
             : copied === 'failed'
               ? 'コピーできません (下の文字を選んでコピーしてください)'
               : 'コピー'}

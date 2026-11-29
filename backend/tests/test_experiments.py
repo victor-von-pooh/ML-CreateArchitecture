@@ -264,7 +264,7 @@ def test_not_project(client: TestClient, tmp_path: Path) -> None:
     )
     assert response.status_code == 404
     assert response.json()["detail"] == (
-        f"ファイルかディレクトリ {tmp_path / 'nope'} が見つかりません"
+        f"ファイルかフォルダ {tmp_path / 'nope'} が見つかりません"
     )
 
 
