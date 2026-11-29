@@ -130,12 +130,8 @@ export function ParamField({
     field = (
       <select
         id={id}
-        // 「-」は未設定 (値を書かない). 既定があれば理由として title に出す
-        title={
-          param.default !== null
-            ? `未設定のときの既定は ${formatValue(param.default)} です`
-            : '未設定'
-        }
+        // 「-」は未設定 (値を書かない). 既定は欄の下の説明 (hint) に出る
+        aria-describedby={hint ? hintId : undefined}
         value={value === undefined ? '' : String(value)}
         onChange={(event) =>
           onChange(
@@ -158,6 +154,7 @@ export function ParamField({
     field = (
       <select
         id={id}
+        aria-describedby={hint ? hintId : undefined}
         value={value === undefined ? '' : String(value)}
         onChange={(event) =>
           onChange(
@@ -599,7 +596,7 @@ export function PortRefs({
           onChange={(event) => onChange(event.target.value ? [event.target.value] : [])}
           className="h-7 w-full rounded-md border border-line bg-bg px-1 font-mono text-xs"
         >
-          <option value="">接続しない</option>
+          <option value="">-</option>
           {refs[0] && !options.some((option) => option.value === refs[0]) && (
             <option value={refs[0]}>{refs[0]} (候補に無い書き方)</option>
           )}
