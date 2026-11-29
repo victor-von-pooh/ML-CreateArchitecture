@@ -23,7 +23,7 @@ from ml_modelcontrol import infer, list_examples
 from pydantic import BaseModel, Field, ValidationError
 
 from ml_createarchitecture.dataset_mark import (
-    dataset_sha256,
+    Sha256Cache,
     read_mark,
     remove_mark,
     write_mark,
@@ -38,6 +38,10 @@ from ml_createarchitecture.store import (
 router = APIRouter()
 
 LOGGER = logging.getLogger(__name__)
+
+# 進みが求めるデータセットの sha256 の使い回し (場所, 大きさ, 更新の時刻が
+# 同じ間)
+PROGRESS_SHA256 = Sha256Cache()
 
 # 問題の識別子 (ML-Pathfinder と同じ 12 桁の 16 進)
 ID_PATTERN = re.compile(r"[0-9a-f]{12}")
@@ -2927,7 +2931,7 @@ def progress_of(problem: Any) -> dict[str, Any]:
     if data_needed:
         reason: Optional[str] = "missing"
         if value:
-            sha256, reason = dataset_sha256(str(value), root)
+            sha256, reason = PROGRESS_SHA256.sha256(str(value), root)
         if reason == "unreadable":
             raise OSError("データセットを読めません")
         if sha256 is None:
