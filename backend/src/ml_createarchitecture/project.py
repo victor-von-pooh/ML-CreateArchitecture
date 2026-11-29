@@ -71,8 +71,8 @@ CONFIG_DIR = "configs"
 # モデルの定義を書かない, プロジェクトの直下のディレクトリと理由 (ML-Quest
 # が写したデータ, ML-EDA のデータセットと ML-Found の実験の置き場)
 RESERVED_DIRS = {
-    "data": "写したデータのディレクトリ",
-    "outputs": "データセットと実験のディレクトリ",
+    "data": "写したデータのフォルダ",
+    "outputs": "データセットと実験のフォルダ",
 }
 
 # 出力を (件数,) か (件数, 数) に reshape して読む骨組みの型 (出力の大きさ
@@ -1653,7 +1653,7 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
 
     # 説明の版と読み方は ML-EDA に任せる
     if not path.is_dir():
-        raise HTTPException(404, f"ディレクトリ {path} が見つかりません. 絶対のパスを確かめてください")
+        raise HTTPException(404, f"フォルダ {path} が見つかりません. 絶対のパスを確かめてください")
     eda = load_library("ml_eda", "model_inputs")
     try:
         info = eda.model_inputs(path)
@@ -1989,7 +1989,7 @@ def missing_record(problem_path: Path) -> str:
         reason = (
             f"学習のプロジェクト {project_path} は書き出してありますが, "
             "モデルの定義の置き場の記録 (model.project_model_spec) が"
-            "ありません. 学習のプロジェクトのディレクトリを選ぶと, config の"
+            "ありません. 学習のプロジェクトのフォルダを選ぶと, config の"
             f" model.spec (無ければ骨組みの既定の {DEFAULT_SPEC}) に保存します"
         )
         return reason
@@ -2287,7 +2287,7 @@ def resolve_target(text: str, name: Optional[str] = None) -> ProjectTarget:
         return target
     if not path.is_dir():
         raise HTTPException(
-            404, f"ファイルかディレクトリ {path} が見つかりません"
+            404, f"ファイルかフォルダ {path} が見つかりません"
         )
 
     # プロジェクトのディレクトリは中の問題の設定の記録, 無ければ骨組みの既定
@@ -2299,7 +2299,7 @@ def resolve_target(text: str, name: Optional[str] = None) -> ProjectTarget:
             raise HTTPException(
                 422,
                 f"{path} は学習のプロジェクト ({PROJECT_CONFIG} を持つ"
-                "ディレクトリ) ではありません. 学習のプロジェクトのディレクトリ"
+                "フォルダ) ではありません. 学習のプロジェクトのディレクトリ"
                 "か問題のファイルを選んでください"
             )
         # config の model.spec (無ければ骨組みの既定). リンクをたどった先も
@@ -2460,7 +2460,7 @@ def check_target(target: ProjectTarget) -> ProjectTarget:
         if parent.exists() or parent.is_symlink():
             raise HTTPException(
                 422,
-                f"保存先 {path} の途中の {parent} がディレクトリではありま"
+                f"保存先 {path} の途中の {parent} がフォルダではありま"
                 "せん"
             )
     if path.exists() and not path.is_file():
@@ -2502,7 +2502,7 @@ def check_reserved(path: Path, parts: tuple[str, ...]) -> None:
     if head == CONFIG_DIR:
         raise HTTPException(
             422,
-            f"保存先 {path} は学習の設定のディレクトリ ({CONFIG_DIR}/) "
+            f"保存先 {path} は学習の設定のフォルダ ({CONFIG_DIR}/) "
             "の中です. モデルの定義は models/ などに置いてください"
         )
     if len(parts) == 1 and head == PROBLEM_FILE:
@@ -2549,8 +2549,8 @@ def make_parents(path: Path, project: Optional[str]) -> None:
     root = Path(project) if project is not None else None
     if root is None or not root.is_dir():
         raise HTTPException(
-            422, f"保存先の学習のプロジェクトのディレクトリ {root} が"
-            "ありません. 問題の設定の段階で書き出したディレクトリを選んでください"
+            422, f"保存先の学習のプロジェクトのフォルダ {root} が"
+            "ありません. 問題の設定の段階で書き出したフォルダを選んでください"
         )
     if not path.parent.is_relative_to(root):
         raise HTTPException(
