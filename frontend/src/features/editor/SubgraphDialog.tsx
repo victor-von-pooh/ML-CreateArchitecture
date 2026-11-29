@@ -52,7 +52,7 @@ export function SubgraphDialog({
             errors.length > 0 &&
             !window.confirm(
               `${model.name} には誤りが ${errors.length} 件あります (${errors[0]!.message}). ` +
-                '写すと, 置いたノードは誤りになります (写した後に中身を直せます). 写しますか?',
+                '写すと, 置いたノードは誤りになります (写した後に中身を直せます). 写しますか',
             )
           ) {
             return

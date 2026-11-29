@@ -842,7 +842,7 @@ function Editor() {
               onClick={() => {
                 if (
                   dirty &&
-                  !window.confirm('保存していない今の変更を捨てて, 下書きを戻しますか?')
+                  !window.confirm('保存していない今の変更を捨てて, 下書きを戻しますか')
                 ) {
                   return
                 }
@@ -1009,7 +1009,7 @@ function Editor() {
                 {usage && Object.keys(usage.shapes).length > 0 && (
                   <span
                     className="text-ink-3"
-                    title="形の推定は, 本体でこの部分モデルを使う最初のノードに入る形で行います (保存する入力の形は変えません)"
+                    title="形の推定は本体でこの部分モデルを使う最初のノードに入る形で行います (保存する入力の形は変えません)"
                   >
                     形はノード {usage.node} に入る形で推定
                   </span>

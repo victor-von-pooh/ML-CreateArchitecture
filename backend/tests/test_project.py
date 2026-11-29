@@ -181,7 +181,7 @@ def test_dataset_inputs_stub(
     )
     assert response.status_code == 404
     assert response.json()["detail"] == (
-        f"ディレクトリ {tmp_path / 'none'} が見つかりません"
+        f"ディレクトリ {tmp_path / 'none'} が見つかりません. 絶対のパスを確かめてください"
     )
     response = client.post("/api/dataset/inputs", json={"path": "ds"})
     assert response.status_code == 422
@@ -3508,7 +3508,7 @@ def test_dataset_inputs_demand_levels(
     assert body["demand"]["levels"] == [0.25, 0.5, 0.75]
     assert body["demand"]["levels_from"] == "config"
     assert body["demand"]["notes"] == [
-        "学習の設定 (configs/default/train.yaml) の学ぶ水準の数 3 は, 問題"
+        "学習の設定 (configs/default/train.yaml) の学ぶ水準の数 3 は問題"
         "の水準の数 4 と違います. 学習のスクリプトが読む学習の設定の"
         "水準の数にしました (問題に合わせるなら, 学習の設定の "
         "demand.levels を直してください)"

@@ -519,7 +519,7 @@ function DatasetSection({
             の列の名前を, データセットに書いていなければ問題から読んで知らせます.
             値段を変える判断なら, 入力の最後に入る値段 (商品の売り値) の列と, 入力に入れない
             売れた数 (予測する値), 原価 (仕入れか作るのにかかる値段), 商品の id (値段を選ぶ単位)
-            と行を見分ける id の列を知らせます (列の名前は, データセットに書いていなければ問題から
+            と行を見分ける id の列を知らせます (列の名前はデータセットに書いていなければ問題から
             読みます). 時間をまたぐ量の判断なら, 出力の値の数を, 学ぶ分位点の水準の数
             (学習のプロジェクトの学習の設定にあればそれ, 無ければ問題の水準) にします
           </p>
@@ -835,7 +835,7 @@ function ProjectSaveSection({
   const statusRef = useRef<HTMLParagraphElement>(null)
   const requestSave = () => {
     if (!checked) return
-    if (checked.exists && !window.confirm(`${checked.path} は既にあります. 上書きしますか?`)) {
+    if (checked.exists && !window.confirm(`${checked.path} は既にあります. 上書きしますか`)) {
       return
     }
     setWritten(null)
@@ -882,7 +882,7 @@ function ProjectSaveSection({
         />
         <PathField
           label="models/ の下の名前"
-          hint="モデルの候補を並べる場合に, 学習のプロジェクトの models/<名前>.yaml に書きます (英数字, _, -. 先頭に - は使えない. 64 文字まで. 拡張子は書かない. 同じ名前の .yml があればそこに書く). 空なら上の既定の保存先. config の model.spec は変えず, 学習・評価の段階の学習の起動の「モデルの定義の候補」で選びます"
+          hint="モデルの候補を並べる場合に, 学習のプロジェクトの models/<名前>.yaml に書きます (英数字, _, -. 先頭に - は使えません. 64 文字までです. 拡張子は書きません. 同じ名前の .yml があればそこに書きます). 空なら上の既定の保存先. config の model.spec は変えず, 学習・評価の段階の学習の起動の「モデルの定義の候補」で選びます"
           value={name}
           onChange={setName}
           placeholder="空なら既定の保存先 (例: mlp)"

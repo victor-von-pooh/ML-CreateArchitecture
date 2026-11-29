@@ -242,15 +242,15 @@ export function NodeState({
             checked={node.train !== false}
             hint={
               node.share === undefined
-                ? '外すと凍結 (勾配が来ず, 更新されない)'
-                : '外すと凍結. 共有するパラメータは共有の元のノードの設定に従います'
+                ? '外すと凍結します (勾配が来ず, 更新されません)'
+                : '外すと凍結します. 共有するパラメータは共有の元のノードの設定に従います'
             }
             onChange={(checked) => set('train', checked ? undefined : false)}
           />
           <CheckField
             label="評価の形のまま (eval_mode)"
             checked={node.eval_mode === true}
-            hint="BatchNorm の統計と Dropout も止める. 凍結とは別 (既定は外)"
+            hint="BatchNorm の統計と Dropout も止めます. 凍結とは別です (既定は外)"
             onChange={(checked) => set('eval_mode', checked ? true : undefined)}
           />
           <ZeroInitField node={node} onChange={(value) => set('zero_init', value)} />
@@ -519,7 +519,7 @@ function WeightsField({
           <CheckField
             label="合わない重みがあれば止める (strict. 既定で入)"
             checked={weights.strict !== false}
-            hint="外すと, 形の違う重みと新しい重みは今の値のまま読む (頭を差し替える場合など)"
+            hint="外すと, 形の違う重みと新しい重みは今の値のまま読みます (頭を差し替える場合など)"
             onChange={(checked) => update({ strict: checked ? undefined : false })}
           />
           {onRead && <ReadWeights onRead={onRead} stamp={stamp} />}
