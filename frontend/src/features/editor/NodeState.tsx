@@ -718,11 +718,7 @@ function ReportCard({ report }: { report: WeightsReport }) {
         )}
         total={report.mismatched}
       />
-      <KeyList
-        label="ファイルに無い重み"
-        keys={report.new_keys ?? []}
-        total={report.new}
-      />
+      <KeyList label="ファイルに無い重み" keys={report.new_keys ?? []} total={report.new} />
       <KeyList
         label="未使用の重み (付け替えた後のキー)"
         keys={report.unused_keys ?? []}
