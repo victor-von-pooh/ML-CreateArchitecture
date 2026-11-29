@@ -40,6 +40,7 @@ import { applyDatasetInputs, datasetSummary, sameDefinition } from './lib/datase
 import { useDebounced } from './lib/debounce'
 import { clearDraft, readDraft, tabId, useDraftWriter, type Draft } from './lib/draft'
 import { useHistory } from './lib/history'
+import { useDatasetMismatch } from './lib/datasetMismatch'
 import { backStage, useProgress } from './lib/progress'
 import { outsideStage, STAGE_NAME, STAGE_NAMES, useStage } from './lib/stage'
 import { withStateVersion } from './lib/state'
@@ -229,6 +230,8 @@ function Editor() {
   // 前提が足りない文と戻るボタンの元 (読めないときは何も出さない)
   const progress = useProgress(project)
   const back = backStage(progress?.back)
+  // 問題に記録したデータセットの入力の形と今の定義の入力が違うときの知らせ
+  const mismatch = useDatasetMismatch(project, whole)
   // 最後にプロジェクトに書いた定義と, 書いたときの殻の問題の設定 (書いていなければ null).
   // 置き場の定義とは別のファイルなので保存していない変更の印は変えないが, 書いたものと
   // 同じ定義 (保存する名前は除いて比べる) は下書きに残さない (段階を移って戻ったときに,
@@ -814,6 +817,14 @@ function Editor() {
               </Button>
             )}
           </section>
+        )}
+        {mismatch && (
+          <p
+            role="status"
+            className="border-b border-line bg-surface-2 px-3 py-1.5 text-xs text-warning-text"
+          >
+            {mismatch}
+          </p>
         )}
         {draft && (
           <section

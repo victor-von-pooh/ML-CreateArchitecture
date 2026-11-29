@@ -2,7 +2,13 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { ProblemEntry, ProblemList, ProjectTarget, StageProgress } from './api/client'
+import type {
+  DatasetInputs,
+  ProblemEntry,
+  ProblemList,
+  ProjectTarget,
+  StageProgress,
+} from './api/client'
 import { ThemeProvider } from './lib/theme'
 import { useTheme } from './lib/themeContext'
 import { StageApp, type StageAppProps } from './StageApp'
@@ -95,6 +101,7 @@ function stubApi(
   base = '/api/model',
   example: string | null = null,
   progress: StageProgress | number = 404,
+  dataset: DatasetInputs | number | null = null,
 ) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
@@ -109,6 +116,11 @@ function stubApi(
       return typeof progress === 'number'
         ? new Response(JSON.stringify({ detail: '読めません' }), { status: progress })
         : Response.json(progress)
+    }
+    if (path === '/dataset/inputs' && method === 'POST' && dataset !== null) {
+      return typeof dataset === 'number'
+        ? new Response(JSON.stringify({ detail: '読めません' }), { status: dataset })
+        : Response.json(dataset)
     }
     if (path === '/project/target' && method === 'POST') {
       const { path: text } = JSON.parse(String(init?.body)) as { path: string }
@@ -183,6 +195,61 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+})
+
+/** 画像の入力 x [バッチ, 1, 28, 28] のデータセットの入力 */
+const IMAGE_INPUTS: DatasetInputs = {
+  path: '/work/aaaaaaaaaaaa/outputs/dataset',
+  inputs: [
+    { name: 'x', shape: [4, 1, 28, 28], dtype: 'float32', dataset_shape: [null, 1, 28, 28] },
+  ],
+}
+
+describe('データセットの入力の形の食い違い', () => {
+  const MISMATCH =
+    /データセットの入力の形 \[バッチ, 1, 28, 28\] と今の定義の入力 x \[4, 16\] が違います/
+
+  it('記録したデータセットの入力の形が定義の入力と違えば, 作り直しを知らせる', async () => {
+    stubApi('/api/model', null, 404, IMAGE_INPUTS)
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    const note = await screen.findByText(MISMATCH)
+    expect(note).toHaveTextContent(
+      '「データセットと学習のプロジェクト」の「入力と出力を作る」で作り直してください',
+    )
+  })
+
+  it('形が同じなら出さない', async () => {
+    const fetchMock = stubApi('/api/model', null, 404, {
+      ...IMAGE_INPUTS,
+      inputs: [{ name: 'x', shape: [4, 16], dtype: 'float32', dataset_shape: [null, 16] }],
+    })
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(([input]) => String(input).endsWith('/dataset/inputs')),
+      ).toBe(true),
+    )
+    await screen.findByRole('button', { name: 'データセットと学習のプロジェクト' })
+    expect(screen.queryByText(/データセットの入力の形/)).toBeNull()
+  })
+
+  it('取得に失敗した間と, 問題を選んでいない間は出さない', async () => {
+    const failing = stubApi('/api/model', null, 404, 422)
+    const view = renderStage({ project: 'aaaaaaaaaaaa' })
+    await waitFor(() =>
+      expect(failing.mock.calls.some(([input]) => String(input).endsWith('/dataset/inputs'))).toBe(
+        true,
+      ),
+    )
+    expect(screen.queryByText(/データセットの入力の形/)).toBeNull()
+    view.unmount()
+    cleanup()
+    const none = stubApi('/api/model', null, 404, IMAGE_INPUTS)
+    renderStage()
+    await screen.findByRole('button', { name: 'データセットと学習のプロジェクト' })
+    expect(none.mock.calls.some(([input]) => String(input).endsWith('/dataset/inputs'))).toBe(false)
+    expect(screen.queryByText(/データセットの入力の形/)).toBeNull()
+  })
 })
 
 describe('StageApp', () => {
