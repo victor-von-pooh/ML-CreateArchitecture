@@ -22,6 +22,7 @@ export type ProjectTarget = Schemas['ProjectTarget']
 export type ProjectSaved = Schemas['ProjectSaved']
 export type ProblemEntry = Schemas['ProblemEntry']
 export type ProblemList = Schemas['ProblemList']
+export type ProjectModel = Schemas['ProjectModel']
 export type ExperimentList = Schemas['ExperimentList']
 export type ExperimentEntry = Schemas['ExperimentEntry']
 export type ExperimentSpec = Schemas['ExperimentSpec']
@@ -200,6 +201,12 @@ export function createApi(base: string) {
           overwrite,
           accept_contract: acceptContract,
         }),
+      }),
+    /** プロジェクトか問題の保存先の定義を読む (殻で選んだ問題の定義を開くため. 無ければ exists が偽) */
+    readProjectModel: (path: string) =>
+      request<ProjectModel>(`${base}/project/model/read`, {
+        method: 'POST',
+        body: JSON.stringify({ path }),
       }),
     /** プロジェクトの実験と, 学習に使った定義の写しを開けるかの一覧 */
     listExperiments: (path: string) =>

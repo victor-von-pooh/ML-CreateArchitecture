@@ -1,9 +1,9 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react'
 import { PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from 'lucide-react'
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 
-import { useApi } from './api/client'
+import { ApiError, useApi } from './api/client'
 import { Button, ErrorBox, PageHeader, Spinner } from './components/ui'
 import { Canvas } from './features/editor/Canvas'
 import { Inspector } from './features/editor/Inspector'
@@ -38,11 +38,19 @@ import {
 } from './lib/subgraph'
 import { applyDatasetInputs, datasetSummary, sameDefinition } from './lib/dataset'
 import { useDebounced } from './lib/debounce'
-import { clearDraft, readDraft, tabId, useDraftWriter, type Draft } from './lib/draft'
+import {
+  clearDraft,
+  readDraft,
+  readProjectDraft,
+  tabId,
+  useDraftWriter,
+  writeProjectDraft,
+  type Draft,
+} from './lib/draft'
 import { useHistory } from './lib/history'
 import { useDatasetMismatch } from './lib/datasetMismatch'
 import { backStage, useProgress } from './lib/progress'
-import { outsideStage, STAGE_NAME, STAGE_NAMES, useStage } from './lib/stage'
+import { outsideStage, problemIdOf, STAGE_NAME, STAGE_NAMES, useStage } from './lib/stage'
 import { withStateVersion } from './lib/state'
 import { arrangeSpec, freeSpot, placeMissing, unitSize } from './lib/layout'
 
@@ -122,7 +130,10 @@ function Editor() {
   // 保存した (か開いた) 時点の定義. 今の定義と比べて, 保存していない変更を判定
   const [saved, setSaved] = useState(() => JSON.stringify(emptySpec()))
   // 前に開いていた画面の, 保存していない定義の下書き (戻すか捨てるかを聞く)
-  const [draft, setDraft] = useState<Draft | null>(readDraft)
+  const { project, onStageChange } = useStage()
+  const [draft, setDraft] = useState<Draft | null>(
+    () => readDraft() ?? (project === null ? null : readProjectDraft(project)),
+  )
   // 保存する名前の欄に打った, まだ保存していない名前 (下書きに残す. 開く,
   // 新規, 保存で消す) と, 名前の欄を作り直した回数 (開く, 新規, 下書きを
   // 戻すたびに作り直す)
@@ -226,7 +237,6 @@ function Editor() {
   const [notice, setNotice] = useState<{ text: string } | null>(null)
   const notify = (text: string) => setNotice({ text })
   const dirty = useMemo(() => JSON.stringify(whole) !== saved, [whole, saved])
-  const { project, onStageChange } = useStage()
   // 前提が足りない文と戻るボタンの元 (読めないときは何も出さない)
   const progress = useProgress(project)
   const back = backStage(progress?.back)
@@ -265,6 +275,93 @@ function Editor() {
     draft,
     project,
   )
+
+  // 殻で選んだ問題が替わったら, 替える前の問題の保存していない定義をその問題の下書きに残し,
+  // 替えた先の問題に記録した定義 (無ければ白紙) を開く. 最初に開いたときも, 書きかけも下書きも
+  // 無ければ記録した定義を開く. 問題を選んでいない間は触らない
+  const queryClient = useQueryClient()
+  const lastProject = useRef<string | null | undefined>(undefined)
+  const switchSeq = useRef(0)
+  const draftNow = useRef(draft)
+  useEffect(() => {
+    draftNow.current = draft
+  }, [draft])
+  const switchProject = useEffectEvent(async (before: string | null | undefined, after: string) => {
+    const seq = ++switchSeq.current
+    const mounting = before === undefined
+    // 問題を選んでいなかった間の書きかけと, 最初に開いたときの書きかけや下書きは, 置き換えない
+    if (mounting ? dirty || draft !== null : before === null && dirty) return
+    if (typeof before === 'string' && unwritten && draft === null) {
+      writeProjectDraft(before, {
+        spec: whole,
+        fileName,
+        ...(typedName && typedName !== fileName ? { saveName: typedName } : {}),
+        ownFile,
+        time: new Date().toISOString(),
+      })
+    }
+    const base = JSON.stringify(latest.current)
+    let recorded: { path: string; spec: Spec } | null = null
+    let failure: string | null = null
+    try {
+      const list = await queryClient.fetchQuery({
+        queryKey: ['problems'],
+        queryFn: api.listProblems,
+      })
+      const entry = list.problems.find((item) => problemIdOf(item.path) === after)
+      if (entry?.usable) {
+        const found = await api.readProjectModel(entry.path)
+        if (found.exists && found.spec) {
+          recorded = { path: found.path, spec: found.spec as unknown as Spec }
+        }
+      }
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 422) failure = error.message
+    }
+    // 待つ間にまた替わったか, 定義を編集した場合は, 開かない
+    if (seq !== switchSeq.current || JSON.stringify(latest.current) !== base) return
+    if (mounting && recorded === null && failure === null) return
+    const loaded = recorded?.spec ?? emptySpec()
+    const placed = withStateVersion(placeMissing(loaded, unitsFor(loaded)))
+    if (draftNow.current === null) {
+      clearDraft()
+      setDraft(readProjectDraft(after))
+    }
+    setProjectSaved(null)
+    setTypedName(null)
+    // 保存する名前の欄は, 名前を打っているか開く定義の名前が替わるときだけ作り直す (開いている
+    // 「データセットと学習のプロジェクト」の対話を閉じないため)
+    if (typedName !== null) setNameEpoch((count) => count + 1)
+    setOwnFile(null)
+    setNotice(
+      recorded
+        ? { text: `この問題に記録した定義を開きました (${recorded.path})` }
+        : failure
+          ? { text: `この問題に記録した定義を開けませんでした. 白紙で開きました (${failure})` }
+          : null,
+    )
+    history.reset(placed)
+    setEditing(null)
+    setSaved(JSON.stringify(placed))
+    setFileName(
+      recorded
+        ? (recorded.path
+            .split('/')
+            .pop()
+            ?.replace(/\.ya?ml$/, '') ?? 'model')
+        : 'model',
+    )
+    setSelected(null)
+    window.requestAnimationFrame(
+      () => void flow.fitView({ duration: 200, maxZoom: 1, padding: 0.1 }),
+    )
+  })
+  useEffect(() => {
+    const before = lastProject.current
+    lastProject.current = project
+    if (before === project || project === null) return
+    void switchProject(before, project)
+  }, [project])
 
   // 新しく置くものは, キャンバスに見えている範囲の真ん中の近くで, 他の
   // ノードと重ならない所

@@ -29,6 +29,7 @@ from ml_createarchitecture.project import (
     from_problem,
     missing_record,
     modified_at,
+    resolve_target,
     section,
 )
 from ml_createarchitecture.store import NAME_PATTERN
@@ -136,6 +137,15 @@ class ExperimentSpec(BaseModel):
     spec: dict[str, Any]
     run: str
     path: str
+
+
+class ProjectModel(BaseModel):
+    # 記録の保存先, あるか, あれば定義
+    path: str = Field(description="モデルの定義の保存先")
+    exists: bool
+    spec: Optional[dict[str, Any]] = Field(
+        default=None, description="保存先の定義 (無ければ無し)"
+    )
 
 
 def project_dir(text: str) -> Path:
@@ -778,6 +788,48 @@ def list_experiments(body: PathBody) -> ExperimentList:
         実験の置き場と, 新しい順の実験
     """
     found = find_experiments(project_dir(body.path))
+
+    return found
+
+
+@router.post("/project/model/read")
+def read_project_model(body: PathBody) -> ProjectModel:
+    """
+    プロジェクトの保存先の定義を読む関数 (殻で選んだ問題の定義を開くため)
+
+    Parameters
+    ----------
+    body: PathBody
+        プロジェクトのディレクトリか問題の設定のファイル
+
+    Returns
+    ----------
+    found: ProjectModel
+        既定の保存先と, あればその定義 (版を今の版に直したもの)
+
+    Raises
+    ----------
+    HTTPException
+        保存先を決められない場合は保存先を決めるときと同じ, 保存先を
+        開けないか定義として読めない場合は 422
+    """
+    target = resolve_target(body.path)
+    if not target.exists:
+        return ProjectModel(path=target.path, exists=False)
+    path = Path(target.path)
+    data = read_plain(path, MAX_SPEC_BYTES)
+    if data is None:
+        raise HTTPException(
+            422, f"{path.name} を開けません (リンク, 普通でない, 16 MiB "
+            "超えか読めません)"
+        )
+    try:
+        spec = parse_copy(data)
+    except ValueError as error:
+        raise HTTPException(
+            422, f"{path.name} を定義として読めません: {error}"
+        ) from error
+    found = ProjectModel(path=target.path, exists=True, spec=spec)
 
     return found
 

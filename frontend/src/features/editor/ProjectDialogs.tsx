@@ -914,11 +914,16 @@ function ProjectSaveSection({
               error={`保存しませんでした: ${conflict}. 保存先を確かめ直したので, 見直してからもう一度保存してください`}
             />
           )}
-          {checked.exists && (
-            <p className="rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-xs text-warning-text">
-              既にファイルがあります. 保存すると上書きします
-            </p>
-          )}
+          {checked.exists &&
+            (written?.path === checked.path ? (
+              <p className="text-xs text-ink-3">
+                今保存したファイルがあります (もう一度保存すると, 確かめてから上書きします)
+              </p>
+            ) : (
+              <p className="rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-xs text-warning-text">
+                既にファイルがあります. 保存すると上書きします
+              </p>
+            ))}
           <Button variant="primary" disabled={save.isPending} onClick={requestSave}>
             {save.isPending ? '保存しています…' : 'この場所に保存'}
           </Button>

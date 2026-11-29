@@ -18,6 +18,8 @@ export interface Draft {
   /** 保存する名前の欄に打った, まだ保存していない名前 (打っていなければ無し) */
   saveName?: string
   ownFile: string | null
+  /** 殻で別の問題に替えたときに残した下書きの, 元の問題の識別子 (その問題に戻ったときだけ聞く) */
+  project?: string
   time: string
   tab: string
 }
@@ -58,6 +60,7 @@ function readDrafts(): Record<string, Draft> {
         typeof item.fileName === 'string' &&
         (item.ownFile === null || typeof item.ownFile === 'string') &&
         (item.saveName === undefined || typeof item.saveName === 'string') &&
+        (item.project === undefined || typeof item.project === 'string') &&
         Number.isFinite(time) &&
         time > limit
       ) {
@@ -75,8 +78,26 @@ export function readDraft(): Draft | null {
   const drafts = readDrafts()
   const own = drafts[tabId()]
   if (own) return own
-  const others = Object.values(drafts).sort((a, b) => b.time.localeCompare(a.time))
+  // 問題ごとの下書きは, その問題に戻ったときだけ聞く
+  const others = Object.values(drafts)
+    .filter((draft) => draft.project === undefined)
+    .sort((a, b) => b.time.localeCompare(a.time))
   return others[0] ?? null
+}
+
+/** 殻で替える前の問題の下書きを書く場所の印 (問題ごとに 1 つ) */
+function projectTab(project: string): string {
+  return `${tabId()}:project:${project}`
+}
+
+/** 殻で別の問題に替えるときに, 替える前の問題の保存していない定義を, その問題の下書きとして残す */
+export function writeProjectDraft(project: string, draft: Omit<Draft, 'tab' | 'project'>): void {
+  writeDraft({ ...draft, project }, projectTab(project))
+}
+
+/** 殻で戻ってきた問題の下書き (無ければ null) */
+export function readProjectDraft(project: string): Draft | null {
+  return readDrafts()[projectTab(project)] ?? null
 }
 
 /**

@@ -524,3 +524,41 @@ def test_source_read_once(
     sources = [path for path in reads if path.name == "source.yaml"]
     assert len(sources) == 2
     assert len(set(sources)) == 2
+
+
+def test_read_project_model(client: TestClient, tmp_path: Path) -> None:
+    # 保存先に定義があれば読み, 無ければ無いと返す
+    project = make_project(tmp_path / "proj")
+    empty = client.post("/api/project/model/read", json={"path": str(project)})
+    assert empty.status_code == 200, empty.text
+    assert empty.json()["exists"] is False
+    assert empty.json()["spec"] is None
+    models = project / "models"
+    models.mkdir()
+    (models / "model.yaml").write_text(yaml.safe_dump(SPEC))
+    found = client.post("/api/project/model/read", json={"path": str(project)})
+    assert found.status_code == 200, found.text
+    assert found.json()["exists"] is True
+    assert found.json()["path"].endswith("models/model.yaml")
+    assert found.json()["spec"]["inputs"] == SPEC["inputs"]
+
+
+def test_read_project_model_guards(client: TestClient, tmp_path: Path) -> None:
+    # 定義として読めないものとリンクは 422, 場所が無ければ 404
+    project = make_project(tmp_path / "proj")
+    models = project / "models"
+    models.mkdir()
+    (models / "model.yaml").write_text("- 1\n- 2\n")
+    bad = client.post("/api/project/model/read", json={"path": str(project)})
+    assert bad.status_code == 422
+    assert "model.yaml" in bad.json()["detail"]
+    (models / "model.yaml").unlink()
+    outside = tmp_path / "outside.yaml"
+    outside.write_text(yaml.safe_dump(SPEC))
+    (models / "model.yaml").symlink_to(outside)
+    linked = client.post("/api/project/model/read", json={"path": str(project)})
+    assert linked.status_code == 422
+    missing = client.post(
+        "/api/project/model/read", json={"path": str(tmp_path / "none")}
+    )
+    assert missing.status_code == 404

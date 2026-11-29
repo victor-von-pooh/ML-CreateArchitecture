@@ -96,6 +96,9 @@ function targetOf(text: string): ProjectTarget {
   }
 }
 
+/** 問題に記録した定義 (問題の識別子から. 試しごとに空に戻す) */
+let recordedModels: Record<string, object> = {}
+
 /** データセットの入力の応答の本文を読み終えた印 (試しごとに作り直す) */
 let inputsRead: { promise: Promise<void>; resolve: () => void } = {
   promise: Promise.resolve(),
@@ -155,6 +158,12 @@ function stubApi(
     }
     if (example !== null && path === `/examples/${example}`) {
       return Response.json({ name: example, spec: TEMPLATE })
+    }
+    if (path === '/project/model/read' && method === 'POST') {
+      const { path: text } = JSON.parse(String(init?.body)) as { path: string }
+      const entry = PROBLEMS.problems.find((item) => item.path === text)
+      const spec = entry ? recordedModels[entry.path.split('/').at(-2)!] : undefined
+      return Response.json({ path: entry?.target ?? text, exists: spec !== undefined, spec })
     }
     if (path === '/project/model' && method === 'PUT') {
       const { target } = JSON.parse(String(init?.body)) as { target: string }
@@ -216,6 +225,7 @@ beforeEach(() => {
     },
   )
   window.localStorage.clear()
+  recordedModels = {}
   document.documentElement.classList.remove('dark')
 })
 
@@ -234,7 +244,7 @@ const IMAGE_INPUTS: DatasetInputs = {
 
 describe('データセットの入力の形の食い違い', () => {
   const MISMATCH =
-    /データセットの入力の形 x \[\?, 1, 28, 28\] と今の定義の入力 x \[4, 16\] が違います/
+    /データセットの入力の形 x \[バッチ, 1, 28, 28\] と今の定義の入力 x \[4, 16\] が違います/
   const BAND = /データセットの入力の形/
 
   it('記録したデータセットの入力の形が定義の入力と違えば, 作り直しを知らせる', async () => {
@@ -281,8 +291,81 @@ describe('データセットの入力の形の食い違い', () => {
     })
     renderStage({ project: 'aaaaaaaaaaaa' })
     expect(
-      await screen.findByText(/データセットの入力の形 mask \[\?, 8\] と今の定義の入力 mask 無し/),
+      await screen.findByText(
+        /データセットの入力の形 mask \[バッチ, 8\] と今の定義の入力 mask 無し/,
+      ),
     ).toBeVisible()
+  })
+})
+
+/** 記録した定義 (入力 x [4, 16] を 1 つの部品でつなぐ) */
+const RECORDED = {
+  format_version: 1,
+  name: 'recorded',
+  inputs: { x: { shape: [4, 16], ui: { x: 40, y: 160 } } },
+  nodes: {
+    head: { unit: 'nn.Linear', args: { in_features: 16, out_features: 2 }, inputs: 'x' },
+  },
+  outputs: { logits: 'head' },
+}
+
+/** 殻で選んだ問題だけを替えて描き直す */
+function switchProject(view: ReturnType<typeof renderStage>, project: string | null) {
+  view.rerender(
+    <StageApp
+      basename="/model"
+      apiBase="/api/model"
+      project={project}
+      onProjectChange={() => {}}
+      onProjectsChange={() => {}}
+      embedded
+    />,
+  )
+}
+
+describe('殻で選んだ問題が替わったとき', () => {
+  it('問題に記録した定義を開き, 記録の無い問題では白紙で開く', async () => {
+    recordedModels = { aaaaaaaaaaaa: RECORDED }
+    stubApi('/api/model')
+    const view = renderStage({ project: 'aaaaaaaaaaaa' })
+    expect(await screen.findByText(/この問題に記録した定義を開きました/)).toBeInTheDocument()
+    expect(screen.getByText('head')).toBeInTheDocument()
+    // 記録の無い問題に替えると, 前の問題の定義を残さず白紙にする
+    switchProject(view, 'bbbbbbbbbbbb')
+    await waitFor(() => expect(screen.queryByText('head')).toBeNull())
+    expect(screen.queryByText(/この問題に記録した定義を開きました/)).toBeNull()
+    expect(screen.getByRole('button', { name: '保存' })).toBeInTheDocument()
+  })
+
+  it('記録した定義がある別の問題に替えると, その定義を開く', async () => {
+    recordedModels = { bbbbbbbbbbbb: RECORDED }
+    stubApi('/api/model', 'tabular_mlp')
+    const view = renderStage({ project: 'aaaaaaaaaaaa' })
+    const dialog = await openProjectDialog()
+    await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
+    fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
+    switchProject(view, 'bbbbbbbbbbbb')
+    expect(await screen.findByText(/この問題に記録した定義を開きました/)).toBeInTheDocument()
+    expect(screen.getByText('head')).toBeInTheDocument()
+  })
+
+  it('書きかけの定義は前の問題の下書きに残し, 戻ると聞く', async () => {
+    stubApi('/api/model', 'tabular_mlp')
+    const view = renderStage({ project: 'aaaaaaaaaaaa' })
+    const dialog = await openProjectDialog()
+    await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
+    fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
+    expect(screen.getByText('head')).toBeInTheDocument()
+    switchProject(view, 'bbbbbbbbbbbb')
+    await waitFor(() => expect(screen.queryByText('head')).toBeNull())
+    // 替えた先では聞かず, 前の問題の下書きとして 1 つだけ残る
+    expect(screen.queryByRole('region', { name: '保存していない定義の下書き' })).toBeNull()
+    expect(Object.keys(onlyDraft().spec.nodes)).toEqual(['head'])
+    // 前の問題に戻すと, 下書きを戻すかを聞く
+    switchProject(view, 'aaaaaaaaaaaa')
+    expect(
+      await screen.findByRole('region', { name: '保存していない定義の下書き' }),
+    ).toBeInTheDocument()
   })
 })
 
@@ -547,6 +630,33 @@ describe('StageApp', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('学習のプロジェクトに保存した直後は, 前のファイルの文でなく今保存した知らせを出す', async () => {
+    const fetchMock = stubApi('/api/model', 'tabular_mlp')
+    // 既にファイルがある保存先 (保存した後の確かめ直しも既にあると返す)
+    const base = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation(async (input, init) => {
+      const response = await base(input, init)
+      if (String(input) === '/api/model/project/target' && response.ok) {
+        const body = (await response.json()) as object
+        return Response.json({ ...body, exists: true })
+      }
+      return response
+    })
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    const dialog = await openProjectDialog()
+    const saving = await within(dialog).findByRole('group', { name: '保存先' })
+    expect(within(saving).getByText(/既にファイルがあります/)).toBeInTheDocument()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
+    await within(dialog).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
+    expect(within(saving).queryByText(/既にファイルがあります/)).toBeNull()
+    expect(
+      within(saving).getByText(
+        '今保存したファイルがあります (もう一度保存すると, 確かめてから上書きします)',
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('学習のプロジェクトに保存した後に変えた定義は, 外すときに下書きに書く', async () => {
     stubApi('/api/model', 'tabular_mlp')
     const first = renderStage({ project: 'aaaaaaaaaaaa' })
@@ -592,7 +702,8 @@ describe('StageApp', () => {
     )
     await waitFor(() => expect(Object.keys(onlyDraft().spec.nodes)).toEqual(['head']))
     first.unmount()
-    renderStage({ project: 'bbbbbbbbbbbb' })
+    // 書いた問題に戻ったときに聞く
+    renderStage({ project: 'aaaaaaaaaaaa' })
     expect(
       await screen.findByRole('region', { name: '保存していない定義の下書き' }),
     ).toBeInTheDocument()
