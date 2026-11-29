@@ -46,6 +46,10 @@ import { withStateVersion } from './lib/state'
 import { arrangeSpec, freeSpot, placeMissing, unitSize } from './lib/layout'
 
 /** モデルの定義を部品の一覧, キャンバス, 詳細で編集する画面 */
+/** 入力と出力を作った後の次にすること (置くのは全結合 1 層だけで, 層は利用者が足す) */
+const NEXT_AFTER_DATASET =
+  'このまま保存して学習できます. 層を足すときは左の一覧から部品を置いて x と head の間につなぎます'
+
 export function App() {
   return (
     <ReactFlowProvider>
@@ -677,6 +681,7 @@ function Editor() {
           editing={editingName}
           fileName={fileName}
           dirty={dirty}
+          inProject={dirty && !unwritten && projectSaved !== null}
           check={check.data}
           checking={check.isFetching || debounced !== target}
           onChange={setSpec}
@@ -767,6 +772,9 @@ function Editor() {
               () => void flow.fitView({ duration: 200, maxZoom: 1, padding: 0.1 }),
             )
             const lines = [datasetSummary(info), ...applied.notes, ...template.notes]
+            // 置くのは全結合 1 層だけなので, 次にすることを添える (雛形を使う場合と,
+            // 何も置かない距離に基づく度合いは除く)
+            if (!adapted && info.anomaly?.score !== 'distance') lines.push(NEXT_AFTER_DATASET)
             notify(lines.join('. '))
             return lines
           }}

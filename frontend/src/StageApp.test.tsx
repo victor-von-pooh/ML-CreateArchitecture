@@ -429,8 +429,9 @@ describe('StageApp', () => {
     const saving = within(dialog).getByRole('region', { name: '学習のプロジェクトに保存' })
     fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
     await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
-    // 置き場には保存していないので印 (*) は残る
+    // 置き場には保存していないので印 (*) は残り, 学習のプロジェクトに保存済みと出す
     expect(screen.getByRole('button', { name: '保存 *' })).toBeInTheDocument()
+    expect(screen.getByText('学習のプロジェクトに保存済み')).toBeInTheDocument()
     // 段階を移る (部品が外される) と, 書いたものと同じ定義は下書きに書かない
     first.unmount()
     const drafts = JSON.parse(
@@ -456,6 +457,8 @@ describe('StageApp', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
     // 保存した後に定義を変える (入力を足す)
     fireEvent.click(screen.getByRole('button', { name: '入力' }))
+    // 保存した後に変えたので, 保存済みの表示は消える
+    expect(screen.queryByText('学習のプロジェクトに保存済み')).not.toBeInTheDocument()
     first.unmount()
     // 下書きは変えた後の定義 (加えた入力を持つ)
     expect(Object.keys(onlyDraft().spec.inputs).sort()).toEqual(['input1', 'x'])
