@@ -130,6 +130,12 @@ export function ParamField({
     field = (
       <select
         id={id}
+        // 「-」は未設定 (値を書かない). 既定があれば理由として title に出す
+        title={
+          param.default !== null
+            ? `未設定のときの既定は ${formatValue(param.default)} です`
+            : '未設定'
+        }
         value={value === undefined ? '' : String(value)}
         onChange={(event) =>
           onChange(
@@ -142,9 +148,7 @@ export function ParamField({
         }
         className="h-7 w-full rounded-md border border-line bg-bg px-1 font-mono text-xs"
       >
-        <option value="">
-          (未設定{param.default !== null ? `. 既定 ${formatValue(param.default)}` : ''})
-        </option>
+        <option value="">-</option>
         <option value="true">true</option>
         <option value="false">false</option>
         <option value="null">null</option>
@@ -164,7 +168,7 @@ export function ParamField({
         }
         className="h-7 w-full rounded-md border border-line bg-bg px-1 font-mono text-xs"
       >
-        <option value="">指定しない</option>
+        <option value="">-</option>
         {param.choices.map((choice) => (
           <option key={String(choice)} value={String(choice)}>
             {String(choice)}

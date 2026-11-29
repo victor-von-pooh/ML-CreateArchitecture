@@ -798,7 +798,7 @@ test('キャンバスへ移るリンク, 欄の Esc でノードに戻る, ノ�
   )
 })
 
-test('真偽値か null の引数は, 未設定と true, false, null から選ぶ', async ({ page }) => {
+test('真偽値か null の引数は, 「-」と true, false, null から選ぶ', async ({ page }) => {
   await page.goto('/')
   await page.getByPlaceholder('部品を探す').fill('nn.Upsample')
   await page.getByPlaceholder('部品を探す').press('Enter')
