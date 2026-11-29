@@ -95,6 +95,11 @@ export function writeProjectDraft(project: string, draft: Omit<Draft, 'tab' | 'p
   writeDraft({ ...draft, project }, projectTab(project))
 }
 
+/** 問題の下書きを消す (その問題の定義を保存したとき) */
+export function clearProjectDraft(project: string): void {
+  clearDraft(projectTab(project))
+}
+
 /** 殻で戻ってきた問題の下書き (無ければ null) */
 export function readProjectDraft(project: string): Draft | null {
   return readDrafts()[projectTab(project)] ?? null

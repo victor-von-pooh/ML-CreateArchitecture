@@ -99,6 +99,9 @@ function targetOf(text: string): ProjectTarget {
 /** 問題に記録した定義 (問題の識別子から. 試しごとに空に戻す) */
 let recordedModels: Record<string, object> = {}
 
+/** 記録した定義の読みを止める門 (あれば開くまで答えない) */
+let readGate: Promise<void> | null = null
+
 /** データセットの入力の応答の本文を読み終えた印 (試しごとに作り直す) */
 let inputsRead: { promise: Promise<void>; resolve: () => void } = {
   promise: Promise.resolve(),
@@ -161,6 +164,7 @@ function stubApi(
     }
     if (path === '/project/model/read' && method === 'POST') {
       const { path: text } = JSON.parse(String(init?.body)) as { path: string }
+      await readGate
       const entry = PROBLEMS.problems.find((item) => item.path === text)
       const spec = entry ? recordedModels[entry.path.split('/').at(-2)!] : undefined
       return Response.json({ path: entry?.target ?? text, exists: spec !== undefined, spec })
@@ -226,6 +230,7 @@ beforeEach(() => {
   )
   window.localStorage.clear()
   recordedModels = {}
+  readGate = null
   document.documentElement.classList.remove('dark')
 })
 
@@ -366,6 +371,48 @@ describe('殻で選んだ問題が替わったとき', () => {
     expect(
       await screen.findByRole('region', { name: '保存していない定義の下書き' }),
     ).toBeInTheDocument()
+  })
+})
+
+describe('素早い切り替えと編集', () => {
+  it('A から B へ替えてすぐ A に戻しても, B の下書きに A の定義を書かない', async () => {
+    stubApi('/api/model', 'tabular_mlp')
+    const view = renderStage({ project: 'aaaaaaaaaaaa' })
+    const dialog = await openProjectDialog()
+    await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
+    fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
+    switchProject(view, 'bbbbbbbbbbbb')
+    switchProject(view, 'aaaaaaaaaaaa')
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    const drafts = Object.values(
+      JSON.parse(window.localStorage.getItem('ml-createarchitecture:drafts') ?? '{}') as Record<
+        string,
+        { project?: string }
+      >,
+    )
+    expect(drafts.some((item) => item.project === 'bbbbbbbbbbbb')).toBe(false)
+    // 画面の定義は A のまま
+    expect(screen.getByText('head')).toBeInTheDocument()
+  })
+
+  it('記録を読む間に編集すると, 開かず, 編集を残したと知らせる', async () => {
+    recordedModels = { aaaaaaaaaaaa: RECORDED, bbbbbbbbbbbb: RECORDED }
+    stubApi('/api/model')
+    const view = renderStage({ project: 'aaaaaaaaaaaa' })
+    expect(await screen.findByText(/この問題に記録した定義を開きました/)).toBeInTheDocument()
+    let open = () => {}
+    readGate = new Promise<void>((done) => (open = done))
+    switchProject(view, 'bbbbbbbbbbbb')
+    // 読む間に新規で空にする
+    fireEvent.click(screen.getByRole('button', { name: '新規' }))
+    await waitFor(() => expect(screen.queryByText('head')).toBeNull())
+    open()
+    expect(
+      await screen.findByText('この問題に記録した定義は開いていません (編集中の定義を残しました)'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('head')).toBeNull()
   })
 })
 

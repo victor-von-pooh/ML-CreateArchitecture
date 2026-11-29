@@ -10,6 +10,7 @@ models/ に保存し直すために, その写しを画面に開く. 読むの�
 
 import datetime as dt
 import hashlib
+import math
 import os
 import stat
 from collections.abc import Iterator
@@ -540,8 +541,44 @@ def parse_copy(data: bytes) -> dict[str, Any]:
         spec: dict[str, Any] = load_spec(raw)
     except (TypeError, KeyError, RecursionError) as error:
         raise ValueError(str(error)) from error
+    check_plain(spec)
+    for key in ("inputs", "nodes", "outputs"):
+        if key in spec and not isinstance(spec[key], dict):
+            raise ValueError(f"{key} が辞書ではありません")
 
     return spec
+
+
+def check_plain(value: Any, depth: int = 0) -> None:
+    """
+    定義が JSON にできる値 (辞書は文字のキー) だけでできているかを確かめる関数
+
+    Parameters
+    ----------
+    value: Any
+        確かめる値
+    depth: int
+        今の入れ子の深さ
+
+    Raises
+    ----------
+    ValueError
+        文字でないキーや, JSON にできない値 (バイト列, 日付など) を含む場合
+    """
+    if depth > MAX_SPEC_DEPTH:
+        raise ValueError("入れ子が深すぎます")
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise ValueError("文字でないキーがあります")
+            check_plain(item, depth + 1)
+    elif isinstance(value, list):
+        for item in value:
+            check_plain(item, depth + 1)
+    elif value is not None and not isinstance(value, (str, int, float, bool)):
+        raise ValueError("JSON にできない値があります")
+    elif isinstance(value, float) and not math.isfinite(value):
+        raise ValueError("JSON にできない数があります")
 
 
 def suggested_name(spec_path: Optional[str], run: str) -> str:
@@ -820,8 +857,8 @@ def read_project_model(body: PathBody) -> ProjectModel:
     data = read_plain(path, MAX_SPEC_BYTES)
     if data is None:
         raise HTTPException(
-            422, f"{path.name} を開けません (リンク, 普通でない, 16 MiB "
-            "超えか読めません)"
+            422, f"{path.name} を開けません. リンク, 普通でないファイル, "
+            "16 MiB を超えるファイル, 読めないファイルのどれかです"
         )
     try:
         spec = parse_copy(data)

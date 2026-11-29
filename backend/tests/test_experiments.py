@@ -562,3 +562,48 @@ def test_read_project_model_guards(client: TestClient, tmp_path: Path) -> None:
         "/api/project/model/read", json={"path": str(tmp_path / "none")}
     )
     assert missing.status_code == 404
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "format_version: 1\ninputs: [1, 2]\nnodes: {}\noutputs: {}\n",
+        "format_version: 1\ninputs: {1: {shape: [2]}}\nnodes: {}\noutputs: {}\n",
+        "format_version: 1\ninputs: {x: !!binary '/w=='}\nnodes: {}\noutputs: {}\n",
+        "format_version: 1\ninputs: {x: .nan}\nnodes: {}\noutputs: {}\n",
+        "a: &a [1]\nformat_version: 1\ninputs: *a\nnodes: {}\noutputs: {}\n",
+    ],
+)
+def test_read_project_model_unreadable(
+    client: TestClient, tmp_path: Path, text: str
+) -> None:
+    # 定義として読めない中身は, 500 でなく 422
+    project = make_project(tmp_path / "proj")
+    (project / "models").mkdir()
+    (project / "models" / "model.yaml").write_bytes(text.encode())
+    response = client.post(
+        "/api/project/model/read", json={"path": str(project)}
+    )
+    assert response.status_code == 422, response.text
+    assert "model.yaml" in response.json()["detail"]
+    assert "(" not in response.json()["detail"].split(":")[0]
+
+
+def test_read_project_model_big_and_directory(
+    client: TestClient, tmp_path: Path
+) -> None:
+    # 16 MiB を超えるファイルと, ディレクトリは 422
+    project = make_project(tmp_path / "proj")
+    models = project / "models"
+    models.mkdir()
+    big = models / "model.yaml"
+    with big.open("wb") as handle:
+        handle.truncate(16 * 1024 * 1024 + 1)
+    over = client.post("/api/project/model/read", json={"path": str(project)})
+    assert over.status_code == 422
+    big.unlink()
+    big.mkdir()
+    folder = client.post(
+        "/api/project/model/read", json={"path": str(project)}
+    )
+    assert folder.status_code == 422
