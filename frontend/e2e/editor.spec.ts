@@ -1077,15 +1077,15 @@ test('パラメータの状態: 凍結, 零初期化, 共有, 外部の重みを
   await state.getByRole('button', { name: '重みを読んで確かめる' }).click()
   await expect(state.getByRole('alert')).toContainText('strict: false', { timeout: 20_000 })
 
-  // strict を外すと, 読めた / 形の違う / 新しい / 使わない重みの数
+  // strict を外すと, 読み込み済み / 形の不一致 / ファイルに無い / 未使用の重みの数
   await state.getByLabel(/合わない重みがあれば止める/).uncheck()
   await state.getByRole('button', { name: '重みを読んで確かめる' }).click()
   const report = state.getByRole('status', { name: '重みの読み込みの報告' })
   await expect(report).toContainText('linear1', { timeout: 20_000 })
-  await expect(report.locator('[data-count="読めた"]')).toHaveText('1')
-  await expect(report.locator('[data-count="形の違う"]')).toHaveText('0')
-  await expect(report.locator('[data-count="新しい"]')).toHaveText('1')
-  await expect(report.locator('[data-count="使わない"]')).toHaveText('1')
+  await expect(report.locator('[data-count="読み込み済み"]')).toHaveText('1')
+  await expect(report.locator('[data-count="形の不一致"]')).toHaveText('0')
+  await expect(report.locator('[data-count="ファイルに無い"]')).toHaveText('1')
+  await expect(report.locator('[data-count="未使用"]')).toHaveText('1')
 
   // 2 つ目の全結合でノード全体を共有すると, 他の状態の欄は出さない
   await page.locator('[data-id="linear1"]').click()

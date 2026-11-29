@@ -964,7 +964,7 @@ describe('StageApp', () => {
       const fetchMock = stubApi('/api/model', null, DATA)
       const onStageChange = vi.fn()
       renderStage({ project: 'aaaaaaaaaaaa', onStageChange })
-      const note = await screen.findByRole('region', { name: '前提が足りません' })
+      const note = await screen.findByRole('region', { name: '前提が不足' })
       expect(within(note).getByText(DATA.summary)).toBeInTheDocument()
       expect(
         fetchMock.mock.calls.some(
@@ -1009,7 +1009,7 @@ describe('StageApp', () => {
       })
       renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn() })
       expect(await screen.findByText('この問題ではモデルの定義は要りません')).toBeInTheDocument()
-      expect(screen.queryByRole('region', { name: '前提が足りません' })).toBeNull()
+      expect(screen.queryByRole('region', { name: '前提が不足' })).toBeNull()
     })
 
     /** 進みの応答が全て返り, 画面に反映されるまで待つ */
@@ -1043,13 +1043,13 @@ describe('StageApp', () => {
         const view = renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn() })
         await screen.findByRole('button', { name: 'データセットと学習のプロジェクト' })
         await progressSettled(fetchMock)
-        expect(screen.queryByRole('region', { name: '前提が足りません' })).toBeNull()
+        expect(screen.queryByRole('region', { name: '前提が不足' })).toBeNull()
         view.unmount()
       }
       const fetchMock = stubApi('/api/model', null, DATA)
       renderStage({ onStageChange: vi.fn() })
       await screen.findByRole('button', { name: 'データセットと学習のプロジェクト' })
-      expect(screen.queryByRole('region', { name: '前提が足りません' })).toBeNull()
+      expect(screen.queryByRole('region', { name: '前提が不足' })).toBeNull()
       expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/progress'))).toBe(
         false,
       )
