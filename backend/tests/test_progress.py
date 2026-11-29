@@ -806,3 +806,146 @@ def test_real_quest_blocked(client: TestClient, pathfinder_home: Path) -> None:
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["state"] == "blocked" and body["back"] == "problem"
+
+
+def count_hashes(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
+    """
+    ファイルを読んで sha256 を求めた回数を数える仕掛けを入れる関数
+
+    Parameters
+    ----------
+    monkeypatch: pytest.MonkeyPatch
+        モジュールの差し替え
+
+    Returns
+    ----------
+    calls: list[Path]
+        データセットのファイルを求めた場所の記録
+    """
+    from ml_createarchitecture import dataset_mark
+
+    calls: list[Path] = []
+    original = dataset_mark.hash_file
+
+    def counting(path: Path) -> Any:
+        # 数えるのはデータセットの説明のファイルだけ (定義と印は除く)
+        if path.name == "dataset.yaml":
+            calls.append(path)
+        return original(path)
+
+    monkeypatch.setattr(dataset_mark, "hash_file", counting)
+
+    return calls
+
+
+def test_sha256_reused(
+    setup: Setup, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    大きさと更新の時刻が同じなら数え直さず, 大きさか時刻が違えば数え直し,
+    進みの判定が書き換えの後に正しく替わることを確かめる関数
+
+    Parameters
+    ----------
+    setup: Setup
+        試験の場
+    monkeypatch: pytest.MonkeyPatch
+        モジュールの差し替え
+
+    Returns
+    ----------
+    None
+    """
+    from ml_createarchitecture.project import PROGRESS_SHA256
+
+    PROGRESS_SHA256.items.clear()
+    save_spec(setup)
+    target = setup.dataset / "dataset.yaml"
+    calls = count_hashes(monkeypatch)
+
+    # 1 回目は数え, 同じ間は数え直さない
+    assert setup.progress()["state"] == "done"
+    assert len(calls) == 1
+    assert setup.progress()["state"] == "done"
+    assert len(calls) == 1
+
+    # 大きさが同じで時刻だけ違えば数え直し, 中身が同じなら done のまま
+    info = target.stat()
+    os.utime(target, ns=(info.st_atime_ns, info.st_mtime_ns + 10**9))
+    assert setup.progress()["state"] == "done"
+    assert len(calls) == 2
+
+    # 時刻が同じで大きさが違えば数え直し, 中身が替わっていれば stale
+    stamp = target.stat()
+    target.write_text("name: bb\n")
+    os.utime(target, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    assert setup.progress()["state"] == "stale"
+    assert len(calls) == 3
+    assert setup.progress()["state"] == "stale"
+    assert len(calls) == 3
+
+    # 元の中身に戻すと done に戻る
+    target.write_text("name: a\n")
+    assert setup.progress()["state"] == "done"
+    assert len(calls) == 4
+
+
+def test_sha256_not_reused_for_same_stat(
+    setup: Setup, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    大きさも時刻も同じで中身だけ違う場合は数え直さない決まりを確かめる関数
+
+    Parameters
+    ----------
+    setup: Setup
+        試験の場
+    monkeypatch: pytest.MonkeyPatch
+        モジュールの差し替え
+
+    Returns
+    ----------
+    None
+    """
+    from ml_createarchitecture.project import PROGRESS_SHA256
+
+    PROGRESS_SHA256.items.clear()
+    save_spec(setup)
+    target = setup.dataset / "dataset.yaml"
+    calls = count_hashes(monkeypatch)
+    assert setup.progress()["state"] == "done"
+    assert len(calls) == 1
+
+    # 同じ大きさで中身だけ替え, 時刻を戻す
+    stamp = target.stat()
+    target.write_text("name: z\n")
+    os.utime(target, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    assert setup.progress()["state"] == "done"
+    assert len(calls) == 1
+
+
+def test_sha256_cache_limit_and_failure(tmp_path: Path) -> None:
+    """
+    覚える数に上限があり, 求められなかった結果は覚えないことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時のディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    from ml_createarchitecture.dataset_mark import Sha256Cache
+
+    cache = Sha256Cache(limit=2)
+    for name in ("a", "b", "c"):
+        (tmp_path / name).write_text(name)
+        sha, reason = cache.sha256(str(tmp_path / name), tmp_path)
+        assert sha is not None and reason is None
+    assert len(cache.items) == 2
+
+    # 無い場所は理由を返し, 覚えない
+    assert cache.sha256("none", tmp_path) == (None, "missing")
+    assert len(cache.items) == 2

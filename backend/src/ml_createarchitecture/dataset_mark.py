@@ -12,6 +12,8 @@ import json
 import os
 import stat
 import tempfile
+import threading
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Optional
 
@@ -35,6 +37,9 @@ TRAILING_SEPARATORS = ("/", "/.", os.sep, os.sep + ".")
 
 # 印の形の版
 MARK_VERSION = 1
+
+# 使い回す sha256 を覚える数の上限
+CACHE_LIMIT = 64
 
 
 def open_regular(path: Path) -> tuple[Optional[int], Optional[str]]:
@@ -148,14 +153,14 @@ def climb_reason(path: Path) -> Optional[str]:
     return None
 
 
-def dataset_sha256(
+def dataset_target(
     value: str, project: Path
-) -> tuple[Optional[str], Optional[str]]:
+) -> tuple[Optional[Path], Optional[str]]:
     """
-    データセットの場所から, 印にする sha256 を求める関数
+    データセットの場所から, sha256 を求めるファイルの場所を決める関数
 
     ディレクトリは中の dataset.yaml, ファイル 1 つのデータセットはその
-    ファイルの中身の sha256 にする
+    ファイル自身にする
 
     Parameters
     ----------
@@ -166,10 +171,10 @@ def dataset_sha256(
 
     Returns
     ----------
-    sha256: Optional[str]
-        中身の SHA-256, 求められなかった場合は None
+    target: Optional[Path]
+        求めるファイルの場所, 決められなかった場合は None
     reason: Optional[str]
-        求められなかった理由 (missing, invalid, not_file, unreadable)
+        決められなかった理由 (missing, invalid, not_file, unreadable)
     """
     # リンクの後の .. は正規化で別の場所になるので求めない
     try:
@@ -194,7 +199,111 @@ def dataset_sha256(
         return None, "not_file" if path.exists() else "missing"
     target = path / DATASET_FILE if is_dir else path
 
+    return target, None
+
+
+def dataset_sha256(
+    value: str, project: Path
+) -> tuple[Optional[str], Optional[str]]:
+    """
+    データセットの場所から, 印にする sha256 を求める関数
+
+    ディレクトリは中の dataset.yaml, ファイル 1 つのデータセットはその
+    ファイルの中身の sha256 にする
+
+    Parameters
+    ----------
+    value: str
+        データセットの場所 (相対ならプロジェクトから. ~ から書ける)
+    project: Path
+        プロジェクトのディレクトリ
+
+    Returns
+    ----------
+    sha256: Optional[str]
+        中身の SHA-256, 求められなかった場合は None
+    reason: Optional[str]
+        求められなかった理由 (missing, invalid, not_file, unreadable)
+    """
+    target, reason = dataset_target(value, project)
+    if target is None:
+        return None, reason
+
     return hash_file(target)
+
+
+class Sha256Cache:
+    """
+    求めた sha256 を, 場所と大きさと更新の時刻が同じ間だけ使い回す入れ物
+
+    鍵は解決後の場所, 大きさ, 更新の時刻 (ns). 求めた後に書き換わっても
+    古い値を返さないよう, 鍵は読む前の状態で作る. 大きさも時刻も同じで
+    中身だけ違う書き換えは見分けない. 覚える数に上限があり, 超えたら古い
+    順に捨てる. 複数の要求から同時に使っても壊れない
+    """
+
+    def __init__(self, limit: int = CACHE_LIMIT):
+        """
+        Parameters
+        ----------
+        limit: int
+            覚える数の上限
+        """
+        self.limit = limit
+        self.lock = threading.Lock()
+        self.items: OrderedDict[tuple[str, int, int], str] = OrderedDict()
+
+    def sha256(
+        self, value: str, project: Path
+    ) -> tuple[Optional[str], Optional[str]]:
+        """
+        dataset_sha256 と同じ結果を, 使い回せるなら読まずに返す関数
+
+        Parameters
+        ----------
+        value: str
+            データセットの場所
+        project: Path
+            プロジェクトのディレクトリ
+
+        Returns
+        ----------
+        sha256: Optional[str]
+            中身の SHA-256, 求められなかった場合は None
+        reason: Optional[str]
+            求められなかった理由 (dataset_sha256 と同じ)
+        """
+        target, reason = dataset_target(value, project)
+        if target is None:
+            return None, reason
+
+        # 鍵を作れない場合 (普通のファイルでない, 読めない) は読んで理由を
+        # 得る (結果は覚えない)
+        try:
+            info = os.stat(target)
+            if not stat.S_ISREG(info.st_mode):
+                return hash_file(target)
+            key = (
+                os.path.realpath(target), info.st_size, info.st_mtime_ns
+            )
+        except (OSError, ValueError):
+            return hash_file(target)
+        with self.lock:
+            found = self.items.get(key)
+            if found is not None:
+                self.items.move_to_end(key)
+                return found, None
+
+        # 読むのは鍵を作った後 (読む間の書き換えは次の鍵が違う)
+        sha256, reason = hash_file(target)
+        if sha256 is not None:
+            with self.lock:
+                self.items[key] = sha256
+                self.items.move_to_end(key)
+                while len(self.items) > self.limit:
+                    self.items.popitem(last=False)
+
+        return sha256, reason
 
 
 def mark_path(spec_path: Path) -> Path:
