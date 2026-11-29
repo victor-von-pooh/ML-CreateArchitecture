@@ -1,3 +1,4 @@
+import hashlib
 import os
 import sys
 from pathlib import Path
@@ -828,7 +829,7 @@ def count_hashes(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
     original = dataset_mark.hash_file
 
     def counting(path: Path) -> Any:
-        # 数えるのはデータセットの説明のファイルだけ (定義と印は除く)
+        # 数える対象はデータセットの説明のファイルだけ (定義と印は除く)
         if path.name == "dataset.yaml":
             calls.append(path)
         return original(path)
@@ -863,19 +864,19 @@ def test_sha256_reused(
     target = setup.dataset / "dataset.yaml"
     calls = count_hashes(monkeypatch)
 
-    # 1 回目は数え, 同じ間は数え直さない
+    # 1 回目だけ数え, 同じ間は数え直さない状態
     assert setup.progress()["state"] == "done"
     assert len(calls) == 1
     assert setup.progress()["state"] == "done"
     assert len(calls) == 1
 
-    # 大きさが同じで時刻だけ違えば数え直し, 中身が同じなら done のまま
+    # 大きさが同じで時刻だけ違う場合の数え直しと, 中身が同じなら done のまま
     info = target.stat()
     os.utime(target, ns=(info.st_atime_ns, info.st_mtime_ns + 10**9))
     assert setup.progress()["state"] == "done"
     assert len(calls) == 2
 
-    # 時刻が同じで大きさが違えば数え直し, 中身が替わっていれば stale
+    # 時刻を戻して大きさが違う場合の数え直しと, 中身が替わった後の stale
     stamp = target.stat()
     target.write_text("name: bb\n")
     os.utime(target, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
@@ -884,17 +885,18 @@ def test_sha256_reused(
     assert setup.progress()["state"] == "stale"
     assert len(calls) == 3
 
-    # 元の中身に戻すと done に戻る
+    # 元の中身に戻した後の done
     target.write_text("name: a\n")
     assert setup.progress()["state"] == "done"
     assert len(calls) == 4
 
 
-def test_sha256_not_reused_for_same_stat(
+def test_sha256_reused_for_same_key(
     setup: Setup, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    大きさも時刻も同じで中身だけ違う場合は数え直さない決まりを確かめる関数
+    鍵が同じ間は使い回し, 大きさと時刻を戻しても状態の変わった時刻が
+    替わるので中身だけ違う書き換えは数え直すことを確かめる関数
 
     Parameters
     ----------
@@ -914,14 +916,135 @@ def test_sha256_not_reused_for_same_stat(
     target = setup.dataset / "dataset.yaml"
     calls = count_hashes(monkeypatch)
     assert setup.progress()["state"] == "done"
+    assert setup.progress()["state"] == "done"
     assert len(calls) == 1
 
-    # 同じ大きさで中身だけ替え, 時刻を戻す
+    # 同じ大きさで中身だけ替え, 更新の時刻を戻した書き換え
     stamp = target.stat()
     target.write_text("name: z\n")
     os.utime(target, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    assert target.stat().st_ctime_ns != stamp.st_ctime_ns
+    assert setup.progress()["state"] == "stale"
+    assert len(calls) == 2
+
+
+def test_sha256_cache_order(tmp_path: Path) -> None:
+    """
+    上限で古い順に捨て, 当たりは末尾へ動くことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時のディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    from ml_createarchitecture.dataset_mark import Sha256Cache
+
+    cache = Sha256Cache(limit=2)
+    keys = []
+    for name in ("a", "b"):
+        (tmp_path / name).write_text(name)
+        cache.sha256(str(tmp_path / name), tmp_path)
+        keys.append(Sha256Cache.make_key(tmp_path / name))
+    assert list(cache.items) == keys
+
+    # a の当たりで a が末尾へ動く状態と, c の追加で古い b が捨てられる状態
+    cache.sha256(str(tmp_path / "a"), tmp_path)
+    assert list(cache.items) == [keys[1], keys[0]]
+    (tmp_path / "c").write_text("c")
+    cache.sha256(str(tmp_path / "c"), tmp_path)
+    assert keys[1] not in cache.items and keys[0] in cache.items
+    assert len(cache.items) == 2
+
+
+def test_sha256_cache_unreadable_after_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    鍵を作った後に読めない場合は覚えず, 読む間に書き換わった場合も
+    覚えないことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時のディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        モジュールの差し替え
+
+    Returns
+    ----------
+    None
+    """
+    from ml_createarchitecture import dataset_mark
+    from ml_createarchitecture.dataset_mark import Sha256Cache
+
+    table = tmp_path / "t.csv"
+    table.write_text("a")
+    cache = Sha256Cache()
+    original = dataset_mark.hash_file
+
+    # 読めない場合の試験
+    monkeypatch.setattr(
+        dataset_mark, "hash_file", lambda path: (None, "unreadable")
+    )
+    assert cache.sha256(str(table), tmp_path) == (None, "unreadable")
+    assert not cache.items
+
+    # 読む間に書き換わった場合の試験
+
+    def racing(path: Path) -> Any:
+        result = original(path)
+        stamp = path.stat()
+        os.utime(
+            path, ns=(stamp.st_atime_ns, stamp.st_mtime_ns + 10**9)
+        )
+        return result
+
+    monkeypatch.setattr(dataset_mark, "hash_file", racing)
+    sha, reason = cache.sha256(str(table), tmp_path)
+    assert sha is not None and reason is None
+    assert not cache.items
+
+
+def test_write_mark_ignores_cache(
+    setup: Setup, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    進みが鍵を覚えた後でも, 印を残す側が新しい中身の sha256 を書くことを
+    確かめる関数
+
+    Parameters
+    ----------
+    setup: Setup
+        試験の場
+    monkeypatch: pytest.MonkeyPatch
+        モジュールの差し替え
+
+    Returns
+    ----------
+    None
+    """
+    import json
+
+    from ml_createarchitecture.project import PROGRESS_SHA256
+
+    PROGRESS_SHA256.items.clear()
+    save_spec(setup)
+    target = setup.dataset / "dataset.yaml"
     assert setup.progress()["state"] == "done"
-    assert len(calls) == 1
+    assert PROGRESS_SHA256.items
+
+    # 覚えた鍵のまま中身を替えた後に書く印の sha256 (今の中身)
+    stamp = target.stat()
+    target.write_text("name: z\n")
+    os.utime(target, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    write_mark(setup.spec, str(setup.dataset), setup.project)
+    mark = json.loads(mark_path(setup.spec).read_text())
+    expected = hashlib.sha256(b"name: z\n").hexdigest()
+    assert mark["dataset"]["sha256"] == expected
 
 
 def test_sha256_cache_limit_and_failure(tmp_path: Path) -> None:
@@ -946,6 +1069,6 @@ def test_sha256_cache_limit_and_failure(tmp_path: Path) -> None:
         assert sha is not None and reason is None
     assert len(cache.items) == 2
 
-    # 無い場所は理由を返し, 覚えない
+    # 無い場所の理由と, 覚えない状態
     assert cache.sha256("none", tmp_path) == (None, "missing")
     assert len(cache.items) == 2

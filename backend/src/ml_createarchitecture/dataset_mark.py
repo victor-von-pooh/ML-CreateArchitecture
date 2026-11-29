@@ -232,26 +232,49 @@ def dataset_sha256(
     return hash_file(target)
 
 
+# 求めた sha256 を, 場所と ino と大きさと更新の時刻と状態の変わった時刻が
+# 同じ間だけ使い回す入れ物. 状態の変わった時刻 (ctime) は utime で戻せない
+# ので, 時刻の刻みが粗くても同じ大きさの書き換えを見逃さない. 上限を超えたら
+# 古い順に捨て, 排他で同時の要求でも壊れない
 class Sha256Cache:
-    """
-    求めた sha256 を, 場所と大きさと更新の時刻が同じ間だけ使い回す入れ物
-
-    鍵は解決後の場所, 大きさ, 更新の時刻 (ns). 求めた後に書き換わっても
-    古い値を返さないよう, 鍵は読む前の状態で作る. 大きさも時刻も同じで
-    中身だけ違う書き換えは見分けない. 覚える数に上限があり, 超えたら古い
-    順に捨てる. 複数の要求から同時に使っても壊れない
-    """
-
     def __init__(self, limit: int = CACHE_LIMIT):
-        """
-        Parameters
-        ----------
-        limit: int
-            覚える数の上限
-        """
+        # 覚える数の上限
         self.limit = limit
         self.lock = threading.Lock()
-        self.items: OrderedDict[tuple[str, int, int], str] = OrderedDict()
+        self.items: OrderedDict[tuple[str, int, int, int, int], str] = (
+            OrderedDict()
+        )
+
+    @staticmethod
+    def make_key(target: Path) -> tuple[str, int, int, int, int]:
+        """
+        ファイルの今の状態から鍵を作る関数
+
+        Parameters
+        ----------
+        target: Path
+            ファイルの場所 (リンクは辿る)
+
+        Returns
+        ----------
+        key: tuple[str, int, int, int, int]
+            解決後の場所, ino, 大きさ, 更新の時刻 (ns), 状態の変わった時刻
+            (ns)
+
+        Raises
+        ----------
+        OSError
+            普通のファイルでないか, 状態を読めない場合
+        """
+        info = os.stat(target)
+        if not stat.S_ISREG(info.st_mode):
+            raise OSError("普通のファイルではありません")
+        key = (
+            os.path.realpath(target), info.st_ino, info.st_size,
+            info.st_mtime_ns, info.st_ctime_ns
+        )
+
+        return key
 
     def sha256(
         self, value: str, project: Path
@@ -277,15 +300,9 @@ class Sha256Cache:
         if target is None:
             return None, reason
 
-        # 鍵を作れない場合 (普通のファイルでない, 読めない) は読んで理由を
-        # 得る (結果は覚えない)
+        # 鍵を作れない場合は読んで理由を得る (結果は覚えない)
         try:
-            info = os.stat(target)
-            if not stat.S_ISREG(info.st_mode):
-                return hash_file(target)
-            key = (
-                os.path.realpath(target), info.st_size, info.st_mtime_ns
-            )
+            key = self.make_key(target)
         except (OSError, ValueError):
             return hash_file(target)
         with self.lock:
@@ -294,9 +311,15 @@ class Sha256Cache:
                 self.items.move_to_end(key)
                 return found, None
 
-        # 読むのは鍵を作った後 (読む間の書き換えは次の鍵が違う)
+        # 読んだ後の鍵が前と同じときだけ覚える (読む間の書き換えを覚えない)
         sha256, reason = hash_file(target)
-        if sha256 is not None:
+        if sha256 is None:
+            return sha256, reason
+        try:
+            after = self.make_key(target)
+        except (OSError, ValueError):
+            return sha256, reason
+        if after == key:
             with self.lock:
                 self.items[key] = sha256
                 self.items.move_to_end(key)
