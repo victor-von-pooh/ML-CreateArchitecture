@@ -35,7 +35,7 @@ export function CustomModuleHint({ issues }: { issues: Issue[] }) {
         {modules.isPending
           ? '読んでいます'
           : modules.isError
-            ? '読めませんでした'
+            ? '読み込み失敗'
             : loaded.length > 0
               ? loaded.map((module) => module.name).join(', ')
               : 'なし'}
