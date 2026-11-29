@@ -141,6 +141,22 @@ describe('applyDatasetInputs', () => {
     })
     expect(spec.outputs).toEqual({ out: 'head' })
     expect(notes.join('\n')).toContain('入力 x の名前を features にしました')
+    expect(notes.at(-1)).toBe(
+      'このまま保存して学習できます. 層を足すときは左の一覧から部品を置いて features と head の間につなぎます',
+    )
+  })
+
+  it('head を置かない (部品のある) 定義には, 次にすることの文を出さない', () => {
+    const before: Spec = {
+      ...emptySpec(),
+      inputs: { x: { shape: [8, 16] } },
+      nodes: {
+        fc: { unit: 'nn.Linear', params: { in_features: 16, out_features: 8 }, inputs: 'x' },
+      },
+      outputs: { y: 'fc' },
+    }
+    const { notes } = applyDatasetInputs(before, table, units)
+    expect(notes.join('\n')).not.toContain('このまま保存して学習できます')
   })
 
   it('名前を変えてつなぎ先も書き換え, 最初と最後の大きさを合わせる', () => {

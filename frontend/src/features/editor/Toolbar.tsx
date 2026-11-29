@@ -182,6 +182,7 @@ export function Toolbar({
   editing,
   fileName,
   dirty,
+  inProject,
   check,
   checking,
   onChange,
@@ -213,6 +214,8 @@ export function Toolbar({
   editing: string | null
   fileName: string
   dirty: boolean
+  /** 置き場には保存していないが, 今の定義を学習のプロジェクトに書いた状態 */
+  inProject: boolean
   check: CheckResult | undefined
   checking: boolean
   onChange: (spec: Spec) => void
@@ -450,10 +453,22 @@ export function Toolbar({
         data-save
         disabled={!validName || save.isPending || asking}
         onClick={() => void requestSave()}
-        title={validName ? undefined : '名前は英数字, _, - にしてください'}
+        aria-describedby={describedBy(inProject && `${nameId}-in-project`)}
+        title={
+          validName
+            ? inProject
+              ? '* は置き場 (モデルの定義の保存先) にまだ保存していない印です. 今の定義は学習のプロジェクトには保存済みです'
+              : undefined
+            : '名前は英数字, _, - にしてください'
+        }
       >
         保存{dirty ? ' *' : ''}
       </Button>
+      {inProject && (
+        <span id={`${nameId}-in-project`} className="max-xl:sr-only text-xs text-ink-2">
+          学習のプロジェクトに保存済み
+        </span>
+      )}
       {/* 保存の知らせは, 上の操作をずらさないように画面の右下に出す */}
       <span
         role="status"

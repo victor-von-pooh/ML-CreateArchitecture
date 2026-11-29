@@ -106,6 +106,9 @@ test('データセットから入力と出力を作ると, 誤り無しで形が
   await expect(result).toContainText('入力 x [4, 3]')
   await expect(result).toContainText('クラス 3, 出す値 3')
   await expect(result).toContainText('全結合の head (出す値 3) を置き')
+  await expect(result).toContainText(
+    'このまま保存して学習できます. 層を足すときは左の一覧から部品を置いて',
+  )
   await dialog.getByRole('button', { name: '閉じる' }).click()
 
   // 部品の無い定義に head が置かれ, 形の推定で [4, 3] が出る

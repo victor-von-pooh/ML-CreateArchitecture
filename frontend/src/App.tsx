@@ -677,6 +677,7 @@ function Editor() {
           editing={editingName}
           fileName={fileName}
           dirty={dirty}
+          inProject={dirty && !unwritten && projectSaved !== null}
           check={check.data}
           checking={check.isFetching || debounced !== target}
           onChange={setSpec}

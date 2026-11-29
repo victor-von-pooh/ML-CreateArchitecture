@@ -981,6 +981,10 @@ export function applyDatasetInputs(
         ui: { ...next.ui, outputs: { ...next.ui?.outputs, out: { x: x + 280, y } } },
       }
       notes.push(`全結合の head (出す値 ${outputs}) を置き, 出力 out につなぎました`)
+      // 置くのは全結合 1 層だけなので, 次にすることを添える (head を置いたときだけ)
+      notes.push(
+        `このまま保存して学習できます. 層を足すときは左の一覧から部品を置いて ${first.name} と head の間につなぎます`,
+      )
       return { spec: next, notes }
     }
     notes.push(`出力の大きさ ${outputs} は, 最後の部品の引数に入れてください`)
