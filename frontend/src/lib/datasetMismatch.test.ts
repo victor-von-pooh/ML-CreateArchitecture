@@ -18,10 +18,19 @@ describe('datasetMismatch', () => {
     { name: 'x', shape: [4, 1, 28, 28], dtype: 'float32', dataset_shape: [null, 1, 28, 28] },
   ])
 
-  it('形が違えば, 決まらない次元を ? にして知らせる', () => {
+  it('形が違えば, 先頭の決まらない次元をバッチと書いて知らせる', () => {
     const text = datasetMismatch(specOf({ x: { shape: [4, 16] } }), image)
     expect(text).toContain(
-      'データセットの入力の形 x [?, 1, 28, 28] と今の定義の入力 x [4, 16] が違います',
+      'データセットの入力の形 x [バッチ, 1, 28, 28] と今の定義の入力 x [4, 16] が違います',
+    )
+  })
+
+  it('先頭以外の決まらない次元は不定と書く', () => {
+    const wide = datasetOf([
+      { name: 'x', shape: [4, 3, 8], dtype: 'float32', dataset_shape: [null, null, 8] },
+    ])
+    expect(datasetMismatch(specOf({ x: { shape: [4, 3, 5] } }), wide)).toContain(
+      'x [バッチ, 不定, 8] と今の定義の入力 x [4, 3, 5]',
     )
   })
 
@@ -43,6 +52,6 @@ describe('datasetMismatch', () => {
       { name: 'mask', shape: [4, 8], dtype: 'float32', dataset_shape: [null, 8] },
     ])
     const text = datasetMismatch(specOf({ x: { shape: [4, 1, 28, 28] } }), two)
-    expect(text).toContain('mask [?, 8] と今の定義の入力 mask 無し')
+    expect(text).toContain('mask [バッチ, 8] と今の定義の入力 mask 無し')
   })
 })

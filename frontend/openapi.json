@@ -634,6 +634,45 @@
         }
       }
     },
+    "/api/project/model/read": {
+      "post": {
+        "summary": "Read Project Model",
+        "description": "プロジェクトの保存先の定義を読む関数 (殻で選んだ問題の定義を開くため)\n\nParameters\n----------\nbody: PathBody\n    プロジェクトのディレクトリか問題の設定のファイル\n\nReturns\n----------\nfound: ProjectModel\n    既定の保存先と, あればその定義 (版を今の版に直したもの)\n\nRaises\n----------\nHTTPException\n    保存先を決められない場合は保存先を決めるときと同じ, 保存先を\n    開けないか定義として読めない場合は 422",
+        "operationId": "read_project_model",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PathBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectModel"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/project/experiment-spec": {
       "post": {
         "summary": "Open Experiment Spec",
@@ -2224,6 +2263,38 @@
           "problems"
         ],
         "title": "ProblemList"
+      },
+      "ProjectModel": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "モデルの定義の保存先"
+          },
+          "exists": {
+            "type": "boolean",
+            "title": "Exists"
+          },
+          "spec": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spec",
+            "description": "保存先の定義 (無ければ無し)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "exists"
+        ],
+        "title": "ProjectModel"
       },
       "ProjectSaveBody": {
         "properties": {

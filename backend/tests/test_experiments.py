@@ -524,3 +524,86 @@ def test_source_read_once(
     sources = [path for path in reads if path.name == "source.yaml"]
     assert len(sources) == 2
     assert len(set(sources)) == 2
+
+
+def test_read_project_model(client: TestClient, tmp_path: Path) -> None:
+    # 保存先に定義があれば読み, 無ければ無いと返す
+    project = make_project(tmp_path / "proj")
+    empty = client.post("/api/project/model/read", json={"path": str(project)})
+    assert empty.status_code == 200, empty.text
+    assert empty.json()["exists"] is False
+    assert empty.json()["spec"] is None
+    models = project / "models"
+    models.mkdir()
+    (models / "model.yaml").write_text(yaml.safe_dump(SPEC))
+    found = client.post("/api/project/model/read", json={"path": str(project)})
+    assert found.status_code == 200, found.text
+    assert found.json()["exists"] is True
+    assert found.json()["path"].endswith("models/model.yaml")
+    assert found.json()["spec"]["inputs"] == SPEC["inputs"]
+
+
+def test_read_project_model_guards(client: TestClient, tmp_path: Path) -> None:
+    # 定義として読めないものとリンクは 422, 場所が無ければ 404
+    project = make_project(tmp_path / "proj")
+    models = project / "models"
+    models.mkdir()
+    (models / "model.yaml").write_text("- 1\n- 2\n")
+    bad = client.post("/api/project/model/read", json={"path": str(project)})
+    assert bad.status_code == 422
+    assert "model.yaml" in bad.json()["detail"]
+    (models / "model.yaml").unlink()
+    outside = tmp_path / "outside.yaml"
+    outside.write_text(yaml.safe_dump(SPEC))
+    (models / "model.yaml").symlink_to(outside)
+    linked = client.post("/api/project/model/read", json={"path": str(project)})
+    assert linked.status_code == 422
+    missing = client.post(
+        "/api/project/model/read", json={"path": str(tmp_path / "none")}
+    )
+    assert missing.status_code == 404
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "format_version: 1\ninputs: [1, 2]\nnodes: {}\noutputs: {}\n",
+        "format_version: 1\ninputs: {1: {shape: [2]}}\nnodes: {}\noutputs: {}\n",
+        "format_version: 1\ninputs: {x: !!binary '/w=='}\nnodes: {}\noutputs: {}\n",
+        "format_version: 1\ninputs: {x: .nan}\nnodes: {}\noutputs: {}\n",
+        "a: &a [1]\nformat_version: 1\ninputs: *a\nnodes: {}\noutputs: {}\n",
+    ],
+)
+def test_read_project_model_unreadable(
+    client: TestClient, tmp_path: Path, text: str
+) -> None:
+    # 定義として読めない中身は, 500 でなく 422
+    project = make_project(tmp_path / "proj")
+    (project / "models").mkdir()
+    (project / "models" / "model.yaml").write_bytes(text.encode())
+    response = client.post(
+        "/api/project/model/read", json={"path": str(project)}
+    )
+    assert response.status_code == 422, response.text
+    assert "model.yaml" in response.json()["detail"]
+    assert "(" not in response.json()["detail"].split(":")[0]
+
+
+def test_read_project_model_big_and_directory(
+    client: TestClient, tmp_path: Path
+) -> None:
+    # 16 MiB を超えるファイルと, ディレクトリは 422
+    project = make_project(tmp_path / "proj")
+    models = project / "models"
+    models.mkdir()
+    big = models / "model.yaml"
+    with big.open("wb") as handle:
+        handle.truncate(16 * 1024 * 1024 + 1)
+    over = client.post("/api/project/model/read", json={"path": str(project)})
+    assert over.status_code == 422
+    big.unlink()
+    big.mkdir()
+    folder = client.post(
+        "/api/project/model/read", json={"path": str(project)}
+    )
+    assert folder.status_code == 422

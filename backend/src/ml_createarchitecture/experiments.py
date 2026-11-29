@@ -10,6 +10,7 @@ models/ に保存し直すために, その写しを画面に開く. 読むの�
 
 import datetime as dt
 import hashlib
+import math
 import os
 import stat
 from collections.abc import Iterator
@@ -29,6 +30,7 @@ from ml_createarchitecture.project import (
     from_problem,
     missing_record,
     modified_at,
+    resolve_target,
     section,
 )
 from ml_createarchitecture.store import NAME_PATTERN
@@ -136,6 +138,15 @@ class ExperimentSpec(BaseModel):
     spec: dict[str, Any]
     run: str
     path: str
+
+
+class ProjectModel(BaseModel):
+    # 記録の保存先, あるか, あれば定義
+    path: str = Field(description="モデルの定義の保存先")
+    exists: bool
+    spec: Optional[dict[str, Any]] = Field(
+        default=None, description="保存先の定義 (無ければ無し)"
+    )
 
 
 def project_dir(text: str) -> Path:
@@ -530,8 +541,44 @@ def parse_copy(data: bytes) -> dict[str, Any]:
         spec: dict[str, Any] = load_spec(raw)
     except (TypeError, KeyError, RecursionError) as error:
         raise ValueError(str(error)) from error
+    check_plain(spec)
+    for key in ("inputs", "nodes", "outputs"):
+        if key in spec and not isinstance(spec[key], dict):
+            raise ValueError(f"{key} が辞書ではありません")
 
     return spec
+
+
+def check_plain(value: Any, depth: int = 0) -> None:
+    """
+    定義が JSON にできる値 (辞書は文字のキー) だけでできているかを確かめる関数
+
+    Parameters
+    ----------
+    value: Any
+        確かめる値
+    depth: int
+        今の入れ子の深さ
+
+    Raises
+    ----------
+    ValueError
+        文字でないキーや, JSON にできない値 (バイト列, 日付など) を含む場合
+    """
+    if depth > MAX_SPEC_DEPTH:
+        raise ValueError("入れ子が深すぎます")
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise ValueError("文字でないキーがあります")
+            check_plain(item, depth + 1)
+    elif isinstance(value, list):
+        for item in value:
+            check_plain(item, depth + 1)
+    elif value is not None and not isinstance(value, (str, int, float, bool)):
+        raise ValueError("JSON にできない値があります")
+    elif isinstance(value, float) and not math.isfinite(value):
+        raise ValueError("JSON にできない数があります")
 
 
 def suggested_name(spec_path: Optional[str], run: str) -> str:
@@ -778,6 +825,48 @@ def list_experiments(body: PathBody) -> ExperimentList:
         実験の置き場と, 新しい順の実験
     """
     found = find_experiments(project_dir(body.path))
+
+    return found
+
+
+@router.post("/project/model/read")
+def read_project_model(body: PathBody) -> ProjectModel:
+    """
+    プロジェクトの保存先の定義を読む関数 (殻で選んだ問題の定義を開くため)
+
+    Parameters
+    ----------
+    body: PathBody
+        プロジェクトのディレクトリか問題の設定のファイル
+
+    Returns
+    ----------
+    found: ProjectModel
+        既定の保存先と, あればその定義 (版を今の版に直したもの)
+
+    Raises
+    ----------
+    HTTPException
+        保存先を決められない場合は保存先を決めるときと同じ, 保存先を
+        開けないか定義として読めない場合は 422
+    """
+    target = resolve_target(body.path)
+    if not target.exists:
+        return ProjectModel(path=target.path, exists=False)
+    path = Path(target.path)
+    data = read_plain(path, MAX_SPEC_BYTES)
+    if data is None:
+        raise HTTPException(
+            422, f"{path.name} を開けません. リンク, 普通でないファイル, "
+            "16 MiB を超えるファイル, 読めないファイルのどれかです"
+        )
+    try:
+        spec = parse_copy(data)
+    except ValueError as error:
+        raise HTTPException(
+            422, f"{path.name} を定義として読めません: {error}"
+        ) from error
+    found = ProjectModel(path=target.path, exists=True, spec=spec)
 
     return found
 

@@ -602,6 +602,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/project/model/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Project Model
+         * @description プロジェクトの保存先の定義を読む関数 (殻で選んだ問題の定義を開くため)
+         *
+         *     Parameters
+         *     ----------
+         *     body: PathBody
+         *         プロジェクトのディレクトリか問題の設定のファイル
+         *
+         *     Returns
+         *     ----------
+         *     found: ProjectModel
+         *         既定の保存先と, あればその定義 (版を今の版に直したもの)
+         *
+         *     Raises
+         *     ----------
+         *     HTTPException
+         *         保存先を決められない場合は保存先を決めるときと同じ, 保存先を
+         *         開けないか定義として読めない場合は 422
+         */
+        post: operations["read_project_model"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/project/experiment-spec": {
         parameters: {
             query?: never;
@@ -1289,6 +1325,23 @@ export interface components {
             problems: components["schemas"]["ProblemEntry"][];
             /** Error */
             error?: string | null;
+        };
+        /** ProjectModel */
+        ProjectModel: {
+            /**
+             * Path
+             * @description モデルの定義の保存先
+             */
+            path: string;
+            /** Exists */
+            exists: boolean;
+            /**
+             * Spec
+             * @description 保存先の定義 (無ければ無し)
+             */
+            spec?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** ProjectSaveBody */
         ProjectSaveBody: {
@@ -2188,6 +2241,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExperimentList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_project_model: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PathBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectModel"];
                 };
             };
             /** @description Validation Error */

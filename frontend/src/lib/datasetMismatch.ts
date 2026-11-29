@@ -5,9 +5,10 @@ import { contractInputs } from './dataset'
 import type { Spec } from './graph'
 import { problemIdOf } from './stage'
 
-/** 形の文 (決まらない次元 (バッチなど) は「?」と書く) */
+/** 形の文 (決まらない次元は, 先頭ならバッチ, 他は「不定」と書く) */
 function shapeLabel(dims: (number | null)[]): string {
-  return `[${dims.map((dim) => (dim === null ? '?' : String(dim))).join(', ')}]`
+  const words = dims.map((dim, at) => (dim !== null ? String(dim) : at === 0 ? 'バッチ' : '不定'))
+  return `[${words.join(', ')}]`
 }
 
 /** データセットの入力の形 (読んだ形. 骨組みが足す分は入れる) */
