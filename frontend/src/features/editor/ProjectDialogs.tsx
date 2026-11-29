@@ -882,7 +882,7 @@ function ProjectSaveSection({
         />
         <PathField
           label="models/ の下の名前"
-          hint="モデルの候補を並べる場合に, 学習のプロジェクトの models/<名前>.yaml に書きます (英数字, _, -. 先頭に - は使えない. 64 文字まで. 拡張子は書かない. 同じ名前の .yml があればそこに書く). 空なら上の既定の保存先. config の model.spec は変えず, 学習・評価の段階の学習の起動の「モデルの定義の候補」で選びます"
+          hint="モデルの候補を並べる場合に, 学習のプロジェクトの models/<名前>.yaml に書きます (英数字, _, -. 先頭に - は使えません. 64 文字までです. 拡張子は書きません. 同じ名前の .yml があればそこに書きます). 空なら上の既定の保存先. config の model.spec は変えず, 学習・評価の段階の学習の起動の「モデルの定義の候補」で選びます"
           value={name}
           onChange={setName}
           placeholder="空なら既定の保存先 (例: mlp)"

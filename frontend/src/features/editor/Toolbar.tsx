@@ -136,7 +136,7 @@ function OpenDialog({
                 icon={Trash2}
                 disabled={remove.isPending}
                 onClick={() => {
-                  if (window.confirm(`保存した定義 ${model.name} を消しますか. 元に戻せません.`)) {
+                  if (window.confirm(`保存した定義 ${model.name} を消しますか (元に戻せません)`)) {
                     remove.mutate(model.name)
                   }
                 }}
@@ -539,7 +539,7 @@ export function Toolbar({
         onClick={() => setDialog('project')}
         data-return="project"
         aria-label="データセットと学習のプロジェクト"
-        title="データセットから入力と出力を作り, 学習のプロジェクトに保存します"
+        title="データセットから入力と出力を作り, 学習のプロジェクトに保存する"
       >
         <span className="max-[1800px]:sr-only">データセットと学習のプロジェクト</span>
       </Button>

@@ -250,7 +250,7 @@ export function NodeState({
           <CheckField
             label="評価の形のまま (eval_mode)"
             checked={node.eval_mode === true}
-            hint="BatchNorm の統計と Dropout も止める. 凍結とは別 (既定は外)"
+            hint="BatchNorm の統計と Dropout も止めます. 凍結とは別です (既定は外)"
             onChange={(checked) => set('eval_mode', checked ? true : undefined)}
           />
           <ZeroInitField node={node} onChange={(value) => set('zero_init', value)} />
@@ -519,7 +519,7 @@ function WeightsField({
           <CheckField
             label="合わない重みがあれば止める (strict. 既定で入)"
             checked={weights.strict !== false}
-            hint="外すと, 形の違う重みと新しい重みは今の値のまま読む (頭を差し替える場合など)"
+            hint="外すと, 形の違う重みと新しい重みは今の値のまま読みます (頭を差し替える場合など)"
             onChange={(checked) => update({ strict: checked ? undefined : false })}
           />
           {onRead && <ReadWeights onRead={onRead} stamp={stamp} />}
@@ -635,7 +635,7 @@ function ReadWeights({ onRead, stamp }: { onRead: () => Promise<WeightsResult>; 
           read.mutate()
         }}
         disabled={read.isPending}
-        title="定義全体を組み立てて外部の重みを読みます (ファイルとネットワークを使います)"
+        title="定義全体を組み立てて外部の重みを読む (ファイルとネットワークを使う)"
       >
         {read.isPending ? '重みを読んでいます' : '重みを読んで確かめる'}
       </Button>
@@ -657,8 +657,8 @@ function ReadWeights({ onRead, stamp }: { onRead: () => Promise<WeightsResult>; 
 
 // 申請制の重みを読めなかった理由ごとのリンクの文 (トークンが無効なら申請ではなく設定を直すので, ページを開くだけ)
 const GATED_LINK: Record<string, string> = {
-  no_token: '配布元のページで申請してください',
-  not_granted: '配布元のページで申請してください',
+  no_token: '配布元のページで申請する',
+  not_granted: '配布元のページで申請する',
   invalid_token: '配布元のページを開く',
 }
 

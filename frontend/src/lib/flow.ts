@@ -65,7 +65,7 @@ export function flowNodes(
     nodes.push({
       id,
       type: 'modelOutput',
-      ariaLabel: `出力 ${name}${name in spec.outputs ? '' : ' (未接続)'}`,
+      ariaLabel: `出力 ${name}${name in spec.outputs ? '' : ' (接続しない)'}`,
       position: { x: ui?.x ?? fallback(id).x, y: ui?.y ?? fallback(id).y },
       data: { name, shape: shape ? formatShape(shape) : null, connected: name in spec.outputs },
       selected: selected === `output:${name}`,

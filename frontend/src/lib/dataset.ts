@@ -377,7 +377,7 @@ function templateNotes(template: TemplateApplied, info: DatasetInfo): string[] {
       const output = Object.keys(template.spec.outputs).join(', ')
       notes.push(
         arg.before === arg.after
-          ? `出力 ${output} の値の数は${reason} のままです (雛形の引数 ${arg.name}: ${places})`
+          ? `出力 ${output} の値の数は, ${reason} のままです (雛形の引数 ${arg.name}: ${places})`
           : `出力 ${output} の値の数を, ${reason} にしました ` +
               `(雛形の引数 ${arg.name} を ${arg.before} から ${arg.after} に: ${places})`,
       )
@@ -736,7 +736,7 @@ function fitDemandOutputs(
   }
   const before = node.params?.out_features
   if (before === size) {
-    notes.push(`出力 ${output} の値の数は${reason} のままです (${name} の out_features)`)
+    notes.push(`出力 ${output} の値の数は, ${reason} のままです (${name} の out_features)`)
     return { spec, notes }
   }
   notes.push(

@@ -56,7 +56,7 @@ def main() -> None:
     # 外から接続できるホストでは, 他の端末から使える可能性を警告
     if args.host not in ("127.0.0.1", "localhost"):
         print(
-            f"警告: {args.host} で待ち受けます. トークンを知る人は"
+            f"警告: {args.host} で待ち受けます. トークンを知る人は "
             "Hugging Face のモデルの取得などを起こせます"
         )
 

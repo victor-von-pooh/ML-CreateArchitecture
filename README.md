@@ -75,7 +75,7 @@ make serve   # 画面をビルドして http://127.0.0.1:8766 で起動 (使う�
 
 起動すると, 画面のビルドのログの後に `ML-CreateArchitecture を開く: http://127.0.0.1:8766/api/auth?token=...` の行が出るので, その URL をブラウザで開く (トークンは起動ごとに変わる). 毎回同じトークンにする場合は, 環境変数 `ML_CREATEARCHITECTURE_TOKEN` で指定する. ポートは `make serve PORT=8800` のように変えられる.
 
-外部のライブラリの部品を使う場合は, `make setup` に `EXTRAS` を付けてバックエンドに入れる (入れていないライブラリの部品は, 一覧に「使えない」と理由が出る). 全て入れると数 GB になり時間がかかる. `EXTRAS` を付けると既定の `project` が置き換わるので, 一緒に書く. `EXTRAS` から外したライブラリは`make setup` をやり直すと外れる.
+外部のライブラリの部品を使う場合は, `make setup` に `EXTRAS` を付けてバックエンドに入れる (入れていないライブラリの部品は, 一覧に「使えない」と理由が出る). 全て入れると数 GB になり時間がかかる. `EXTRAS` を付けると既定の `project` が置き換わるので, 一緒に書く. `EXTRAS` から外したライブラリは `make setup` をやり直すと外れる.
 
 ```bash
 make setup EXTRAS="project all"                       # 全て

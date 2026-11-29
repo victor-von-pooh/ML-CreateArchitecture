@@ -1698,7 +1698,8 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
         raise HTTPException(
             422,
             "異常の検知の問題ですが, データセットがデータの分析の段階で"
-            "異常の検知として書き出した表ではありません"
+            "異常の検知として書き出した表ではありません. 異常の検知の表の"
+            "データセットを選んでください"
         )
     if task == "anomaly":
         anomaly = AnomalyWidth(
@@ -1717,7 +1718,8 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
         raise HTTPException(
             422,
             "効果を見積もるの問題ですが, データセットがデータの分析の"
-            "段階で介入の記録の表として書き出したものではありません"
+            "段階で介入の記録の表として書き出したものではありません. 介入の"
+            "記録の表のデータセットを選んでください"
         )
     if task == "uplift":
         last = inputs[0].dataset_shape[-1:] if len(inputs) == 1 else []
@@ -1742,7 +1744,7 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
             422,
             "値段を変える判断の問題ですが, データセットがデータの分析の"
             "段階で値段を変えた記録の表として書き出したものではありま"
-            "せん"
+            "せん. 値段を変えた記録の表のデータセットを選んでください"
         )
     if task == "price":
         last = inputs[0].dataset_shape[-1:] if len(inputs) == 1 else []
@@ -1766,7 +1768,7 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
             422,
             "時間をまたぐ量の判断の問題ですが, データセットが "
             "データの分析の段階で需要の記録の表として書き出したものでは"
-            "ありません"
+            "ありません. 需要の記録の表のデータセットを選んでください"
         )
     if task == "demand":
         last = inputs[0].dataset_shape[-1:] if len(inputs) == 1 else []
@@ -1794,7 +1796,8 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
             raise HTTPException(
                 422,
                 "表の生成の問題ですが, データセットの入力が表の行 "
-                "(バッチと列の 2 次元の 1 つ) ではありません"
+                "(バッチと列の 2 次元の 1 つ) ではありません. 表の行だけを入力にした"
+                "データセットを選んでください"
             )
         inputs = [inputs[0].model_copy(update={
             "shape": [EXAMPLE_SIZE, table.width],
@@ -2946,7 +2949,7 @@ def progress_of(problem: Any) -> dict[str, Any]:
     spec = record_place(recorded)
     if recorded and (spec is None or not spec.is_relative_to(root)):
         progress = progress_state(
-            "blocked", "記録したモデルの定義の保存先が絶対のパスでないか"
+            "blocked", "記録したモデルの定義の保存先が絶対のパスでないか, "
             "学習のプロジェクトの外にあります (問題の設定の段階で書き出し"
             "直してください)", "problem"
         )

@@ -1132,7 +1132,7 @@ describe('applyDatasetInputs (時間をまたぐ量の判断)', () => {
         ...record.demand!,
         levels: [0.25, 0.5, 0.75],
         levels_from: 'config',
-        notes: ['学習の設定の水準の数 3 は, 問題の水準の数 4 と違います'],
+        notes: ['学習の設定の水準の数 3 は問題の水準の数 4 と違います'],
       },
     }
     const three: Spec = {
@@ -1144,9 +1144,9 @@ describe('applyDatasetInputs (時間をまたぐ量の判断)', () => {
     }
     const { spec, notes } = applyDatasetInputs(three, configured, units)
     expect(spec.nodes.demand2!.params).toEqual({ in_features: 32, out_features: 3 })
-    expect(notes[1]).toBe('学習の設定の水準の数 3 は, 問題の水準の数 4 と違います')
+    expect(notes[1]).toBe('学習の設定の水準の数 3 は問題の水準の数 4 と違います')
     expect(notes.at(-1)).toBe(
-      '出力 quantiles の値の数は学ぶ分位点の水準 0.25, 0.5, 0.75 の数 3 ' +
+      '出力 quantiles の値の数は, 学ぶ分位点の水準 0.25, 0.5, 0.75 の数 3 ' +
         '(学習のプロジェクトの学習の設定の水準. 水準ごとに 1 つの値) のままです (demand2 の out_features)',
     )
   })
