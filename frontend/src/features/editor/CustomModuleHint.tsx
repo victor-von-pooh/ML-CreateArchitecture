@@ -38,7 +38,7 @@ export function CustomModuleHint({ issues }: { issues: Issue[] }) {
             ? '読み込み失敗'
             : loaded.length > 0
               ? loaded.map((module) => module.name).join(', ')
-              : 'なし'}
+              : '-'}
       </p>
       <p className="text-ink-3">
         書いたモジュールは起動のときに任意のコードとして動くので,

@@ -130,6 +130,8 @@ export function ParamField({
     field = (
       <select
         id={id}
+        // 「-」は未設定 (値を書かない). 既定は欄の下の説明 (hint) に出る
+        aria-describedby={hint ? hintId : undefined}
         value={value === undefined ? '' : String(value)}
         onChange={(event) =>
           onChange(
@@ -142,9 +144,7 @@ export function ParamField({
         }
         className="h-7 w-full rounded-md border border-line bg-bg px-1 font-mono text-xs"
       >
-        <option value="">
-          (未設定{param.default !== null ? `. 既定 ${formatValue(param.default)}` : ''})
-        </option>
+        <option value="">-</option>
         <option value="true">true</option>
         <option value="false">false</option>
         <option value="null">null</option>
@@ -154,6 +154,7 @@ export function ParamField({
     field = (
       <select
         id={id}
+        aria-describedby={hint ? hintId : undefined}
         value={value === undefined ? '' : String(value)}
         onChange={(event) =>
           onChange(
@@ -164,7 +165,7 @@ export function ParamField({
         }
         className="h-7 w-full rounded-md border border-line bg-bg px-1 font-mono text-xs"
       >
-        <option value="">指定しない</option>
+        <option value="">-</option>
         {param.choices.map((choice) => (
           <option key={String(choice)} value={String(choice)}>
             {String(choice)}
@@ -595,7 +596,7 @@ export function PortRefs({
           onChange={(event) => onChange(event.target.value ? [event.target.value] : [])}
           className="h-7 w-full rounded-md border border-line bg-bg px-1 font-mono text-xs"
         >
-          <option value="">接続しない</option>
+          <option value="">-</option>
           {refs[0] && !options.some((option) => option.value === refs[0]) && (
             <option value={refs[0]}>{refs[0]} (候補に無い書き方)</option>
           )}
