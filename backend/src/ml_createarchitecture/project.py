@@ -2299,7 +2299,7 @@ def resolve_target(text: str, name: Optional[str] = None) -> ProjectTarget:
             raise HTTPException(
                 422,
                 f"{path} は学習のプロジェクト ({PROJECT_CONFIG} を持つ"
-                "フォルダ) ではありません. 学習のプロジェクトのディレクトリ"
+                "フォルダ) ではありません. 学習のプロジェクトのフォルダ"
                 "か問題のファイルを選んでください"
             )
         # config の model.spec (無ければ骨組みの既定). リンクをたどった先も
