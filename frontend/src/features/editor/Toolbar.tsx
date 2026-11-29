@@ -200,6 +200,8 @@ export function Toolbar({
   onSavingChange,
   onDataset,
   onProjectSaved,
+  foreign,
+  onForeignAccept,
   onTemplate,
 }: {
   /** 保存した知らせ (保存すると上の操作を作り直すので, 外で持つ) */
@@ -246,6 +248,10 @@ export function Toolbar({
   onDataset: (info: DatasetInputs, template: DatasetTemplate) => string[]
   /** 定義をプロジェクトに書いた (書いたファイルの場所と, 書いた定義) */
   onProjectSaved: (path: string, spec: Spec) => void
+  /** 画面の定義が殻で選んだ問題と別の問題で作った物のときの, 両方の名前 (そうでなければ null) */
+  foreign: { from: string; to: string } | null
+  /** 別の問題の物と知って保存すると決めた (画面の定義を選んだ問題の物にする) */
+  onForeignAccept: () => void
   /** 問題の設定の受け持ちに合う雛形の定義を開く */
   onTemplate: (spec: Spec) => void
 }) {
@@ -654,6 +660,8 @@ export function Toolbar({
           dirty={dirty}
           onApply={onDataset}
           onSaved={onProjectSaved}
+          foreign={foreign}
+          onForeignAccept={onForeignAccept}
           onTemplate={onTemplate}
           onClose={() => setDialog(null)}
         />

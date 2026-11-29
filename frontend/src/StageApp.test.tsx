@@ -397,22 +397,74 @@ describe('素早い切り替えと編集', () => {
     expect(screen.getByText('head')).toBeInTheDocument()
   })
 
-  it('記録を読む間に編集すると, 開かず, 編集を残したと知らせる', async () => {
+  /** A の記録した定義を開いてから B に替え, 読む間に入力を足す (読みを止める門を返す) */
+  async function editWhileReading() {
     recordedModels = { aaaaaaaaaaaa: RECORDED, bbbbbbbbbbbb: RECORDED }
-    stubApi('/api/model')
+    const fetchMock = stubApi('/api/model')
     const view = renderStage({ project: 'aaaaaaaaaaaa' })
     expect(await screen.findByText(/この問題に記録した定義を開きました/)).toBeInTheDocument()
     let open = () => {}
     readGate = new Promise<void>((done) => (open = done))
     switchProject(view, 'bbbbbbbbbbbb')
-    // 読む間に新規で空にする
-    fireEvent.click(screen.getByRole('button', { name: '新規' }))
-    await waitFor(() => expect(screen.queryByText('head')).toBeNull())
+    // 読む間に入力を足す
+    fireEvent.click(screen.getByRole('button', { name: '入力' }))
+    expect(screen.getByText('input1')).toBeInTheDocument()
     open()
+    expect(
+      await screen.findByText(
+        /この問題に記録した定義は開いていません \(編集中の定義を残しました\)/,
+      ),
+    ).toBeInTheDocument()
+    return fetchMock
+  }
+
+  it('記録を読む間に編集すると, 開かず, 編集を残し画面の定義の問題名を知らせる', async () => {
+    await editWhileReading()
+    expect(screen.getByText(/画面の定義は問題「総菜を作る量」で作った物です/)).toBeInTheDocument()
+    // 編集した定義が画面に残る
+    expect(screen.getByText('input1')).toBeInTheDocument()
+    expect(screen.getByText('head')).toBeInTheDocument()
+  })
+
+  it('別の問題で作った定義を保存しようとすると, 両方の名前を確かめ, 取り消すと書かない', async () => {
+    const fetchMock = await editWhileReading()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const dialog = await openProjectDialog()
+    const saving = await within(dialog).findByRole('group', { name: '保存先' })
+    fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
+    expect(confirm).toHaveBeenCalledWith(
+      '画面の定義は問題「総菜を作る量」で作った物です. 問題「解約の予測」に保存しますか (解約の予測 の記録として保存します)',
+    )
+    const puts = () =>
+      fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'PUT')
+    expect(puts()).toHaveLength(0)
+    // 決めると書き, 画面の定義は選んだ問題の物になる
+    confirm.mockReturnValue(true)
+    fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
+    await within(dialog).findByText('/work/bbbbbbbbbbbb/models/model.yaml に保存しました')
+    expect(puts()).toHaveLength(1)
+    expect(confirm).toHaveBeenCalledTimes(1 + 1)
+  })
+
+  it('問題を選ぶ前の書きかけは, 選んだ問題に確かめなしで保存できる', async () => {
+    const fetchMock = stubApi('/api/model')
+    const view = renderStage()
+    fireEvent.click(await screen.findByRole('button', { name: '入力' }))
+    expect(screen.getByText('input1')).toBeInTheDocument()
+    switchProject(view, 'aaaaaaaaaaaa')
     expect(
       await screen.findByText('この問題に記録した定義は開いていません (編集中の定義を残しました)'),
     ).toBeInTheDocument()
-    expect(screen.queryByText('head')).toBeNull()
+    expect(screen.getByText('input1')).toBeInTheDocument()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const dialog = await openProjectDialog()
+    const saving = await within(dialog).findByRole('group', { name: '保存先' })
+    fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
+    await within(dialog).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
+    expect(confirm).not.toHaveBeenCalled()
+    expect(
+      fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === 'PUT'),
+    ).toBe(true)
   })
 })
 

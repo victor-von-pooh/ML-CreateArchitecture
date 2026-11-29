@@ -677,7 +677,13 @@ function ProjectSaveSection({
   onTarget,
   onFailed,
   onSavingChange,
+  foreign,
+  onForeignAccept,
 }: {
+  /** 画面の定義が殻で選んだ問題と別の問題で作った物のときの, 両方の名前 */
+  foreign: { from: string; to: string } | null
+  /** 別の問題の物と知って保存すると決めた */
+  onForeignAccept: () => void
   /** 保存する定義全体 */
   spec: Spec
   /** 一覧から選んだ問題の設定 (選ぶたびに新しい値. 欄に入れて保存先を確かめる) */
@@ -835,9 +841,22 @@ function ProjectSaveSection({
   const statusRef = useRef<HTMLParagraphElement>(null)
   const requestSave = () => {
     if (!checked) return
+    if (foreign) {
+      const effect = checked.exists
+        ? `${foreign.to} に記録した定義を上書きします`
+        : `${foreign.to} の記録として保存します`
+      if (
+        !window.confirm(
+          `画面の定義は問題「${foreign.from}」で作った物です. 問題「${foreign.to}」に保存しますか (${effect})`,
+        )
+      ) {
+        return
+      }
+    }
     if (checked.exists && !window.confirm(`${checked.path} は既にあります. 上書きしますか`)) {
       return
     }
+    if (foreign) onForeignAccept()
     setWritten(null)
     setContract(null)
     setConflict(null)
@@ -975,9 +994,15 @@ export function ProjectDialog({
   dirty,
   onApply,
   onSaved,
+  foreign,
+  onForeignAccept,
   onTemplate,
   onClose,
 }: {
+  /** 画面の定義が殻で選んだ問題と別の問題で作った物のときの, 両方の名前 */
+  foreign: { from: string; to: string } | null
+  /** 別の問題の物と知って保存すると決めた */
+  onForeignAccept: () => void
   /** 保存する定義全体 */
   spec: Spec
   /** 編集している部分モデルの名前 (本体なら null. データセットの入力は本体だけ) */
@@ -1070,6 +1095,8 @@ export function ProjectDialog({
           spec={spec}
           choice={choice}
           onSaved={onSaved}
+          foreign={foreign}
+          onForeignAccept={onForeignAccept}
           onTarget={(target, text, chosen) => {
             // 置き場の別の問題の設定から決めた保存先なら, 殻にその識別子を知らせる (置き場に
             // あるかは, 記録を読んだ場所と一覧の場所 (どちらも実際のパス) で比べる. 殻の選びと

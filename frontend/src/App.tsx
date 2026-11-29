@@ -3,7 +3,7 @@ import { ReactFlowProvider, useReactFlow } from '@xyflow/react'
 import { PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from 'lucide-react'
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 
-import { ApiError, useApi } from './api/client'
+import { ApiError, useApi, type ProblemList } from './api/client'
 import { Button, ErrorBox, PageHeader, Spinner } from './components/ui'
 import { Canvas } from './features/editor/Canvas'
 import { Inspector } from './features/editor/Inspector'
@@ -289,6 +289,16 @@ function Editor() {
   // 画面の定義がどの問題のものか (最後に画面へ開いた問題. 問題を選んでいない間の定義は null).
   // 素早く替えたときに, 画面に開いていない問題の下書きへ別の問題の定義を書かないため
   const onScreen = useRef<string | null | undefined>(undefined)
+  const [screenOwner, setScreenOwner] = useState<string | null | undefined>(undefined)
+  const setOwner = (owner: string | null) => {
+    onScreen.current = owner
+    setScreenOwner(owner)
+  }
+  // 問題の名前 (一覧を読んでいなければ識別子)
+  const problemName = (id: string) =>
+    queryClient
+      .getQueryData<ProblemList>(['problems'])
+      ?.problems.find((item) => problemIdOf(item.path) === id)?.name ?? id
   const draftNow = useRef(draft)
   useEffect(() => {
     draftNow.current = draft
@@ -296,7 +306,7 @@ function Editor() {
   const switchProject = useEffectEvent(async (before: string | null | undefined, after: string) => {
     const seq = ++switchSeq.current
     const mounting = before === undefined
-    if (mounting) onScreen.current = after
+    if (mounting) setOwner(after)
     const owner = onScreen.current
     // 画面の定義が替えた先の問題のものなら, 開き直さない (前に始めた読み込みも止める)
     if (!mounting && owner === after) return
@@ -304,6 +314,8 @@ function Editor() {
     // (最初に開いたときの書きかけや下書きは, 下書きの帯で聞くので知らせない)
     if (mounting ? dirty || draft !== null : before === null && dirty) {
       if (!mounting) setNotice({ text: NOT_OPENED })
+      // 問題を選ぶ前の書きかけは, 選んだ問題の物として扱う (その問題に保存できるように)
+      if (!mounting) setOwner(after)
       return
     }
     // 画面の定義が属する問題の下書きに残す (前の切り替えがまだ画面に開いていなければ, 前の問題のもの)
@@ -337,11 +349,17 @@ function Editor() {
     // 待つ間にまた替わった場合は, 後の切り替えに任せる. 定義を編集した場合は編集を残して知らせる
     if (seq !== switchSeq.current) return
     if (JSON.stringify(latest.current) !== base) {
-      setNotice({ text: NOT_OPENED })
+      const from = onScreen.current
+      setNotice({
+        text:
+          typeof from === 'string' && from !== after
+            ? `${NOT_OPENED}. 画面の定義は問題「${problemName(from)}」で作った物です`
+            : NOT_OPENED,
+      })
       return
     }
     if (mounting && recorded === null && failure === null) return
-    onScreen.current = after
+    setOwner(after)
     const loaded = recorded?.spec ?? emptySpec()
     const placed = withStateVersion(placeMissing(loaded, unitsFor(loaded)))
     if (draftNow.current === null) {
@@ -840,8 +858,9 @@ function Editor() {
           }}
           onSaved={(name, savedSpec) => {
             clearDraft()
-            if (project !== null) clearProjectDraft(project)
-            if (draft?.project === project) setDraft(null)
+            const owner = onScreen.current
+            if (typeof owner === 'string') clearProjectDraft(owner)
+            if (draft?.project !== undefined && draft.project === owner) setDraft(null)
             // 保存の間に打ち直した名前は残す
             setTypedName((typed) => (typed === name ? null : typed))
             if (draft?.tab === tabId()) setDraft(null)
@@ -897,12 +916,21 @@ function Editor() {
             notify(lines.join('. '))
             return lines
           }}
+          foreign={
+            typeof screenOwner === 'string' && project !== null && screenOwner !== project
+              ? { from: problemName(screenOwner), to: problemName(project) }
+              : null
+          }
+          onForeignAccept={() => {
+            if (project !== null) setOwner(project)
+          }}
           onProjectSaved={(path, savedSpec) => {
             // 書いた定義と同じ間は下書きに残さず, この画面の下書きも消す (戻すかを聞いて
             // いる前の下書きは, 書いた定義と別のものなので残す)
             setProjectSaved({ spec: savedSpec, project })
-            if (project !== null) clearProjectDraft(project)
-            if (draft?.project === project) setDraft(null)
+            const owner = onScreen.current
+            if (typeof owner === 'string') clearProjectDraft(owner)
+            if (draft?.project !== undefined && draft.project === owner) setDraft(null)
             setSavedNotice(`${path} に保存しました`)
             window.setTimeout(() => setSavedNotice(''), 3000)
           }}
