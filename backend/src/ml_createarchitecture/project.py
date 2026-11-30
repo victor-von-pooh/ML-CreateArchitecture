@@ -2864,22 +2864,24 @@ def progress_state(
     return progress
 
 
-# 次の操作. 保存の枠は検索の引数 dialog=project で開く (段階は他に経路を
+# 次の操作. label は押すボタンの文と同じにする (殻の帯から同じ文のボタンを
+# 探せるため). 保存の枠は検索の引数 dialog=project で開く (段階は他に経路を
 # 持たない). 部品を並べるところからの操作は段階の頭 (path は None)
 NEXT_BUILD = MappingProxyType({
-    "label": "入力と出力を作って保存する",
-    "detail": "データセットから入力と出力を作り, 学習のプロジェクトに保存します",
+    "label": "入力と出力を作る",
+    "detail": "作った後に「この場所に保存」で学習のプロジェクトに残します",
     "path": "/?dialog=project",
 })
 NEXT_COMPOSE = MappingProxyType({
-    "label": "モデルを組んで保存する",
-    "detail": "部品を並べて組み, 学習のプロジェクトに保存します",
+    "label": "この場所に保存",
+    "detail": "部品を並べて組み, 「データセットと学習のプロジェクト」の中で"
+    "押します",
     "path": None,
 })
 NEXT_REBUILD = MappingProxyType({
-    "label": "入力と出力を作り直す",
-    "detail": "データセットが変わりました. 「入力と出力を作る」で作り直して"
-    "保存します",
+    "label": "入力と出力を作る",
+    "detail": "データセットが変わりました. 作った後に「この場所に保存」で"
+    "残します",
     "path": "/?dialog=project",
 })
 
