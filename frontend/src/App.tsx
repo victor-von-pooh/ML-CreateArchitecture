@@ -53,6 +53,7 @@ import { useDatasetMismatch } from './lib/datasetMismatch'
 import { backStage, useProgress } from './lib/progress'
 import { outsideStage, problemIdOf, STAGE_NAME, STAGE_NAMES, useStage } from './lib/stage'
 import { withStateVersion } from './lib/state'
+import { clearUrlDialog, readUrlDialog } from './lib/urlDialog'
 import { arrangeSpec, freeSpot, placeMissing, unitSize } from './lib/layout'
 
 /** 記録した定義を開かなかった知らせ */
@@ -237,6 +238,23 @@ function Editor() {
   })
   // 保存した知らせ (少しの間だけ上の操作に出す)
   const [savedNotice, setSavedNotice] = useState('')
+  // URL で頼まれた枠 (`?dialog=project`. 殻の進みの次の操作). 上の操作が作り直されても
+  // 開いておくため, ここで一度だけ読んで持ち, 閉じたら外す
+  const [requestedDialog, setRequestedDialog] = useState(readUrlDialog)
+  const requestedDialogDone = useCallback(() => setRequestedDialog(null), [])
+  useEffect(() => {
+    // 読んだ後は引数を URL から外す (再読み込みで開き直さないため)
+    clearUrlDialog()
+    // 同じ段階の中の行き先へ移る (殻が部品を作り直さずに知らせる) ときも開く. 定義はそのまま
+    const onPopState = () => {
+      const value = readUrlDialog()
+      if (value === null) return
+      setRequestedDialog(value)
+      clearUrlDialog()
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
   // 部品の一覧に出す, 部分モデルの操作の結果の知らせ
   const [notice, setNotice] = useState<{ text: string } | null>(null)
   const notify = (text: string) => setNotice({ text })
@@ -810,6 +828,8 @@ function Editor() {
           // 開いた定義が変わったか下書きを戻したら, 保存する名前の欄を作り直す
           key={`${fileName}:${nameEpoch}`}
           initialName={typedName ?? undefined}
+          requestedDialog={requestedDialog}
+          onRequestedDialogDone={requestedDialogDone}
           onNameChange={setTypedName}
           onSavingChange={setSaving}
           savedNotice={savedNotice}

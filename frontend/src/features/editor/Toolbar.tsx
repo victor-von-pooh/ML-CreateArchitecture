@@ -27,6 +27,7 @@ import { subgraphCheckTarget } from '../../lib/subgraph'
 import { STAGE_NAME, useStage } from '../../lib/stage'
 import { useTheme } from '../../lib/themeContext'
 import { startsFresh } from '../../lib/template'
+import type { UrlDialog } from '../../lib/urlDialog'
 import { ExperimentCopies, ProjectDialog, type DatasetTemplate } from './ProjectDialogs'
 
 /** 文字の内容を表示し, コピーできる枠 */
@@ -203,6 +204,8 @@ export function Toolbar({
   foreign,
   onForeignAccept,
   onTemplate,
+  requestedDialog,
+  onRequestedDialogDone,
 }: {
   /** 保存した知らせ (保存すると上の操作を作り直すので, 外で持つ) */
   savedNotice: string
@@ -254,6 +257,10 @@ export function Toolbar({
   onForeignAccept: () => void
   /** 問題の設定の受け持ちに合う雛形の定義を開く */
   onTemplate: (spec: Spec) => void
+  /** URL で頼まれた枠 (無ければ null). 作り直されても, 閉じるまでこの枠を開いておく */
+  requestedDialog?: UrlDialog | null
+  /** 頼まれた枠を閉じた (頼みを外すため) */
+  onRequestedDialogDone?: () => void
 }) {
   const api = useApi()
   const queryClient = useQueryClient()
@@ -262,7 +269,21 @@ export function Toolbar({
   // 殻の下では, アプリの名前と明暗の切り替えを殻の上の帯が持つ
   const { embedded } = useStage()
   const [name, setName] = useState(initialName ?? fileName)
-  const [dialog, setDialog] = useState<'open' | 'yaml' | 'python' | 'project' | null>(null)
+  // URL で頼まれた枠 (`?dialog=project`) は開いた状態で始める. 作り直されても開いたまま
+  const [dialog, setDialog] = useState<'open' | 'yaml' | 'python' | 'project' | null>(
+    requestedDialog ?? null,
+  )
+  // 描いた後に頼まれた枠 (同じ段階の中の行き先へ移る popstate) も開く. 頼みの変化を描く間に
+  // 写し, 開いた枠と頼みの知らせが同じ描画でそろうようにする
+  const [seenRequest, setSeenRequest] = useState(requestedDialog)
+  if (requestedDialog !== seenRequest) {
+    setSeenRequest(requestedDialog)
+    if (requestedDialog === 'project') setDialog('project')
+  }
+  // 頼まれた枠を閉じたら (別の枠に替えたときも) 知らせる
+  useEffect(() => {
+    if (dialog !== 'project') onRequestedDialogDone?.()
+  }, [dialog, onRequestedDialogDone])
 
   // 保存した時点の定義を, 保存していない変更の判定に使う
   const save = useMutation({

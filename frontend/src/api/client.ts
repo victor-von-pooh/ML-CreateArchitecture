@@ -29,11 +29,22 @@ export type ExperimentSpec = Schemas['ExperimentSpec']
 export type TemplateMatch = Schemas['TemplateMatch']
 export type TemplateAdapted = Schemas['TemplateAdapted']
 
-/** この段階の進み (`GET /progress`. back は戻る段階の鍵で, 無いときは null) */
+/** 進みの次の操作 (殻が出すボタン. path は段階の経路の頭からの相対で, 頭でよければ null) */
+export interface StageNext {
+  label: string
+  detail: string
+  path: string | null
+}
+
+/**
+ * この段階の進み (`GET /progress`. back は戻る段階の鍵で, 無いときは null.
+ * next は次の操作で, 無いときは null)
+ */
 export interface StageProgress {
   state: 'skip' | 'blocked' | 'none' | 'stale' | 'done'
   summary: string
   back: string | null
+  next?: StageNext | null
 }
 
 /** API がエラーを返したときの例外 (detail は文でない detail の中身. 文なら null) */

@@ -481,7 +481,8 @@ export interface paths {
          *     ----------
          *     progress: dict[str, Any]
          *         state (skip, blocked, stale, done, none), summary (短い文), back
-         *         (blocked と stale では戻る段階の鍵 problem か data. 他は None)
+         *         (blocked と stale では戻る段階の鍵 problem か data. 他は None),
+         *         next (none と stale では次の操作の label, detail, path. 他は None)
          *
          *     Raises
          *     ----------

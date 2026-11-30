@@ -13,8 +13,9 @@ import importlib
 import logging
 import os
 import re
+from collections.abc import Mapping
 from pathlib import Path
-from types import ModuleType
+from types import MappingProxyType, ModuleType
 from typing import Any, Optional
 
 import yaml
@@ -2829,7 +2830,10 @@ def same_dataset(first: str, second: Any, root: Path) -> bool:
 
 
 def progress_state(
-    state: str, summary: str, back: Optional[str] = None
+    state: str,
+    summary: str,
+    back: Optional[str] = None,
+    action: Optional[Mapping[str, Optional[str]]] = None,
 ) -> dict[str, Any]:
     """
     進みの応答の形を作る関数
@@ -2842,15 +2846,42 @@ def progress_state(
         短い文
     back: Optional[str]
         戻る段階の鍵
+    action: Optional[Mapping[str, Optional[str]]]
+        次の操作 (label, detail, path). 無ければ None. 写しを返す
 
     Returns
     ----------
     progress: dict[str, Any]
-        state, summary, back
+        state, summary, back, next
     """
-    progress = {"state": state, "back": back, "summary": summary}
+    progress = {
+        "state": state,
+        "back": back,
+        "summary": summary,
+        "next": None if action is None else dict(action),
+    }
 
     return progress
+
+
+# 次の操作. 保存の枠は検索の引数 dialog=project で開く (段階は他に経路を
+# 持たない). 部品を並べるところからの操作は段階の頭 (path は None)
+NEXT_BUILD = MappingProxyType({
+    "label": "入力と出力を作って保存する",
+    "detail": "データセットから入力と出力を作り, 学習のプロジェクトに保存します",
+    "path": "/?dialog=project",
+})
+NEXT_COMPOSE = MappingProxyType({
+    "label": "モデルを組んで保存する",
+    "detail": "部品を並べて組み, 学習のプロジェクトに保存します",
+    "path": None,
+})
+NEXT_REBUILD = MappingProxyType({
+    "label": "入力と出力を作り直す",
+    "detail": "データセットが変わりました. 「入力と出力を作る」で作り直して"
+    "保存します",
+    "path": "/?dialog=project",
+})
 
 
 def progress_of(problem: Any) -> dict[str, Any]:
@@ -2866,7 +2897,7 @@ def progress_of(problem: Any) -> dict[str, Any]:
     Returns
     ----------
     progress: dict[str, Any]
-        state, summary, back
+        state, summary, back, next
 
     Raises
     ----------
@@ -2955,7 +2986,10 @@ def progress_of(problem: Any) -> dict[str, Any]:
         )
         return progress
     if spec is None or not spec.is_file():
-        progress = progress_state("none", "モデルの定義をまだ保存していません")
+        progress = progress_state(
+            "none", "モデルの定義をまだ保存していません", None,
+            NEXT_BUILD if data_needed else NEXT_COMPOSE
+        )
         return progress
 
     # 印のデータセットと今のデータセット (印が無いか別の場所は新しさ不明)
@@ -2972,7 +3006,8 @@ def progress_of(problem: Any) -> dict[str, Any]:
     if mark["sha256"] != sha256:
         progress = progress_state(
             "stale", "モデルの定義を保存した後にデータセットが変わりました"
-            " (入力と出力を確かめて保存し直してください)", "data"
+            " (入力と出力を作り直して保存してください)", "data",
+            NEXT_REBUILD
         )
         return progress
 
@@ -3000,7 +3035,8 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
     ----------
     progress: dict[str, Any]
         state (skip, blocked, stale, done, none), summary (短い文), back
-        (blocked と stale では戻る段階の鍵 problem か data. 他は None)
+        (blocked と stale では戻る段階の鍵 problem か data. 他は None),
+        next (none と stale では次の操作の label, detail, path. 他は None)
 
     Raises
     ----------
