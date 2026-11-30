@@ -2829,7 +2829,10 @@ def same_dataset(first: str, second: Any, root: Path) -> bool:
 
 
 def progress_state(
-    state: str, summary: str, back: Optional[str] = None
+    state: str,
+    summary: str,
+    back: Optional[str] = None,
+    action: Optional[dict[str, Optional[str]]] = None,
 ) -> dict[str, Any]:
     """
     進みの応答の形を作る関数
@@ -2842,15 +2845,41 @@ def progress_state(
         短い文
     back: Optional[str]
         戻る段階の鍵
+    action: Optional[dict[str, Optional[str]]]
+        次の操作 (label, detail, path). 無ければ None
 
     Returns
     ----------
     progress: dict[str, Any]
-        state, summary, back
+        state, summary, back, next
     """
-    progress = {"state": state, "back": back, "summary": summary}
+    progress = {
+        "state": state,
+        "back": back,
+        "summary": summary,
+        "next": action,
+    }
 
     return progress
+
+
+# 次の操作. 段階は経路を持たず, 頭の画面の上の操作の帯から保存の枠を
+# 開くので path は None
+NEXT_BUILD = {
+    "label": "入力と出力を作って保存する",
+    "detail": "「データセットと学習のプロジェクト」から作って保存します",
+    "path": None,
+}
+NEXT_COMPOSE = {
+    "label": "モデルを組んで保存する",
+    "detail": "部品を並べ「データセットと学習のプロジェクト」で保存します",
+    "path": None,
+}
+NEXT_REBUILD = {
+    "label": "データセットに合わせて作り直す",
+    "detail": "保存した後にデータセットが変わりました",
+    "path": None,
+}
 
 
 def progress_of(problem: Any) -> dict[str, Any]:
@@ -2866,7 +2895,7 @@ def progress_of(problem: Any) -> dict[str, Any]:
     Returns
     ----------
     progress: dict[str, Any]
-        state, summary, back
+        state, summary, back, next
 
     Raises
     ----------
@@ -2955,7 +2984,10 @@ def progress_of(problem: Any) -> dict[str, Any]:
         )
         return progress
     if spec is None or not spec.is_file():
-        progress = progress_state("none", "モデルの定義をまだ保存していません")
+        progress = progress_state(
+            "none", "モデルの定義をまだ保存していません", None,
+            NEXT_BUILD if data_needed else NEXT_COMPOSE
+        )
         return progress
 
     # 印のデータセットと今のデータセット (印が無いか別の場所は新しさ不明)
@@ -2972,7 +3004,8 @@ def progress_of(problem: Any) -> dict[str, Any]:
     if mark["sha256"] != sha256:
         progress = progress_state(
             "stale", "モデルの定義を保存した後にデータセットが変わりました"
-            " (入力と出力を確かめて保存し直してください)", "data"
+            " (入力と出力を確かめて保存し直してください)", "data",
+            NEXT_REBUILD
         )
         return progress
 
@@ -3000,7 +3033,8 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
     ----------
     progress: dict[str, Any]
         state (skip, blocked, stale, done, none), summary (短い文), back
-        (blocked と stale では戻る段階の鍵 problem か data. 他は None)
+        (blocked と stale では戻る段階の鍵 problem か data. 他は None),
+        next (none と stale では次の操作の label, detail, path. 他は None)
 
     Raises
     ----------

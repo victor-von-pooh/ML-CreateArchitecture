@@ -267,6 +267,11 @@ def test_none(setup: Setup) -> None:
     """
     progress = setup.progress()
     assert progress["state"] == "none" and progress["back"] is None
+    assert progress["next"] == {
+        "label": "入力と出力を作って保存する",
+        "detail": "「データセットと学習のプロジェクト」から作って保存します",
+        "path": None,
+    }
 
     # models/ の下の別の名前の定義は数えない
     setup.spec.parent.mkdir()
@@ -292,11 +297,14 @@ def test_done_and_stale(setup: Setup) -> None:
     progress = setup.progress()
     assert progress["state"] == "done" and progress["back"] is None
     assert "分かりません" not in progress["summary"]
+    assert progress["next"] is None
 
     # データセットを書き換えると古い (GET は印を動かさない)
     (setup.dataset / "dataset.yaml").write_text("name: b\n")
     progress = setup.progress()
     assert progress["state"] == "stale" and progress["back"] == "data"
+    assert progress["next"]["label"] == "データセットに合わせて作り直す"
+    assert progress["next"]["path"] is None
     assert setup.spec.read_text() == "name: m\n"
 
     # 印が無ければ新しさ不明の done
@@ -304,6 +312,7 @@ def test_done_and_stale(setup: Setup) -> None:
     progress = setup.progress()
     assert progress["state"] == "done"
     assert "分かりません" in progress["summary"]
+    assert progress["next"] is None
 
 
 def test_blocked(setup: Setup) -> None:
@@ -337,6 +346,7 @@ def test_blocked(setup: Setup) -> None:
     del setup.record["project"]["path"]
     progress = setup.progress()
     assert progress["state"] == "blocked" and progress["back"] == "problem"
+    assert progress["next"] is None
 
 
 def test_skip(setup: Setup) -> None:
@@ -356,7 +366,10 @@ def test_skip(setup: Setup) -> None:
     # データセットの記録が無くても, data が要らなければ前提に数えない
     setup.record["data"].clear()
     setup.problem.write_text("needs: {data: false}\n")
-    assert setup.progress()["state"] == "none"
+    progress = setup.progress()
+    assert progress["state"] == "none"
+    assert progress["next"]["label"] == "モデルを組んで保存する"
+    assert progress["next"]["path"] is None
     save_spec(setup, mark=False)
     progress = setup.progress()
     assert progress["state"] == "done"
@@ -367,6 +380,7 @@ def test_skip(setup: Setup) -> None:
     del setup.record["project"]["path"]
     progress = setup.progress()
     assert progress["state"] == "skip" and progress["back"] is None
+    assert progress["next"] is None
 
 
 @pytest.mark.parametrize("ident", ["abc", "0123456789AB", "../" + IDENT])
