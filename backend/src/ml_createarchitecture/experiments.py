@@ -521,7 +521,7 @@ def parse_copy(data: bytes) -> dict[str, Any]:
         for event in yaml.parse(data, Loader=yaml.SafeLoader):
             if isinstance(event, yaml.AliasEvent):
                 raise ValueError(
-                    "YAML の別名 (*) を使うので, 確認せずには開きません"
+                    "YAML の別名 (*) を使うので開きません"
                 )
             if isinstance(event, OPEN_EVENTS):
                 depth += 1

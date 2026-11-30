@@ -3642,7 +3642,7 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
     if body.target is not None and body.target != target.path:
         raise HTTPException(
             409,
-            f"保存先が確認した {body.target} から {path} に変わりました. "
+            f"確認したときの保存先 {body.target} が {path} に変わりました. "
             "保存先を選び直してください"
         )
     if path.exists() and not body.overwrite:

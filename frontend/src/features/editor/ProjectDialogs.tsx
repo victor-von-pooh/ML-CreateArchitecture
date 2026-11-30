@@ -153,7 +153,7 @@ function useStageProblem(): StageProblem | null {
   if (!entry) {
     return {
       ...base,
-      reason: list.error ?? `問題 ${project} は保存場所 (${list.root}) にありません`,
+      reason: list.error ?? `問題 ${project} は問題の保存場所 (${list.root}) にありません`,
     }
   }
   if (!entry.usable) return { ...base, entry, reason: entry.reason ?? '使えません' }
@@ -225,8 +225,8 @@ function StoredProblems({
       {list?.error && <ErrorBox error={list.error} live={false} />}
       {list && list.problems.length === 0 && !list.error && (
         <p className="text-xs text-ink-3">
-          保存場所 (<span className="font-mono break-all">{list.root}</span>) に問題がありません.
-          下の欄に場所を書いて選べます
+          問題の保存場所 (<span className="font-mono break-all">{list.root}</span>)
+          に問題がありません. 下の欄に場所を書いて選べます
         </p>
       )}
       {list && list.problems.length > 0 && (
