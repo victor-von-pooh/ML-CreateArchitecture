@@ -543,6 +543,41 @@ describe('StageApp', () => {
     expect(onProjectChange).not.toHaveBeenCalled()
   })
 
+  it('URL の dialog=project で保存の枠を開いて始め, 引数だけを URL から外す', async () => {
+    stubApi()
+    window.history.replaceState({ idx: 3 }, '', '/model/?dialog=project&project=aaaaaaaaaaaa#x')
+    try {
+      renderStage({ project: 'aaaaaaaaaaaa' })
+      const dialog = await screen.findByRole('dialog', {
+        name: 'データセットと学習のプロジェクト',
+        hidden: true,
+      })
+      expect(await within(dialog).findByRole('region', { name: '選んだ問題' })).toBeInTheDocument()
+      // 経路, 殻の project, 位置の印と履歴の状態は保つ
+      expect(`${window.location.pathname}${window.location.search}${window.location.hash}`).toBe(
+        '/model/?project=aaaaaaaaaaaa#x',
+      )
+      expect(window.history.state).toEqual({ idx: 3 })
+    } finally {
+      window.history.replaceState(null, '', '/')
+    }
+  })
+
+  it('URL に dialog が無いか知らない値なら保存の枠を開かない', async () => {
+    stubApi()
+    window.history.replaceState(null, '', '/model/?dialog=other')
+    try {
+      renderStage()
+      await screen.findByRole('button', { name: 'データセットと学習のプロジェクト' })
+      expect(
+        screen.queryByRole('dialog', { name: 'データセットと学習のプロジェクト', hidden: true }),
+      ).not.toBeInTheDocument()
+      expect(window.location.search).toBe('?dialog=other')
+    } finally {
+      window.history.replaceState(null, '', '/')
+    }
+  })
+
   it('使えない問題の設定は理由を出し, 置き場に無い識別子は無いと出す', async () => {
     stubApi()
     const { rerender } = renderStage({ project: 'cccccccccccc' })

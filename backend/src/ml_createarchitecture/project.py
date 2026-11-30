@@ -13,8 +13,9 @@ import importlib
 import logging
 import os
 import re
+from collections.abc import Mapping
 from pathlib import Path
-from types import ModuleType
+from types import MappingProxyType, ModuleType
 from typing import Any, Optional
 
 import yaml
@@ -2832,7 +2833,7 @@ def progress_state(
     state: str,
     summary: str,
     back: Optional[str] = None,
-    action: Optional[dict[str, Optional[str]]] = None,
+    action: Optional[Mapping[str, Optional[str]]] = None,
 ) -> dict[str, Any]:
     """
     進みの応答の形を作る関数
@@ -2845,8 +2846,8 @@ def progress_state(
         短い文
     back: Optional[str]
         戻る段階の鍵
-    action: Optional[dict[str, Optional[str]]]
-        次の操作 (label, detail, path). 無ければ None
+    action: Optional[Mapping[str, Optional[str]]]
+        次の操作 (label, detail, path). 無ければ None. 写しを返す
 
     Returns
     ----------
@@ -2857,29 +2858,30 @@ def progress_state(
         "state": state,
         "back": back,
         "summary": summary,
-        "next": action,
+        "next": None if action is None else dict(action),
     }
 
     return progress
 
 
-# 次の操作. 段階は経路を持たず, 頭の画面の上の操作の帯から保存の枠を
-# 開くので path は None
-NEXT_BUILD = {
+# 次の操作. 保存の枠は検索の引数 dialog=project で開く (段階は他に経路を
+# 持たない). 部品を並べるところからの操作は段階の頭 (path は None)
+NEXT_BUILD = MappingProxyType({
     "label": "入力と出力を作って保存する",
-    "detail": "「データセットと学習のプロジェクト」から作って保存します",
-    "path": None,
-}
-NEXT_COMPOSE = {
+    "detail": "データセットから入力と出力を作り, 学習のプロジェクトに保存します",
+    "path": "/?dialog=project",
+})
+NEXT_COMPOSE = MappingProxyType({
     "label": "モデルを組んで保存する",
-    "detail": "部品を並べ「データセットと学習のプロジェクト」で保存します",
+    "detail": "部品を並べて組み, 学習のプロジェクトに保存します",
     "path": None,
-}
-NEXT_REBUILD = {
-    "label": "データセットに合わせて作り直す",
-    "detail": "保存した後にデータセットが変わりました",
-    "path": None,
-}
+})
+NEXT_REBUILD = MappingProxyType({
+    "label": "入力と出力を作り直す",
+    "detail": "データセットが変わりました. 「入力と出力を作る」で作り直して"
+    "保存します",
+    "path": "/?dialog=project",
+})
 
 
 def progress_of(problem: Any) -> dict[str, Any]:
@@ -3004,7 +3006,7 @@ def progress_of(problem: Any) -> dict[str, Any]:
     if mark["sha256"] != sha256:
         progress = progress_state(
             "stale", "モデルの定義を保存した後にデータセットが変わりました"
-            " (入力と出力を確かめて保存し直してください)", "data",
+            " (入力と出力を作り直して保存してください)", "data",
             NEXT_REBUILD
         )
         return progress

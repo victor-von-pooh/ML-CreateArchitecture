@@ -27,6 +27,7 @@ import { subgraphCheckTarget } from '../../lib/subgraph'
 import { STAGE_NAME, useStage } from '../../lib/stage'
 import { useTheme } from '../../lib/themeContext'
 import { startsFresh } from '../../lib/template'
+import { clearUrlDialog, readUrlDialog } from '../../lib/urlDialog'
 import { ExperimentCopies, ProjectDialog, type DatasetTemplate } from './ProjectDialogs'
 
 /** 文字の内容を表示し, コピーできる枠 */
@@ -262,7 +263,10 @@ export function Toolbar({
   // 殻の下では, アプリの名前と明暗の切り替えを殻の上の帯が持つ
   const { embedded } = useStage()
   const [name, setName] = useState(initialName ?? fileName)
-  const [dialog, setDialog] = useState<'open' | 'yaml' | 'python' | 'project' | null>(null)
+  // 殻の進みの次の操作 (`?dialog=project`) で開いたときは, 保存の枠を開いた状態で始める
+  const [dialog, setDialog] = useState<'open' | 'yaml' | 'python' | 'project' | null>(readUrlDialog)
+  // 開いた後は引数を URL から外す (再読み込みで開き直さないため)
+  useEffect(clearUrlDialog, [])
 
   // 保存した時点の定義を, 保存していない変更の判定に使う
   const save = useMutation({
