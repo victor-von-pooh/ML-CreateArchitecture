@@ -396,7 +396,7 @@ function Editor() {
         ? { text: `この問題に記録した定義を開きました (${recorded.path})` }
         : failure
           ? {
-              text: `この問題に記録した定義を開けませんでした. 白紙で開きました. ${failure}. ファイルを確かめてから問題を選び直してください`,
+              text: `この問題に記録した定義を開けませんでした. 白紙で開きました. ${failure}. ファイルを確認してから問題を選び直してください`,
             }
           : null,
     )
@@ -629,20 +629,20 @@ function Editor() {
           ? await api.getModel(origin.name)
           : await api.getExample(origin.name)
       if (origin.kind === 'model' && origin.name === ownFile) {
-        notify(`${origin.name} は今開いている定義なので写し直せません`)
+        notify(`${origin.name} は今開いている定義なのでコピーし直せません`)
         return
       }
       // 読み込みの間に定義が変わっても, 今の定義に対して行う
       const outcome = refreshSubgraph(latest.current, name, model.spec as unknown as Spec, origin)
-      if (!outcome) notify(`sub.${name} はもう無いので写し直しませんでした`)
+      if (!outcome) notify(`sub.${name} はもう無いのでコピーし直しませんでした`)
       else if (!outcome.changed) notify(`sub.${name} は ${origin.name} と同じ中身です`)
       else {
         setHistory(outcome.spec)
-        notify(`sub.${name} を ${origin.name} の今の中身で写し直しました (元に戻すで戻せます)`)
+        notify(`sub.${name} を ${origin.name} の今の中身でコピーし直しました (元に戻すで戻せます)`)
       }
     } catch (error) {
       notify(
-        `sub.${name} を写し直せません: ${error instanceof Error ? error.message : String(error)}`,
+        `sub.${name} をコピーし直せません: ${error instanceof Error ? error.message : String(error)}`,
       )
     }
   }
@@ -853,7 +853,7 @@ function Editor() {
             setNotice(
               source === 'experiment'
                 ? {
-                    text: `実験の定義の写しを開きました. 「データセットと学習のプロジェクト」の「学習のプロジェクトに保存」で models/ の下の名前 (例: ${name}) を付けて保存できます`,
+                    text: `実験の定義のコピーを開きました. 「データセットと学習のプロジェクト」の「学習のプロジェクトに保存」で models/ の下の名前 (例: ${name}) を付けて保存できます`,
                   }
                 : null,
             )
@@ -1235,7 +1235,7 @@ function Editor() {
                 if (!forked) return
                 setHistory(forked.spec)
                 notify(
-                  `ノード ${node} は sub.${forked.name} (写したもの) を使うようにしました. 中身を変えても他のノードは変わりません`,
+                  `ノード ${node} は sub.${forked.name} (コピーしたもの) を使うようにしました. 中身を変えても他のノードは変わりません`,
                 )
               }}
             />

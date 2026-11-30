@@ -443,7 +443,7 @@ function WeightsField({
         options={[
           ['none', '読まない'],
           ['path', 'ファイル (.pt, .safetensors)'],
-          ['hub', 'Hugging Face の置き場'],
+          ['hub', 'Hugging Face のリポジトリ'],
           ['unit', '学習済みの部品'],
         ]}
         onChange={(value) => onChange(switchWeightsSource(weights, value))}
@@ -452,7 +452,7 @@ function WeightsField({
         <div className="space-y-1 rounded-md border border-line p-2">
           {source === 'path' && (
             <TextField
-              label="ファイルのパス (相対のパスは定義の置き場から)"
+              label="ファイルのパス (相対のパスは定義のファイルの場所から)"
               value={weights.path ?? ''}
               placeholder="weights/base.pt"
               onCommit={(text) => onChange({ ...weights, path: text })}
@@ -461,7 +461,7 @@ function WeightsField({
           {source === 'hub' && (
             <>
               <TextField
-                label="置き場の名前"
+                label="リポジトリの名前"
                 value={weights.hub ?? ''}
                 placeholder="組織/名前"
                 onCommit={(text) => onChange({ ...weights, hub: text })}
@@ -637,7 +637,7 @@ function ReadWeights({ onRead, stamp }: { onRead: () => Promise<WeightsResult>; 
         disabled={read.isPending}
         title="定義全体を組み立てて外部の重みを読む (ファイルとネットワークを使う)"
       >
-        {read.isPending ? '重みを読んでいます' : '重みを読んで確かめる'}
+        {read.isPending ? '重みを読んでいます' : '重みを読んで確認する'}
       </Button>
       {current && read.isError && <ErrorBox error={`読めませんでした: ${read.error.message}`} />}
       {current && read.data && !read.data.ok && <WeightsError result={read.data} />}

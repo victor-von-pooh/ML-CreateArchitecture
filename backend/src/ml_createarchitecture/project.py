@@ -72,7 +72,7 @@ CONFIG_DIR = "configs"
 # モデルの定義を書かない, プロジェクトの直下のディレクトリと理由 (ML-Quest
 # が写したデータ, ML-EDA のデータセットと ML-Found の実験の置き場)
 RESERVED_DIRS = {
-    "data": "写したデータのフォルダ",
+    "data": "コピーしたデータのフォルダ",
     "outputs": "データセットと実験のフォルダ",
 }
 
@@ -1654,7 +1654,7 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
 
     # 説明の版と読み方は ML-EDA に任せる
     if not path.is_dir():
-        raise HTTPException(404, f"フォルダ {path} が見つかりません. 絶対のパスを確かめてください")
+        raise HTTPException(404, f"フォルダ {path} が見つかりません. 絶対のパスを確認してください")
     eda = load_library("ml_eda", "model_inputs")
     try:
         info = eda.model_inputs(path)
@@ -1989,7 +1989,7 @@ def missing_record(problem_path: Path) -> str:
     if project_path:
         reason = (
             f"学習のプロジェクト {project_path} は書き出してありますが, "
-            "モデルの定義の置き場の記録 (model.project_model_spec) が"
+            "モデルの定義の保存先の記録 (model.project_model_spec) が"
             "ありません. 学習のプロジェクトのフォルダを選ぶと, config の"
             f" model.spec (無ければ骨組みの既定の {DEFAULT_SPEC}) に保存します"
         )
@@ -2509,7 +2509,7 @@ def check_reserved(path: Path, parts: tuple[str, ...]) -> None:
     if len(parts) == 1 and head == PROBLEM_FILE:
         raise HTTPException(
             422,
-            f"保存先 {path} は学習のプロジェクトの問題の写し "
+            f"保存先 {path} は学習のプロジェクトの問題のコピー "
             f"({PROBLEM_FILE}) "
             "です. モデルの定義は models/ などに置いてください"
         )
@@ -2755,7 +2755,7 @@ def progress_problem(
     except OSError as error:
         LOGGER.warning("問題の場所を調べられません", exc_info=error)
         raise HTTPException(
-            422, "問題の場所を調べられません (権限を確かめてください)"
+            422, "問題の場所を調べられません (権限を確認してください)"
         ) from error
     except (ValueError, RuntimeError) as error:
         raise missing from error
@@ -3054,7 +3054,7 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
         LOGGER.warning("記録の場所を調べられません", exc_info=error)
         raise HTTPException(
             422, "記録の場所を調べられません (権限と, 循環したリンクが無い"
-            "ことを確かめてください)"
+            "ことを確認してください)"
         ) from error
 
     return progress
@@ -3147,7 +3147,7 @@ def dataset_widths(
     note: Optional[str]
     if target.dataset is None:
         note = ("問題にデータセットの場所の記録が無いので, データ"
-                "セットで決まる形の最後の大きさは確かめていません")
+                "セットで決まる形の最後の大きさは確認していません")
         return {}, note
     try:
         info = read_dataset_inputs(DatasetBody(
@@ -3157,7 +3157,7 @@ def dataset_widths(
         reason = (error.detail if isinstance(error, HTTPException)
                   else error)
         note = (f"記録のデータセット {target.dataset} を読めないので, データ"
-                f"セットで決まる形の最後の大きさは確かめていません: {reason}")
+                f"セットで決まる形の最後の大きさは確認していません: {reason}")
         return {}, note
     widths = contract_widths(kind, info)
     note = None
@@ -3291,7 +3291,7 @@ def unchecked_widths(contract: Any, widths: dict[str, int]) -> list[str]:
         notes += [
             f"{item.get('label') or item['width']} をデータセットから求め"
             f"られないので, {word} {item.get('name') or item.get('text')} "
-            "の形の最後の大きさは確かめていません"
+            "の形の最後の大きさは確認していません"
             for item in (items if isinstance(items, list) else [])
             if isinstance(item, dict) and item.get("width")
             and item.get("size") is None and item["width"] not in widths
@@ -3541,12 +3541,12 @@ def output_size_findings(
         value = result["outputs"].get(name)
         if value is None or (isinstance(value, dict) and "error" in value):
             why = unsized_reason(result, outputs[name], name)
-            notes.append(f"出力 {name} の形を推定できないので, 大きさは確か"
-                         f"めていません: {why}")
+            notes.append(f"出力 {name} の形を推定できないので, 大きさは確認"
+                         f"していません: {why}")
             continue
         why_not = shape_reason(value)
         if why_not is not None:
-            notes.append(f"出力 {name} の大きさは確かめていません: "
+            notes.append(f"出力 {name} の大きさは確認していません: "
                          f"{why_not}")
             continue
         found += size_findings(item, name, size, value["shape"], reshaped)
@@ -3642,7 +3642,7 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
     if body.target is not None and body.target != target.path:
         raise HTTPException(
             409,
-            f"保存先が確かめた {body.target} から {path} に変わりました. "
+            f"保存先が確認した {body.target} から {path} に変わりました. "
             "保存先を選び直してください"
         )
     if path.exists() and not body.overwrite:

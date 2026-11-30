@@ -476,7 +476,7 @@ test('誤りのある定義を部分モデルにする前に確かめる', async
 })
 
 // 殻の「段階をまたぐ言葉」の表で使わない言い方 (ML-ModelControl が返す文も表の語で出す)
-const AVOIDED = ['確認', 'エラー', '削除', '追加', 'キャンセル']
+const AVOIDED = ['エラー', '削除', '追加', 'キャンセル']
 
 test('ML-ModelControl が返す誤りと知らせの文は, 殻の言葉の表の語で出る', async ({ page }) => {
   // 誤りのある定義 (必須の引数とつなぎ先の無い層) を開き, 確かめの誤りを詳細に出す
@@ -586,7 +586,9 @@ test('元の定義を直した後に, 部分モデルを写し直せる', async 
   await page.getByRole('button', { name: '開く' }).click()
   await page.getByRole('button', { name: /^e2e_user \d/ }).click()
   await expect(page.locator('[data-id="e2e_src1"]')).toContainText('[4, 4]', { timeout: 20_000 })
-  await page.getByRole('button', { name: '部分モデル sub.e2e_src を元の定義から写し直す' }).click()
+  await page
+    .getByRole('button', { name: '部分モデル sub.e2e_src を元の定義からコピーし直す' })
+    .click()
   await expect(page.locator('[data-id="e2e_src1"]')).toContainText('[4, 8]', { timeout: 20_000 })
 })
 
@@ -1021,7 +1023,7 @@ test('学習済みの重みを読むノードは, ライセンスと読めなか
   const license = page.getByRole('region', { name: '学習済みの重みのライセンス' })
   await expect(license).toContainText('警告: 商用で使えるか分からない', { timeout: 20_000 })
   await expect(license.getByRole('status')).toContainText('ネットワークを使わない設定')
-  await expect(license).toContainText('重みを写さず, 出どころの名前と版から読む')
+  await expect(license).toContainText('重みをコピーせず, 出どころの名前と版から読む')
   // 配布元で確かめられないので, 表示の義務は原文で確かめる案内 (大きさは分からないので出さない)
   await expect(license).toContainText('配布元の条件を原文で確かめ, 求められる表示をする')
   await expect(license).toContainText('出どころの表記')
@@ -1074,12 +1076,12 @@ test('パラメータの状態: 凍結, 零初期化, 共有, 外部の重みを
   await rule.getByLabel(/^前置き/).press('Enter')
 
   // 既定 (strict) では, ファイルに無い bias で止まると出す
-  await state.getByRole('button', { name: '重みを読んで確かめる' }).click()
+  await state.getByRole('button', { name: '重みを読んで確認する' }).click()
   await expect(state.getByRole('alert')).toContainText('strict: false', { timeout: 20_000 })
 
   // strict を外すと, 読み込み済み / 形の不一致 / ファイルに無い / 未使用の重みの数
   await state.getByLabel(/合わない重みがあれば止める/).uncheck()
-  await state.getByRole('button', { name: '重みを読んで確かめる' }).click()
+  await state.getByRole('button', { name: '重みを読んで確認する' }).click()
   const report = state.getByRole('status', { name: '重みの読み込みの報告' })
   await expect(report).toContainText('linear1', { timeout: 20_000 })
   await expect(report.locator('[data-count="読み込み済み"]')).toHaveText('1')

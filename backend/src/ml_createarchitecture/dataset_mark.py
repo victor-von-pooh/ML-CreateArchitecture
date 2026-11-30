@@ -425,7 +425,7 @@ def write_mark(
         Path(temp).replace(target)
     except OSError as error:
         remove_mark(spec_path)
-        return f"データセットの印を書けません: {error}"
+        return f"データセットの記録を書けません: {error}"
     finally:
         # 置き換えた後も失敗した後も一時ファイルは残さない
         if temp is not None:

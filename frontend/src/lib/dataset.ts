@@ -395,7 +395,7 @@ function templateNotes(template: TemplateApplied, info: DatasetInfo): string[] {
   if (levelsArg && !given.has(levelsArg)) {
     notes.push(
       '学ぶ分位点の水準の数は問題が決めるので, 出力の値の数は変えていません. ' +
-        '時間をまたぐ量の判断の問題から保存先を確かめてから入れ直すと, 水準の数にします',
+        '時間をまたぐ量の判断の問題から保存先を確認してから入れ直すと, 水準の数にします',
     )
   }
   const outputArg = OUTPUT_ARGS[template.name]
@@ -709,7 +709,7 @@ function fitDemandOutputs(
   if (!levels || levels.length === 0) {
     notes.push(
       '学ぶ分位点の水準の数は問題が決めるので, 出力の値の数は変えていません. ' +
-        '時間をまたぐ量の判断の問題から保存先を確かめてから入れ直すと, 水準の数にします',
+        '時間をまたぐ量の判断の問題から保存先を確認してから入れ直すと, 水準の数にします',
     )
     return { spec, notes }
   }

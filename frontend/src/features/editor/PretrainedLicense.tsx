@@ -104,11 +104,11 @@ export function LicenseCard({ info }: { info: PretrainedInfo }) {
             <dd title={`${info.size_bytes} バイト`}>{size}</dd>
           </>
         )}
-        <dt className="text-ink-3">推論の一式</dt>
+        <dt className="text-ink-3">推論用の一式</dt>
         <dd>
           {info.redistributable
-            ? '重みを写して固定できる'
-            : '重みを写さず, 出どころの名前と版から読む'}
+            ? '重みをコピーして固定できる'
+            : '重みをコピーせず, 出どころの名前と版から読む'}
         </dd>
         {info.attribution && (
           <>

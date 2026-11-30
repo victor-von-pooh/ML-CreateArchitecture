@@ -436,7 +436,7 @@ def test_mark_project_dir(
     mark.mkdir()
     saved = save(client, problem)
     assert spec_path.is_file()
-    assert any("印を書けません" in note for note in saved["notes"])
+    assert any("記録を書けません" in note for note in saved["notes"])
 
 
 def test_mark_read_errors(tmp_path: Path) -> None:
@@ -561,7 +561,7 @@ def test_mark_save_failures(
     stub = type("StubJson", (), {"dumps": staticmethod(broken)})
     monkeypatch.setattr(dataset_mark_module, "json", stub)
     saved = save(client, problem)
-    assert any("印を書けません" in note for note in saved["notes"])
+    assert any("記録を書けません" in note for note in saved["notes"])
     assert not list(spec_path.parent.glob(".*.tmp"))
     assert not mark.exists()
     monkeypatch.undo()

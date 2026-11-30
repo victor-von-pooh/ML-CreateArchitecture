@@ -256,7 +256,7 @@ test('学習のプロジェクトに保存すると, 学習のスクリプトが
   // 保存先を確かめる (骨組みの config の model.spec の場所)
   let save = dialog.getByRole('region', { name: '学習のプロジェクトに保存' })
   await save.getByLabel('学習のプロジェクトか問題').fill(project)
-  await save.getByRole('button', { name: '保存先を確かめる' }).click()
+  await save.getByRole('button', { name: '保存先を確認する' }).click()
   let target = save.getByRole('group', { name: '保存先' })
   await expect(target).toContainText('models/model.yaml')
   await expect(target).not.toContainText('既にファイルがあります')
@@ -277,7 +277,7 @@ test('学習のプロジェクトに保存すると, 学習のスクリプトが
       .getByRole('region', { name: 'データセットから入力と出力を作る' })
       .getByLabel('データセットのフォルダ'),
   ).toHaveValue(dataset)
-  await save.getByRole('button', { name: '保存先を確かめる' }).click()
+  await save.getByRole('button', { name: '保存先を確認する' }).click()
   target = save.getByRole('group', { name: '保存先' })
   await expect(target).toContainText('既にファイルがあります')
   let asked = ''
@@ -301,7 +301,7 @@ test('名前を変えて学習のプロジェクトに保存すると, models/ �
   const save = dialog.getByRole('region', { name: '学習のプロジェクトに保存' })
   await save.getByLabel('学習のプロジェクトか問題').fill(project)
   await save.getByLabel('models/ の下の名前').fill('e2e_candidate')
-  await save.getByRole('button', { name: '保存先を確かめる' }).click()
+  await save.getByRole('button', { name: '保存先を確認する' }).click()
   const target = save.getByRole('group', { name: '保存先' })
   await expect(target).toContainText(`${project}/models/e2e_candidate.yaml`)
   await expect(target).toContainText('モデルの定義の候補')
@@ -314,46 +314,46 @@ test('名前を変えて学習のプロジェクトに保存すると, models/ �
 
   // 確かめた後に名前を書き換えると, 確かめ直すように出す
   await save.getByLabel('models/ の下の名前').fill('-bad')
-  await expect(save).toContainText('保存先を確かめ直してください')
+  await expect(save).toContainText('保存先を確認し直してください')
 
   // 確かめに失敗すると誤りだけを出し, 前の保存先と保存の知らせを消す
   // (先頭の - は使えない)
-  await save.getByRole('button', { name: '保存先を確かめる' }).click()
+  await save.getByRole('button', { name: '保存先を確認する' }).click()
   await expect(save.getByRole('alert')).toContainText('先頭に - は使えない')
-  await expect(save).not.toContainText('保存先を確かめ直してください')
+  await expect(save).not.toContainText('保存先を確認し直してください')
   await expect(save.getByRole('group', { name: '保存先' })).toHaveCount(0)
   await expect(save.getByRole('status')).not.toContainText('に保存しました')
 
   // 失敗した後に書き換えても, 確かめ直しの知らせは出さない (誤りのまま)
   await save.getByLabel('models/ の下の名前').fill('model')
   await expect(save.getByRole('alert')).toBeVisible()
-  await expect(save).not.toContainText('保存先を確かめ直してください')
+  await expect(save).not.toContainText('保存先を確認し直してください')
 
   // 既定の保存先と同じ名前は, 既定の定義を上書きすると添える
-  await save.getByRole('button', { name: '保存先を確かめる' }).click()
+  await save.getByRole('button', { name: '保存先を確認する' }).click()
   await expect(save.getByRole('group', { name: '保存先' })).toContainText(
     '既定の定義を上書きします',
   )
 
   // 名前を消すと, 既定の保存先に戻る
   await save.getByLabel('models/ の下の名前').fill('')
-  await save.getByRole('button', { name: '保存先を確かめる' }).click()
+  await save.getByRole('button', { name: '保存先を確認する' }).click()
   await expect(save.getByRole('group', { name: '保存先' })).toContainText('models/model.yaml')
 
   // 規則に合わない名前は, 理由を出して確かめない
   await save.getByLabel('models/ の下の名前').fill('../outside')
-  await save.getByRole('button', { name: '保存先を確かめる' }).click()
+  await save.getByRole('button', { name: '保存先を確認する' }).click()
   await expect(save.getByRole('alert')).toContainText('使えません')
 
   // 保存先を決められない場所 (学習のプロジェクトでないディレクトリ) も,
   // 誤りだけを出す
   await save.getByLabel('models/ の下の名前').fill('')
-  await save.getByRole('button', { name: '保存先を確かめる' }).click()
+  await save.getByRole('button', { name: '保存先を確認する' }).click()
   await expect(save.getByRole('group', { name: '保存先' })).toBeVisible()
   await save.getByLabel('学習のプロジェクトか問題').fill(dataset)
-  await save.getByRole('button', { name: '保存先を確かめる' }).click()
+  await save.getByRole('button', { name: '保存先を確認する' }).click()
   await expect(save.getByRole('alert')).toContainText('学習のプロジェクト')
-  await expect(save).not.toContainText('保存先を確かめ直してください')
+  await expect(save).not.toContainText('保存先を確認し直してください')
   await expect(save.getByRole('group', { name: '保存先' })).toHaveCount(0)
 })
 
@@ -364,7 +364,7 @@ test('記録の無いプロジェクトでも, 保存先を確かめると confi
   const dialog = await openDialog(page)
   const save = dialog.getByRole('region', { name: '学習のプロジェクトに保存' })
   await save.getByLabel('学習のプロジェクトか問題').fill(project)
-  await save.getByRole('button', { name: '保存先を確かめる' }).click()
+  await save.getByRole('button', { name: '保存先を確認する' }).click()
   await expect(save.getByRole('group', { name: '保存先' })).toContainText('models/model.yaml')
 
   // 打つ前のデータセットの欄に, config の data.dataset (プロジェクトから) が入る
@@ -864,7 +864,7 @@ test('確かめが重なった場合は最後の確かめの結果だけを出�
   const recorded = list.getByRole('button', { name: /e2e の売上/ })
   const save = dialog.getByRole('region', { name: '学習のプロジェクトに保存' })
   const field = save.getByLabel('学習のプロジェクトか問題')
-  const button = save.getByRole('button', { name: /保存先を確かめる|確かめています/ })
+  const button = save.getByRole('button', { name: /保存先を確認する|確認しています/ })
   const target = save.getByRole('group', { name: '保存先' })
 
   // 次の 1 回の確かめを遅らせる (late が成功か誤りで返す). 返し終わるまで待つ
@@ -893,20 +893,20 @@ test('確かめが重なった場合は最後の確かめの結果だけを出�
   let delayed = await delayNext('success')
   await field.fill(project)
   await button.click()
-  await expect(button).toHaveText('確かめています…')
+  await expect(button).toHaveText('確認しています…')
   await recorded.click()
   await delayed.finished
   await page.waitForTimeout(300)
   await expect(field).toHaveValue(/problems\/recorded\/problem\.yaml$/)
   await expect(target).toContainText('問題 e2e の売上 の記録の保存先')
-  await expect(save).not.toContainText('保存先を確かめ直してください')
+  await expect(save).not.toContainText('保存先を確認し直してください')
   await expect(recorded).toHaveAttribute('aria-pressed', 'true')
 
   // 遅れて誤りで返っても, 後の確かめの結果のまま
   delayed = await delayNext('error')
   await field.fill(project)
   await button.click()
-  await expect(button).toHaveText('確かめています…')
+  await expect(button).toHaveText('確認しています…')
   await recorded.click()
   await delayed.finished
   await page.waitForTimeout(300)
@@ -926,7 +926,7 @@ test('実験の定義の写しを開き, 名前を付けてプロジェクトの
   await page.goto('/')
   await page.getByRole('button', { name: '開く', exact: true }).click()
   const open = page.getByRole('dialog', { name: '定義を開く' })
-  const copies = open.getByRole('region', { name: '学習の実験の定義の写し' })
+  const copies = open.getByRole('region', { name: '学習の実験の定義のコピー' })
   await copies.getByLabel('学習のプロジェクトか問題').fill(project)
   await copies.getByRole('button', { name: '実験を探す' }).click()
   const run = copies.getByRole('button', { name: /e2e_run\/2026-11-20\/10-00-00/ })
@@ -937,14 +937,14 @@ test('実験の定義の写しを開き, 名前を付けてプロジェクトの
   // 写しの定義が開き, 保存の仕方を知らせる
   await expect(open).toHaveCount(0)
   await expect(page.locator('[data-id="e2e_fc"]')).toContainText('[4, 2]', { timeout: 20_000 })
-  await expect(page.getByText('実験の定義の写しを開きました')).toBeVisible()
+  await expect(page.getByText('実験の定義のコピーを開きました')).toBeVisible()
 
   // 今の保存の流れで, 名前を付けて models/ に書く (探したプロジェクトの場所が入る)
   const dialog = await openDialog(page)
   const save = dialog.getByRole('region', { name: '学習のプロジェクトに保存' })
   await expect(save.getByLabel('学習のプロジェクトか問題')).toHaveValue(project)
   await save.getByLabel('models/ の下の名前').fill('e2e_from_run')
-  await save.getByRole('button', { name: '保存先を確かめる' }).click()
+  await save.getByRole('button', { name: '保存先を確認する' }).click()
   const target = save.getByRole('group', { name: '保存先' })
   await expect(target).toContainText(`${project}/models/e2e_from_run.yaml`)
   await target.getByRole('button', { name: 'この場所に保存' }).click()
