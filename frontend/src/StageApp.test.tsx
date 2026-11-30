@@ -664,7 +664,7 @@ describe('StageApp', () => {
       />,
     )
     expect(
-      await within(dialog).findByText(/問題 dddddddddddd は問題の保存場所 .* にありません/),
+      await within(dialog).findByText(/問題の保存場所 .* に問題 dddddddddddd はありません/),
     ).toBeInTheDocument()
   })
 
