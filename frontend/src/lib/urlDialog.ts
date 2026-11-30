@@ -12,17 +12,20 @@ export function readUrlDialog(): UrlDialog | null {
 
 /**
  * 今の URL から対話の枠の引数を外す (再読み込みで開き直さないため. 知らない値は残す).
- * 経路, 他の引数 (殻の `project` など), 位置の印 (#) と履歴の状態は保ち, 履歴を増やさない
+ * `dialog=…` の組だけを文字列から取り除き, 他の引数の書き方 (符号化, 順) は変えない.
+ * 経路, 位置の印 (#) と履歴の状態は保ち, 履歴を増やさない
  */
 export function clearUrlDialog(): void {
   if (readUrlDialog() === null) return
-  const params = new URLSearchParams(window.location.search)
-  params.delete(PARAM)
-  const search = params.toString()
-  const { pathname, hash } = window.location
+  const { pathname, search, hash } = window.location
+  const rest = search
+    .replace(/^\?/, '')
+    .split('&')
+    .filter((pair) => pair.split('=')[0] !== PARAM)
+    .join('&')
   window.history.replaceState(
     window.history.state,
     '',
-    `${pathname}${search ? `?${search}` : ''}${hash}`,
+    `${pathname}${rest ? `?${rest}` : ''}${hash}`,
   )
 }

@@ -101,6 +101,8 @@ let recordedModels: Record<string, object> = {}
 
 /** 記録した定義の読みを止める門 (あれば開くまで答えない) */
 let readGate: Promise<void> | null = null
+/** 記録した定義の models/ の下の名前 (null なら問題の既定の保存先 model) */
+let recordedName: string | null = null
 
 /** データセットの入力の応答の本文を読み終えた印 (試しごとに作り直す) */
 let inputsRead: { promise: Promise<void>; resolve: () => void } = {
@@ -167,7 +169,11 @@ function stubApi(
       await readGate
       const entry = PROBLEMS.problems.find((item) => item.path === text)
       const spec = entry ? recordedModels[entry.path.split('/').at(-2)!] : undefined
-      return Response.json({ path: entry?.target ?? text, exists: spec !== undefined, spec })
+      const place =
+        entry && recordedName !== null
+          ? entry.target!.replace(/model\.yaml$/, `${recordedName}.yaml`)
+          : (entry?.target ?? text)
+      return Response.json({ path: place, exists: spec !== undefined, spec })
     }
     if (path === '/project/model' && method === 'PUT') {
       const { target } = JSON.parse(String(init?.body)) as { target: string }
@@ -231,6 +237,7 @@ beforeEach(() => {
   window.localStorage.clear()
   recordedModels = {}
   readGate = null
+  recordedName = null
   document.documentElement.classList.remove('dark')
 })
 
@@ -545,7 +552,11 @@ describe('StageApp', () => {
 
   it('URL の dialog=project で保存の枠を開いて始め, 引数だけを URL から外す', async () => {
     stubApi()
-    window.history.replaceState({ idx: 3 }, '', '/model/?dialog=project&project=aaaaaaaaaaaa#x')
+    window.history.replaceState(
+      { idx: 3 },
+      '',
+      '/model/?q=a+b%7e&dialog=project&project=aaaaaaaaaaaa#x',
+    )
     try {
       renderStage({ project: 'aaaaaaaaaaaa' })
       const dialog = await screen.findByRole('dialog', {
@@ -553,11 +564,65 @@ describe('StageApp', () => {
         hidden: true,
       })
       expect(await within(dialog).findByRole('region', { name: '選んだ問題' })).toBeInTheDocument()
-      // 経路, 殻の project, 位置の印と履歴の状態は保つ
+      // 経路, 他の引数 (書き方も), 位置の印と履歴の状態は保つ
       expect(`${window.location.pathname}${window.location.search}${window.location.hash}`).toBe(
-        '/model/?project=aaaaaaaaaaaa#x',
+        '/model/?q=a+b%7e&project=aaaaaaaaaaaa#x',
       )
       expect(window.history.state).toEqual({ idx: 3 })
+    } finally {
+      window.history.replaceState(null, '', '/')
+    }
+  })
+
+  it('URL で開いた保存の枠は, 記録した定義を読んで上の操作が作り直されても開いたまま', async () => {
+    recordedModels = { aaaaaaaaaaaa: RECORDED }
+    recordedName = 'cnn'
+    let open = () => {}
+    readGate = new Promise<void>((done) => (open = done))
+    stubApi()
+    window.history.replaceState(null, '', '/model/?dialog=project')
+    try {
+      renderStage({ project: 'aaaaaaaaaaaa' })
+      await screen.findByRole('dialog', { name: 'データセットと学習のプロジェクト', hidden: true })
+      open()
+      expect(await screen.findByText(/この問題に記録した定義を開きました/)).toBeInTheDocument()
+      // 保存する名前の欄が記録の名前で作り直された後も開いたまま
+      expect(screen.getByDisplayValue('cnn')).toBeInTheDocument()
+      const dialog = screen.getByRole('dialog', {
+        name: 'データセットと学習のプロジェクト',
+        hidden: true,
+      })
+      // 閉じたら, 作り直されても開き直さない
+      fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', { name: 'データセットと学習のプロジェクト', hidden: true }),
+        ).toBeNull(),
+      )
+    } finally {
+      window.history.replaceState(null, '', '/')
+    }
+  })
+
+  it('同じ段階の中で移る popstate で保存の枠を開き, 編集中の定義を残す', async () => {
+    stubApi()
+    window.history.replaceState(null, '', '/model/?project=aaaaaaaaaaaa')
+    try {
+      renderStage({ project: 'aaaaaaaaaaaa' })
+      fireEvent.click(await screen.findByRole('button', { name: '入力' }))
+      expect(screen.getByText('input1')).toBeInTheDocument()
+      act(() => {
+        window.history.pushState(null, '', '/model/?project=aaaaaaaaaaaa&dialog=project')
+        window.dispatchEvent(new PopStateEvent('popstate'))
+      })
+      expect(
+        await screen.findByRole('dialog', {
+          name: 'データセットと学習のプロジェクト',
+          hidden: true,
+        }),
+      ).toBeInTheDocument()
+      expect(screen.getByText('input1')).toBeInTheDocument()
+      expect(window.location.search).toBe('?project=aaaaaaaaaaaa')
     } finally {
       window.history.replaceState(null, '', '/')
     }
