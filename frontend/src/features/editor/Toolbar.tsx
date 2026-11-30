@@ -559,17 +559,22 @@ export function Toolbar({
       >
         <span className="max-2xl:sr-only">Python</span>
       </Button>
-      {/* 書き出しの操作に並べる. 上の操作を 1 行に収めるため, 文字は幅 1800 px 以上だけ */}
+      {/* 書き出しの操作に並べる. 上の操作を 1 行に収めるため, 文字は幅 1800 px 以上だけ.
+          アイコンだけでも名前で探せるよう, 浮かぶ文は名前と同じにし, 説明は読み上げで添える */}
       <Button
         variant="ghost"
         icon={FolderOutput}
         onClick={() => setDialog('project')}
         data-return="project"
         aria-label="データセットと学習のプロジェクト"
-        title="データセットから入力と出力を作り, 学習のプロジェクトに保存する"
+        aria-describedby={`${nameId}-project-hint`}
+        title="データセットと学習のプロジェクト"
       >
         <span className="max-[1800px]:sr-only">データセットと学習のプロジェクト</span>
       </Button>
+      <span id={`${nameId}-project-hint`} className="sr-only">
+        データセットから入力と出力を作り, 学習のプロジェクトに保存する
+      </span>
       <div className="ml-auto flex items-center gap-3 text-xs" aria-live="polite">
         {checking && <span className="text-ink-3">確かめています…</span>}
         {/* 大きすぎて形を推定していない場合は, 誤りが無くても知らせる */}

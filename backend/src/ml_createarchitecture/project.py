@@ -2874,8 +2874,8 @@ NEXT_BUILD = MappingProxyType({
 })
 NEXT_COMPOSE = MappingProxyType({
     "label": "この場所に保存",
-    "detail": "部品を並べて組み, 「データセットと学習のプロジェクト」の中で"
-    "押します",
+    "detail": "部品を並べて組み, 上の「データセットと学習のプロジェクト」の"
+    "中で押します",
     "path": None,
 })
 NEXT_REBUILD = MappingProxyType({
