@@ -1025,7 +1025,7 @@ test('学習済みの重みを読むノードは, ライセンスと読めなか
   await expect(license.getByRole('status')).toContainText('ネットワークを使わない設定')
   await expect(license).toContainText('重みをコピーせず, 出どころの名前と版から読む')
   // 配布元で確かめられないので, 表示の義務は原文で確かめる案内 (大きさは分からないので出さない)
-  await expect(license).toContainText('配布元の条件を原文で確かめ, 求められる表示をする')
+  await expect(license).toContainText('配布元の条件を原文で確認し, 求められる表示をする')
   await expect(license).toContainText('出どころの表記')
   await expect(license).not.toContainText('重みの大きさ')
 
