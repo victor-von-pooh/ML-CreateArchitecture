@@ -268,14 +268,14 @@ def test_none(setup: Setup) -> None:
     progress = setup.progress()
     assert progress["state"] == "none" and progress["back"] is None
     assert progress["next"] == {
-        "label": "入力と出力を作って保存する",
-        "detail": "データセットから入力と出力を作り, 学習のプロジェクトに保存します",
+        "label": "入力と出力を作る",
+        "detail": "作った後に「この場所に保存」で学習のプロジェクトに残します",
         "path": "/?dialog=project",
     }
 
     # 応答を変えても次の応答は変わらない (決まった次の操作の写しを返す)
     progress["next"]["label"] = "x"
-    assert setup.progress()["next"]["label"] == "入力と出力を作って保存する"
+    assert setup.progress()["next"]["label"] == "入力と出力を作る"
 
     # models/ の下の別の名前の定義は数えない
     setup.spec.parent.mkdir()
@@ -307,8 +307,9 @@ def test_done_and_stale(setup: Setup) -> None:
     (setup.dataset / "dataset.yaml").write_text("name: b\n")
     progress = setup.progress()
     assert progress["state"] == "stale" and progress["back"] == "data"
-    assert progress["next"]["label"] == "入力と出力を作り直す"
-    assert "「入力と出力を作る」" in progress["next"]["detail"]
+    assert progress["next"]["label"] == "入力と出力を作る"
+    assert "変わりました" in progress["next"]["detail"]
+    assert "「この場所に保存」" in progress["next"]["detail"]
     assert progress["next"]["path"] == "/?dialog=project"
     assert "作り直して" in progress["summary"]
     assert setup.spec.read_text() == "name: m\n"
@@ -374,7 +375,8 @@ def test_skip(setup: Setup) -> None:
     setup.problem.write_text("needs: {data: false}\n")
     progress = setup.progress()
     assert progress["state"] == "none"
-    assert progress["next"]["label"] == "モデルを組んで保存する"
+    assert progress["next"]["label"] == "この場所に保存"
+    assert "上の「データセットと学習のプロジェクト」" in progress["next"]["detail"]
     assert progress["next"]["path"] is None
     save_spec(setup, mark=False)
     progress = setup.progress()
