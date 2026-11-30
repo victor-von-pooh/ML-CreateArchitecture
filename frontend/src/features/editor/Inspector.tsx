@@ -102,7 +102,7 @@ export function Inspector({
     return (
       <div className="space-y-3 p-3 text-xs">
         <p className="text-ink-3">
-          ノードを選ぶと, 引数と推定した出力の形を確かめて編集できます. 左の一覧から部品を足し,
+          ノードを選ぶと, 引数と推定した出力の形を確認して編集できます. 左の一覧から部品を足し,
           口から口へドラッグするか, ノードの「入力のつなぎ先」から選んでつなぎます.
           線とノードは選んで Delete で消せます.
         </p>
@@ -496,7 +496,7 @@ export function Inspector({
         variant="secondary"
         icon={Copy}
         onClick={() => onDuplicate(selected)}
-        title="引数ごと写したノードを右下に置く (Ctrl+D. Ctrl+C と Ctrl+V でも写せる)"
+        title="引数ごとコピーしたノードを右下に置く (Ctrl+D. Ctrl+C と Ctrl+V でもコピーできる)"
         aria-keyshortcuts="Control+D Meta+D"
       >
         複製

@@ -664,7 +664,7 @@ describe('StageApp', () => {
       />,
     )
     expect(
-      await within(dialog).findByText(/問題 dddddddddddd は置き場 .* にありません/),
+      await within(dialog).findByText(/問題の保存場所 .* に問題 dddddddddddd はありません/),
     ).toBeInTheDocument()
   })
 
@@ -731,7 +731,7 @@ describe('StageApp', () => {
 
     // 置き場の外のプロジェクトを書いて確かめても知らせない
     fireEvent.change(field, { target: { value: '/backup/bbbbbbbbbbbb' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: '保存先を確かめる' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: '保存先を確認する' }))
     expect(
       await within(dialog).findByText('/backup/bbbbbbbbbbbb/models/model.yaml'),
     ).toBeInTheDocument()
@@ -778,7 +778,7 @@ describe('StageApp', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: /総菜を作る量/ }))
     await waitFor(() => expect(field).toHaveValue(`${ROOT}/aaaaaaaaaaaa/problem.yaml`))
     // 同じ保存先を確かめ直しても知らせない
-    fireEvent.click(within(dialog).getByRole('button', { name: '保存先を確かめる' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: '保存先を確認する' }))
     await within(dialog).findByText('/work/aaaaaaaaaaaa/models/model.yaml')
     expect(onProjectChange.mock.calls).toEqual([['bbbbbbbbbbbb']])
     // 殻が B に選び直すと入れる
@@ -850,7 +850,7 @@ describe('StageApp', () => {
     expect(within(saving).queryByText(/既にファイルがあります/)).toBeNull()
     expect(
       within(saving).getByText(
-        '今保存したファイルがあります (もう一度保存すると, 確かめてから上書きします)',
+        '今保存したファイルがあります (もう一度保存すると, 確認してから上書きします)',
       ),
     ).toBeInTheDocument()
   })

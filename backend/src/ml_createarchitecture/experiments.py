@@ -72,21 +72,21 @@ FILE_FLAGS = (
 # ML-Found の source.yaml の model_spec.status ごとの, 写していない理由
 COPY_REASONS = {
     "missing": "学習の時に config の model.spec の定義が無かったので, "
-    "写していません",
+    "コピーしていません",
     "outside": "config の model.spec が学習のプロジェクトの外を指して"
     "いたので, "
-    "写していません",
+    "コピーしていません",
     "link": "config の model.spec の場所か途中がシンボリックリンクだった"
-    "ので, 写していません",
+    "ので, コピーしていません",
     "not_file": "config の model.spec が普通のファイルでなかったので, "
-    "写していません",
+    "コピーしていません",
     "unreadable": "学習の時に config の model.spec の定義を読めなかった"
-    "ので, 写していません",
+    "ので, コピーしていません",
     "too_large": "config の model.spec の定義が 16 MiB を超えていたので, "
-    "写していません",
+    "コピーしていません",
     "invalid": "config の model.spec が場所として読めない書き方だったので, "
-    "写していません",
-    "write_failed": "実験のフォルダに書けなかったので, 写していません",
+    "コピーしていません",
+    "write_failed": "実験のフォルダに書けなかったので, コピーしていません",
 }
 
 
@@ -328,7 +328,7 @@ def output_roots(project: Path) -> tuple[list[Path], list[str]]:
     notes: list[str] = []
     for value in output_values(project):
         if "${" in value or "://" in value:
-            notes.append(f"実験の置き場 {value} は参照か URL なので読みません")
+            notes.append(f"実験の保存場所 {value} は参照か URL なので読みません")
             continue
         try:
             raw = Path(os.path.normpath(project / Path(value).expanduser()))
@@ -337,13 +337,13 @@ def output_roots(project: Path) -> tuple[list[Path], list[str]]:
             continue
         if not root.is_relative_to(project) or root == project:
             notes.append(
-                f"実験の置き場 {value} が学習のプロジェクトの外か, "
+                f"実験の保存場所 {value} が学習のプロジェクトの外か, "
                 "学習のプロジェクトそのものなので読みません"
             )
             continue
         if root != raw:
             notes.append(
-                f"実験の置き場 {value} の途中にリンクがあるので読みません"
+                f"実験の保存場所 {value} の途中にリンクがあるので読みません"
             )
             continue
         if root.is_dir() and root not in roots:
@@ -417,10 +417,10 @@ def copy_reason(record: dict[str, Any]) -> Optional[str]:
     # 欄の無い古い記録と, 知らない値も写していないものとして読む
     status = record.get("status")
     if not record or status is None:
-        return "定義の写しの記録がありません"
+        return "定義のコピーの記録がありません"
     if status == "copied" and isinstance(record.get("sha256"), str):
         return None
-    reason = COPY_REASONS.get(str(status), "定義を写していません")
+    reason = COPY_REASONS.get(str(status), "定義をコピーしていません")
 
     return reason
 
@@ -521,7 +521,7 @@ def parse_copy(data: bytes) -> dict[str, Any]:
         for event in yaml.parse(data, Loader=yaml.SafeLoader):
             if isinstance(event, yaml.AliasEvent):
                 raise ValueError(
-                    "YAML の別名 (*) を使うので, 確かめずに開きません"
+                    "YAML の別名 (*) を使うので開きません"
                 )
             if isinstance(event, OPEN_EVENTS):
                 depth += 1
@@ -802,7 +802,7 @@ def find_run(
         raise HTTPException(404, f"実験 {run} が見つかりません")
     if len(matches) > 1:
         raise HTTPException(
-            409, f"実験 {run} が複数の置き場にあります. 置き場を選んでください"
+            409, f"実験 {run} が複数の保存場所にあります. 保存場所を選んでください"
         )
     found = matches[0]
 

@@ -75,9 +75,7 @@ async function adaptToDataset(api: Api, spec: Spec, info: DatasetInputs): Promis
     return {
       base: spec,
       applied: null,
-      notes: [
-        `雛形のままかを確かめられなかったので, 雛形でない定義の決め方で入れました (${reason})`,
-      ],
+      notes: [`雛形のままかを確認できなかったので, 雛形でない定義の決め方で入れました (${reason})`],
     }
   }
 }
@@ -155,7 +153,7 @@ function useStageProblem(): StageProblem | null {
   if (!entry) {
     return {
       ...base,
-      reason: list.error ?? `問題 ${project} は置き場 (${list.root}) にありません`,
+      reason: list.error ?? `問題の保存場所 (${list.root}) に問題 ${project} はありません`,
     }
   }
   if (!entry.usable) return { ...base, entry, reason: entry.reason ?? '使えません' }
@@ -227,8 +225,8 @@ function StoredProblems({
       {list?.error && <ErrorBox error={list.error} live={false} />}
       {list && list.problems.length === 0 && !list.error && (
         <p className="text-xs text-ink-3">
-          置き場 (<span className="font-mono break-all">{list.root}</span>) に問題がありません.
-          下の欄に場所を書いて選べます
+          問題の保存場所 (<span className="font-mono break-all">{list.root}</span>)
+          に問題がありません. 下の欄に場所を書いて選べます
         </p>
       )}
       {list && list.problems.length > 0 && (
@@ -340,7 +338,7 @@ export function ExperimentCopies({
   return (
     <section aria-labelledby={titleId} className="space-y-2">
       <h3 id={titleId} className="mb-1 text-xs font-semibold text-ink-2">
-        学習の実験の定義の写し
+        学習の実験の定義のコピー
       </h3>
       <form
         className="space-y-2"
@@ -351,7 +349,7 @@ export function ExperimentCopies({
       >
         <PathField
           label="学習のプロジェクトか問題"
-          hint="実験 (学習のプロジェクトで学習を動かした記録) に残った, 学習に使った定義の写しを開きます. 開いた後に「データセットと学習のプロジェクト」の「学習のプロジェクトに保存」で, models/ の下の名前を付けて保存できます"
+          hint="実験 (学習のプロジェクトで学習を動かした記録) に残った, 学習に使った定義のコピーを開きます. 開いた後に「データセットと学習のプロジェクト」の「学習のプロジェクトに保存」で, models/ の下の名前を付けて保存できます"
           value={path}
           onChange={(value) => {
             setTouched(true)
@@ -375,8 +373,8 @@ export function ExperimentCopies({
       {list && list.experiments.length === 0 && (
         <p className="text-xs text-ink-3">
           {list.roots.length > 0
-            ? `実験の置き場 (${list.roots.join(', ')}) に実験がありません`
-            : '実験の置き場がありません'}
+            ? `実験の保存場所 (${list.roots.join(', ')}) に実験がありません`
+            : '実験の保存場所がありません'}
         </p>
       )}
       {list && list.experiments.length > 0 && (
@@ -516,10 +514,10 @@ function DatasetSection({
             反応を時刻の順に分けた学習用の反応にいる利用者と品物の数にします. 異常の検知で,
             度合いの決め方が距離に基づく度合いなら, モデルの定義が要らないので何も変えません.
             効果を見積もるなら, 入力に入れない処置 (行動したかどうか) の列と行を見分ける id
-            の列の名前を, データセットに書いていなければ問題から読んで知らせます.
+            の列の名前を, データセットに書いていなければ問題から読んで示します.
             値段を変える判断なら, 入力の最後に入る値段 (商品の売り値) の列と, 入力に入れない
             売れた数 (予測する値), 原価 (仕入れか作るのにかかる値段), 商品の id (値段を選ぶ単位)
-            と行を見分ける id の列を知らせます (列の名前はデータセットに書いていなければ問題から
+            と行を見分ける id の列を示します (列の名前はデータセットに書いていなければ問題から
             読みます). 時間をまたぐ量の判断なら, 出力の値の数を, 学ぶ分位点の水準の数
             (学習のプロジェクトの学習の設定にあればそれ, 無ければ問題の水準) にします
           </p>
@@ -907,13 +905,13 @@ function ProjectSaveSection({
           placeholder="空なら既定の保存先 (例: mlp)"
         />
         <Button type="submit" disabled={!path.trim() || resolve.isPending}>
-          {resolve.isPending ? '確かめています…' : '保存先を確かめる'}
+          {resolve.isPending ? '確認しています…' : '保存先を確認する'}
         </Button>
       </form>
       {resolve.error && <ErrorBox error={resolve.error} />}
       {target !== null && !checked && path.trim() && (
         <p className="text-xs text-warning-text">
-          場所か名前を書き換えました. 保存先を確かめ直してください
+          場所か名前を書き換えました. 保存先を確認し直してください
         </p>
       )}
       {checked && (
@@ -930,13 +928,13 @@ function ProjectSaveSection({
           )}
           {conflict && (
             <ErrorBox
-              error={`保存しませんでした: ${conflict}. 保存先を確かめ直したので, 見直してからもう一度保存してください`}
+              error={`保存しませんでした: ${conflict}. 保存先を確認し直したので, 見直してからもう一度保存してください`}
             />
           )}
           {checked.exists &&
             (written?.path === checked.path ? (
               <p className="text-xs text-ink-3">
-                今保存したファイルがあります (もう一度保存すると, 確かめてから上書きします)
+                今保存したファイルがあります (もう一度保存すると, 確認してから上書きします)
               </p>
             ) : (
               <p className="rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-xs text-warning-text">

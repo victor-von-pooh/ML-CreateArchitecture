@@ -737,7 +737,7 @@ export function SubgraphContents({
           <Button
             variant="ghost"
             onClick={onFork}
-            title="同じ部分モデルを使う他のノードはそのままで, このノードだけ中身を変えられるように写す"
+            title="同じ部分モデルを使う他のノードはそのままで, このノードだけ中身を変えられるようにコピーする"
           >
             このノードだけの部分モデルにする
           </Button>

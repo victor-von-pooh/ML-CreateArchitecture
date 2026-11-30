@@ -362,8 +362,8 @@ def test_copy_status_reasons(client: TestClient, tmp_path: Path) -> None:
     reasons = {item["run"]: item["reason"] for item in body["experiments"]}
     assert "プロジェクトの外" in reasons["a/d/outside"]
     assert "16 MiB" in reasons["a/d/large"]
-    assert reasons["a/d/new"] == "定義を写していません"
-    assert reasons["a/d/old"] == "定義の写しの記録がありません"
+    assert reasons["a/d/new"] == "定義をコピーしていません"
+    assert reasons["a/d/old"] == "定義のコピーの記録がありません"
 
 
 def test_copy_too_large(client: TestClient, tmp_path: Path) -> None:

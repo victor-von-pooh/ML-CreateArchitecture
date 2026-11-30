@@ -52,7 +52,7 @@ export function SubgraphDialog({
             errors.length > 0 &&
             !window.confirm(
               `${model.name} には誤りが ${errors.length} 件あります (${errors[0]!.message}). ` +
-                '写すと, 置いたノードは誤りになります (写した後に中身を直せます). 写しますか',
+                'コピーすると, 置いたノードは誤りになります (コピーした後に中身を直せます). コピーしますか',
             )
           ) {
             return
@@ -71,10 +71,10 @@ export function SubgraphDialog({
   return (
     <Dialog title="別の定義を部品にする" onClose={onClose}>
       <p className="mb-3 text-xs text-ink-2">
-        選んだ定義を, 今の定義の中に部分モデルとして写します. 部品の一覧の「部分モデル」から置いて,
-        普通の部品と同じようにつなげます (定義の入力が入力の口, 出力が出力の口).
-        元の定義を後で変えても, 写したものは変わりません.
-        今開いている定義自身は写せないので一覧に出しません.
+        選んだ定義を, 今の定義の中に部分モデルとしてコピーします.
+        部品の一覧の「部分モデル」から置いて, 普通の部品と同じようにつなげます
+        (定義の入力が入力の口, 出力が出力の口). 元の定義を後で変えても,
+        コピーしたものは変わりません. 今開いている定義自身はコピーできないので一覧に出しません.
       </p>
       {load.isPending && <Spinner label="定義を読み込み中" />}
       {load.error && <ErrorBox error={load.error} />}
@@ -85,7 +85,7 @@ export function SubgraphDialog({
       ) : models.error ? (
         <ErrorBox error={models.error} />
       ) : own.length === 0 ? (
-        <p className="mb-3 text-sm text-ink-3">写せる保存した定義はまだありません.</p>
+        <p className="mb-3 text-sm text-ink-3">コピーできる保存した定義はまだありません.</p>
       ) : (
         <ul className="mb-4 divide-y divide-line">
           {own.map((model) => (

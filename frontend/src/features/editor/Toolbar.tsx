@@ -484,7 +484,7 @@ export function Toolbar({
         title={
           validName
             ? inProject
-              ? '* は置き場 (モデルの定義の保存先) にまだ保存していない印です. 今の定義は学習のプロジェクトには保存済みです'
+              ? '* はアプリの保存場所 (モデルの定義の保存先) にまだ保存していない目印です. 今の定義は学習のプロジェクトには保存済みです'
               : undefined
             : '名前は英数字, _, - にしてください'
         }
@@ -576,7 +576,7 @@ export function Toolbar({
         データセットから入力と出力を作り, 学習のプロジェクトに保存する
       </span>
       <div className="ml-auto flex items-center gap-3 text-xs" aria-live="polite">
-        {checking && <span className="text-ink-3">確かめています…</span>}
+        {checking && <span className="text-ink-3">確認しています…</span>}
         {/* 大きすぎて形を推定していない場合は, 誤りが無くても知らせる */}
         {!checking && notInferred && (
           <span className="flex items-center gap-1 text-warning-text" title={notInferred}>
@@ -667,7 +667,7 @@ export function Toolbar({
                 <p className="mb-2 rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-xs text-warning-text">
                   定義の入力の形では形の推定に失敗したノードか出力があるので,
                   このコードはそのままでは動かない可能性が高いです
-                  (何も選んでいないときの詳細の一覧で理由を確かめてください).
+                  (何も選んでいないときの詳細の一覧で理由を確認してください).
                 </p>
               )}
               <TextView

@@ -158,8 +158,8 @@ export function Palette({
                         <button
                           type="button"
                           onClick={() => onRefresh(unit)}
-                          aria-label={`部分モデル ${unit.name} を元の定義から写し直す`}
-                          title={`部分モデル ${unit.name} を, 写した元の定義の今の中身で写し直す`}
+                          aria-label={`部分モデル ${unit.name} を元の定義からコピーし直す`}
+                          title={`部分モデル ${unit.name} を, コピー元の定義の今の中身でコピーし直す`}
                           className="flex size-6 shrink-0 items-center justify-center rounded text-ink-3 hover:bg-surface-2 hover:text-accent-text"
                         >
                           <RefreshCw className="size-3" aria-hidden />
@@ -199,5 +199,5 @@ function appReason(reason: string): string {
 /** 部品の説明 (学習済みの重みを読める部品は, ライセンスを詳細で確かめる案内を足す) */
 function unitTitle(unit: UnitSpec): string {
   if (!unit.weights_params?.length) return unit.description
-  return `${unit.description} (学習済みの重みを読める. ライセンスは置いた後の詳細で確かめる)`
+  return `${unit.description} (学習済みの重みを読める. ライセンスは置いた後の詳細で確認する)`
 }

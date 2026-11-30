@@ -181,7 +181,7 @@ def test_dataset_inputs_stub(
     )
     assert response.status_code == 404
     assert response.json()["detail"] == (
-        f"フォルダ {tmp_path / 'none'} が見つかりません. 絶対のパスを確かめてください"
+        f"フォルダ {tmp_path / 'none'} が見つかりません. 絶対のパスを確認してください"
     )
     response = client.post("/api/dataset/inputs", json={"path": "ds"})
     assert response.status_code == 422
@@ -3900,7 +3900,7 @@ def test_project_save_output_not_inferred(
     notes = response.json()["notes"]
     assert len(notes) == 1, notes
     assert notes[0].startswith(
-        "出力 recon の形を推定できないので, 大きさは確かめていません: "
+        "出力 recon の形を推定できないので, 大きさは確認していません: "
     )
     assert "in_features" in notes[0]
     assert Path(target["path"]).exists()
@@ -4167,7 +4167,7 @@ def test_project_save_contract_without_dataset(
     )
     assert response.status_code == 200, response.text
     notes = response.json()["notes"]
-    assert len(notes) == 1 and "確かめていません" in notes[0]
+    assert len(notes) == 1 and "確認していません" in notes[0]
 
     # 名前の違いは, データセットを読めなくても出る 409 (知らせ付き)
     template["outputs"]["out"] = template["outputs"].pop("recon")
@@ -4245,9 +4245,9 @@ def test_unchecked_widths() -> None:
     ]}
     assert unchecked_widths(contract, {}) == [
         "観測の要素の数 をデータセットから求められないので, 入力 観測 の"
-        "形の最後の大きさは確かめていません",
+        "形の最後の大きさは確認していません",
         "行動の数か次元の数 をデータセットから求められないので, 出力 行動 "
-        "の形の最後の大きさは確かめていません",
+        "の形の最後の大きさは確認していません",
     ]
     assert unchecked_widths(
         contract, {"observations": 8, "actions": 2}

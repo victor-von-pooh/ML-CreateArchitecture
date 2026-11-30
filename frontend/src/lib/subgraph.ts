@@ -192,7 +192,7 @@ export function embedSubgraph(
   // 写した部分モデルが (中の部分モデルを通って) 自分を使う場合は写さない
   if (reachableSubgraphs(subgraphs, directSubgraphs(own)).has(used)) {
     throw new Error(
-      `${name} の中で ${SUBGRAPH_PREFIX}${used} を使っているので, 同じ名前で写せません (互いに使い合うため)`,
+      `${name} の中で ${SUBGRAPH_PREFIX}${used} を使っているので, 同じ名前でコピーできません (互いに使い合うため)`,
     )
   }
   return { spec: { ...spec, subgraphs }, name: used }
