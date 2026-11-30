@@ -722,7 +722,7 @@ def test_weights_gated(
 
     monkeypatch.setattr(api_module, "build_model", hub_build)
     body = client.post("/api/weights", json={"spec": spec}).json()
-    assert body["error"].startswith("申請制の重み (置き場 org/gated")
+    assert body["error"].startswith("申請制の重み (リポジトリ org/gated")
     assert body["gated"]["reason"] == "no_token"
 
     # 申請制でない誤りは型の名前を付け, gated は null
