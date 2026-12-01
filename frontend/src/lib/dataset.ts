@@ -214,9 +214,9 @@ const ROW_WIDTH_ARGS: Record<string, string> = { gan_generator: 'features' }
 const OUTPUT_RULES: Record<string, string> = {
   vae: '出力 recon は入力と同じ幅で, mu と logvar は潜在の幅',
   tabular_autoencoder: '出力 recon は入力を作り直すので入力と同じ幅',
-  diffusion_denoiser: '出力 noise は入力 x に加えた雑音なので入力 x と同じ幅',
-  gan_discriminator: '出力 logit は本物らしさの 1 つの値',
-  gan_generator: '出力 fake は作る行なので 1 行の幅',
+  diffusion_denoiser: '出力 noise は入力 x に加えたノイズなので入力 x と同じ幅',
+  gan_discriminator: '出力 logit は本物らしさを表す 1 つの値',
+  gan_generator: '出力 fake は生成する行なので 1 行の幅',
   contrastive_encoder: '出力 embedding は埋め込みの幅で, similarity は行どうしの似ている度合い',
   policy_value: '出力 logits は行動の数 (データセットから決めない) で, value は 1 つの値',
 }
@@ -229,9 +229,9 @@ const GROUP_OUTPUT_NOTE =
 const ARG_LABELS: Record<string, string> = {
   features: '特徴の数',
   latent: '潜在の幅',
-  noise: '雑音の幅',
+  noise: 'ノイズの幅',
   users: '利用者の数',
-  items: '品物の数',
+  items: 'アイテムの数',
   observations: '観測の数',
   actions: '行動の数',
   bottleneck: '縮めた幅',
@@ -363,8 +363,8 @@ function placeText(place: TemplatePlace): string {
 /** 雛形を書き換えた知らせ (書き換えたことと, 渡した引数ごとの前と後の値と場所. 決まらなかった値と変えない出力の知らせ) */
 function templateNotes(template: TemplateApplied, info: DatasetInfo): string[] {
   const notes = [
-    `定義は雛形 ${template.name} のままなので, データに合わせる引数を雛形の書き換え ` +
-      '(adapt_example) で, 関わるノードの引数と入力の形をそろえて書き換えました',
+    `定義が雛形 ${template.name} のままなので, データに合わせる引数を雛形の書き換え ` +
+      '(adapt_example) で書き換えました. 関わるノードの引数と入力の形をそろえています',
   ]
   const given = new Set(template.args.map((arg) => arg.name))
   for (const arg of template.args) {
@@ -395,7 +395,7 @@ function templateNotes(template: TemplateApplied, info: DatasetInfo): string[] {
   if (levelsArg && !given.has(levelsArg)) {
     notes.push(
       '学ぶ分位点の水準の数は問題が決めるので, 出力の値の数は変えていません. ' +
-        '時間をまたぐ量の判断の問題から保存先を確認してから入れ直すと, 水準の数にします',
+        '時間をまたぐ量の判断の問題を選び, 保存先を確認してから入れ直すと, 水準の数にします',
     )
   }
   const outputArg = OUTPUT_ARGS[template.name]
@@ -408,7 +408,9 @@ function templateNotes(template: TemplateApplied, info: DatasetInfo): string[] {
       '出力の値の数は変えていません (売れた数の予測は 1 行に 1 つの値なので, 雛形の 1 のまま使います)',
     )
   } else if (info.rank) {
-    notes.push('出力 score は利用者と品物の全ての組の点数の表なので, 出力の大きさは変えていません')
+    notes.push(
+      '出力 score は利用者とアイテムの全ての組の点数の表なので, 出力の大きさは変えていません',
+    )
   } else if (info.group) {
     notes.push(GROUP_OUTPUT_NOTE)
   } else if (info.uplift) {
@@ -427,7 +429,7 @@ function templateNotes(template: TemplateApplied, info: DatasetInfo): string[] {
   ) {
     // 表の生成と異常の検知は, 出す値の数が入力の幅と同じで, 初めの知らせに決め方を出す
     notes.push(
-      `データセットの出す値の数 ${info.outputs} は使っていません ` +
+      `データセットが決める出力の値の数 ${info.outputs} は使っていません ` +
         `(雛形 ${template.name} の出力の大きさは雛形の決まりで決まります. ${OUTPUT_RULES[template.name]})`,
     )
   }
@@ -536,37 +538,37 @@ function fitReshape(
 
 /** 表の生成で, 入力と出力の幅をどう決めたかの文 */
 export function tableWidthNote(table: TableWidth): string {
-  const from = table.problem ? `問題 ${table.problem} が表の生成` : '表の生成の問題'
+  const from = table.problem ? `問題 ${table.problem} は表の生成` : '表の生成の問題'
   return (
-    `${from}なので, 入力と出力の幅を, 学習で使う 1 行の長さ ${table.width} にしました ` +
-    `(数の項目 ${table.numbers} は 1 つずつ, 分類の項目 ${table.categories} は選べる値の数の合計 ${table.values}. ` +
+    `${from}なので, 入力と出力の幅を, エンコード後の列数 ${table.width} にしました ` +
+    `(数値の項目 ${table.numbers} は 1 列ずつ, カテゴリの項目 ${table.categories} は取りうる値の数の合計で ${table.values} 列. ` +
     `項目の数 ${table.columns} ではありません)`
   )
 }
 
 /** 並べるで, 入力 user と item の大きさをどう決めたかの文 */
 export function rankSizeNote(rank: RankSize): string {
-  const from = rank.problem ? `問題 ${rank.problem} が並べる` : '並べるの問題'
+  const from = rank.problem ? `問題 ${rank.problem} はランキング` : 'ランキングの問題'
   const rates =
     typeof rank.valid === 'number' && typeof rank.test === 'number'
-      ? `学習のプロジェクトの学習の設定の検証用 ${rank.valid} とテスト用 ${rank.test}`
+      ? `学習のプロジェクトの学習の設定にある, 検証用 ${rank.valid} とテスト用 ${rank.test}`
       : '学習のスクリプトの既定'
   const train = rank.rows.train ?? 0
   return (
-    `${from}なので, 入力 user の大きさを学習用の利用者の数 ${rank.users}, ` +
-    `item の大きさを学習用の品物の数 ${rank.items} にしました ` +
-    `(学習用の反応の行の数 ${train} (時刻の順に分けたもの). 分ける割合は${rates}. ` +
-    '検証用とテスト用にだけ出る利用者と品物は数えません)'
+    `${from}なので, 入力 user の大きさを学習用の利用者の数 ${rank.users} に, ` +
+    `item の大きさを学習用のアイテムの数 ${rank.items} にしました ` +
+    `(時刻の順に分けた学習用の反応は ${train} 行. 分ける割合は${rates}. ` +
+    '検証用とテスト用にだけ出る利用者とアイテムは数えません)'
   )
 }
 
 /** まとめるで, 入力 x の幅をどう決めたかの文 */
 export function groupWidthNote(group: GroupWidth): string {
-  const from = group.problem ? `問題 ${group.problem} がまとめる` : 'まとめるの問題'
+  const from = group.problem ? `問題 ${group.problem} はクラスタリング` : 'クラスタリングの問題'
   return (
-    `${from}なので, 入力 x の幅を, 学習で使う 1 行の長さ ${group.width} にしました ` +
-    `(数の列 ${group.numbers} は 1 つずつ, 種類の列 ${group.categories} は値の種類の数の和 ${group.values}. ` +
-    `群を作る列の数 ${group.columns} ではありません)`
+    `${from}なので, 入力 x の幅を, エンコード後の列数 ${group.width} にしました ` +
+    `(数値の列 ${group.numbers} は 1 列ずつ, カテゴリの列 ${group.categories} は取りうる値の数の合計で ${group.values} 列. ` +
+    `クラスタリングする列の数 ${group.columns} ではありません)`
   )
 }
 
@@ -578,13 +580,13 @@ export function groupWidthNote(group: GroupWidth): string {
 export function anomalyWidthNote(anomaly: AnomalyWidth): string {
   const autoencoder = anomaly.score === 'autoencoder'
   const from = anomaly.problem
-    ? `問題 ${anomaly.problem} が異常の検知${autoencoder ? ' (自己符号化器)' : ''}`
+    ? `問題 ${anomaly.problem} は異常の検知${autoencoder ? ' (オートエンコーダー)' : ''}`
     : '異常の検知のデータセット'
   const reason = autoencoder
-    ? '自己符号化器は入力を作り直すので, 出力を入力と同じ幅にします'
-    : `${anomaly.problem ? '度合いの決め方にまだ答えていないので, ' : ''}` +
-      '出す値の数はデータセットの決まり (異常の検知は学習に使う列の数) のままです'
-  const target = anomaly.target ? `. 正解の列 ${anomaly.target} は数えません` : ''
+    ? 'オートエンコーダーは入力を作り直すので, 出力を入力と同じ幅にします'
+    : `${anomaly.problem ? '異常スコアの決め方がまだ決まっていないので, ' : ''}` +
+      '出力の値の数は, データセットの決まり (異常の検知では学習に使う列の数) のままです'
+  const target = anomaly.target ? `. 正解ラベルの列 ${anomaly.target} は数えません` : ''
   return (
     `${from}なので, 入力と出力の幅を, 学習に使う列の数 ${anomaly.columns ?? '?'} にしました ` +
     `(${reason}${target})`
@@ -598,8 +600,8 @@ export function anomalyWidthNote(anomaly: AnomalyWidth): string {
  */
 export function upliftWidthNote(uplift: UpliftWidth, offset = 0): string {
   const from = uplift.problem
-    ? `問題 ${uplift.problem} が効果の見積もり`
-    : '効果を見積もるのデータセット'
+    ? `問題 ${uplift.problem} は効果の見積もり`
+    : '効果の見積もりのデータセット'
   const named = (role: string, name: string | null | undefined) => (name ? `${role} ${name}` : role)
   const skipped = [
     named('処置 (行動したかどうか. クーポンを配ったかなど) の列', uplift.treatment),
@@ -614,19 +616,19 @@ export function upliftWidthNote(uplift: UpliftWidth, offset = 0): string {
       named('行を見分ける id の列', uplift.id),
     ].join(', ')
     return (
-      `${from}で, 処置を入力に入れて 1 つの予測で学ぶ形 (S-learner) なので, 入力の幅を, ` +
-      `学習に使う列の数 ${uplift.columns ?? '?'} に${treatment} の ${offset} を足した ${width} にしました ` +
+      `${from}で, 処置を入力に含めて 1 つのモデルで学ぶ方式 (S-learner) なので, 入力の幅を ${width} にしました. ` +
+      `学習に使う列の数 ${uplift.columns ?? '?'} に, ${treatment} の ${offset} 列を足した数です ` +
       '(学習のスクリプトが, 処置の値の 1 か 0 を入力の最後の列に足します). ' +
       `入力に入れない列: ${rest}. ` +
-      '出力 (結果の予測) は 1 行に 1 つの値を出し, 効果は処置を 1 にした予測から 0 にした予測を引いて数えます'
+      '出力 (結果の予測) は 1 行に 1 つの値です. 効果は, 処置を 1 にした予測から 0 にした予測を引いて求めます'
     )
   }
   return (
     `${from}なので, 入力の幅を, 学習に使う列の数 ${uplift.columns ?? '?'} にしました. ` +
     `入力に入れない列: ${skipped} ` +
     '(効果は処置したときとしないときの結果の差として学ぶので, 処置と結果は入力に入れません). ' +
-    '効果の見積もりの 2 つの出力 (処置したときの結果の予測と, しないときの結果の予測) は, ' +
-    'どちらも 1 行に 1 つの値を出します'
+    '効果の見積もりの 2 つの出力 (処置したときと, しないときの結果の予測) は, ' +
+    'どちらも 1 行に 1 つの値です'
   )
 }
 
@@ -636,7 +638,7 @@ export function upliftWidthNote(uplift: UpliftWidth, offset = 0): string {
  */
 export function priceWidthNote(price: PriceWidth): string {
   const from = price.problem
-    ? `問題 ${price.problem} が値段を変える判断`
+    ? `問題 ${price.problem} は値段を変える判断`
     : '値段を変える判断のデータセット'
   const named = (role: string, name: string | null | undefined) => (name ? `${role} ${name}` : role)
   const width =
@@ -664,7 +666,7 @@ export function priceWidthNote(price: PriceWidth): string {
  */
 export function demandWidthNote(demand: DemandWidth): string {
   const from = demand.problem
-    ? `問題 ${demand.problem} が時間をまたぐ量の判断`
+    ? `問題 ${demand.problem} は時間をまたぐ量の判断`
     : '需要の記録のデータセット'
   const named = (role: string, name: string | null | undefined) => (name ? `${role} ${name}` : role)
   const width =
@@ -680,14 +682,14 @@ export function demandWidthNote(demand: DemandWidth): string {
   ].join(', ')
   return (
     `${from}なので, ${width} ` +
-    '(商品の特徴, 過去の売れた数のずらしと移動平均, 曜日などの列). ' +
+    '(商品の特徴, 過去の売れた数のラグと移動平均, 曜日などの列). ' +
     `次の列は入力に入れません: ${skipped}`
   )
 }
 
 /** 学ぶ分位点の水準をどこから読んだかの文 */
 function levelsOrigin(demand: DemandWidth): string {
-  if (demand.levels_from === 'config') return '学習のプロジェクトの学習の設定の水準'
+  if (demand.levels_from === 'config') return '学習のプロジェクトの学習の設定にある水準'
   return demand.problem ? `問題 ${demand.problem} の水準` : '問題の水準'
 }
 
@@ -709,7 +711,7 @@ function fitDemandOutputs(
   if (!levels || levels.length === 0) {
     notes.push(
       '学ぶ分位点の水準の数は問題が決めるので, 出力の値の数は変えていません. ' +
-        '時間をまたぐ量の判断の問題から保存先を確認してから入れ直すと, 水準の数にします',
+        '時間をまたぐ量の判断の問題を選び, 保存先を確認してから入れ直すと, 水準の数にします',
     )
     return { spec, notes }
   }
@@ -756,7 +758,7 @@ function fitDemandOutputs(
 export function anomalyDistanceNote(anomaly: AnomalyWidth): string {
   const from = anomaly.problem ? `問題 ${anomaly.problem} の` : '問題の'
   return (
-    `${from}度合いの決め方は距離に基づく度合い (学習しない) なので, モデルの定義は要りません. ` +
+    `${from}異常スコアの決め方が距離に基づく方法 (学習しない) なので, モデルの定義は必要ありません. ` +
     '何も変えていません'
   )
 }
@@ -878,13 +880,13 @@ export function applyDatasetInputs(
         const aligned = [batch, ...shape.slice(1)]
         inputs[name] = { ...value, shape: aligned }
         notes.push(
-          `入力 ${name} はデータセットに無いですが, つないでいるので残し, ` +
-            `最初の次元 (バッチ) を例の大きさ ${batch} にしました (${shapeText(aligned)})`,
+          `入力 ${name} はデータセットにありませんが, つないでいるので残しました. ` +
+            `最初の次元 (バッチ) は例の大きさ ${batch} にしました (${shapeText(aligned)})`,
         )
         continue
       }
       inputs[name] = value
-      notes.push(`入力 ${name} はデータセットに無いですが, つないでいるので残しました`)
+      notes.push(`入力 ${name} はデータセットにありませんが, つないでいるので残しました`)
     } else {
       notes.push(`データセットに無い入力 ${name} を消しました`)
     }
@@ -898,7 +900,7 @@ export function applyDatasetInputs(
     shapes.set(item.name, shape)
     if (kept) {
       notes.push(
-        `入力 ${item.name} のデータセットで決まらない次元は定義の値のままにしました (${shapeText(shape)})`,
+        `入力 ${item.name} の次元のうち, データセットで決まらないものは定義の値のままにしました (${shapeText(shape)})`,
       )
     }
     inputs[item.name] = {
@@ -952,7 +954,7 @@ export function applyDatasetInputs(
   if (outputs === null) {
     notes.push(
       info.rank
-        ? '出力 score は利用者と品物の全ての組の点数の表なので, 出力の大きさは変えていません'
+        ? '出力 score は利用者とアイテムの全ての組の点数の表なので, 出力の大きさは変えていません'
         : info.group
           ? GROUP_OUTPUT_NOTE
           : 'タスクを決めていないデータセットなので, 出力の大きさは変えていません',
@@ -980,7 +982,7 @@ export function applyDatasetInputs(
         outputs: { out: 'head' },
         ui: { ...next.ui, outputs: { ...next.ui?.outputs, out: { x: x + 280, y } } },
       }
-      notes.push(`全結合の head (出す値 ${outputs}) を置き, 出力 out につなぎました`)
+      notes.push(`全結合の head (出力の値 ${outputs} 個) を置き, 出力 out につなぎました`)
       // 置くのは全結合 1 層だけなので, 次にすることを添える (head を置いたときだけ)
       notes.push(
         `このまま保存して学習できます. 層を足すときは左の一覧から部品を置いて ${first.name} と head の間につなぎます`,
@@ -1042,7 +1044,7 @@ export function applyDatasetInputs(
   } else {
     notes.push(
       cloud
-        ? `正解の点の数 ${outputs} は最後に点の数と 3 の形にする部品 (op.Reshape) を置いて手で合わせてください`
+        ? `正解の点の数 ${outputs} には, 最後に形を (点の数, 3) にする部品 (op.Reshape) を置いて手で合わせてください`
         : `出力の大きさ ${outputs} は最後の部品の引数に手で入れてください`,
     )
   }
@@ -1063,10 +1065,10 @@ export function datasetSummary(info: DatasetInfo): string {
   const parts = [`入力 ${inputs}`]
   if (info.task) parts.push(`タスク ${info.task}`)
   if (info.target_kind) parts.push(`正解 ${info.target ?? ''} (${info.target_kind})`)
-  else if (info.target) parts.push(`目的の列 ${info.target}`)
+  else if (info.target) parts.push(`目的変数 ${info.target}`)
   if (info.classes) parts.push(`クラス ${info.classes.length}`)
-  if (info.outputs != null) parts.push(`出す値 ${info.outputs}`)
-  const from = info.rank ? '反応の表' : info.group ? '群を作る表' : 'データセット'
+  if (info.outputs != null) parts.push(`出力の値の数 ${info.outputs}`)
+  const from = info.rank ? '反応の表' : info.group ? 'クラスタリングする表' : 'データセット'
   // 距離に基づく度合いは何も入れないので, 読んだことだけを出す
   const done = info.anomaly?.score === 'distance' ? 'を読みました' : 'から入れました'
   return `${from}${done}: ${parts.join(', ')}`

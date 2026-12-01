@@ -527,7 +527,7 @@ def read_weights(body: WeightsBody, request: Request) -> WeightsResult:
         return result
     if not WEIGHTS_LOCK.acquire(blocking=False):
         result = WeightsResult(
-            ok=False, error="他の重みの読み込みの途中です. 終わってから押して"
+            ok=False, error="別の重みを読み込んでいます. 終わってから押して"
             "ください"
         )
         return result

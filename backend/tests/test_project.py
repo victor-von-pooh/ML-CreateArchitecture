@@ -181,7 +181,7 @@ def test_dataset_inputs_stub(
     )
     assert response.status_code == 404
     assert response.json()["detail"] == (
-        f"フォルダ {tmp_path / 'none'} が見つかりません. 絶対のパスを確認してください"
+        f"フォルダ {tmp_path / 'none'} が見つかりません. 絶対パスを確認してください"
     )
     response = client.post("/api/dataset/inputs", json={"path": "ds"})
     assert response.status_code == 422
@@ -1974,8 +1974,8 @@ def test_dataset_inputs_rank(client: TestClient, tmp_path: Path) -> None:
     assert (rank["users"], rank["items"]) == (6, 4)
     assert (rank["valid"], rank["test"]) == (None, None)
     assert rank["notes"][0] == (
-        "学習の設定 (configs/default/train.yaml) を読めないので, 分ける割合"
-        "は既定の値です"
+        "学習の設定 (configs/default/train.yaml) を読めないため, データを"
+        "分ける割合は既定の値にしました"
     )
 
 
@@ -2105,7 +2105,7 @@ def test_dataset_inputs_group(client: TestClient, tmp_path: Path) -> None:
         json={"path": str(tmp_path / "none.csv"), "problem": str(place)}
     )
     assert response.status_code == 404
-    assert response.json()["detail"].startswith("群を作る表")
+    assert response.json()["detail"].startswith("クラスタリングする表")
     other = tmp_path / "other.csv"
     pd.DataFrame({"customer": ["c0", "c1"], "spend": [1.0, 2.0]}).to_csv(
         other, index=False
@@ -2114,7 +2114,7 @@ def test_dataset_inputs_group(client: TestClient, tmp_path: Path) -> None:
         "/api/dataset/inputs", json={"path": str(other), "problem": str(place)}
     )
     assert response.status_code == 422
-    assert "符号化した行の幅" in response.json()["detail"]
+    assert "エンコード後の列数" in response.json()["detail"]
 
 
 def test_dataset_inputs_group_all_rows(
@@ -2174,7 +2174,7 @@ def test_dataset_inputs_group_all_rows(
             json={"path": str(source), "problem": str(place)}
         )
         assert response.status_code == 422, response.text
-        assert "符号化した行の幅" in response.json()["detail"]
+        assert "エンコード後の列数" in response.json()["detail"]
 
 
 def test_dataset_inputs_without_rank_encoding(
@@ -2479,14 +2479,14 @@ def test_problem_anomaly(client: TestClient, tmp_path: Path) -> None:
     assert entries["autoencoder"]["example"] == "tabular_autoencoder"
     distance = entries["distance"]
     assert distance["usable"] is False and distance["example"] is None
-    assert "モデルの定義は要りません" in distance["reason"]
+    assert "モデルの定義は必要ありません" in distance["reason"]
 
     # 保存先の確かめも同じ理由で 422
     response = client.post(
         "/api/project/target", json={"path": str(places["distance"])}
     )
     assert response.status_code == 422
-    assert "モデルの定義は要りません" in response.json()["detail"]
+    assert "モデルの定義は必要ありません" in response.json()["detail"]
 
 
 def test_dataset_inputs_anomaly_one_hot(
@@ -2816,7 +2816,7 @@ def test_dataset_inputs_missing_reader(
         )
         assert response.status_code == 501, response.text
         detail = response.json()["detail"]
-        assert f"parquet の表を読む {name} が入っていません" in detail
+        assert f"parquet の表を読む {name} がインストールされていません" in detail
         assert "make setup" in detail
 
     # データセットの説明を読む dataset_section も, 空にせず 501
@@ -2913,7 +2913,7 @@ def test_rank_size_missing_reader(
     with pytest.raises(HTTPException) as caught:
         project_module.rank_size({}, tmp_path / "events.csv")
     assert caught.value.status_code == 501
-    assert f"{name} が入っていません" in str(caught.value.detail)
+    assert f"{name} がインストールされていません" in str(caught.value.detail)
 
 
 def test_problem_uplift(client: TestClient, tmp_path: Path) -> None:
@@ -3508,10 +3508,10 @@ def test_dataset_inputs_demand_levels(
     assert body["demand"]["levels"] == [0.25, 0.5, 0.75]
     assert body["demand"]["levels_from"] == "config"
     assert body["demand"]["notes"] == [
-        "学習の設定 (configs/default/train.yaml) の学ぶ水準の数 3 は問題"
-        "の水準の数 4 と違います. 学習のスクリプトが読む学習の設定の"
-        "水準の数にしました (問題に合わせるなら, 学習の設定の "
-        "demand.levels を直してください)"
+        "学習の設定 (configs/default/train.yaml) の分位点の水準の数 3 が, "
+        "問題の設定の水準の数 4 と違います. 学習のスクリプトが読むのは"
+        "学習の設定なので, そちらの数を使いました. 問題の設定に合わせる"
+        "場合は, 学習の設定の demand.levels を直してください"
     ]
 
     # 学習のスクリプトが止める水準 (範囲の外, 0.5 が無い, 小さい順でない,
@@ -3530,7 +3530,7 @@ def test_dataset_inputs_demand_levels(
         assert body["outputs"] == 4
         assert body["demand"]["levels_from"] == "problem"
         assert len(body["demand"]["notes"]) == 1
-        assert "demand.levels) を読めないので, 問題の水準" in (
+        assert "demand.levels) を読めないので, 問題の設定の水準" in (
             body["demand"]["notes"][0]
         )
 
@@ -3545,7 +3545,7 @@ def test_dataset_inputs_demand_levels(
     assert body["demand"]["levels"] is None
     assert body["demand"]["levels_from"] is None
     assert body["demand"]["notes"][0].startswith(
-        "問題の学ぶ水準を読めません ("
+        "問題の設定の分位点の水準を読めません ("
     )
     assert body["demand"]["problem"] == "解約の引き止め"
 
@@ -4127,7 +4127,7 @@ def test_project_save_levels_without_dataset(
     )
     assert response.status_code == 200, response.text
     notes = response.json()["notes"]
-    assert len(notes) == 1 and "読めないので" in notes[0]
+    assert len(notes) == 1 and "読めないため" in notes[0]
 
 
 def test_project_save_contract_without_dataset(
@@ -4244,9 +4244,9 @@ def test_unchecked_widths() -> None:
          "label": "行動の数か次元の数", "text": "行動"},
     ]}
     assert unchecked_widths(contract, {}) == [
-        "観測の要素の数 をデータセットから求められないので, 入力 観測 の"
+        "観測の要素の数 をデータセットから求められないため, 入力 観測 の"
         "形の最後の大きさは確認していません",
-        "行動の数か次元の数 をデータセットから求められないので, 出力 行動 "
+        "行動の数か次元の数 をデータセットから求められないため, 出力 行動 "
         "の形の最後の大きさは確認していません",
     ]
     assert unchecked_widths(

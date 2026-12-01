@@ -217,7 +217,7 @@ function StoredProblems({
       </h3>
       <p className="text-[11px] text-ink-3">
         問題の設定の段階で学習のプロジェクトを書き出した問題を選ぶと,
-        その記録のデータセットと保存先を下の欄に入れます. 受け持ちに合う雛形があれば,
+        その記録のデータセットと保存先を下の欄に入れます. 役割に合う雛形があれば,
         新しく始める場合はその雛形を開きます
       </p>
       {problems.isPending && <Spinner />}
@@ -498,7 +498,7 @@ function DatasetSection({
       >
         <PathField
           label="データセットのフォルダ"
-          hint="データの分析の段階で書き出したフォルダ (dataset.yaml を持つもの) の絶対のパス. 並べるの問題では, 学習のスクリプトが読む反応の表のファイル. 入力の名前, 形, 型と出力の大きさを定義に入れます (元に戻すで戻せます)"
+          hint="データの分析の段階で書き出したフォルダ (dataset.yaml を持つもの) の絶対パス. ランキングの問題では, 学習のスクリプトが読む反応の表のファイル. 入力の名前, 形, 型と, 出力の大きさを定義に入れます (元に戻すで戻せます)"
           value={path}
           onChange={(value) => {
             setTouched(true)
@@ -508,18 +508,20 @@ function DatasetSection({
         />
         {problem && (
           <p className="text-[11px] text-ink-3">
-            問題 <span className="font-mono break-all">{problem}</span> も渡します. 表の生成なら,
-            入力と出力の幅を, 学習で使う 1 行の長さにします (数の項目は 1 つずつ,
-            分類の項目は選べる値の数の合計). 並べるなら, 入力 user と item の大きさを,
-            反応を時刻の順に分けた学習用の反応にいる利用者と品物の数にします. 異常の検知で,
-            度合いの決め方が距離に基づく度合いなら, モデルの定義が要らないので何も変えません.
-            効果を見積もるなら, 入力に入れない処置 (行動したかどうか) の列と行を見分ける id
-            の列の名前を, データセットに書いていなければ問題から読んで示します.
-            値段を変える判断なら, 入力の最後に入る値段 (商品の売り値) の列と, 入力に入れない
-            売れた数 (予測する値), 原価 (仕入れか作るのにかかる値段), 商品の id (値段を選ぶ単位)
-            と行を見分ける id の列を示します (列の名前はデータセットに書いていなければ問題から
-            読みます). 時間をまたぐ量の判断なら, 出力の値の数を, 学ぶ分位点の水準の数
-            (学習のプロジェクトの学習の設定にあればそれ, 無ければ問題の水準) にします
+            問題 <span className="font-mono break-all">{problem}</span> も渡します.
+            問題の種類ごとに, 次のように決めます. 表の生成では,
+            入力と出力の幅をエンコード後の列数にします (数値の項目は 1 列ずつ,
+            カテゴリの項目は取りうる値の数の合計). ランキングでは, 入力 user と item の大きさを,
+            時刻の順に分けた学習用の反応に出る利用者とアイテムの数にします. 異常の検知で,
+            異常スコアの決め方が距離に基づく方法なら, モデルの定義が必要ないので何も変えません.
+            効果の見積もりでは, 入力に入れない列の名前を示します. 処置 (行動したかどうか) の列と,
+            行を見分ける id の列です. データセットに書いていなければ, 名前は問題から読みます.
+            値段を変える判断では, 入力の最後に入る値段 (商品の売り値) の列を示します.
+            入力に入れない列 (売れた数 (予測する値), 原価 (仕入れか製造にかかる費用), 商品の id
+            (値段を選ぶ単位), 行を見分ける id) も示します. 列の名前は,
+            データセットに書いていなければ問題から読みます. 時間をまたぐ量の判断では,
+            出力の値の数を, 学習する分位点の水準の数にします
+            (学習のプロジェクトの学習の設定にあればその水準, 無ければ問題の水準)
           </p>
         )}
         <Button
@@ -551,7 +553,7 @@ function DatasetSection({
   )
 }
 
-/** 問題の設定の受け持ちに合う雛形 (opened は開いたか) */
+/** 問題の設定の役割に合う雛形 (opened は開いたか) */
 export type Template = {
   example: string
   problem: string | null
@@ -560,7 +562,7 @@ export type Template = {
 }
 
 /**
- * 問題の設定の受け持ちに合う雛形 (ML-ModelControl の同梱の例) の知らせ. 開いていなければ「雛形を開く」を出す
+ * 問題の設定の役割に合う雛形 (ML-ModelControl の同梱の例) の知らせ. 開いていなければ「雛形を開く」を出す
  */
 export function TemplateNote({
   template,
@@ -584,12 +586,12 @@ export function TemplateNote({
     >
       <h3 id={titleId} className="flex items-center gap-1.5 text-sm font-semibold">
         <LayoutTemplate size={14} className="text-accent" aria-hidden />
-        受け持ちに合う雛形
+        役割に合う雛形
       </h3>
       <p role="status" className="text-xs">
         {template.opened
-          ? `${from}の受け持ちに合う雛形 ${template.example} を開きました. 入力と出力はデータセットから作れます`
-          : `${from}の受け持ちに合う雛形 ${template.example} があります${template.reason ? ` (${template.reason})` : ''}`}
+          ? `${from}の役割に合う雛形 ${template.example} を開きました. 入力と出力はデータセットから作れます`
+          : `${from}の役割に合う雛形 ${template.example} があります${template.reason ? ` (${template.reason})` : ''}`}
       </p>
       {!template.opened && (
         <Button disabled={opening} onClick={onOpen}>
@@ -604,7 +606,7 @@ export function TemplateNote({
 /** 保存先の決め方の説明 */
 function targetSource(target: ProjectTarget): string {
   if (target.source === 'name') {
-    return 'models/ の下の名前の保存先 (config の model.spec は変えません. 学習・評価の段階の学習の起動の「モデルの定義の候補」で選べます)'
+    return 'models/ の下の名前で決めた保存先 (config の model.spec は変えません. 学習・評価の段階で学習を起動するときに「モデルの定義の候補」から選べます)'
   }
   if (target.source === 'problem') {
     return `問題${target.problem ? ` ${target.problem}` : ''} の記録の保存先`
@@ -845,7 +847,7 @@ function ProjectSaveSection({
         : `${foreign.to} の記録として保存します`
       if (
         !window.confirm(
-          `画面の定義は問題「${foreign.from}」で作った物です. 問題「${foreign.to}」に保存しますか (${effect})`,
+          `画面の定義は問題「${foreign.from}」で作ったものです. 問題「${foreign.to}」に保存しますか (${effect})`,
         )
       ) {
         return
@@ -892,14 +894,14 @@ function ProjectSaveSection({
       >
         <PathField
           label="学習のプロジェクトか問題"
-          hint="問題の設定の段階で書き出した学習のプロジェクトのフォルダか, 問題のファイル (problem.yaml など) の絶対のパス. 定義全体を, 学習のスクリプトが読む場所 (下の名前を書いた場合は, この学習のプロジェクトの models/<名前>.yaml) に書きます"
+          hint="問題の設定の段階で書き出した学習のプロジェクトのフォルダか, 問題のファイル (problem.yaml など) の絶対パス. 定義全体を, 学習のスクリプトが読む場所 (下の名前を書いた場合は, この学習のプロジェクトの models/<名前>.yaml) に書きます"
           value={path}
           onChange={setPath}
           placeholder="/path/to/project"
         />
         <PathField
           label="models/ の下の名前"
-          hint="モデルの候補を並べる場合に, 学習のプロジェクトの models/<名前>.yaml に書きます (英数字, _, -. 先頭に - は使えません. 64 文字までです. 拡張子は書きません. 同じ名前の .yml があればそこに書きます). 空なら上の既定の保存先. config の model.spec は変えず, 学習・評価の段階の学習の起動の「モデルの定義の候補」で選びます"
+          hint="モデルの候補を並べる場合に, 学習のプロジェクトの models/<名前>.yaml に書きます (英数字, _, -. 先頭に - は使えません. 64 文字までです. 拡張子は書きません. 同じ名前の .yml があればそこに書きます). 空なら上の既定の保存先. config の model.spec は変えません. 学習・評価の段階で学習を起動するときに「モデルの定義の候補」から選びます"
           value={name}
           onChange={setName}
           placeholder="空なら既定の保存先 (例: mlp)"

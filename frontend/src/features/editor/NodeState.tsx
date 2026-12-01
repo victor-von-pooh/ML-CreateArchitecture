@@ -242,15 +242,15 @@ export function NodeState({
             checked={node.train !== false}
             hint={
               node.share === undefined
-                ? '外すと凍結します (勾配が来ず, 更新されません)'
+                ? '外すと凍結します (勾配が流れず, 更新されません)'
                 : '外すと凍結します. 共有するパラメータは共有の元のノードの設定に従います'
             }
             onChange={(checked) => set('train', checked ? undefined : false)}
           />
           <CheckField
-            label="評価の形のまま (eval_mode)"
+            label="評価モードのまま (eval_mode)"
             checked={node.eval_mode === true}
-            hint="BatchNorm の統計と Dropout も止めます. 凍結とは別です (既定は外)"
+            hint="BatchNorm の統計の更新と Dropout も止めます. 凍結とは別の設定です (既定はオフ)"
             onChange={(checked) => set('eval_mode', checked ? true : undefined)}
           />
           <ZeroInitField node={node} onChange={(value) => set('zero_init', value)} />
@@ -279,7 +279,7 @@ function ZeroInitField({
   return (
     <div className="space-y-1">
       <SelectField
-        label="零初期化 (zero_init)"
+        label="ゼロ初期化 (zero_init)"
         value={mode}
         options={[
           ['none', 'しない'],
@@ -507,7 +507,7 @@ function WeightsField({
             </>
           )}
           <TextField
-            label="入れ物のキー (state_key. 省略可)"
+            label="state_dict を取り出すキー (state_key. 省略可)"
             value={weights.state_key ?? ''}
             placeholder="state_dict"
             onCommit={(text) => update({ state_key: text })}
@@ -517,9 +517,9 @@ function WeightsField({
             onChange={(rules) => update({ remap: rules.length > 0 ? rules : undefined })}
           />
           <CheckField
-            label="合わない重みがあれば止める (strict. 既定で入)"
+            label="合わない重みがあれば止める (strict. 既定はオン)"
             checked={weights.strict !== false}
-            hint="外すと, 形の不一致の重みとファイルに無い重みは今の値のまま読みます (頭を差し替える場合など)"
+            hint="外すと, 形の合わない重みとファイルに無い重みは今の値のままにして読みます (出力層を差し替える場合など)"
             onChange={(checked) => update({ strict: checked ? undefined : false })}
           />
           {onRead && <ReadWeights onRead={onRead} stamp={stamp} />}
@@ -542,7 +542,8 @@ function RemapRows({
   return (
     <div className="space-y-1">
       <div className={LABEL}>
-        キーの付け替え (上から見て最初に当たった 1 行で. 正規表現は番号を付け替える場合だけ)
+        キーの付け替え (上から順に見て, 最初に当てはまった 1 行を使う.
+        正規表現は番号を付け替える場合だけ)
       </div>
       {rules.map((rule, index) => (
         <div
@@ -557,7 +558,7 @@ function RemapRows({
                 label="種類"
                 value={ruleKind(rule)}
                 options={[
-                  ['prefix', '前置き'],
+                  ['prefix', '接頭辞'],
                   ['pattern', '正規表現'],
                 ]}
                 onChange={(kind) => replace(index, switchRuleKind(rule, kind))}
@@ -574,7 +575,7 @@ function RemapRows({
           </div>
           {ruleKind(rule) === 'prefix' ? (
             <TextField
-              label="前置き (ファイルのキー. 空なら全てのキーに当たる)"
+              label="接頭辞 (ファイルのキー. 空なら全てのキーに当てはまる)"
               value={rule.from ?? ''}
               placeholder="model.blocks."
               onCommit={(text) => replace(index, { ...rule, from: text })}

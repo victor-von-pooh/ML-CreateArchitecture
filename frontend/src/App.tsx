@@ -371,7 +371,7 @@ function Editor() {
       setNotice({
         text:
           typeof from === 'string' && from !== after
-            ? `${NOT_OPENED}. 画面の定義は問題「${problemName(from)}」で作った物です`
+            ? `${NOT_OPENED}. 画面の定義は問題「${problemName(from)}」で作ったものです`
             : NOT_OPENED,
       })
       return
