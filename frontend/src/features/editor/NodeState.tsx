@@ -210,7 +210,7 @@ export function NodeState({
       {wholeShare ? (
         <>
           <p className="text-[11px] text-ink-3">
-            ノード全体を共有するので, 学習するか, 初期値, 外部の重みは共有の元のノード (
+            ノード全体を共有するので, 学習するか, 初期値, 外部の重みは共有元のノード (
             <span className="font-mono">{String(node.share)}</span>) に従います.
           </p>
           {/* 手で書いた定義などで状態の項目が残る場合は, 外せるように */}
@@ -243,7 +243,7 @@ export function NodeState({
             hint={
               node.share === undefined
                 ? '外すと凍結します (勾配が流れず, 更新されません)'
-                : '外すと凍結します. 共有するパラメータは共有の元のノードの設定に従います'
+                : '外すと凍結します. 共有するパラメータは共有元のノードの設定に従います'
             }
             onChange={(checked) => set('train', checked ? undefined : false)}
           />
@@ -335,7 +335,7 @@ function ShareField({
           [
             'node',
             sharedBy
-              ? 'ノード全体 (このノードを共有の元にしているノードがあるので選べません)'
+              ? 'ノード全体 (このノードを共有元にしているノードがあるので選べません)'
               : candidates.length === 0
                 ? 'ノード全体 (同じ部品のノードがありません)'
                 : 'ノード全体 (同じ部品. 引数も元に合わせる)',
@@ -355,7 +355,7 @@ function ShareField({
       />
       {typeof share === 'string' && (
         <SelectField
-          label="共有の元のノード"
+          label="共有元のノード"
           value={share}
           options={[
             ...(candidates.includes(share) ? [] : [[share, share || '(選ぶ)'] as [string, string]]),

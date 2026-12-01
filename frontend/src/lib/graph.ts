@@ -519,7 +519,7 @@ export function setPortRefs(
   return { ...spec, nodes: { ...spec.nodes, [name]: { ...node, inputs } } }
 }
 
-/** 共有の元の名前 (share の値) を書き換えた share (共有しないノードは空) */
+/** 共有元の名前 (share の値) を書き換えた share (共有しないノードは空) */
 function renamedShare(node: NodeDef, oldName: string, newName: string): Partial<NodeDef> {
   const share = node.share
   if (share === undefined) return {}

@@ -1095,12 +1095,12 @@ test('パラメータの状態: 凍結, 零初期化, 共有, 外部の重みを
   await page.locator('[data-id="linear2"]').click()
   const second = page.getByRole('group', { name: 'パラメータの状態' })
   await second.getByLabel('重みの共有 (share)').selectOption('node')
-  await expect(second.getByLabel(/共有の元のノード/)).toHaveValue('linear1')
+  await expect(second.getByLabel(/共有元のノード/)).toHaveValue('linear1')
   await expect(second.getByLabel('学習する')).toHaveCount(0)
   // (複製で写した凍結と外部の重みは外れ, 誤り無し)
   await expect(page.locator('header')).toContainText('誤り 0 件', { timeout: 20_000 })
 
-  // 共有の元の名前を変えると, 共有の値も書き換わり, YAML は版 2
+  // 共有元の名前を変えると, 共有の値も書き換わり, YAML は版 2
   await page.locator('[data-id="linear1"]').click()
   await page.locator('[data-name-field]').fill('base')
   await page.locator('[data-name-field]').press('Enter')
