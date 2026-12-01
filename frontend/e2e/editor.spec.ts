@@ -1062,7 +1062,7 @@ test('パラメータの状態: 凍結, 零初期化, 共有, 外部の重みを
   await page.locator('[data-id="linear1"]').click()
   const state = page.getByRole('group', { name: 'パラメータの状態' })
   await state.getByLabel('学習する').uncheck()
-  await state.getByLabel('零初期化 (zero_init)').selectOption('names')
+  await state.getByLabel('ゼロ初期化 (zero_init)').selectOption('names')
   await state.getByLabel(/0 にするパラメータの名前/).fill('bias')
   await state.getByLabel(/0 にするパラメータの名前/).press('Enter')
 

@@ -279,7 +279,7 @@ function ZeroInitField({
   return (
     <div className="space-y-1">
       <SelectField
-        label="零初期化 (zero_init)"
+        label="ゼロ初期化 (zero_init)"
         value={mode}
         options={[
           ['none', 'しない'],
