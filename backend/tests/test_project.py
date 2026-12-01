@@ -1857,7 +1857,7 @@ def test_dataset_inputs_table_generation(
         json={"path": str(labeled), "problem": str(problem)}
     )
     assert response.status_code == 422
-    assert "目的の列" in response.json()["detail"]
+    assert "目的変数" in response.json()["detail"]
 
 
 def test_dataset_inputs_rank(client: TestClient, tmp_path: Path) -> None:
@@ -3746,7 +3746,7 @@ def test_project_save_contract(
         f"inputs.{name}" for name in names
     ] + TEMPLATE_OUTPUTS.get(kind, [])
     assert all(item["level"] == "error" for item in detail["findings"])
-    assert "最後の大きさ" in detail["findings"][0]["message"]
+    assert "最後の次元の大きさ" in detail["findings"][0]["message"]
     assert detail["widths"] and detail["notes"] == []
     assert not Path(target["path"]).exists()
 
@@ -3846,7 +3846,7 @@ def test_project_save_output_size(
     size = f"{label} {expected}" if label else f" {expected}"
     assert detail["findings"] == [{
         "level": "error", "id": f"outputs.{output}",
-        "message": f"出力 {output} の最後の大きさを{size} にしてください "
+        "message": f"出力 {output} の最後の次元の大きさを{size} にしてください "
                    f"(今は {expected + step})"
     }]
     assert detail["notes"] == []

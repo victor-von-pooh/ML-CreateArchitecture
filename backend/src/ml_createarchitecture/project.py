@@ -3618,7 +3618,7 @@ def size_findings(
     if actual == size:
         return []
     if len(shape) == 2:
-        message = (f"出力 {name} の最後の大きさを{expected} にしてください "
+        message = (f"出力 {name} の最後の次元の大きさを{expected} にしてください "
                    f"(今は {shape[-1]})")
     found = [{"level": "error", "id": f"outputs.{name}", "message": message}]
 

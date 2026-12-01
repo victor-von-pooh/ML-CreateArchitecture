@@ -524,8 +524,8 @@ test('異常の検知の問題の設定を新しく始めるときに選ぶと�
   // 再構成の幅は形の推定で求めて比べる. 書くかは利用者が選べる (直さずに保存)
   const anomalyFile = `${anomalyProject}/models/model.yaml`
   const findings = await expectContract(dialog, anomalyFile, [
-    'inputs.x: 入力 x の最後の大きさを学習に使う列の数 3 にしてください (今は 16)',
-    'outputs.recon: 出力 recon の最後の大きさを学習に使う列の数 3 にしてください (今は 16)',
+    'inputs.x: 入力 x の最後の次元の大きさを学習に使う列の数 3 にしてください (今は 16)',
+    'outputs.recon: 出力 recon の最後の次元の大きさを学習に使う列の数 3 にしてください (今は 16)',
   ])
   await findings.getByRole('button', { name: '直さずに保存' }).click()
   await expect(
@@ -593,7 +593,7 @@ test('効果の見積もりの問題の設定を新しく始めるときに選�
   // 雛形のままの幅は骨組みが読む数と違うので, 直す場所を出して書かない
   const file = `${upliftProject}/models/model.yaml`
   await expectContract(dialog, file, [
-    'inputs.x: 入力 x の最後の大きさを処置の列を除いた学習に使う列の数 2 にしてください (今は 16)',
+    'inputs.x: 入力 x の最後の次元の大きさを処置の列を除いた学習に使う列の数 2 にしてください (今は 16)',
   ])
 
   // 記録のデータセットから入力と出力を作ると, 入力の幅を 2 列にし (処置の列, 結果の列,
@@ -664,7 +664,7 @@ test('値段を変える判断の問題の設定を新しく始めるときに�
   // 雛形のままの幅は骨組みが読む数と違うので, 直す場所を出して書かない
   const file = `${priceProject}/models/model.yaml`
   await expectContract(dialog, file, [
-    'inputs.x: 入力 x の最後の大きさを特徴の列と値段の列の数 3 にしてください (今は 17)',
+    'inputs.x: 入力 x の最後の次元の大きさを特徴の列と値段の列の数 3 にしてください (今は 17)',
   ])
 
   // 記録のデータセットから入力と出力を作ると, 入力の幅を特徴の 2 列と値段の 1 列の 3 にし
@@ -736,8 +736,8 @@ test('時間をまたぐ量の判断の問題の設定を新しく始めると�
   // 雛形のままの幅と水準の数は骨組みが読む数と違うので, 直す場所を出して書かない
   const file = `${demandProject}/models/model.yaml`
   await expectContract(dialog, file, [
-    'inputs.x: 入力 x の最後の大きさを学習に使う列の数 5 にしてください (今は 16)',
-    'outputs.quantiles: 出力 quantiles の最後の大きさを学ぶ水準の数 4 にしてください (今は 9)',
+    'inputs.x: 入力 x の最後の次元の大きさを学習に使う列の数 5 にしてください (今は 16)',
+    'outputs.quantiles: 出力 quantiles の最後の次元の大きさを学ぶ水準の数 4 にしてください (今は 9)',
   ])
 
   // 記録のデータセットから入力と出力を作ると, 入力の幅を学習に使う 5 列にし, 出力 quantiles
@@ -802,8 +802,8 @@ test('ランキングの問題の設定を選んで入力と出力を作ると, 
   // 雛形のままの利用者と品物の数は骨組みが読む数と違うので, 直す場所を出して書かない
   const file = `${rankProject}/models/model.yaml`
   await expectContract(dialog, file, [
-    'inputs.user: 入力 user の最後の大きさを学習用の利用者の数 6 にしてください (今は 12)',
-    'inputs.item: 入力 item の最後の大きさを学習用の品物の数 4 にしてください (今は 20)',
+    'inputs.user: 入力 user の最後の次元の大きさを学習用の利用者の数 6 にしてください (今は 12)',
+    'inputs.item: 入力 item の最後の次元の大きさを学習用のアイテムの数 4 にしてください (今は 20)',
   ])
 
   // 欄には記録の反応の表のファイルが入り, 問題の設定も渡す
