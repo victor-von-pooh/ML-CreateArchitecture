@@ -250,6 +250,7 @@ function Editor() {
   })
   // 保存した知らせ (少しの間だけ上の操作に出す)
   const [savedNotice, setSavedNotice] = useState('')
+  const [savedTitle, setSavedTitle] = useState('')
   // URL で頼まれた枠 (`?dialog=project`. 殻の進みの次の操作). 上の操作が作り直されても
   // 開いておくため, ここで一度だけ読んで持ち, 閉じたら外す
   const [requestedDialog, setRequestedDialog] = useState(readUrlDialog)
@@ -271,7 +272,7 @@ function Editor() {
     return () => window.removeEventListener('popstate', onPopState)
   }, [])
   // 部品の一覧に出す, 部分モデルの操作の結果の知らせ
-  const [notice, setNotice] = useState<{ text: string } | null>(null)
+  const [notice, setNotice] = useState<{ text: string; title?: string } | null>(null)
   const notify = (text: string) => setNotice({ text })
   const dirty = useMemo(() => JSON.stringify(whole) !== saved, [whole, saved])
   // 前提が足りない文と戻るボタンの元 (読めないときは何も出さない)
@@ -420,7 +421,10 @@ function Editor() {
     setOwnFile(null)
     setNotice(
       recorded
-        ? { text: `この問題に記録した定義を開きました (${shortPath(recorded.path)})` }
+        ? {
+            text: `この問題に記録した定義を開きました (${shortPath(recorded.path)})`,
+            title: recorded.path,
+          }
         : failure
           ? {
               text: `この問題に記録した定義を開けませんでした. 白紙で開きました. ${failure}. ファイルを確認してから問題を選び直してください`,
@@ -861,6 +865,7 @@ function Editor() {
           onNameChange={setTypedName}
           onSavingChange={setSaving}
           savedNotice={savedNotice}
+          savedTitle={savedTitle}
           spec={spec}
           units={unitMap}
           whole={whole}
@@ -980,7 +985,11 @@ function Editor() {
             if (typeof owner === 'string') clearProjectDraft(owner)
             if (draft?.project !== undefined && draft.project === owner) setDraft(null)
             setSavedNotice(`${shortPath(path)} に保存しました`)
-            window.setTimeout(() => setSavedNotice(''), 3000)
+            setSavedTitle(path)
+            window.setTimeout(() => {
+              setSavedNotice('')
+              setSavedTitle('')
+            }, 3000)
           }}
           onTemplate={(loaded) => {
             // 保存する名前はそのまま (開いているデータセットとプロジェクトの

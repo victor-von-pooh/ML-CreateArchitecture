@@ -154,8 +154,7 @@ function useStageProblem(): StageProblem | null {
   if (!entry) {
     return {
       ...base,
-      reason:
-        list.error ?? `問題の保存場所 (${shortPath(list.root)}) に問題 ${project} はありません`,
+      reason: list.error ?? `問題の保存場所 (${list.root}) に問題 ${project} はありません`,
     }
   }
   if (!entry.usable) return { ...base, entry, reason: entry.reason ?? '使えません' }

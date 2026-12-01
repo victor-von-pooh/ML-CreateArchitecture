@@ -74,10 +74,12 @@ export function formatCount(value: number | null | undefined): string {
 }
 
 /**
- * 画面に出すパスを短くする (ホームの下は ~ から始める. それ以外はそのまま)
+ * ホームの下 (/Users/名前, /home/名前. /Users/Shared は除く) を ~ にした短いパス
  *
  * 全体のパスは title などで見られるようにしてから使う
  */
 export function shortPath(path: string): string {
-  return path.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, '~')
+  const match = /^\/(?:Users|home)\/([^/]+)(?=\/|$)/.exec(path)
+  if (match === null || match[1] === 'Shared') return path
+  return `~${path.slice(match[0].length)}`
 }

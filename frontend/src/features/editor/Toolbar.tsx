@@ -177,6 +177,7 @@ function OpenDialog({
 /** 画面の上の操作 (新規, 開く, 保存, 入力と出力の追加, YAML とコードの表示) */
 export function Toolbar({
   savedNotice,
+  savedTitle,
   spec,
   units,
   whole,
@@ -210,6 +211,8 @@ export function Toolbar({
 }: {
   /** 保存した知らせ (保存すると上の操作を作り直すので, 外で持つ) */
   savedNotice: string
+  /** 保存の知らせに出したパスの全体 (知らせの title) */
+  savedTitle?: string
   /** 画面で編集している定義 (部分モデルを編集している間はその部分モデル) */
   spec: Spec
   /** 部品の一覧 (出力のつなぎ先の口の数を見るため) */
@@ -503,6 +506,7 @@ export function Toolbar({
       {/* 保存の知らせは, 上の操作をずらさないように画面の右下に出す */}
       <span
         role="status"
+        title={savedTitle || undefined}
         className="fixed right-4 bottom-4 z-50 rounded-md border border-line bg-surface px-3 py-2 text-xs shadow-md empty:hidden"
       >
         {savedNotice}
