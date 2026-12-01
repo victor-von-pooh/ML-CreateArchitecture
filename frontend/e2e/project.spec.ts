@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -89,7 +90,9 @@ async function expectSaved(page: Page, dialog: Locator, file: string, overwrite 
     .getByRole('group', { name: '保存先' })
     .getByRole('button', { name: 'この場所に保存' })
     .click()
-  await expect(save.getByRole('status')).toContainText(`${file} に保存しました`)
+  // 画面の文は短いパス (ホームの下は ~) なので, 全体のパスは title で確かめる
+  await expect(save.getByRole('status')).toContainText(`/${basename(file)} に保存しました`)
+  await expect(save.getByRole('status')).toHaveAttribute('title', file)
   await expect(save.getByRole('region', { name: '学習スクリプトの雛形に合わない所' })).toHaveCount(
     0,
   )
@@ -416,7 +419,8 @@ test('問題の設定を一覧から選ぶと, 記録のデータセットと保
   await expect(data.getByRole('status')).toContainText('出力の値の数 3')
   page.on('dialog', (confirm) => void confirm.accept())
   await target.getByRole('button', { name: 'この場所に保存' }).click()
-  await expect(save.getByRole('status')).toContainText(`${modelFile} に保存しました`)
+  await expect(save.getByRole('status')).toContainText('models/model.yaml に保存しました')
+  await expect(save.getByRole('status')).toHaveAttribute('title', modelFile)
   expect(readFileSync(modelFile, 'utf-8')).toContain('out_features: 3')
 
   // 置き場には保存していないので印 (*) は残るが, 書いた定義と同じものは下書きに残さない
@@ -528,9 +532,11 @@ test('異常の検知の問題の設定を新しく始めるときに選ぶと�
     'outputs.recon: 出力 recon の最後の次元の大きさを学習に使う列の数 3 にしてください (今は 16)',
   ])
   await findings.getByRole('button', { name: '直さずに保存' }).click()
-  await expect(
-    dialog.getByRole('region', { name: '学習のプロジェクトに保存' }).getByRole('status'),
-  ).toContainText(`${anomalyFile} に保存しました`)
+  const anomalySaved = dialog
+    .getByRole('region', { name: '学習のプロジェクトに保存' })
+    .getByRole('status')
+  await expect(anomalySaved).toContainText('models/model.yaml に保存しました')
+  await expect(anomalySaved).toHaveAttribute('title', anomalyFile)
   expect(readFileSync(anomalyFile, 'utf-8')).toContain('in_features: 16')
 
   // 記録のデータセットから入力と出力を作ると, 幅を学習に使う 3 列にする (正解の列は数えない)

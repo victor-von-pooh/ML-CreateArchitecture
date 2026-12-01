@@ -72,3 +72,12 @@ export function formatCount(value: number | null | undefined): string {
   if (value >= 1e3) return `${(value / 1e3).toFixed(1)}K`
   return String(value)
 }
+
+/**
+ * 画面に出すパスを短くする (ホームの下は ~ から始める. それ以外はそのまま)
+ *
+ * 全体のパスは title などで見られるようにしてから使う
+ */
+export function shortPath(path: string): string {
+  return path.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, '~')
+}

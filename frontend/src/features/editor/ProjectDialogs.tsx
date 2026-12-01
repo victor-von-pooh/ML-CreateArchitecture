@@ -17,6 +17,7 @@ import {
 } from '../../api/client'
 import { Button, Dialog, ErrorBox, Spinner } from '../../components/ui'
 import { useProgressChange } from '../../lib/progress'
+import { shortPath } from '../../lib/format'
 import { templateValues, type TemplateApplied } from '../../lib/dataset'
 import type { Spec } from '../../lib/graph'
 import { nextStepText, problemIdOf, STAGE_NAMES, useStage } from '../../lib/stage'
@@ -153,7 +154,8 @@ function useStageProblem(): StageProblem | null {
   if (!entry) {
     return {
       ...base,
-      reason: list.error ?? `問題の保存場所 (${list.root}) に問題 ${project} はありません`,
+      reason:
+        list.error ?? `問題の保存場所 (${shortPath(list.root)}) に問題 ${project} はありません`,
     }
   }
   if (!entry.usable) return { ...base, entry, reason: entry.reason ?? '使えません' }
@@ -225,8 +227,11 @@ function StoredProblems({
       {list?.error && <ErrorBox error={list.error} live={false} />}
       {list && list.problems.length === 0 && !list.error && (
         <p className="text-xs text-ink-3">
-          問題の保存場所 (<span className="font-mono break-all">{list.root}</span>)
-          に問題がありません. 下の欄に場所を書いて選べます
+          問題の保存場所 (
+          <span className="font-mono break-all" title={list.root}>
+            {shortPath(list.root)}
+          </span>
+          ) に問題がありません. 下の欄に場所を書いて選べます
         </p>
       )}
       {list && list.problems.length > 0 && (
@@ -255,7 +260,7 @@ function StoredProblems({
                     className="block truncate font-mono text-xs text-ink-3"
                     title={item.project ?? item.path}
                   >
-                    {item.project ?? item.path}
+                    {shortPath(item.project ?? item.path)}
                   </span>
                   {item.reason && (
                     <span id={`${reasonId}-${index}`} className="block text-xs text-warning-text">
@@ -371,9 +376,9 @@ export function ExperimentCopies({
         </p>
       ))}
       {list && list.experiments.length === 0 && (
-        <p className="text-xs text-ink-3">
+        <p className="text-xs text-ink-3" title={list.roots.join(', ') || undefined}>
           {list.roots.length > 0
-            ? `実験の保存場所 (${list.roots.join(', ')}) に実験がありません`
+            ? `実験の保存場所 (${list.roots.map(shortPath).join(', ')}) に実験がありません`
             : '実験の保存場所がありません'}
         </p>
       )}
@@ -957,8 +962,14 @@ function ProjectSaveSection({
       {save.error && !(save.error instanceof ApiError && save.error.status === 409) && (
         <ErrorBox error={save.error} />
       )}
-      <p ref={statusRef} tabIndex={-1} role="status" className="text-sm focus:outline-none">
-        {written ? `${written.path} に保存しました` : ''}
+      <p
+        ref={statusRef}
+        tabIndex={-1}
+        role="status"
+        title={written?.path}
+        className="text-sm focus:outline-none"
+      >
+        {written ? `${shortPath(written.path)} に保存しました` : ''}
       </p>
       {written && written.notes.length > 0 && (
         <ul className="list-disc space-y-1 pl-5 text-xs text-ink-3">

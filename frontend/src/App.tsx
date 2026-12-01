@@ -54,6 +54,7 @@ import { withoutUnstarted } from './lib/issues'
 import { backStage, useProgress } from './lib/progress'
 import { outsideStage, problemIdOf, STAGE_NAME, STAGE_NAMES, useStage } from './lib/stage'
 import { withStateVersion } from './lib/state'
+import { shortPath } from './lib/format'
 import { clearUrlDialog, pathDialog, readUrlDialog } from './lib/urlDialog'
 import { arrangeSpec, freeSpot, placeMissing, unitSize } from './lib/layout'
 
@@ -419,7 +420,7 @@ function Editor() {
     setOwnFile(null)
     setNotice(
       recorded
-        ? { text: `この問題に記録した定義を開きました (${recorded.path})` }
+        ? { text: `この問題に記録した定義を開きました (${shortPath(recorded.path)})` }
         : failure
           ? {
               text: `この問題に記録した定義を開けませんでした. 白紙で開きました. ${failure}. ファイルを確認してから問題を選び直してください`,
@@ -978,7 +979,7 @@ function Editor() {
             const owner = onScreen.current
             if (typeof owner === 'string') clearProjectDraft(owner)
             if (draft?.project !== undefined && draft.project === owner) setDraft(null)
-            setSavedNotice(`${path} に保存しました`)
+            setSavedNotice(`${shortPath(path)} に保存しました`)
             window.setTimeout(() => setSavedNotice(''), 3000)
           }}
           onTemplate={(loaded) => {
