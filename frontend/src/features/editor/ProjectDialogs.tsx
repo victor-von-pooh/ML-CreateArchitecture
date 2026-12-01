@@ -517,7 +517,7 @@ function DatasetSection({
             効果の見積もりでは, 入力に入れない列の名前を示します. 処置 (行動したかどうか) の列と,
             行を見分ける id の列です. データセットに書いていなければ, 名前は問題から読みます.
             値段を変える判断では, 入力の最後に入る値段 (商品の売り値) の列を示します.
-            入力に入れない列 (売れた数 (予測する値), 原価 (仕入れか製造にかかる費用), 商品の id
+            入力に入れない列 (販売数 (予測する値), 原価 (仕入れか製造にかかる費用), 商品の id
             (値段を選ぶ単位), 行を見分ける id) も示します. 列の名前は,
             データセットに書いていなければ問題から読みます. 時間をまたぐ量の判断では,
             出力の値の数を, 学習する分位点の水準の数にします
@@ -645,7 +645,7 @@ function ContractFindings({
       className="space-y-2 rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-xs text-warning-text"
     >
       <h4 id={titleId} className="font-semibold">
-        骨組みの入力と出力に合わない所
+        学習スクリプトの雛形に合わない所
       </h4>
       <ErrorBox error={`保存しませんでした: ${contract.message}`} />
       <ul className="list-disc space-y-1 pl-5">
@@ -952,7 +952,7 @@ function ProjectSaveSection({
         <ContractFindings contract={shownContract} pending={save.isPending} onAccept={acceptSave} />
       )}
       {staleContract && (
-        <ErrorBox error="保存しませんでした: 骨組みの入力と出力に合わない所がありました. その後に定義を書き換えたので, もう一度保存してください" />
+        <ErrorBox error="保存しませんでした: 学習スクリプトの雛形に合わない所がありました. その後に定義を書き換えたので, もう一度保存してください" />
       )}
       {save.error && !(save.error instanceof ApiError && save.error.status === 409) && (
         <ErrorBox error={save.error} />

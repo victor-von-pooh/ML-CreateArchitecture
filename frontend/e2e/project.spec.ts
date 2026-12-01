@@ -62,9 +62,9 @@ async function expectContract(dialog: Locator, file: string, places: string[]) {
     .getByRole('group', { name: '保存先' })
     .getByRole('button', { name: 'この場所に保存' })
     .click()
-  const findings = save.getByRole('region', { name: '骨組みの入力と出力に合わない所' })
+  const findings = save.getByRole('region', { name: '学習スクリプトの雛形に合わない所' })
   await expect(findings.getByRole('alert')).toContainText(
-    `モデルの入力と出力に, 骨組みの学習のスクリプトが読む形と合わない所が ${places.length} 件あります`,
+    `モデルの入力と出力に, 学習スクリプトの雛形が読む形と合わない所が ${places.length} 件あります`,
   )
   for (const place of places) await expect(findings).toContainText(place)
   await expect(findings.getByRole('listitem')).toHaveCount(places.length)
@@ -90,7 +90,9 @@ async function expectSaved(page: Page, dialog: Locator, file: string, overwrite 
     .getByRole('button', { name: 'この場所に保存' })
     .click()
   await expect(save.getByRole('status')).toContainText(`${file} に保存しました`)
-  await expect(save.getByRole('region', { name: '骨組みの入力と出力に合わない所' })).toHaveCount(0)
+  await expect(save.getByRole('region', { name: '学習スクリプトの雛形に合わない所' })).toHaveCount(
+    0,
+  )
   if (overwrite) expect(asked).toContain('上書きしますか')
 }
 
@@ -680,7 +682,7 @@ test('値段を変える判断の問題の設定を新しく始めるときに�
     '問題 e2e の値段の見直し は値段を変える判断なので, ' +
       '入力の幅を, 商品の特徴の列と値段の列を合わせた 3 列にしました. ' +
       '値段 (商品の売り値) の列 price は入力の最後の列です. ' +
-      '次の列は入力に入れません: 売れた数 (予測する値) の列 units, ' +
+      '次の列は入力に入れません: 販売数 (予測する値) の列 units, ' +
       '原価 (仕入れか作るのにかかる値段. 利益の計算に使う) の列 unit_cost, ' +
       '商品の id (値段を選ぶ単位) の列 product_id, 行を見分ける id の列 record_id',
   )
@@ -691,7 +693,7 @@ test('値段を変える判断の問題の設定を新しく始めるときに�
     '雛形の引数 features (特徴の数) を 17 から 3 にしました (入力 x の形の 2 番目, units1 の in_features)',
   )
   await expect(result).toContainText(
-    '出力の値の数は変えていません (売れた数の予測は 1 行に 1 つの値なので, 雛形の 1 のまま使います)',
+    '出力の値の数は変えていません (販売数の予測は 1 行に 1 つの値なので, 雛形の 1 のまま使います)',
   )
 
   // 作った定義は骨組みに合うので, 合わない所を出さずに書く
@@ -752,9 +754,9 @@ test('時間をまたぐ量の判断の問題の設定を新しく始めると�
   await expect(result).toContainText(
     '問題 e2e の発注の見直し は時間をまたぐ量の判断なので, ' +
       '入力の幅を, 学習に使う 5 列にしました ' +
-      '(商品の特徴, 過去の売れた数のラグと移動平均, 曜日などの列). ' +
+      '(商品の特徴, 過去の販売数のラグと移動平均, 曜日などの列). ' +
       '次の列は入力に入れません: ' +
-      '日ごとの売れた数 (先の期間の合計が予測する値) の列 units, ' +
+      '日ごとの販売数 (予測期間の合計が予測する値) の列 units, ' +
       '商品の id (発注の数を決める単位) の列 product_id, 日付 (発注を決める日) の列 date, ' +
       '在庫の数 (発注の数から引く) の列 stock, 行を見分ける id の列 record_id',
   )
