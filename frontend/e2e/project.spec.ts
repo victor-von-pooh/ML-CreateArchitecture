@@ -64,7 +64,7 @@ async function expectContract(dialog: Locator, file: string, places: string[]) {
     .click()
   const findings = save.getByRole('region', { name: '学習スクリプトの雛形に合わない所' })
   await expect(findings.getByRole('alert')).toContainText(
-    `モデルの入力と出力に, 雛形の学習のスクリプトが読む形と合わない所が ${places.length} 件あります`,
+    `モデルの入力と出力に, 学習スクリプトの雛形が読む形と合わない所が ${places.length} 件あります`,
   )
   for (const place of places) await expect(findings).toContainText(place)
   await expect(findings.getByRole('listitem')).toHaveCount(places.length)

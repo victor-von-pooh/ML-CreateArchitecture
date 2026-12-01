@@ -4068,8 +4068,8 @@ def test_project_save_output_kept_shape(
     assert response.json()["detail"]["findings"] == [{
         "level": "error", "id": "outputs.recon",
         "message": f"出力 recon を (件数, 学習に使う列の数 {columns}) の "
-                   "2 次元の形にしてください (雛形は出力をそのまま使い"
-                   f"ます. 今は形 [{batch}, {columns}, 1])"
+                   "2 次元の形にしてください (学習スクリプトの雛形は出力を"
+                   f"そのまま使います. 今は形 [{batch}, {columns}, 1])"
     }]
     assert not Path(target["path"]).exists()
 

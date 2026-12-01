@@ -95,7 +95,7 @@ from ml_modelcontrol import build_model
 model = build_model(Path("~/.ml-createarchitecture/models/first_mlp.yaml").expanduser())
 ```
 
-問題の設定の段階で書き出した学習のプロジェクトがある場合は, 上の「データセットと学習のプロジェクト」を使う. データセットから入力と出力を作り, 定義を学習のプロジェクトに保存できる. 保存先を問題の設定から決めた場合は, 書き込む前に, 定義が雛形の学習のスクリプトの読む入力と出力に合うかを確認する. 合わなければ, 直す場所を示す (操作ガイドの 9 章). ML-Found で学習する手順は [ML-ModelControl](https://github.com/victor-von-pooh/ML-ModelControl) の README を参照.
+問題の設定の段階で書き出した学習のプロジェクトがある場合は, 上の「データセットと学習のプロジェクト」を使う. データセットから入力と出力を作り, 定義を学習のプロジェクトに保存できる. 保存先を問題の設定から決めた場合は, 書き込む前に, 定義が, 学習スクリプトの雛形が読む入力と出力に合うかを確認する. 合わなければ, 直す場所を示す (操作ガイドの 9 章). ML-Found で学習する手順は [ML-ModelControl](https://github.com/victor-von-pooh/ML-ModelControl) の README を参照.
 
 ## 文書
 
