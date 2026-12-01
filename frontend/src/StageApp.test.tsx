@@ -802,6 +802,34 @@ describe('StageApp', () => {
     )
   })
 
+  it('殻の問題の雛形を開くと部品の一覧を畳み, 1 回の操作で開ける', async () => {
+    // 広い画面 (部品の一覧を開いた状態で始まる)
+    const width = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 })
+    try {
+      stubApi('/api/model', 'tabular_mlp')
+      renderStage({ project: 'aaaaaaaaaaaa' })
+      expect(
+        await screen.findByRole('button', { name: '部品の一覧を畳む', hidden: true }),
+      ).toBeInTheDocument()
+      const dialog = await openProjectDialog()
+      await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
+      expect(
+        within(dialog).getByText(/この雛形がおすすめの形なので, 部品の一覧は畳みました/),
+      ).toBeInTheDocument()
+      fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
+      const open = await screen.findByRole('button', { name: '部品の一覧を開く' })
+      expect(open).toHaveAttribute('aria-expanded', 'false')
+      fireEvent.click(open)
+      expect(screen.getByRole('button', { name: '部品の一覧を畳む' })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      )
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: width })
+    }
+  })
+
   it('学習のプロジェクトに保存してから外すと下書きを残さず, 戻すと下書きを聞かない', async () => {
     stubApi('/api/model', 'tabular_mlp')
     const first = renderStage({ project: 'aaaaaaaaaaaa' })
