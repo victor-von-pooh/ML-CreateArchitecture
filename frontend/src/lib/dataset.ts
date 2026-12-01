@@ -405,7 +405,7 @@ function templateNotes(template: TemplateApplied, info: DatasetInfo): string[] {
   // 雛形の決まりのまま変えない出力
   if (info.price) {
     notes.push(
-      '出力の値の数は変えていません (売れた数の予測は 1 行に 1 つの値なので, 雛形の 1 のまま使います)',
+      '出力の値の数は変えていません (販売数の予測は 1 行に 1 つの値なので, 雛形の 1 のまま使います)',
     )
   } else if (info.rank) {
     notes.push(
@@ -646,7 +646,7 @@ export function priceWidthNote(price: PriceWidth): string {
       ? '入力の幅はデータセットの入力の幅のままにしました (商品の特徴の列と値段の列を合わせた数)'
       : `入力の幅を, 商品の特徴の列と値段の列を合わせた ${price.columns} 列にしました`
   const skipped = [
-    named('売れた数 (予測する値) の列', price.units),
+    named('販売数 (予測する値) の列', price.units),
     ...(price.cost
       ? [named('原価 (仕入れか作るのにかかる値段. 利益の計算に使う) の列', price.cost)]
       : []),
@@ -674,7 +674,7 @@ export function demandWidthNote(demand: DemandWidth): string {
       ? '入力の幅はデータセットの入力の幅のままにしました'
       : `入力の幅を, 学習に使う ${demand.columns} 列にしました`
   const skipped = [
-    named('日ごとの売れた数 (先の期間の合計が予測する値) の列', demand.units),
+    named('日ごとの販売数 (予測期間の合計が予測する値) の列', demand.units),
     named('商品の id (発注の数を決める単位) の列', demand.product),
     named('日付 (発注を決める日) の列', demand.date),
     ...(demand.stock ? [named('在庫の数 (発注の数から引く) の列', demand.stock)] : []),
@@ -682,7 +682,7 @@ export function demandWidthNote(demand: DemandWidth): string {
   ].join(', ')
   return (
     `${from}なので, ${width} ` +
-    '(商品の特徴, 過去の売れた数のラグと移動平均, 曜日などの列). ' +
+    '(商品の特徴, 過去の販売数のラグと移動平均, 曜日などの列). ' +
     `次の列は入力に入れません: ${skipped}`
   )
 }
@@ -995,7 +995,7 @@ export function applyDatasetInputs(
   // 値段を変える判断の売れた数の予測の値の数 (常に 1 つなので変えない)
   if (info.price) {
     notes.push(
-      '出力の値の数は変えていません (売れた数の予測は 1 行に 1 つの値なので, 雛形の 1 のまま使います)',
+      '出力の値の数は変えていません (販売数の予測は 1 行に 1 つの値なので, 雛形の 1 のまま使います)',
     )
     return { spec: next, notes }
   }

@@ -2002,7 +2002,7 @@ def missing_record(problem_path: Path) -> str:
             f"学習のプロジェクト {project_path} は書き出してありますが, "
             "モデルの定義の保存先 (model.project_model_spec) が記録されて"
             "いません. 学習のプロジェクトのフォルダを選ぶと, config の "
-            "model.spec に保存します (無ければ骨組みの既定の "
+            "model.spec に保存します (無ければ雛形の既定の "
             f"{DEFAULT_SPEC})"
         )
         return reason
@@ -3223,7 +3223,7 @@ def contract_findings(
         contract = quest.model_contract(problem)
     except READ_ERRORS as error:
         raise HTTPException(
-            422, f"骨組みの入力と出力の約束を読めません: {error}"
+            422, f"雛形の入力と出力の約束を読めません: {error}"
         ) from error
     if contract is None:
         return [], [], {}
@@ -3239,7 +3239,7 @@ def contract_findings(
         found = quest.check_model_contract(problem, spec, widths)
     except READ_ERRORS as error:
         raise HTTPException(
-            422, f"骨組みの入力と出力の約束と比べられません: {error}"
+            422, f"雛形の入力と出力の約束と比べられません: {error}"
         ) from error
     notes = [] if note is None else [note]
     if note is None:
@@ -3610,7 +3610,7 @@ def size_findings(
         actual = shape[-1] if len(shape) == 2 else None
         message = (
             f"出力 {name} を (件数, {expected.strip()}) の 2 次元の形に"
-            "してください (骨組みは出力をそのまま使います. 今は形 "
+            "してください (雛形は出力をそのまま使います. 今は形 "
             f"{shape})"
         )
     if actual == size:
@@ -3678,7 +3678,7 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
     if found:
         raise HTTPException(409, {
             "message": (
-                "モデルの入力と出力に, 骨組みの学習のスクリプトが読む形と"
+                "モデルの入力と出力に, 雛形の学習のスクリプトが読む形と"
                 f"合わない所が {len(found)} 件あります. 直してから保存するか,"
                 " 直さずに保存するかを選んでください"
             ),
