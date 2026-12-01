@@ -988,6 +988,9 @@ function Editor() {
             setNotice(null)
             setOwnFile(null)
             setProjectSaved(null)
+            // ML-Studio で問題を選んでいれば, 雛形をおすすめの形として示すため部品の一覧を
+            // 畳む (左上のボタンか / で 1 回で開ける)
+            if (project !== null) setPanels((current) => ({ ...current, left: false }))
             const placed = withStateVersion(placeMissing(loaded, unitsFor(loaded)))
             history.reset(placed)
             setEditing(null)

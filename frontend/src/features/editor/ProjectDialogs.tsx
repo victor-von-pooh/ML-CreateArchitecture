@@ -566,11 +566,14 @@ export type Template = {
  */
 export function TemplateNote({
   template,
+  folded = false,
   opening,
   error,
   onOpen,
 }: {
   template: Template
+  /** 雛形を開くと部品の一覧を畳むか (ML-Studio で問題を選んでいるとき) */
+  folded?: boolean
   /** 雛形を読んでいる間 (押し直しを止める) */
   opening: boolean
   /** 雛形を読めなかった誤り */
@@ -593,6 +596,12 @@ export function TemplateNote({
           ? `${from}の役割に合う雛形 ${template.example} を開きました. 入力と出力はデータセットから作れます`
           : `${from}の役割に合う雛形 ${template.example} があります${template.reason ? ` (${template.reason})` : ''}`}
       </p>
+      {template.opened && folded && (
+        <p className="text-xs text-ink-2">
+          この雛形がおすすめの形なので, 部品の一覧は畳みました. 部品を足すときは,
+          キャンバスの左上の「部品の一覧を開く」で開きます
+        </p>
+      )}
       {!template.opened && (
         <Button disabled={opening} onClick={onOpen}>
           {opening ? '開いています…' : `雛形 ${template.example} を開く`}
@@ -1069,6 +1078,7 @@ export function ProjectDialog({
         {template && (
           <TemplateNote
             template={template}
+            folded={project !== null}
             opening={load.isPending}
             error={load.error}
             onOpen={() => {

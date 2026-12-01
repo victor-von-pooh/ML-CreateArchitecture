@@ -20,6 +20,7 @@ from ml_createarchitecture.project import (
     make_parents,
     output_pairs,
     positive_int,
+    recommended_example,
     same_file,
     unchecked_widths,
 )
@@ -1634,6 +1635,137 @@ def test_problem_example(client: TestClient, tmp_path: Path) -> None:
     assert target["path"] == entries["rank"]["target"]
     assert target["source"] == "problem" and target["exists"] is False
 
+
+
+def test_column_example(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    一から学習する列の予測の雛形を, データセットの入力で選ぶことを
+    確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        ML-EDA の入力の求め方を差し替える
+
+    Returns
+    ----------
+    None
+    """
+    # 入力の形を返すだけの ML-EDA (読めない場合は ValueError)
+    dataset = tmp_path / "dataset"
+    dataset.mkdir()
+    inputs: list[dict[str, Any]] = []
+
+    def model_inputs(path: Path) -> dict[str, Any]:
+        if not inputs:
+            raise ValueError("読めません")
+        return {"inputs": inputs}
+
+    monkeypatch.setitem(
+        sys.modules, "ml_eda", SimpleNamespace(model_inputs=model_inputs)
+    )
+    part = {"role": "predict", "target_kind": "column", "method": "scratch"}
+
+    def stages(task: Any, **changes: Any) -> dict[str, Any]:
+        return {
+            "part": {**part, **changes},
+            "model": {"task": task, "example": None},
+            "data": {"project_dataset": str(dataset)},
+        }
+
+    # 画像の分類は cnn_classifier, 表の分類と回帰は mlp
+    inputs[:] = [{"name": "image", "shape": [None, 1, 28, 28]}]
+    assert recommended_example(stages("classification")) == "cnn_classifier"
+    assert recommended_example(stages("regression")) is None
+    inputs[:] = [{"name": "x", "shape": [None, 5]}]
+    assert recommended_example(stages("classification")) == "mlp"
+    assert recommended_example(stages("regression")) == "mlp"
+
+    # 予測の期間がある予測, 一から学習しない, 列でない正解は雛形無し
+    assert recommended_example(stages("forecasting")) is None
+    assert recommended_example(
+        stages("classification", method="ready")
+    ) is None
+    assert recommended_example(
+        stages("classification", target_kind="mask")
+    ) is None
+
+    # 文の入力, 入力が 2 つ, 読めない, データセットが無い場合も雛形無し
+    inputs[:] = [{"name": "tokens", "shape": [None, 5], "vocabulary": 9}]
+    assert recommended_example(stages("classification")) is None
+    inputs[:] = [{"name": "a", "shape": [None, 5]},
+                 {"name": "b", "shape": [None, 5]}]
+    assert recommended_example(stages("classification")) is None
+    inputs.clear()
+    assert recommended_example(stages("classification")) is None
+    inputs[:] = [{"name": "x", "shape": [None, 5]}]
+    missing = stages("classification")
+    missing["data"]["project_dataset"] = str(tmp_path / "none")
+    assert recommended_example(missing) is None
+    missing["data"]["project_dataset"] = "relative/dataset"
+    assert recommended_example(missing) is None
+
+    # ML-Quest の雛形を先に使う
+    record = stages("classification")
+    record["model"]["example"] = "unet_segmentation"
+    assert recommended_example(record) == "unet_segmentation"
+
+
+def test_problem_column_example(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    本物の ML-Quest と ML-EDA で, 表の分類の問題に mlp を渡すことを
+    確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 解約の引き止めの見本 (表の分類) と, 記録の場所に書き出した表
+    quest = pytest.importorskip("ml_quest")
+    eda = pytest.importorskip("ml_eda")
+    home = tmp_path / "pathfinder"
+    problem = quest.example_problem("解約の引き止め")
+    project = tmp_path / "proj"
+    quest.make_project(problem, project)
+    recorded = quest.record_project(problem, project)
+    saved = save_problem(quest, home, "churn", recorded)
+
+    # データセットを書き出す前は雛形無し
+    response = client.post("/api/project/target", json={"path": str(saved)})
+    assert response.status_code == 200, response.text
+    assert response.json()["example"] is None
+
+    # 書き出した後は mlp (一覧と保存先の確認の両方)
+    frame = pd.DataFrame({
+        "months": np.arange(20), "fee": np.arange(20) * 2.0,
+        "churned": ["yes", "no"] * 10
+    })
+    source = tmp_path / "churn.csv"
+    frame.to_csv(source, index=False)
+    recipe = {
+        "target": "churned", "task": "classification", "steps": [],
+        "split": {"method": "stratified", "valid": 0.2, "test": 0.2}
+    }
+    eda.export_dataset(
+        eda.load_data(source), recipe, recorded["project"]["dataset"]
+    )
+    response = client.post("/api/project/target", json={"path": str(saved)})
+    assert response.json()["example"] == "mlp"
+    entries = client.get("/api/problems").json()["problems"]
+    assert [entry["example"] for entry in entries] == ["mlp"]
 
 def test_positive_int() -> None:
     """

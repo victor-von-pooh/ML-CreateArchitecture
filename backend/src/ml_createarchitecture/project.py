@@ -1965,6 +1965,93 @@ def known_example(value: Any) -> Optional[str]:
     return example
 
 
+# 一から学習する列の予測で, ML-Quest が雛形を返さないものの雛形 (入力の
+# 種類とタスクごと. 入力が画像か表かはデータセットで決まるため)
+COLUMN_EXAMPLES: dict[tuple[Optional[str], Any], str] = {
+    ("image", "classification"): "cnn_classifier",
+    ("table", "classification"): "mlp",
+    ("table", "regression"): "mlp",
+}
+
+
+def input_kind(dataset: Path) -> Optional[str]:
+    """
+    書き出したデータセットの入力が画像か表かを返す関数
+
+    Parameters
+    ----------
+    dataset: Path
+        書き出したデータセットのディレクトリ
+
+    Returns
+    ----------
+    kind: Optional[str]
+        image (4 次元の入力 1 つ) か table (2 次元の入力 1 つ). 読めない,
+        入力が 1 つでない, 語彙の大きさを持つ (文), 他の形の場合は None
+    """
+    # 説明だけを読む ML-EDA の入力の求め方 (無い, 読めない場合は雛形無し)
+    kind = None
+    if not dataset.is_dir():
+        return kind
+    try:
+        eda = load_library("ml_eda", "model_inputs")
+        info = eda.model_inputs(dataset)
+    except (HTTPException, ImportError, *READ_ERRORS):
+        return kind
+    inputs = info.get("inputs") if isinstance(info, dict) else None
+    if not isinstance(inputs, list) or len(inputs) != 1:
+        return kind
+    item = inputs[0]
+    if not isinstance(item, dict) or item.get("vocabulary") is not None:
+        return kind
+    shape = item.get("shape")
+    size = len(shape) if isinstance(shape, list) else 0
+    kind = "image" if size == 4 else "table" if size == 2 else None
+
+    return kind
+
+
+def recommended_example(stages: Any) -> Optional[str]:
+    """
+    受け渡しの値から, 問題の役割に合う雛形の名前を返す関数
+
+    Parameters
+    ----------
+    stages: Any
+        ML-Quest の handoff の結果
+
+    Returns
+    ----------
+    example: Optional[str]
+        同梱の例の名前. ML-Quest の model.example を先に使い, 無ければ,
+        一から学習する列の予測 (分類か回帰) だけ, 記録のデータセットの
+        入力の種類で COLUMN_EXAMPLES から選ぶ (無ければ None)
+    """
+    # ML-Quest が決めた雛形
+    model = section(stages, "model")
+    example = known_example(model.get("example"))
+    if example is not None:
+        return example
+
+    # 一から学習する列の予測で, 分類か回帰のもの
+    part = section(stages, "part")
+    task = model.get("task")
+    if (part.get("method") != "scratch" or part.get("role") != "predict"
+            or part.get("target_kind") != "column"
+            or task not in ("classification", "regression")):
+        return example
+    dataset = section(stages, "data").get("project_dataset")
+    if not isinstance(dataset, str) or not dataset:
+        return example
+    try:
+        kind = input_kind(absolute_path(dataset))
+    except HTTPException:
+        return example
+    example = known_example(COLUMN_EXAMPLES.get((kind, task)))
+
+    return example
+
+
 def missing_record(problem_path: Path) -> str:
     """
     問題の設定にモデルの定義の保存先の記録が無い理由を返す関数
@@ -2086,7 +2173,7 @@ def from_problem(problem_path: Path) -> Optional[ProjectTarget]:
         dataset=str(dataset) if dataset else None,
         problem=name if isinstance(name, str) else None,
         problem_path=str(problem_path),
-        example=known_example(model.get("example"))
+        example=recommended_example(stages)
     )
 
     return target

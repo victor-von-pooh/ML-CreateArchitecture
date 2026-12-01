@@ -19,6 +19,32 @@ describe('TemplateNote', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
+  it('部品の一覧を畳んだときは, 開き方を添える', () => {
+    const { rerender } = render(
+      <TemplateNote
+        template={{ example: 'cnn_classifier', problem: '仕分け', opened: true, reason: null }}
+        folded
+        opening={false}
+        error={null}
+        onOpen={() => {}}
+      />,
+    )
+    expect(screen.getByText(/部品の一覧は畳みました/)).toHaveTextContent(
+      '「部品の一覧を開く」で開きます',
+    )
+    // 開いていない雛形には添えない
+    rerender(
+      <TemplateNote
+        template={{ example: 'cnn_classifier', problem: '仕分け', opened: false, reason: null }}
+        folded
+        opening={false}
+        error={null}
+        onOpen={() => {}}
+      />,
+    )
+    expect(screen.queryByText(/部品の一覧は畳みました/)).toBeNull()
+  })
+
   it('開いていない雛形は理由と「雛形を開く」を出す', () => {
     const onOpen = vi.fn()
     render(
