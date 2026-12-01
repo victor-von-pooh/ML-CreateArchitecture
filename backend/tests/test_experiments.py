@@ -389,7 +389,7 @@ def test_copy_too_large(client: TestClient, tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     "text, reason",
     [
-        ("a: &x {b: 1}\nc: *x\n", "別名"),
+        ("a: &x {b: 1}\nc: *x\n", "エイリアス"),
         ("v: " + "[" * 101 + "]" * 101 + "\n", "100 段"),
         ("a: [\n", "YAML として読めません"),
     ],

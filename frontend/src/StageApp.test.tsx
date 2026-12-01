@@ -427,7 +427,7 @@ describe('素早い切り替えと編集', () => {
 
   it('記録を読む間に編集すると, 開かず, 編集を残し画面の定義の問題名を知らせる', async () => {
     await editWhileReading()
-    expect(screen.getByText(/画面の定義は問題「総菜を作る量」で作った物です/)).toBeInTheDocument()
+    expect(screen.getByText(/画面の定義は問題「総菜を作る量」で作ったものです/)).toBeInTheDocument()
     // 編集した定義が画面に残る
     expect(screen.getByText('input1')).toBeInTheDocument()
     expect(screen.getByText('head')).toBeInTheDocument()
@@ -440,7 +440,7 @@ describe('素早い切り替えと編集', () => {
     const saving = await within(dialog).findByRole('group', { name: '保存先' })
     fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
     expect(confirm).toHaveBeenCalledWith(
-      '画面の定義は問題「総菜を作る量」で作った物です. 問題「解約の予測」に保存しますか (解約の予測 の記録として保存します)',
+      '画面の定義は問題「総菜を作る量」で作ったものです. 問題「解約の予測」に保存しますか (解約の予測 の記録として保存します)',
     )
     const puts = () =>
       fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'PUT')
@@ -979,7 +979,7 @@ describe('StageApp', () => {
     it('nextStage が null ならボタンを出さず, 要る段階が無い文を出す', async () => {
       const { saving } = await saveToProject({ onStageChange: vi.fn(), nextStage: null })
       await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
-      expect(within(saving).getByText(/後ろに要る段階はありません/)).toBeInTheDocument()
+      expect(within(saving).getByText(/後続の段階はありません/)).toBeInTheDocument()
       expect(within(saving).queryByRole('button', { name: /の段階へ/ })).toBeNull()
     })
 
@@ -989,7 +989,7 @@ describe('StageApp', () => {
       expect(
         within(saving).getByText(/学習・評価の段階で, 保存した定義を使って/),
       ).toBeInTheDocument()
-      expect(within(saving).queryByText(/後ろに要る段階はありません/)).toBeNull()
+      expect(within(saving).queryByText(/後続の段階はありません/)).toBeNull()
       expect(within(saving).queryByRole('button', { name: /の段階へ/ })).toBeNull()
     })
 
@@ -1104,11 +1104,13 @@ describe('StageApp', () => {
     it('skip では前提の文を出さず, 定義が要らないことだけを出す', async () => {
       stubApi('/api/model', null, {
         state: 'skip',
-        summary: 'この問題ではモデルの定義は要りません',
+        summary: 'この問題ではモデルの定義は必要ありません',
         back: null,
       })
       renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn() })
-      expect(await screen.findByText('この問題ではモデルの定義は要りません')).toBeInTheDocument()
+      expect(
+        await screen.findByText('この問題ではモデルの定義は必要ありません'),
+      ).toBeInTheDocument()
       expect(screen.queryByRole('region', { name: '前提が不足' })).toBeNull()
     })
 

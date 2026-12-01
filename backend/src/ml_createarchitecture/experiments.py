@@ -71,22 +71,22 @@ FILE_FLAGS = (
 
 # ML-Found の source.yaml の model_spec.status ごとの, 写していない理由
 COPY_REASONS = {
-    "missing": "学習の時に config の model.spec の定義が無かったので, "
-    "コピーしていません",
+    "missing": "学習を始めたときに config の model.spec の定義が"
+    "無かったため, コピーしていません",
     "outside": "config の model.spec が学習のプロジェクトの外を指して"
-    "いたので, "
+    "いたため, コピーしていません",
+    "link": "config の model.spec のパスの途中か本体がシンボリックリンク"
+    "だったため, コピーしていません",
+    "not_file": "config の model.spec が通常のファイルでなかったため, "
     "コピーしていません",
-    "link": "config の model.spec の場所か途中がシンボリックリンクだった"
-    "ので, コピーしていません",
-    "not_file": "config の model.spec が普通のファイルでなかったので, "
+    "unreadable": "学習を始めたときに config の model.spec の定義を"
+    "読めなかったため, コピーしていません",
+    "too_large": "config の model.spec の定義が 16 MiB を超えていたため, "
     "コピーしていません",
-    "unreadable": "学習の時に config の model.spec の定義を読めなかった"
-    "ので, コピーしていません",
-    "too_large": "config の model.spec の定義が 16 MiB を超えていたので, "
-    "コピーしていません",
-    "invalid": "config の model.spec が場所として読めない書き方だったので, "
-    "コピーしていません",
-    "write_failed": "実験のフォルダに書けなかったので, コピーしていません",
+    "invalid": "config の model.spec がパスとして解釈できない書き方"
+    "だったため, コピーしていません",
+    "write_failed": "実験のフォルダに書き込めなかったため, コピーしていま"
+    "せん",
 }
 
 
@@ -479,7 +479,7 @@ def read_copy(
     if stat.S_ISLNK(found.st_mode):
         return None, f"{SPEC_COPY} がシンボリックリンクです"
     if not stat.S_ISREG(found.st_mode):
-        return None, f"{SPEC_COPY} が普通のファイルではありません"
+        return None, f"{SPEC_COPY} が通常のファイルではありません"
     if found.st_size > MAX_SPEC_BYTES:
         return None, f"{SPEC_COPY} が 16 MiB を超えています"
     data = read_plain(path, MAX_SPEC_BYTES)
@@ -521,7 +521,7 @@ def parse_copy(data: bytes) -> dict[str, Any]:
         for event in yaml.parse(data, Loader=yaml.SafeLoader):
             if isinstance(event, yaml.AliasEvent):
                 raise ValueError(
-                    "YAML の別名 (*) を使うので開きません"
+                    "YAML のエイリアス (*) を使っているため開きません"
                 )
             if isinstance(event, OPEN_EVENTS):
                 depth += 1
@@ -570,15 +570,15 @@ def check_plain(value: Any, depth: int = 0) -> None:
     if isinstance(value, dict):
         for key, item in value.items():
             if not isinstance(key, str):
-                raise ValueError("文字でないキーがあります")
+                raise ValueError("文字列でないキーがあります")
             check_plain(item, depth + 1)
     elif isinstance(value, list):
         for item in value:
             check_plain(item, depth + 1)
     elif value is not None and not isinstance(value, (str, int, float, bool)):
-        raise ValueError("JSON にできない値があります")
+        raise ValueError("JSON に変換できない値があります")
     elif isinstance(value, float) and not math.isfinite(value):
-        raise ValueError("JSON にできない数があります")
+        raise ValueError("JSON に変換できない数値があります")
 
 
 def suggested_name(spec_path: Optional[str], run: str) -> str:
@@ -705,8 +705,8 @@ def walk_runs(roots: list[Path], notes: list[str]) -> Iterator[
                     visits += 1
                     if visits > MAX_VISITS:
                         notes.append(
-                            f"フォルダが {MAX_VISITS} を超えるので, "
-                            "途中までの実験だけを並べます"
+                            f"フォルダの数が {MAX_VISITS} を超えるため, "
+                            "途中までの実験だけを表示します"
                         )
                         return
                     next_level.append(child)
@@ -857,8 +857,9 @@ def read_project_model(body: PathBody) -> ProjectModel:
     data = read_plain(path, MAX_SPEC_BYTES)
     if data is None:
         raise HTTPException(
-            422, f"{path.name} を開けません. リンク, 普通でないファイル, "
-            "16 MiB を超えるファイル, 読めないファイルのどれかです"
+            422, f"{path.name} を開けません. シンボリックリンク, 通常でない"
+            "ファイル, 16 MiB を超えるファイル, 読めないファイルのいずれか"
+            "です"
         )
     try:
         spec = parse_copy(data)

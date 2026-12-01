@@ -1072,8 +1072,8 @@ test('パラメータの状態: 凍結, 零初期化, 共有, 外部の重みを
   await state.getByLabel(/ファイルのパス/).press('Enter')
   await state.getByRole('button', { name: '付け替えを足す' }).click()
   const rule = state.getByRole('group', { name: '付け替え 1' })
-  await rule.getByLabel(/^前置き/).fill('model.fc.')
-  await rule.getByLabel(/^前置き/).press('Enter')
+  await rule.getByLabel(/^接頭辞/).fill('model.fc.')
+  await rule.getByLabel(/^接頭辞/).press('Enter')
 
   // 既定 (strict) では, ファイルに無い bias で止まると出す
   await state.getByRole('button', { name: '重みを読んで確認する' }).click()

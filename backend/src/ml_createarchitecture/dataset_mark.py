@@ -268,7 +268,7 @@ class Sha256Cache:
         """
         info = os.stat(target)
         if not stat.S_ISREG(info.st_mode):
-            raise OSError("普通のファイルではありません")
+            raise OSError("通常のファイルではありません")
         key = (
             os.path.realpath(target), info.st_ino, info.st_size,
             info.st_mtime_ns, info.st_ctime_ns
@@ -414,7 +414,7 @@ def write_mark(
     try:
         # 隣がリンクなら書かない (リンクの先を書き換えないため)
         if target.is_symlink():
-            raise OSError("リンクです")
+            raise OSError("シンボリックリンクです")
         handle, temp = tempfile.mkstemp(
             dir=target.parent, prefix=f".{target.stem}.", suffix=".tmp"
         )
