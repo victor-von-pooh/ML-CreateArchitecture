@@ -216,6 +216,43 @@ describe('applyDatasetInputs', () => {
   })
 })
 
+describe('applyDatasetInputs (表の雛形 mlp)', () => {
+  // ML-ModelControl の同梱の例 mlp と同じつなぎ方 (本物のファイルは e2e で確かめる)
+  const mlp: Spec = {
+    ...emptySpec(),
+    inputs: { x: { shape: [8, 16] } },
+    nodes: {
+      fc1: { unit: 'nn.Linear', params: { in_features: 16, out_features: 32 }, inputs: 'x' },
+      act: { unit: 'nn.ReLU', inputs: 'fc1' },
+      drop: { unit: 'nn.Dropout', params: { p: 0.1 }, inputs: 'act' },
+      head: { unit: 'nn.Linear', params: { in_features: 32, out_features: 3 }, inputs: 'drop' },
+    },
+    outputs: { logits: 'head' },
+  }
+  const withDropout = new Map([...units, ['nn.Dropout', unit('nn.Dropout', ['p'])]])
+
+  it.each([
+    ['分類', { task: 'classification', classes: ['a', 'b'], outputs: 2 }, 2],
+    ['回帰', { task: 'regression', classes: null, outputs: 1 }, 1],
+  ] as const)(
+    '%s の表で fc1 の in_features と head の out_features を合わせる',
+    (_, task, size) => {
+      const info: DatasetInfo = {
+        path: '/data/ds',
+        inputs: [{ name: 'x', shape: [4, 5], dtype: 'float32' }],
+        target: 'y',
+        ...task,
+        classes: task.classes ? [...task.classes] : null,
+      }
+      const { spec } = applyDatasetInputs(mlp, info, withDropout)
+      expect(spec.inputs.x!.shape).toEqual([4, 5])
+      expect(spec.nodes.fc1!.params).toEqual({ in_features: 5, out_features: 32 })
+      expect(spec.nodes.head!.params).toEqual({ in_features: 32, out_features: size })
+      expect(spec.nodes.drop!.params).toEqual({ p: 0.1 })
+    },
+  )
+})
+
 describe('applyDatasetInputs (文の語彙)', () => {
   it('入力に直につながる埋め込みの num_embeddings を語彙の大きさにする', () => {
     const text: DatasetInfo = {

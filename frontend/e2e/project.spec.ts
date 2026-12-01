@@ -122,6 +122,30 @@ test('データセットから入力と出力を作ると, 誤り無しで形が
   await expect(page.locator('[data-id="head"]')).toHaveCount(0)
 })
 
+test('表の分類の雛形 mlp に表のデータセットを入れると, fc1 の in_features と head の out_features が合う', async ({
+  page,
+}) => {
+  // 同梱の mlp (入力 16 列, 3 クラス) を開き, 3 列の 3 クラスの表を入れる
+  await page.goto('/')
+  await page.getByRole('button', { name: '開く' }).click()
+  await page.getByRole('button', { name: /^mlp/ }).click()
+  await expect(page.locator('[data-id="fc1"]')).toBeVisible()
+  const dialog = await openDialog(page)
+  const section = dialog.getByRole('region', { name: 'データセットから入力と出力を作る' })
+  await section.getByLabel('データセットのフォルダ').fill(dataset)
+  await section.getByRole('button', { name: '入力と出力を作る' }).click()
+  await expect(section.getByRole('status')).toContainText('入力 x [4, 3]')
+  await dialog.getByRole('button', { name: '閉じる' }).click()
+
+  // 入力に直につながる fc1 は列の数, 出力の手前の head はクラスの数になる
+  await expect(page.locator('[data-id="head"]')).toContainText('[4, 3]', { timeout: 20_000 })
+  await expect(page.locator('header')).toContainText('誤り 0 件')
+  await page.locator('[data-id="fc1"]').click()
+  await expect(page.getByLabel('in_features')).toHaveValue('3')
+  await page.locator('[data-id="head"]').click()
+  await expect(page.getByLabel('out_features')).toHaveValue('3')
+})
+
 test('同梱の U-Net の例を, ファイルの組のデータセットのチャンネルとクラスの数に合わせる', async ({
   page,
 }) => {
