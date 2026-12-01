@@ -979,7 +979,7 @@ describe('StageApp', () => {
     it('nextStage が null ならボタンを出さず, 要る段階が無い文を出す', async () => {
       const { saving } = await saveToProject({ onStageChange: vi.fn(), nextStage: null })
       await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
-      expect(within(saving).getByText(/後続の段階はありません/)).toBeInTheDocument()
+      expect(within(saving).getByText(/この後に必要な段階はありません/)).toBeInTheDocument()
       expect(within(saving).queryByRole('button', { name: /の段階へ/ })).toBeNull()
     })
 
@@ -989,7 +989,7 @@ describe('StageApp', () => {
       expect(
         within(saving).getByText(/学習・評価の段階で, 保存した定義を使って/),
       ).toBeInTheDocument()
-      expect(within(saving).queryByText(/後続の段階はありません/)).toBeNull()
+      expect(within(saving).queryByText(/この後に必要な段階はありません/)).toBeNull()
       expect(within(saving).queryByRole('button', { name: /の段階へ/ })).toBeNull()
     })
 

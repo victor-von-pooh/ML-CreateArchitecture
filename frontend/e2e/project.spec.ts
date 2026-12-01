@@ -817,7 +817,7 @@ test('ランキングの問題の設定を選んで入力と出力を作ると, 
   await expect(result).toContainText('反応の表から入れました: 入力 user [4, 6], item [4, 4]')
   await expect(result).toContainText(
     '問題 e2e の推薦 はランキングなので, 入力 user の大きさを学習用の利用者の数 6 に, ' +
-      'item の大きさを学習用の品物の数 4 にしました',
+      'item の大きさを学習用のアイテムの数 4 にしました',
   )
   await expect(result).toContainText(
     '(時刻の順に分けた学習用の反応は 32 行. 分ける割合は学習のプロジェクトの学習の設定にある, 検証用 0.1 とテスト用 0.1',
@@ -829,7 +829,7 @@ test('ランキングの問題の設定を選んで入力と出力を作ると, 
     '雛形の引数 users (利用者の数) を 12 から 6 にしました (入力 user の形の 2 番目, user_fc1 の in_features)',
   )
   await expect(result).toContainText(
-    '雛形の引数 items (品物の数) を 20 から 4 にしました (入力 item の形の 2 番目, item_fc1 の in_features)',
+    '雛形の引数 items (アイテムの数) を 20 から 4 にしました (入力 item の形の 2 番目, item_fc1 の in_features)',
   )
 
   // 作った定義は骨組みに合うので, 合わない所を出さずに書く

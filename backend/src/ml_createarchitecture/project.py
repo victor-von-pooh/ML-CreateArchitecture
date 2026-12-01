@@ -749,7 +749,7 @@ def table_width(problem: Any, dataset: Path) -> Optional[TableWidth]:
     except READ_ERRORS as error:
         raise HTTPException(
             422,
-            "表の生成の問題で, 学習に使う 1 行の長さ (入力と出力の幅) を"
+            "表の生成の問題で, エンコード後の列数 (入力と出力の幅) を"
             f"求められません: {error}"
         ) from error
     if encoding is None:
@@ -771,12 +771,12 @@ def table_width(problem: Any, dataset: Path) -> Optional[TableWidth]:
     except (*READ_ERRORS, ValidationError) as error:
         raise HTTPException(
             422,
-            f"学習に使う 1 行の長さ (入力と出力の幅) を読めません: {error}"
+            f"エンコード後の列数 (入力と出力の幅) を読めません: {error}"
         ) from error
     if table.width < 1:
         raise HTTPException(
             422,
-            "表の生成の問題で, 学習に使う 1 行の長さ (入力と出力の幅) が "
+            "表の生成の問題で, エンコード後の列数 (入力と出力の幅) が "
             "0 です (学習に使う項目がありません)"
         )
 
@@ -1527,7 +1527,7 @@ def rank_size(problem: Any, dataset: Path) -> Optional[RankSize]:
     except READ_ERRORS as error:
         raise HTTPException(
             422,
-            "ランキングの問題で, 学習用データの利用者数と品物数 (入力 user "
+            "ランキングの問題で, 学習用データの利用者数とアイテム数 (入力 user "
             f"と item の大きさ) を求められません: {error}"
         ) from error
     if encoding is None:
@@ -1546,11 +1546,11 @@ def rank_size(problem: Any, dataset: Path) -> Optional[RankSize]:
     except (*READ_ERRORS, ValidationError) as error:
         raise HTTPException(
             422,
-            f"学習用データの利用者数と品物数を読めません: {error}"
+            f"学習用データの利用者数とアイテム数を読めません: {error}"
         ) from error
     if rank.users < 1 or rank.items < 1:
         raise HTTPException(
-            422, "学習用の反応の記録に, 利用者か品物が 1 つもありません"
+            422, "学習用の反応の記録に, 利用者かアイテムが 1 つもありません"
         )
 
     return rank
@@ -1993,7 +1993,7 @@ def missing_record(problem_path: Path) -> str:
     # 定義の要らない異常の検知の距離に基づく度合い (学習しない)
     if section(stages, "anomaly").get("score") == "distance":
         reason = (
-            "異常の度合いを距離で求める (学習しない) ため, モデルの定義は"
+            "異常スコアを距離で求める (学習しない) ため, モデルの定義は"
             "必要ありません"
         )
         return reason

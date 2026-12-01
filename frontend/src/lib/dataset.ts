@@ -214,7 +214,7 @@ const ROW_WIDTH_ARGS: Record<string, string> = { gan_generator: 'features' }
 const OUTPUT_RULES: Record<string, string> = {
   vae: '出力 recon は入力と同じ幅で, mu と logvar は潜在の幅',
   tabular_autoencoder: '出力 recon は入力を作り直すので入力と同じ幅',
-  diffusion_denoiser: '出力 noise は入力 x に加えた雑音なので入力 x と同じ幅',
+  diffusion_denoiser: '出力 noise は入力 x に加えたノイズなので入力 x と同じ幅',
   gan_discriminator: '出力 logit は本物らしさを表す 1 つの値',
   gan_generator: '出力 fake は生成する行なので 1 行の幅',
   contrastive_encoder: '出力 embedding は埋め込みの幅で, similarity は行どうしの似ている度合い',
@@ -229,9 +229,9 @@ const GROUP_OUTPUT_NOTE =
 const ARG_LABELS: Record<string, string> = {
   features: '特徴の数',
   latent: '潜在の幅',
-  noise: '雑音の幅',
+  noise: 'ノイズの幅',
   users: '利用者の数',
-  items: '品物の数',
+  items: 'アイテムの数',
   observations: '観測の数',
   actions: '行動の数',
   bottleneck: '縮めた幅',
@@ -408,7 +408,9 @@ function templateNotes(template: TemplateApplied, info: DatasetInfo): string[] {
       '出力の値の数は変えていません (売れた数の予測は 1 行に 1 つの値なので, 雛形の 1 のまま使います)',
     )
   } else if (info.rank) {
-    notes.push('出力 score は利用者と品物の全ての組の点数の表なので, 出力の大きさは変えていません')
+    notes.push(
+      '出力 score は利用者とアイテムの全ての組の点数の表なので, 出力の大きさは変えていません',
+    )
   } else if (info.group) {
     notes.push(GROUP_OUTPUT_NOTE)
   } else if (info.uplift) {
@@ -554,9 +556,9 @@ export function rankSizeNote(rank: RankSize): string {
   const train = rank.rows.train ?? 0
   return (
     `${from}なので, 入力 user の大きさを学習用の利用者の数 ${rank.users} に, ` +
-    `item の大きさを学習用の品物の数 ${rank.items} にしました ` +
+    `item の大きさを学習用のアイテムの数 ${rank.items} にしました ` +
     `(時刻の順に分けた学習用の反応は ${train} 行. 分ける割合は${rates}. ` +
-    '検証用とテスト用にだけ出る利用者と品物は数えません)'
+    '検証用とテスト用にだけ出る利用者とアイテムは数えません)'
   )
 }
 
@@ -564,7 +566,7 @@ export function rankSizeNote(rank: RankSize): string {
 export function groupWidthNote(group: GroupWidth): string {
   const from = group.problem ? `問題 ${group.problem} はクラスタリング` : 'クラスタリングの問題'
   return (
-    `${from}なので, 入力 x の次元を, エンコード後の列数 ${group.width} にしました ` +
+    `${from}なので, 入力 x の幅を, エンコード後の列数 ${group.width} にしました ` +
     `(数値の列 ${group.numbers} は 1 列ずつ, カテゴリの列 ${group.categories} は取りうる値の数の合計で ${group.values} 列. ` +
     `クラスタリングする列の数 ${group.columns} ではありません)`
   )
@@ -582,7 +584,7 @@ export function anomalyWidthNote(anomaly: AnomalyWidth): string {
     : '異常の検知のデータセット'
   const reason = autoencoder
     ? 'オートエンコーダーは入力を作り直すので, 出力を入力と同じ幅にします'
-    : `${anomaly.problem ? '異常度の決め方がまだ決まっていないので, ' : ''}` +
+    : `${anomaly.problem ? '異常スコアの決め方がまだ決まっていないので, ' : ''}` +
       '出力の値の数は, データセットの決まり (異常の検知では学習に使う列の数) のままです'
   const target = anomaly.target ? `. 正解ラベルの列 ${anomaly.target} は数えません` : ''
   return (
@@ -756,7 +758,7 @@ function fitDemandOutputs(
 export function anomalyDistanceNote(anomaly: AnomalyWidth): string {
   const from = anomaly.problem ? `問題 ${anomaly.problem} の` : '問題の'
   return (
-    `${from}異常度の決め方が距離に基づく方法 (学習しない) なので, モデルの定義は必要ありません. ` +
+    `${from}異常スコアの決め方が距離に基づく方法 (学習しない) なので, モデルの定義は必要ありません. ` +
     '何も変えていません'
   )
 }
@@ -952,7 +954,7 @@ export function applyDatasetInputs(
   if (outputs === null) {
     notes.push(
       info.rank
-        ? '出力 score は利用者と品物の全ての組の点数の表なので, 出力の大きさは変えていません'
+        ? '出力 score は利用者とアイテムの全ての組の点数の表なので, 出力の大きさは変えていません'
         : info.group
           ? GROUP_OUTPUT_NOTE
           : 'タスクを決めていないデータセットなので, 出力の大きさは変えていません',

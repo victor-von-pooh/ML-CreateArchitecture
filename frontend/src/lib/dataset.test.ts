@@ -582,13 +582,13 @@ describe('applyDatasetInputs (並べる)', () => {
     expect(spec.nodes.item_fc1!.params).toMatchObject({ in_features: 4, out_features: 32 })
     expect(notes[0]).toBe(
       '問題 会員の品 はランキングなので, 入力 user の大きさを学習用の利用者の数 6 に, ' +
-        'item の大きさを学習用の品物の数 4 にしました (時刻の順に分けた学習用の反応は 31 行. ' +
+        'item の大きさを学習用のアイテムの数 4 にしました (時刻の順に分けた学習用の反応は 31 行. ' +
         '分ける割合は学習のプロジェクトの学習の設定にある, 検証用 0.1 とテスト用 0.1. ' +
-        '検証用とテスト用にだけ出る利用者と品物は数えません)',
+        '検証用とテスト用にだけ出る利用者とアイテムは数えません)',
     )
     expect(notes[1]).toBe('反応の強さ (qty) が 0 以下か数でない 1 行を除きました')
     expect(notes).toContain(
-      '出力 score は利用者と品物の全ての組の点数の表なので, 出力の大きさは変えていません',
+      '出力 score は利用者とアイテムの全ての組の点数の表なので, 出力の大きさは変えていません',
     )
     expect(datasetSummary(reactions)).toBe('反応の表から入れました: 入力 user [4, 6], item [4, 4]')
   })
@@ -606,7 +606,7 @@ describe('applyDatasetInputs (並べる)', () => {
       '雛形の引数 users (利用者の数) を 12 から 6 にしました (入力 user の形の 2 番目, user_fc1 の in_features)',
     )
     expect(notes.at(-1)).toBe(
-      '出力 score は利用者と品物の全ての組の点数の表なので, 出力の大きさは変えていません',
+      '出力 score は利用者とアイテムの全ての組の点数の表なので, 出力の大きさは変えていません',
     )
   })
 
@@ -643,7 +643,7 @@ describe('applyDatasetInputs (まとめる)', () => {
     expect(spec.nodes.fc1!.params).toMatchObject({ in_features: 6, out_features: 32 })
     expect(spec.nodes.fc2!.params).toMatchObject({ in_features: 32, out_features: 16 })
     expect(notes[0]).toBe(
-      '問題 顧客の群 はクラスタリングなので, 入力 x の次元を, エンコード後の列数 6 にしました ' +
+      '問題 顧客の群 はクラスタリングなので, 入力 x の幅を, エンコード後の列数 6 にしました ' +
         '(数値の列 2 は 1 列ずつ, カテゴリの列 1 は取りうる値の数の合計で 4 列. クラスタリングする列の数 3 ではありません)',
     )
     expect(notes.at(-1)).toContain('出力の大きさは変えていません')
@@ -747,7 +747,7 @@ describe('applyDatasetInputs (異常の検知)', () => {
     expect(spec.nodes.dec2!.params).toMatchObject({ out_features: 3 })
     expect(notes[0]).toBe(
       '問題 機械の異常 は異常の検知なので, 入力と出力の幅を, 学習に使う列の数 3 にしました ' +
-        '(異常度の決め方がまだ決まっていないので, 出力の値の数は, データセットの決まり (異常の検知では学習に使う列の数) のままです. ' +
+        '(異常スコアの決め方がまだ決まっていないので, 出力の値の数は, データセットの決まり (異常の検知では学習に使う列の数) のままです. ' +
         '正解ラベルの列 is_anomaly は数えません)',
     )
   })
@@ -760,7 +760,7 @@ describe('applyDatasetInputs (異常の検知)', () => {
     const { spec, notes } = applyDatasetInputs(autoencoder, distance, units)
     expect(spec).toBe(autoencoder)
     expect(notes).toEqual([
-      '問題 機械の異常 の異常度の決め方が距離に基づく方法 (学習しない) なので, ' +
+      '問題 機械の異常 の異常スコアの決め方が距離に基づく方法 (学習しない) なので, ' +
         'モデルの定義は必要ありません. 何も変えていません',
     ])
     expect(datasetSummary(distance)).toMatch(/^データセットを読みました: /)
@@ -1342,7 +1342,7 @@ describe('applyDatasetInputs (雛形のままのファイルの組)', () => {
     expect(spec.nodes.fc1!.params).toEqual({ in_features: 16, out_features: 32 })
     expect(spec.nodes.fc2!.params).toEqual({ in_features: 32, out_features: 7 })
     expect(notes).toContain(
-      '雛形の引数 noise (雑音の幅) はデータの幅でないので, データセットから決めずに今の 16 のままです',
+      '雛形の引数 noise (ノイズの幅) はデータの幅でないので, データセットから決めずに今の 16 のままです',
     )
     expect(notes.at(-1)).toBe(
       'データセットが決める出力の値の数 3 は使っていません (雛形 gan_generator の出力の大きさは雛形の決まりで決まります. ' +
