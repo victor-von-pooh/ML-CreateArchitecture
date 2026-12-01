@@ -1967,7 +1967,7 @@ def known_example(value: Any) -> Optional[str]:
 
 # 一から学習する列の予測で, ML-Quest が雛形を返さないものの雛形 (入力の
 # 種類とタスクごと. 入力が画像か表かはデータセットで決まるため)
-COLUMN_EXAMPLES = {
+COLUMN_EXAMPLES: dict[tuple[Optional[str], Any], str] = {
     ("image", "classification"): "cnn_classifier",
     ("table", "classification"): "mlp",
     ("table", "regression"): "mlp",
