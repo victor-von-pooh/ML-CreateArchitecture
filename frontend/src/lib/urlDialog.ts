@@ -11,6 +11,16 @@ export function readUrlDialog(): UrlDialog | null {
 }
 
 /**
+ * 進捗の次の操作の行き先 (`next.path`. 例 `/?dialog=project`) が指す対話の枠
+ * (行き先が無いか, 知らない値なら null)
+ */
+export function pathDialog(path: string | null | undefined): UrlDialog | null {
+  if (!path) return null
+  const query = path.includes('?') ? path.slice(path.indexOf('?') + 1).split('#')[0] : ''
+  return new URLSearchParams(query).get(PARAM) === 'project' ? 'project' : null
+}
+
+/**
  * 今の URL から対話の枠の引数を外す (再読み込みで開き直さないため. 知らない値は残す).
  * `dialog=…` の組だけを文字列から取り除き, 他の引数の書き方 (符号化, 順) は変えない.
  * 経路, 位置の印 (#) と履歴の状態は保ち, 履歴を増やさない

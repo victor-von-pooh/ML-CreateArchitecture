@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { Copy, Trash2 } from 'lucide-react'
+import { Copy, Info, Trash2 } from 'lucide-react'
 
 import type { CheckResult, Issue, WeightsResult } from '../../api/client'
 import { Button } from '../../components/ui'
@@ -31,7 +31,7 @@ import {
   SubgraphContents,
   UnitParamField,
 } from './fields'
-import { friendlyMessage } from '../../lib/issues'
+import { friendlyMessage, isUnstarted, shownIssues } from '../../lib/issues'
 const DTYPES = ['float32', 'float64', 'float16', 'bfloat16', 'int64', 'int32', 'bool']
 const FILLS = ['zeros', 'ones', 'arange']
 
@@ -120,7 +120,23 @@ export function Inspector({
         {check?.estimated_only && (
           <p className="text-warning-text">パラメータ数が上限を超えるので, 形は推定していません.</p>
         )}
-        <IssueList issues={issuesFor((issue) => !issue.node)} />
+        {/* 何も作っていない間は, 部品や出力が無いことを誤りにせず, 始め方を案内する */}
+        {isUnstarted(spec) && (
+          <p className="flex gap-1.5 rounded-md border border-line bg-surface-2 px-2 py-1.5 text-ink-2">
+            <Info className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden />
+            <span>
+              まだ部品がありません.
+              上の「データセットと学習のプロジェクト」でデータセットから入力と出力を作るか,
+              左の一覧から部品を置いて始められます. 「開く」の同梱の例から始めることもできます.
+            </span>
+          </p>
+        )}
+        <IssueList
+          issues={shownIssues(
+            spec,
+            issuesFor((issue) => !issue.node),
+          )}
+        />
         {/* 登録されていない部品は, ノードを選ばなくても起動の設定の案内を出す */}
         <CustomModuleHint issues={check?.issues ?? []} />
         {/* ノードの誤りと注意 (引数の不足, 出力に届かない, つなぎ忘れなど) は,

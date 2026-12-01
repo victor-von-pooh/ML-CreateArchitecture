@@ -53,7 +53,7 @@ import { useDatasetMismatch } from './lib/datasetMismatch'
 import { backStage, useProgress } from './lib/progress'
 import { outsideStage, problemIdOf, STAGE_NAME, STAGE_NAMES, useStage } from './lib/stage'
 import { withStateVersion } from './lib/state'
-import { clearUrlDialog, readUrlDialog } from './lib/urlDialog'
+import { clearUrlDialog, pathDialog, readUrlDialog } from './lib/urlDialog'
 import { arrangeSpec, freeSpot, placeMissing, unitSize } from './lib/layout'
 
 /** 記録した定義を開かなかった知らせ */
@@ -262,6 +262,14 @@ function Editor() {
   // 前提が足りない文と戻るボタンの元 (読めないときは何も出さない)
   const progress = useProgress(project)
   const back = backStage(progress?.back)
+  // ML-Studio で選んだ問題の進捗の次の操作がこのダイアログ (入力と出力を作って保存する) なら,
+  // 問題ごとに最初の一度だけ開く. 前の段階の結果を受け取るだけの操作 (帯のボタンか上の
+  // 操作でダイアログを開く) を利用者に押させないため. 閉じた後は, 問題が替わるまで開き直さない
+  const [autoDialog, setAutoDialog] = useState<string | null>(null)
+  if (project !== null && project !== autoDialog && pathDialog(progress?.next?.path) !== null) {
+    setAutoDialog(project)
+    setRequestedDialog('project')
+  }
   // 問題に記録したデータセットの入力の形と今の定義の入力が違うときの知らせ
   const mismatch = useDatasetMismatch(project, whole)
   // 最後にプロジェクトに書いた定義と, 書いたときの殻の問題の設定 (書いていなければ null).
