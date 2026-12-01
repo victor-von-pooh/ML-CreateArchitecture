@@ -39,6 +39,10 @@ export function isUnstarted(spec: {
 
 /** 定義全体の誤りと注意のうち, 画面に出すもの (何も作っていない定義では, 始める前の結果を除く) */
 export function shownIssues(spec: Parameters<typeof isUnstarted>[0], issues: Issue[]): Issue[] {
-  if (!isUnstarted(spec)) return issues
+  return isUnstarted(spec) ? withoutUnstarted(issues) : issues
+}
+
+/** 何も作っていない定義の確認の結果 (部品が無い, 出力が無い, 入力を使っていない) を除く */
+export function withoutUnstarted(issues: Issue[]): Issue[] {
   return issues.filter((issue) => !UNSTARTED_CODES.has(issue.code))
 }

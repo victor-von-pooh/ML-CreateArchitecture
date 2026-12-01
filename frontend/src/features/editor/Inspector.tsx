@@ -125,9 +125,9 @@ export function Inspector({
           <p className="flex gap-1.5 rounded-md border border-line bg-surface-2 px-2 py-1.5 text-ink-2">
             <Info className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden />
             <span>
-              まだ部品がありません.
-              上の「データセットと学習のプロジェクト」でデータセットから入力と出力を作るか,
-              左の一覧から部品を置いて始められます. 「開く」の同梱の例から始めることもできます.
+              まだ部品がありません. 上の「データセットと学習のプロジェクト」(フォルダのアイコン)
+              でデータセットから入力と出力を作るか, 左の一覧から部品を置いて始められます.
+              「開く」の同梱の例から始めることもできます.
             </span>
           </p>
         )}

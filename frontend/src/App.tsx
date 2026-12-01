@@ -50,6 +50,7 @@ import {
 } from './lib/draft'
 import { useHistory } from './lib/history'
 import { useDatasetMismatch } from './lib/datasetMismatch'
+import { withoutUnstarted } from './lib/issues'
 import { backStage, useProgress } from './lib/progress'
 import { outsideStage, problemIdOf, STAGE_NAME, STAGE_NAMES, useStage } from './lib/stage'
 import { withStateVersion } from './lib/state'
@@ -205,6 +206,16 @@ function Editor() {
     staleTime: Infinity,
   })
 
+  // 前の確認の結果を出している間 (placeholderData) は, 何も作っていない定義の確認の結果
+  // (部品が無いなど) を除く. 最初の部品を置いた直後に, 前の白紙の結果が誤りとして出ないため
+  const checkData = useMemo(
+    () =>
+      check.isPlaceholderData && check.data
+        ? { ...check.data, issues: withoutUnstarted(check.data.issues) }
+        : check.data,
+    [check.isPlaceholderData, check.data],
+  )
+
   const wholeErrors = editingName
     ? (wholeCheck.data?.issues ?? []).filter((issue) => issue.severity === 'error').length
     : 0
@@ -241,6 +252,8 @@ function Editor() {
   // URL で頼まれた枠 (`?dialog=project`. 殻の進みの次の操作). 上の操作が作り直されても
   // 開いておくため, ここで一度だけ読んで持ち, 閉じたら外す
   const [requestedDialog, setRequestedDialog] = useState(readUrlDialog)
+  // 頼んだ枠が, 進捗の次の操作から自動で頼んだものか (下の autoDialog)
+  const [autoRequested, setAutoRequested] = useState(false)
   const requestedDialogDone = useCallback(() => setRequestedDialog(null), [])
   useEffect(() => {
     // 読んだ後は引数を URL から外す (再読み込みで開き直さないため)
@@ -249,6 +262,7 @@ function Editor() {
     const onPopState = () => {
       const value = readUrlDialog()
       if (value === null) return
+      setAutoRequested(false)
       setRequestedDialog(value)
       clearUrlDialog()
     }
@@ -262,12 +276,16 @@ function Editor() {
   // 前提が足りない文と戻るボタンの元 (読めないときは何も出さない)
   const progress = useProgress(project)
   const back = backStage(progress?.back)
-  // ML-Studio で選んだ問題の進捗の次の操作がこのダイアログ (入力と出力を作って保存する) なら,
-  // 問題ごとに最初の一度だけ開く. 前の段階の結果を受け取るだけの操作 (帯のボタンか上の
-  // 操作でダイアログを開く) を利用者に押させないため. 閉じた後は, 問題が替わるまで開き直さない
+  // ML-Studio で選んだ問題の進捗 (`GET /api/progress`) で, 次の操作の `next.path` がこのダイアログ
+  // (入力と出力を作って保存する) を指すなら, 段階を開いた後の最初の一度だけ開く. 前の段階の結果を
+  // 受け取るだけの操作 (ダイアログを開くボタンを押す) を利用者にさせないため. 閉じた後は, この
+  // 画面の中では開き直さない (問題を替えたときは, 替えた先の問題で一度だけ開く). 覚えるのはこの
+  // 部品の中だけなので, ML-Studio で段階を開き直すと (部品を作り直す), 保存するまでは再び開く.
+  // 利用者が先に別のダイアログを開いていれば, 開かない (autoRequested を Toolbar に渡す)
   const [autoDialog, setAutoDialog] = useState<string | null>(null)
   if (project !== null && project !== autoDialog && pathDialog(progress?.next?.path) !== null) {
     setAutoDialog(project)
+    setAutoRequested(true)
     setRequestedDialog('project')
   }
   // 問題に記録したデータセットの入力の形と今の定義の入力が違うときの知らせ
@@ -837,6 +855,7 @@ function Editor() {
           key={`${fileName}:${nameEpoch}`}
           initialName={typedName ?? undefined}
           requestedDialog={requestedDialog}
+          autoRequested={autoRequested}
           onRequestedDialogDone={requestedDialogDone}
           onNameChange={setTypedName}
           onSavingChange={setSaving}
@@ -848,7 +867,7 @@ function Editor() {
           fileName={fileName}
           dirty={dirty}
           inProject={dirty && !unwritten && projectSaved !== null}
-          check={check.data}
+          check={checkData}
           checking={check.isFetching || debounced !== target}
           onChange={setSpec}
           onLoad={(name, loaded, source) => {
@@ -1211,7 +1230,7 @@ function Editor() {
               onOpenSubgraph={(name) => openPath([...validPath, name])}
               spec={spec}
               units={unitMap}
-              check={check.data}
+              check={checkData}
               selected={current}
               onChange={setSpec}
               onSelect={setSelected}
@@ -1230,7 +1249,7 @@ function Editor() {
             <Inspector
               spec={spec}
               units={unitMap}
-              check={check.data}
+              check={checkData}
               selected={current}
               onChange={setSpec}
               onSelect={setSelected}

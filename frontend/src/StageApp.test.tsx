@@ -1248,6 +1248,16 @@ describe('進捗の次の操作がダイアログのときに自動で開く', (
     expect(queryDialog()).toBeNull()
   })
 
+  it('ML-Studio で段階を開き直す (部品を作り直す) と, 保存するまでは再び開く', async () => {
+    stubApi('/api/model', null, BUILD)
+    const first = renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn() })
+    fireEvent.click(within(await findDialog()).getByRole('button', { name: '閉じる' }))
+    await waitFor(() => expect(queryDialog()).toBeNull())
+    first.unmount()
+    renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn() })
+    expect(await findDialog()).toBeInTheDocument()
+  })
+
   it('次の操作が無いか, ダイアログを指さない進捗と, 単独では開かない', async () => {
     for (const progress of [
       { state: 'done', summary: '保存しています', back: null, next: null },
