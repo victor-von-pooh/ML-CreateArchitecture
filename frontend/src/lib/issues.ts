@@ -19,3 +19,30 @@ export function friendlyMessage(issue: Issue): string {
   if (issue.code === 'no_inputs') return '入力を 1 つ以上足してください (上の「入力」)'
   return issue.message
 }
+
+// 何も作っていない定義で, 誤りや注意として出さない確認の結果 (部品が無い, 出力が無い,
+// 入力を使っていない). まだ始めていないだけなので, 代わりに始め方を案内する
+const UNSTARTED_CODES = new Set(['no_nodes', 'no_outputs', 'unused_input'])
+
+/** 何も作っていない定義 (部品, 出力, 部分モデルが無い) か */
+export function isUnstarted(spec: {
+  nodes: Record<string, unknown>
+  outputs: Record<string, unknown>
+  subgraphs?: Record<string, unknown> | null
+}): boolean {
+  return (
+    Object.keys(spec.nodes).length === 0 &&
+    Object.keys(spec.outputs).length === 0 &&
+    Object.keys(spec.subgraphs ?? {}).length === 0
+  )
+}
+
+/** 定義全体の誤りと注意のうち, 画面に出すもの (何も作っていない定義では, 始める前の結果を除く) */
+export function shownIssues(spec: Parameters<typeof isUnstarted>[0], issues: Issue[]): Issue[] {
+  return isUnstarted(spec) ? withoutUnstarted(issues) : issues
+}
+
+/** 何も作っていない定義の確認の結果 (部品が無い, 出力が無い, 入力を使っていない) を除く */
+export function withoutUnstarted(issues: Issue[]): Issue[] {
+  return issues.filter((issue) => !UNSTARTED_CODES.has(issue.code))
+}

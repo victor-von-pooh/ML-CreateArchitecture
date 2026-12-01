@@ -205,6 +205,7 @@ export function Toolbar({
   onForeignAccept,
   onTemplate,
   requestedDialog,
+  autoRequested = false,
   onRequestedDialogDone,
 }: {
   /** 保存した知らせ (保存すると上の操作を作り直すので, 外で持つ) */
@@ -259,6 +260,8 @@ export function Toolbar({
   onTemplate: (spec: Spec) => void
   /** URL で頼まれた枠 (無ければ null). 作り直されても, 閉じるまでこの枠を開いておく */
   requestedDialog?: UrlDialog | null
+  /** 頼まれた枠が, 進捗の次の操作から自動で頼んだものか (別の枠を開いている間は開かない) */
+  autoRequested?: boolean
   /** 頼まれた枠を閉じた (頼みを外すため) */
   onRequestedDialogDone?: () => void
 }) {
@@ -278,7 +281,8 @@ export function Toolbar({
   const [seenRequest, setSeenRequest] = useState(requestedDialog)
   if (requestedDialog !== seenRequest) {
     setSeenRequest(requestedDialog)
-    if (requestedDialog === 'project') setDialog('project')
+    // 自動で頼んだ枠は, 利用者が別の枠を開いている間は開かない (開いている枠を閉じないため)
+    if (requestedDialog === 'project' && (!autoRequested || dialog === null)) setDialog('project')
   }
   // 頼まれた枠を閉じたら (別の枠に替えたときも) 知らせる
   useEffect(() => {

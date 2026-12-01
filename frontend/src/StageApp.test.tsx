@@ -1192,3 +1192,147 @@ describe('StageApp', () => {
     })
   })
 })
+
+describe('進捗の次の操作がダイアログのときに自動で開く', () => {
+  const BUILD: StageProgress = {
+    state: 'none',
+    summary: 'モデルの定義をまだ保存していません',
+    back: null,
+    next: {
+      label: '入力と出力を作る',
+      detail: '作った後, 「この場所に保存」で学習のプロジェクトに保存します',
+      path: '/?dialog=project',
+    },
+  }
+  const findDialog = () =>
+    screen.findByRole('dialog', { name: 'データセットと学習のプロジェクト', hidden: true })
+  const queryDialog = () =>
+    screen.queryByRole('dialog', { name: 'データセットと学習のプロジェクト', hidden: true })
+
+  it('押さずに開き, 選んだ問題のデータセットと保存先を入れる', async () => {
+    const fetchMock = stubApi('/api/model', null, BUILD)
+    renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn() })
+    const dialog = await findDialog()
+    await waitFor(() =>
+      expect(within(dialog).getByRole('textbox', { name: 'データセットのフォルダ' })).toHaveValue(
+        '/work/aaaaaaaaaaaa/outputs/dataset',
+      ),
+    )
+    expect(await within(dialog).findByText('/work/aaaaaaaaaaaa/models/model.yaml')).toBeVisible()
+    // 保存先の確認は 1 回だけ (「保存先を確認する」を押さずに済む)
+    expect(
+      fetchMock.mock.calls.filter(([input]) => String(input) === '/api/model/project/target'),
+    ).toHaveLength(1)
+  })
+
+  it('閉じた後は, 進捗を読み直しても開き直さない', async () => {
+    stubApi('/api/model', null, BUILD)
+    const { rerender } = renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn() })
+    const dialog = await findDialog()
+    fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
+    await waitFor(() => expect(queryDialog()).toBeNull())
+    rerender(
+      <StageApp
+        basename="/model"
+        apiBase="/api/model"
+        project="aaaaaaaaaaaa"
+        onProjectChange={vi.fn()}
+        onProjectsChange={vi.fn()}
+        embedded
+        onStageChange={vi.fn()}
+      />,
+    )
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(queryDialog()).toBeNull()
+  })
+
+  it('ML-Studio で段階を開き直す (部品を作り直す) と, 保存するまでは再び開く', async () => {
+    stubApi('/api/model', null, BUILD)
+    const first = renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn() })
+    fireEvent.click(within(await findDialog()).getByRole('button', { name: '閉じる' }))
+    await waitFor(() => expect(queryDialog()).toBeNull())
+    first.unmount()
+    renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn() })
+    expect(await findDialog()).toBeInTheDocument()
+  })
+
+  it('次の操作が無いか, ダイアログを指さない進捗と, 単独では開かない', async () => {
+    for (const progress of [
+      { state: 'done', summary: '保存しています', back: null, next: null },
+      { ...BUILD, next: { ...BUILD.next!, label: 'この場所に保存', path: null } },
+    ] satisfies StageProgress[]) {
+      const fetchMock = stubApi('/api/model', null, progress)
+      const view = renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn() })
+      await screen.findByRole('button', { name: 'データセットと学習のプロジェクト' })
+      await waitFor(() =>
+        expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/progress?'))).toBe(
+          true,
+        ),
+      )
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+      expect(queryDialog()).toBeNull()
+      view.unmount()
+    }
+    const fetchMock = stubApi('/api/model', null, BUILD)
+    renderStage()
+    await screen.findByRole('button', { name: 'データセットと学習のプロジェクト' })
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/progress?'))).toBe(false)
+    expect(queryDialog()).toBeNull()
+  })
+})
+
+describe('何も作っていないキャンバス', () => {
+  it('部品や出力が無いことを誤りにせず, 始め方を案内する', async () => {
+    const fetchMock = stubApi()
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const path = String(input).slice('/api/model'.length)
+      if (path === '/units') return Response.json([])
+      if (path === '/check') {
+        return Response.json({
+          ...CHECKED,
+          ok: false,
+          issues: [
+            {
+              severity: 'error',
+              code: 'no_nodes',
+              message: 'nodes',
+              node: null,
+              location: 'nodes',
+            },
+            {
+              severity: 'error',
+              code: 'no_outputs',
+              message: 'outputs',
+              node: null,
+              location: 'outputs',
+            },
+            {
+              severity: 'warning',
+              code: 'unused_input',
+              message: '入力 x は使われていません',
+              node: null,
+              location: 'inputs.x',
+            },
+          ],
+        })
+      }
+      if (path === '/models' || path === '/examples') return Response.json([])
+      return new Response(null, { status: 404 })
+    })
+    renderStage()
+    expect(await screen.findByText(/まだ部品がありません/)).toBeInTheDocument()
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith('/check'))).toBe(true),
+    )
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 600))
+    })
+    expect(screen.queryByText('部品を 1 つ以上置いてください')).toBeNull()
+    expect(screen.queryByText(/出力を 1 つ以上足してください/)).toBeNull()
+    expect(screen.queryByText('入力 x は使われていません')).toBeNull()
+  })
+})
