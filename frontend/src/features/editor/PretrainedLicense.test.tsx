@@ -26,7 +26,7 @@ const info = (extra: Partial<PretrainedInfo> = {}): PretrainedInfo => ({
   author: 'org',
   attribution: 'ライセンスの文と著作権の表示を添える',
   credit:
-    'org の org/model (版 aaaaaaaaaaaa), https://huggingface.co/org/model, ライセンス apache-2.0',
+    'org の org/model (リビジョン aaaaaaaaaaaa), https://huggingface.co/org/model, ライセンス apache-2.0',
   size_bytes: 440 * 1024 * 1024,
   ...extra,
 })

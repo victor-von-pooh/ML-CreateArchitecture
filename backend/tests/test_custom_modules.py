@@ -172,7 +172,7 @@ def test_unknown_unit_is_not_imported(
         if issue["code"] == "unknown_unit"
     ]
     assert len(unknown) == 1
-    assert "起動の設定に足してください" in unknown[0]["message"]
+    assert "自作の部品なら登録してください" in unknown[0]["message"]
     response = client.post("/api/export", json={"spec": spec})
     assert response.status_code == 400
 

@@ -124,7 +124,7 @@ export function UnitNode({ data, selected }: NodeProps<UnitFlowNode>) {
       </div>
       {status === 'skipped' && (
         <div className="border-t border-line px-3 py-1 text-[10px] text-ink-3">
-          前のノードの誤りで計算できません
+          前のノードにエラーがあるので計算できません
         </div>
       )}
     </div>

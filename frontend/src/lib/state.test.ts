@@ -82,7 +82,7 @@ describe('パラメータの状態', () => {
     expect(formatShareLines({ weight: 'embed.weight' })).toBe('weight = embed.weight')
   })
 
-  it('名前を変えると共有の元の名前も書き換える', () => {
+  it('名前を変えると共有元の名前も書き換える', () => {
     let spec = setNodeState(linearSpec(), 'head', 'share', { weight: 'embed.weight' })
     spec = renameItem(spec, 'embed', 'tok')
     expect(spec.nodes.head!.share).toEqual({ weight: 'tok.weight' })
@@ -90,7 +90,7 @@ describe('パラメータの状態', () => {
     expect(renameItem(spec, 'tok', 'emb').nodes.head!.share).toBe('emb')
   })
 
-  it('まとめて書き換え, 共有の元の名前を取り出す', () => {
+  it('まとめて書き換え, 共有元の名前を取り出す', () => {
     const frozen = setNodeState(linearSpec(), 'head', 'train', false)
     const shared = setNodeStates(frozen, 'head', { share: 'embed', train: undefined })
     expect(shared.nodes.head).not.toHaveProperty('train')
