@@ -19,7 +19,7 @@ export function Palette({
 }: {
   units: UnitSpec[]
   /** 部分モデルの操作の結果の知らせ (変わるたびに検索を消して見せる) */
-  notice?: { text: string } | null
+  notice?: { text: string; title?: string } | null
   /** 部品を置く (focus はキーボードで置いた場合) */
   onAdd: (unit: UnitSpec, focus?: boolean) => void
   /** 保存した定義を部分モデルとして写す対話を開く */
@@ -94,7 +94,11 @@ export function Palette({
             <Layers className="size-3.5 text-ink-3" aria-hidden />
             別の定義を部品にする
           </button>
-          <p role="status" className="px-2 pt-1 text-[10px] text-ink-2 empty:hidden">
+          <p
+            role="status"
+            title={notice?.title}
+            className="px-2 pt-1 text-[10px] text-ink-2 empty:hidden"
+          >
             {notice?.text}
           </p>
         </div>
