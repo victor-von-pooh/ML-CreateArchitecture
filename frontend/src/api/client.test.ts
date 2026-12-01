@@ -41,7 +41,11 @@ describe('readError と contractDetail', () => {
       detail: {
         message: '合わない所が 2 件あります',
         findings: [
-          { level: 'error', id: 'inputs.x', message: '入力 x の最後の大きさを 3 にしてください' },
+          {
+            level: 'error',
+            id: 'inputs.x',
+            message: '入力 x の最後の次元の大きさを 3 にしてください',
+          },
           { id: 5 },
         ],
         notes: ['確かめていません'],
@@ -53,7 +57,11 @@ describe('readError と contractDetail', () => {
     expect(contractDetail(error)).toEqual({
       message: '合わない所が 2 件あります',
       findings: [
-        { level: 'error', id: 'inputs.x', message: '入力 x の最後の大きさを 3 にしてください' },
+        {
+          level: 'error',
+          id: 'inputs.x',
+          message: '入力 x の最後の次元の大きさを 3 にしてください',
+        },
         // 崩れた項目も文字にして出す
         { level: 'error', id: '5', message: '' },
       ],
