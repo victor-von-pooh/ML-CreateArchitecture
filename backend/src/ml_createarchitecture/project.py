@@ -2058,7 +2058,7 @@ def recommended_example(stages: Any) -> Optional[str]:
 
 # 読んだ問題の設定と, 次の段階に渡す値 (handoff). キーはファイルの解決後の場所, ino, 大きさ,
 # 更新時刻 (ns), 状態の変わった時刻 (ns) (データセットの sha256 の記憶と同じ形). ファイルが
-# 変われば別のキーになる. 値は読むだけで, 書き換えない
+# 変われば別のキーになる. 返すときは写しを返す (書き換えが他の要求に残らないため)
 PROBLEM_CACHE: dict[tuple[str, int, int, int, int], list[Any]] = {}
 
 
@@ -2112,8 +2112,8 @@ def read_cached_problem(
     Returns
     ----------
     found: tuple[Any, Any]
-        問題の設定と, handoff の結果 (求めなかった場合は None). どちらも
-        読むだけで書き換えない
+        問題の設定と, handoff の結果 (求めなかった場合は None). 覚えた物の
+        写しなので, 書き換えてもよい
 
     Raises
     ----------
@@ -2131,7 +2131,8 @@ def read_cached_problem(
     if with_stages and hit[1] is None:
         hit[1] = quest.handoff(hit[0])
 
-    return hit[0], hit[1]
+    # 覚えた物は書き換えさせない (呼び出し側の書き換えが他の要求に残らないよう写しを返す)
+    return copy.deepcopy(hit[0]), copy.deepcopy(hit[1])
 
 
 def missing_record(problem_path: Path) -> str:

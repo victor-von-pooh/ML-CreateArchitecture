@@ -1647,12 +1647,21 @@ def test_problem_cache_reuses_handoff(
     # handoff は 1 回求めたら使い回す (読み込みも 1 回)
     first = module.read_cached_problem(quest, path, with_stages=True)
     second = module.read_cached_problem(quest, path, with_stages=True)
-    assert first[1] is second[1] and first[0] is second[0]
+    assert first == second and first[1]
+    assert first[0] is not second[0] and first[1] is not second[1]
     assert (len(loads), len(handoffs)) == (1, 1)
     # 先に問題だけ読んでいても, 後から handoff を足せる
     other = save_problem(quest, tmp_path / "pathfinder", "b", problem)
     module.read_cached_problem(quest, other)
     assert module.read_cached_problem(quest, other, with_stages=True)[1]
+    assert (len(loads), len(handoffs)) == (2, 2)
+
+    # 返した物を書き換えても, 次に読んだ物は元のまま (覚えた物の写しを返す)
+    again = module.read_cached_problem(quest, path, with_stages=True)
+    again[0]["name"] = "書き換えた"
+    again[1].clear()
+    fresh = module.read_cached_problem(quest, path, with_stages=True)
+    assert fresh[0]["name"] != "書き換えた" and fresh[1]
     assert (len(loads), len(handoffs)) == (2, 2)
 
     # 上限を超えたら全て捨てる
