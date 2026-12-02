@@ -128,9 +128,15 @@ test('合わない値はその場で理由を出し, ダイアログを閉じる
   // 欄の下の誤りは欄の説明として読み, 打つたびに読み上げない (alert にしない)
   await expect(field).toHaveAccessibleDescription(/整数を入れてください/)
   await expect(page.getByRole('alert')).toHaveCount(0)
+  // 正しい値で誤りを消してから, 範囲の外の 0 を入れる
+  // (誤りの文は ML-ModelControl が決めるので写さず, 欄の状態と説明が変わったことで確認する)
+  await field.fill('8')
+  await field.press('Enter')
+  await expect(field).toHaveAttribute('aria-invalid', 'false')
   await field.fill('0')
   await field.press('Enter')
-  await expect(page.getByText('1 以上にしてください', { exact: true })).toBeVisible()
+  await expect(field).toHaveAttribute('aria-invalid', 'true')
+  await expect(field).not.toHaveAccessibleDescription(/整数を入れてください/)
   await field.fill('8')
   await field.press('Enter')
   await expect(field).toHaveAttribute('aria-invalid', 'false')
@@ -751,7 +757,10 @@ test('注意のあるノードを全体の情報に出し, 別名で部品を探
   await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } })
   const warnings = page.getByRole('region', { name: '誤りと注意のあるノード' })
   await expect(warnings).toContainText('add1', { timeout: 20_000 })
-  await expect(warnings).toContainText('つなぎ先が 1 つだけ')
+  // add1 は誤りではなく注意 (注意の文は ML-ModelControl が決めるので写さず, 注意の色で確認する)
+  const message = warnings.getByRole('button', { name: /add1/ }).locator('span.block').first()
+  await expect(message).toHaveClass(/text-ink-2/)
+  await expect(message).not.toHaveClass(/text-critical-text/)
 })
 
 test('値を反映した後の欄の中の Ctrl+Z は, 定義を戻して欄にも出す', async ({ page }) => {

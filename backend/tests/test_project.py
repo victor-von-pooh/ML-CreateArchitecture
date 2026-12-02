@@ -12,6 +12,12 @@ import yaml
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from ml_modelcontrol import load_spec
+from samples import (
+    CLASSIFICATION_SAMPLE,
+    EFFECT_SAMPLE,
+    FORECAST_SAMPLE,
+    READY_SAMPLE,
+)
 
 from ml_createarchitecture import project as project_module
 from ml_createarchitecture.app import create_app
@@ -1816,7 +1822,7 @@ def test_column_example(
         sys.modules, "ml_eda", SimpleNamespace(model_inputs=model_inputs)
     )
     quest = pytest.importorskip("ml_quest")
-    classification = quest.example_problem("解約の引き止め")
+    classification = quest.example_problem(CLASSIFICATION_SAMPLE)
 
     def stages(**changes: Any) -> dict[str, Any]:
         return {
@@ -1842,8 +1848,7 @@ def test_column_example(
 
     # 予測の期間がある予測 (総菜を作る量), 一から学習しない, 列でない正解は
     # 雛形無し
-    for name in ("総菜を作る量", "写真の仕分け (既製のモデル)",
-                 "クーポンを配る相手 (効果の見積もり)"):
+    for name in (FORECAST_SAMPLE, READY_SAMPLE, EFFECT_SAMPLE):
         assert recommended_example(
             quest.example_problem(name), stages()
         ) is None, name
@@ -1891,7 +1896,7 @@ def test_problem_column_example(
     quest = pytest.importorskip("ml_quest")
     eda = pytest.importorskip("ml_eda")
     home = tmp_path / "pathfinder"
-    problem = quest.example_problem("解約の引き止め")
+    problem = quest.example_problem(CLASSIFICATION_SAMPLE)
     project = tmp_path / "proj"
     quest.make_project(problem, project)
     recorded = quest.record_project(problem, project)
@@ -2043,7 +2048,7 @@ def table_generation_problem(ml_quest: Any) -> dict[str, Any]:
         受け持ちを表の生成に答え直した問題の設定
     """
     # 受け持ちの答えだけを作り直す
-    problem = ml_quest.example_problem("総菜を作る量")
+    problem = ml_quest.example_problem(FORECAST_SAMPLE)
     problem["ml"]["parts"] = [{}]
     for key, value in [("role", "generate"), ("unit", "row"),
                        ("output", "table"), ("target.source", "self"),
@@ -2109,12 +2114,12 @@ def test_dataset_inputs_table_generation(
     assert body["outputs"] == 7
     assert body["table"] == {
         "width": 7, "numbers": 2, "categories": 2, "values": 5,
-        "columns": 4, "problem": "総菜を作る量"
+        "columns": 4, "problem": FORECAST_SAMPLE
     }
 
     # 渡さないか, 表の生成でない問題の設定なら列の数のまま
     other = tmp_path / "other.yaml"
-    ml_quest.save_problem(ml_quest.example_problem("総菜を作る量"), other)
+    ml_quest.save_problem(ml_quest.example_problem(FORECAST_SAMPLE), other)
     for extra in ({}, {"problem": str(other)}):
         response = client.post(
             "/api/dataset/inputs", json={"path": str(dataset), **extra}
@@ -2499,7 +2504,7 @@ def test_dataset_inputs_without_rank_encoding(
     places = {}
     for name, problem in (
         ("table", table_generation_problem(ml_quest)),
-        ("column", ml_quest.example_problem("総菜を作る量")),
+        ("column", ml_quest.example_problem(FORECAST_SAMPLE)),
         ("rank", rank_problem(ml_quest)),
     ):
         places[name] = tmp_path / f"{name}.yaml"
@@ -2544,7 +2549,7 @@ def anomaly_problem(
         vibration, current. ML-Quest のテストの受け持ちの入れ替えと同じ)
     """
     # 見本の受け持ちの作り直し
-    problem = ml_quest.example_problem("解約の引き止め")
+    problem = ml_quest.example_problem(CLASSIFICATION_SAMPLE)
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
         problem["action"].pop(key, None)
@@ -2648,7 +2653,7 @@ def test_dataset_inputs_anomaly(client: TestClient, tmp_path: Path) -> None:
         ("few", anomaly_problem(ml_quest)),
         ("none", anomaly_problem(ml_quest, source="none")),
         ("distance", anomaly_problem(ml_quest, score="distance")),
-        ("column", ml_quest.example_problem("総菜を作る量")),
+        ("column", ml_quest.example_problem(FORECAST_SAMPLE)),
     ):
         places[name] = tmp_path / f"{name}.yaml"
         ml_quest.save_problem(problem, places[name])
@@ -2673,7 +2678,7 @@ def test_dataset_inputs_anomaly(client: TestClient, tmp_path: Path) -> None:
         assert body["outputs"] == 3
         assert body["anomaly"] == {
             "columns": 3, "target": target, "score": "autoencoder",
-            "problem": "解約の引き止め"
+            "problem": CLASSIFICATION_SAMPLE
         }
 
         # 雛形 tabular_autoencoder の入力と出力の幅に入れた定義の形の推定
@@ -2839,7 +2844,7 @@ def uplift_problem(ml_quest: Any) -> dict[str, Any]:
         入れ替えと同じ)
     """
     # 見本の受け持ちの作り直し
-    problem = ml_quest.example_problem("解約の引き止め")
+    problem = ml_quest.example_problem(CLASSIFICATION_SAMPLE)
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
         problem["action"].pop(key, None)
@@ -2933,7 +2938,7 @@ def test_dataset_inputs_uplift(client: TestClient, tmp_path: Path) -> None:
     places = {}
     for name, problem in (
         ("uplift", uplift_problem(ml_quest)),
-        ("column", ml_quest.example_problem("総菜を作る量")),
+        ("column", ml_quest.example_problem(FORECAST_SAMPLE)),
     ):
         places[name] = tmp_path / f"{name}.yaml"
         ml_quest.save_problem(problem, places[name])
@@ -2961,7 +2966,7 @@ def test_dataset_inputs_uplift(client: TestClient, tmp_path: Path) -> None:
     assert body["outputs"] == 1
     assert body["uplift"] == {
         "columns": 5, "outcome": "purchased", "treatment": "coupon",
-        "id": "customer_id", "problem": "解約の引き止め"
+        "id": "customer_id", "problem": CLASSIFICATION_SAMPLE
     }
 
     # 雛形 tabular_uplift の入力の幅に入れた定義の形の推定 (誤り無し. 2 つの
@@ -3255,7 +3260,7 @@ def price_problem(ml_quest: Any) -> dict[str, Any]:
         同じ)
     """
     # 見本の受け持ちの作り直し
-    problem = ml_quest.example_problem("解約の引き止め")
+    problem = ml_quest.example_problem(CLASSIFICATION_SAMPLE)
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
         problem["action"].pop(key, None)
@@ -3362,7 +3367,7 @@ def test_dataset_inputs_price(client: TestClient, tmp_path: Path) -> None:
     for name, problem in (
         ("price", price_problem(ml_quest)),
         ("uplift", uplift_problem(ml_quest)),
-        ("column", ml_quest.example_problem("総菜を作る量")),
+        ("column", ml_quest.example_problem(FORECAST_SAMPLE)),
     ):
         places[name] = tmp_path / f"{name}.yaml"
         ml_quest.save_problem(problem, places[name])
@@ -3386,7 +3391,7 @@ def test_dataset_inputs_price(client: TestClient, tmp_path: Path) -> None:
     assert body["price"] == {
         "columns": 5, "price": "price", "units": "units",
         "cost": "unit_cost", "product": "product_id", "id": "record_id",
-        "problem": "解約の引き止め"
+        "problem": CLASSIFICATION_SAMPLE
     }
 
     # 雛形 tabular_price の入力の幅に入れた定義の形の推定 (誤り無し. 出力
@@ -3424,7 +3429,7 @@ def test_dataset_inputs_price(client: TestClient, tmp_path: Path) -> None:
     assert response.status_code == 200, response.text
     assert response.json()["price"] == {
         "columns": 5, "price": "price", "units": "units", "cost": None,
-        "product": None, "id": "record_id", "problem": "解約の引き止め"
+        "product": None, "id": "record_id", "problem": CLASSIFICATION_SAMPLE
     }
 
     # 値段を変える判断の問題の設定に介入の記録の表を渡した場合と, 効果の
@@ -3480,7 +3485,7 @@ def test_dataset_inputs_price_answers(
     assert response.json()["price"] == {
         "columns": 5, "price": "price", "units": "units",
         "cost": "unit_cost", "product": "product_id", "id": "record_id",
-        "problem": "解約の引き止め"
+        "problem": CLASSIFICATION_SAMPLE
     }
 
 
@@ -3538,7 +3543,7 @@ def demand_problem(ml_quest: Any) -> dict[str, Any]:
         同じ)
     """
     # 見本の受け持ちの作り直し
-    problem = ml_quest.example_problem("解約の引き止め")
+    problem = ml_quest.example_problem(CLASSIFICATION_SAMPLE)
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
         problem["action"].pop(key, None)
@@ -3654,7 +3659,7 @@ def test_dataset_inputs_demand(client: TestClient, tmp_path: Path) -> None:
     for name, problem in (
         ("demand", demand_problem(ml_quest)),
         ("price", price_problem(ml_quest)),
-        ("column", ml_quest.example_problem("総菜を作る量")),
+        ("column", ml_quest.example_problem(FORECAST_SAMPLE)),
     ):
         places[name] = tmp_path / f"{name}.yaml"
         ml_quest.save_problem(problem, places[name])
@@ -3679,7 +3684,7 @@ def test_dataset_inputs_demand(client: TestClient, tmp_path: Path) -> None:
         "columns": 5, "units": "units", "product": "product_id",
         "date": "date", "stock": "stock", "id": "record_id",
         "levels": [0.1, 0.5, 0.75, 0.9], "levels_from": "problem",
-        "notes": [], "problem": "解約の引き止め"
+        "notes": [], "problem": CLASSIFICATION_SAMPLE
     }
 
     # 雛形 tabular_demand の入力の幅と水準の数に入れた定義の形の推定 (誤り
@@ -3833,7 +3838,7 @@ def test_dataset_inputs_demand_levels(
     assert body["demand"]["notes"][0].startswith(
         "問題の設定の分位点の水準を読めません ("
     )
-    assert body["demand"]["problem"] == "解約の引き止め"
+    assert body["demand"]["problem"] == CLASSIFICATION_SAMPLE
 
 
 def test_problem_demand(client: TestClient, tmp_path: Path) -> None:
