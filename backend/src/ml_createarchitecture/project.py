@@ -1969,15 +1969,6 @@ def known_example(value: Any) -> Optional[str]:
     return example
 
 
-# 一から学習する列の予測で, ML-Quest が雛形を返さないものの雛形 (入力の
-# 種類とタスクごと. 入力が画像か表かはデータセットで決まるため)
-COLUMN_EXAMPLES: dict[tuple[Optional[str], Any], str] = {
-    ("image", "classification"): "cnn_classifier",
-    ("table", "classification"): "mlp",
-    ("table", "regression"): "mlp",
-}
-
-
 def input_kind(dataset: Path) -> Optional[str]:
     """
     書き出したデータセットの入力が画像か表かを返す関数
@@ -2015,12 +2006,14 @@ def input_kind(dataset: Path) -> Optional[str]:
     return kind
 
 
-def recommended_example(stages: Any) -> Optional[str]:
+def recommended_example(problem: Any, stages: Any) -> Optional[str]:
     """
-    受け渡しの値から, 問題の役割に合う雛形の名前を返す関数
+    問題の設定と受け渡しの値から, 問題の役割に合う雛形の名前を返す関数
 
     Parameters
     ----------
+    problem: Any
+        問題の設定 (ML-Quest の load_problem の結果)
     stages: Any
         ML-Quest の handoff の結果
 
@@ -2029,7 +2022,13 @@ def recommended_example(stages: Any) -> Optional[str]:
     example: Optional[str]
         同梱の例の名前. ML-Quest の model.example を先に使い, 無ければ,
         一から学習する列の予測 (分類か回帰) だけ, 記録のデータセットの
-        入力の種類で COLUMN_EXAMPLES から選ぶ (無ければ None)
+        入力の種類 (このアプリが読んで求める) を渡した ML-Quest の
+        column_model_example で選ぶ (無ければ None)
+
+    Raises
+    ----------
+    HTTPException
+        ML-Quest が無いか, column_model_example の無い古い版の場合は 501
     """
     # ML-Quest が決めた雛形
     model = section(stages, "model")
@@ -2037,12 +2036,11 @@ def recommended_example(stages: Any) -> Optional[str]:
     if example is not None:
         return example
 
-    # 一から学習する列の予測で, 分類か回帰のもの
-    part = section(stages, "part")
-    task = model.get("task")
-    if (part.get("method") != "scratch" or part.get("role") != "predict"
-            or part.get("target_kind") != "column"
-            or task not in ("classification", "regression")):
+    # 一から学習する列の予測かの判定は ML-Quest. 当たらない問題では
+    # データセットを読まない (入力の種類に依らない判定を, 2 つの種類で試す)
+    quest = load_library("ml_quest", "column_model_example")
+    choose = quest.column_model_example
+    if not any(choose(problem, kind) for kind in ("image", "table")):
         return example
     dataset = section(stages, "data").get("project_dataset")
     if not isinstance(dataset, str) or not dataset:
@@ -2051,7 +2049,7 @@ def recommended_example(stages: Any) -> Optional[str]:
         kind = input_kind(absolute_path(dataset))
     except HTTPException:
         return example
-    example = known_example(COLUMN_EXAMPLES.get((kind, task)))
+    example = known_example(choose(problem, kind))
 
     return example
 
@@ -2257,7 +2255,7 @@ def from_problem(problem_path: Path) -> Optional[ProjectTarget]:
         dataset=str(dataset) if dataset else None,
         problem=name if isinstance(name, str) else None,
         problem_path=str(problem_path),
-        example=recommended_example(stages)
+        example=recommended_example(problem, stages)
     )
 
     return target

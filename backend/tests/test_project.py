@@ -773,6 +773,10 @@ class StubQuest:
 
         return problem
 
+    def column_model_example(self, problem: Any, kind: Any) -> None:
+        # 列の予測の雛形は, この作り物では決めない
+        return None
+
     def handoff(self, problem: dict[str, Any]) -> dict[str, Any]:
         """
         決まった受け渡しの値を返す関数
@@ -1811,51 +1815,58 @@ def test_column_example(
     monkeypatch.setitem(
         sys.modules, "ml_eda", SimpleNamespace(model_inputs=model_inputs)
     )
-    part = {"role": "predict", "target_kind": "column", "method": "scratch"}
+    quest = pytest.importorskip("ml_quest")
+    classification = quest.example_problem("解約の引き止め")
 
-    def stages(task: Any, **changes: Any) -> dict[str, Any]:
+    def stages(**changes: Any) -> dict[str, Any]:
         return {
-            "part": {**part, **changes},
-            "model": {"task": task, "example": None},
+            "model": {"example": None},
             "data": {"project_dataset": str(dataset)},
+            **changes,
         }
 
-    # 画像の分類は cnn_classifier, 表の分類と回帰は mlp
+    # 画像の分類は cnn_classifier, 表の分類は mlp (判定は ML-Quest の
+    # column_model_example. 表の回帰の例は ML-Quest の見本に無いので, 判定の
+    # 表は ML-Quest のテストで確かめる)
     inputs[:] = [{"name": "image", "shape": [None, 1, 28, 28]}]
-    assert recommended_example(stages("classification")) == "cnn_classifier"
-    assert recommended_example(stages("regression")) is None
+    assert recommended_example(classification, stages()) == "cnn_classifier"
     inputs[:] = [{"name": "x", "shape": [None, 5]}]
-    assert recommended_example(stages("classification")) == "mlp"
-    assert recommended_example(stages("regression")) == "mlp"
+    assert recommended_example(classification, stages()) == "mlp"
 
-    # 予測の期間がある予測, 一から学習しない, 列でない正解は雛形無し
-    assert recommended_example(stages("forecasting")) is None
-    assert recommended_example(
-        stages("classification", method="ready")
-    ) is None
-    assert recommended_example(
-        stages("classification", target_kind="mask")
-    ) is None
+    # タスクを回帰にした問題: 表の回帰は mlp, 画像の回帰は雛形無し
+    regression = quest.answer(classification, f"{quest.PART}.task", "regression")
+    assert recommended_example(regression, stages()) == "mlp"
+    inputs[:] = [{"name": "image", "shape": [None, 1, 28, 28]}]
+    assert recommended_example(regression, stages()) is None
+    inputs[:] = [{"name": "x", "shape": [None, 5]}]
+
+    # 予測の期間がある予測 (総菜を作る量), 一から学習しない, 列でない正解は
+    # 雛形無し
+    for name in ("総菜を作る量", "写真の仕分け (既製のモデル)",
+                 "クーポンを配る相手 (効果の見積もり)"):
+        assert recommended_example(
+            quest.example_problem(name), stages()
+        ) is None, name
 
     # 文の入力, 入力が 2 つ, 読めない, データセットが無い場合も雛形無し
     inputs[:] = [{"name": "tokens", "shape": [None, 5], "vocabulary": 9}]
-    assert recommended_example(stages("classification")) is None
+    assert recommended_example(classification, stages()) is None
     inputs[:] = [{"name": "a", "shape": [None, 5]},
                  {"name": "b", "shape": [None, 5]}]
-    assert recommended_example(stages("classification")) is None
+    assert recommended_example(classification, stages()) is None
     inputs.clear()
-    assert recommended_example(stages("classification")) is None
+    assert recommended_example(classification, stages()) is None
     inputs[:] = [{"name": "x", "shape": [None, 5]}]
-    missing = stages("classification")
+    missing = stages()
     missing["data"]["project_dataset"] = str(tmp_path / "none")
-    assert recommended_example(missing) is None
+    assert recommended_example(classification, missing) is None
     missing["data"]["project_dataset"] = "relative/dataset"
-    assert recommended_example(missing) is None
+    assert recommended_example(classification, missing) is None
 
     # ML-Quest の雛形を先に使う
-    record = stages("classification")
+    record = stages()
     record["model"]["example"] = "unet_segmentation"
-    assert recommended_example(record) == "unet_segmentation"
+    assert recommended_example(classification, record) == "unet_segmentation"
 
 
 def test_problem_column_example(
@@ -4485,7 +4496,8 @@ def test_project_save_old_quest(
         "data": {}, "project": {"path": str(project)}
     })
     old = SimpleNamespace(load_problem=stub.load_problem,
-                          handoff=stub.handoff)
+                          handoff=stub.handoff,
+                          column_model_example=stub.column_model_example)
     monkeypatch.setitem(sys.modules, "ml_quest", old)
 
     # 保存先は決まるが, 書く前の確かめで 501 (書き無し)
