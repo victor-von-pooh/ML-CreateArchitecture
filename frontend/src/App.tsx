@@ -54,9 +54,9 @@ import { withoutUnstarted } from './lib/issues'
 import { backStage, useProgress } from './lib/progress'
 import { outsideStage, problemIdOf, STAGE_NAME, STAGE_NAMES, useStage } from './lib/stage'
 import { withStateVersion } from './lib/state'
-import { shortPath } from './lib/format'
 import { clearUrlDialog, pathDialog, readUrlDialog } from './lib/urlDialog'
 import { arrangeSpec, freeSpot, placeMissing, unitSize } from './lib/layout'
+import { useShortPath } from './lib/useShortPath'
 
 /** 記録した定義を開かなかった知らせ */
 const NOT_OPENED = 'この問題に記録した定義は開いていません (編集中の定義を残しました)'
@@ -72,6 +72,7 @@ export function App() {
 
 /** 編集の画面の本体 (キャンバスの表示範囲を使うので ReactFlowProvider の中) */
 function Editor() {
+  const short = useShortPath()
   const api = useApi()
   const units = useQuery({ queryKey: ['units'], queryFn: api.listUnits, staleTime: Infinity })
   // 定義は元に戻す・やり直すができる値で持つ
@@ -422,7 +423,7 @@ function Editor() {
     setNotice(
       recorded
         ? {
-            text: `この問題に記録した定義を開きました (${shortPath(recorded.path)})`,
+            text: `この問題に記録した定義を開きました (${short(recorded.path)})`,
             title: recorded.path,
           }
         : failure
@@ -984,7 +985,7 @@ function Editor() {
             const owner = onScreen.current
             if (typeof owner === 'string') clearProjectDraft(owner)
             if (draft?.project !== undefined && draft.project === owner) setDraft(null)
-            setSavedNotice(`${shortPath(path)} に保存しました`)
+            setSavedNotice(`${short(path)} に保存しました`)
             setSavedTitle(path)
             window.setTimeout(() => {
               setSavedNotice('')

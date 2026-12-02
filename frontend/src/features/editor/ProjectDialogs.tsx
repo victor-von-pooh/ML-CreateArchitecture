@@ -17,11 +17,11 @@ import {
 } from '../../api/client'
 import { Button, Dialog, ErrorBox, Spinner } from '../../components/ui'
 import { useProgressChange } from '../../lib/progress'
-import { shortPath } from '../../lib/format'
 import { templateValues, type TemplateApplied } from '../../lib/dataset'
 import type { Spec } from '../../lib/graph'
 import { nextStepText, problemIdOf, STAGE_NAMES, useStage } from '../../lib/stage'
 import { templateAction, templateConfirm, templateReason } from '../../lib/template'
+import { useShortPath } from '../../lib/useShortPath'
 
 // 最後に確かめたプロジェクトとデータセットの場所を覚えるブラウザの保存場所
 const PROJECT_KEY = 'ml-createarchitecture:project-path'
@@ -206,6 +206,7 @@ function StoredProblems({
   picked: string | null
   onPick: (path: string) => void
 }) {
+  const short = useShortPath()
   const api = useApi()
   const problems = useQuery({ queryKey: ['problems'], queryFn: api.listProblems })
   const list = problems.data
@@ -228,7 +229,7 @@ function StoredProblems({
         <p className="text-xs text-ink-3">
           問題の保存場所 (
           <span className="font-mono break-all" title={list.root}>
-            {shortPath(list.root)}
+            {short(list.root)}
           </span>
           ) に問題がありません. 下の欄に場所を書いて選べます
         </p>
@@ -259,7 +260,7 @@ function StoredProblems({
                     className="block truncate font-mono text-xs text-ink-3"
                     title={item.project ?? item.path}
                   >
-                    {shortPath(item.project ?? item.path)}
+                    {short(item.project ?? item.path)}
                   </span>
                   {item.reason && (
                     <span id={`${reasonId}-${index}`} className="block text-xs text-warning-text">
@@ -315,6 +316,7 @@ export function ExperimentCopies({
   /** 写しを開けなかった誤り (この欄の中に出す) */
   openError: unknown
 }) {
+  const short = useShortPath()
   const api = useApi()
   const [path, setPath] = useState(() => remembered(PROJECT_KEY))
   // 殻で選んだ問題の設定のプロジェクトの場所 (この欄に打つ前だけ欄に入れる)
@@ -377,7 +379,7 @@ export function ExperimentCopies({
       {list && list.experiments.length === 0 && (
         <p className="text-xs text-ink-3" title={list.roots.join(', ') || undefined}>
           {list.roots.length > 0
-            ? `実験の保存場所 (${list.roots.map(shortPath).join(', ')}) に実験がありません`
+            ? `実験の保存場所 (${list.roots.map((root) => short(root)).join(', ')}) に実験がありません`
             : '実験の保存場所がありません'}
         </p>
       )}
@@ -710,6 +712,7 @@ function ProjectSaveSection({
   /** 保存の途中かが変わった (途中はダイアログを閉じないため) */
   onSavingChange: (saving: boolean) => void
 }) {
+  const short = useShortPath()
   const api = useApi()
   const stageValue = useStage()
   const { onStageChange, nextStage } = stageValue
@@ -977,7 +980,7 @@ function ProjectSaveSection({
         title={written?.path}
         className="text-sm focus:outline-none"
       >
-        {written ? `${shortPath(written.path)} に保存しました` : ''}
+        {written ? `${short(written.path)} に保存しました` : ''}
       </p>
       {written && written.notes.length > 0 && (
         <ul className="list-disc space-y-1 pl-5 text-xs text-ink-3">
