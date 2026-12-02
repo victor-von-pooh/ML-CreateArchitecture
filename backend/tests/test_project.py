@@ -1829,6 +1829,13 @@ def test_column_example(
     inputs[:] = [{"name": "x", "shape": [None, 5]}]
     assert recommended_example(classification, stages()) == "mlp"
 
+    # タスクを回帰にした問題: 表の回帰は mlp, 画像の回帰は雛形無し
+    regression = quest.answer(classification, f"{quest.PART}.task", "regression")
+    assert recommended_example(regression, stages()) == "mlp"
+    inputs[:] = [{"name": "image", "shape": [None, 1, 28, 28]}]
+    assert recommended_example(regression, stages()) is None
+    inputs[:] = [{"name": "x", "shape": [None, 5]}]
+
     # 予測の期間がある予測 (総菜を作る量), 一から学習しない, 列でない正解は
     # 雛形無し
     for name in ("総菜を作る量", "写真の仕分け (既製のモデル)",
