@@ -43,11 +43,11 @@ export interface GroupWidth {
   problem?: string | null
 }
 
-/** 並べるの学習用の利用者と品物の数と決め方 (ML-Quest の rank_encoding) */
+/** 並べるの学習用の利用者とアイテムの数と決め方 (ML-Quest の rank_encoding) */
 export interface RankSize {
   /** 学習用の利用者の数 (入力 user の大きさ) */
   users: number
-  /** 学習用の品物の数 (入力 item の大きさ) */
+  /** 学習用のアイテムの数 (入力 item の大きさ) */
   items: number
   /** 分割の名前から反応の行の数 (時刻の順に分けたもの) */
   rows: Record<string, number>
@@ -77,7 +77,7 @@ export interface AnomalyWidth {
 export interface UpliftWidth {
   /** 学習に使う列の数 (処置の列, 結果の列と行の id の列は数えない) */
   columns: number | null
-  /** 結果の列 (データセットの目的の列) */
+  /** 結果の列 (データセットの目的変数の列) */
   outcome?: string | null
   /** 問題の設定の処置の列 (問題の設定を渡していないか答えていなければ無い) */
   treatment?: string | null
@@ -93,7 +93,7 @@ export interface PriceWidth {
   columns: number | null
   /** 値段の列 (入力の最後の列. 分からなければ無い) */
   price?: string | null
-  /** 売れた数の列 (データセットの目的の列) */
+  /** 売れた数の列 (データセットの目的変数の列) */
   units?: string | null
   /** 原価の列 (無いか分からなければ無い) */
   cost?: string | null
@@ -141,7 +141,7 @@ export interface DatasetInfo {
   outputs?: number | null
   /** 表の生成の問題の設定で, 入力と出力の幅にした符号化した行の幅 (他は無い) */
   table?: TableWidth | null
-  /** 並べるの問題の設定で, 入力 user と item の大きさにした学習用の利用者と品物の数 (他は無い) */
+  /** 並べるの問題の設定で, 入力 user と item の大きさにした学習用の利用者とアイテムの数 (他は無い) */
   rank?: RankSize | null
   /** まとめるの問題の設定で, 入力 x の幅にした符号化した行の幅 (他は無い) */
   group?: GroupWidth | null
@@ -779,7 +779,7 @@ export function anomalyDistanceNote(anomaly: AnomalyWidth): string {
  * にする. つなぎ元が op.Reshape なら最初の次元とその前の out_features にする.
  * 表の生成の問題の設定 (info.table) では, 入力の列の次元と出す値の数が
  * 符号化した行の幅なので, その決め方を初めに知らせる. 並べるの問題の設定
- * (info.rank) では, 入力 user と item の大きさが学習用の利用者と品物の数
+ * (info.rank) では, 入力 user と item の大きさが学習用の利用者とアイテムの数
  * なので, その決め方と除いた行の知らせを初めに知らせる (出力は全ての組の
  * 点数の表なので大きさを変えない). まとめるの問題の設定 (info.group) では,
  * 入力 x の幅が符号化した行の幅なので, その決め方を初めに知らせる (出力は埋め込みと

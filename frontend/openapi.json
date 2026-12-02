@@ -2102,7 +2102,7 @@
               }
             ],
             "title": "Units",
-            "description": "売れた数の列 (データセットの目的の列)"
+            "description": "売れた数の列 (データセットの目的変数の列)"
           },
           "cost": {
             "anyOf": [
@@ -2506,7 +2506,7 @@
           "items": {
             "type": "integer",
             "title": "Items",
-            "description": "学習用の品物の数 (入力 item の大きさ)"
+            "description": "学習用のアイテムの数 (入力 item の大きさ)"
           },
           "rows": {
             "additionalProperties": {
@@ -2828,7 +2828,7 @@
               }
             ],
             "title": "Outcome",
-            "description": "結果の列 (データセットの目的の列)"
+            "description": "結果の列 (データセットの目的変数の列)"
           },
           "treatment": {
             "anyOf": [

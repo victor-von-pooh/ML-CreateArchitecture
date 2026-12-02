@@ -4520,9 +4520,9 @@ def test_unchecked_widths() -> None:
     ]}
     assert unchecked_widths(contract, {}) == [
         "観測の要素の数 をデータセットから求められないため, 入力 観測 の"
-        "形の最後の大きさは確認していません",
+        "形の最後の次元の大きさは確認していません",
         "行動の数か次元の数 をデータセットから求められないため, 出力 行動 "
-        "の形の最後の大きさは確認していません",
+        "の形の最後の次元の大きさは確認していません",
     ]
     assert unchecked_widths(
         contract, {"observations": 8, "actions": 2}

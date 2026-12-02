@@ -183,7 +183,7 @@ class RankSize(BaseModel):
     # 並べるの学習用の利用者と品物の数と, その決め方 (ML-Quest の
     # rank_encoding)
     users: int = Field(description="学習用の利用者の数 (入力 user の大きさ)")
-    items: int = Field(description="学習用の品物の数 (入力 item の大きさ)")
+    items: int = Field(description="学習用のアイテムの数 (入力 item の大きさ)")
     rows: dict[str, int] = Field(
         description="分割の名前から反応の行の数 (時刻の順に分けたもの)"
     )
@@ -233,7 +233,7 @@ class UpliftWidth(BaseModel):
         "行の id の列は数えず, one_hot で増えた列は数える)"
     )
     outcome: Optional[str] = Field(
-        default=None, description="結果の列 (データセットの目的の列)"
+        default=None, description="結果の列 (データセットの目的変数の列)"
     )
     treatment: Optional[str] = Field(
         default=None,
@@ -264,7 +264,7 @@ class PriceWidth(BaseModel):
         "れば問題の設定の答え. どちらにも無ければ無し)"
     )
     units: Optional[str] = Field(
-        default=None, description="売れた数の列 (データセットの目的の列)"
+        default=None, description="売れた数の列 (データセットの目的変数の列)"
     )
     cost: Optional[str] = Field(
         default=None,
@@ -3333,7 +3333,7 @@ def dataset_widths(
     note: Optional[str]
     if target.dataset is None:
         note = ("問題の設定にデータセットの場所が記録されていないため, "
-                "データセットで決まる形の最後の大きさは確認していません")
+                "データセットで決まる形の最後の次元の大きさは確認していません")
         return {}, note
     try:
         info = read_dataset_inputs(DatasetBody(
@@ -3343,7 +3343,7 @@ def dataset_widths(
         reason = (error.detail if isinstance(error, HTTPException)
                   else error)
         note = (f"記録されているデータセット {target.dataset} を読めない"
-                "ため, データセットで決まる形の最後の大きさは確認して"
+                "ため, データセットで決まる形の最後の次元の大きさは確認して"
                 f"いません: {reason}")
         return {}, note
     widths = contract_widths(kind, info)
@@ -3480,7 +3480,7 @@ def unchecked_widths(contract: Any, widths: dict[str, int]) -> list[str]:
         notes += [
             f"{item.get('label') or item['width']} をデータセットから求め"
             f"られないため, {word} {item.get('name') or item.get('text')} "
-            "の形の最後の大きさは確認していません"
+            "の形の最後の次元の大きさは確認していません"
             for item in (items if isinstance(items, list) else [])
             if isinstance(item, dict) and item.get("width")
             and item.get("size") is None and item["width"] not in widths
