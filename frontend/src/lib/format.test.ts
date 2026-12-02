@@ -3,28 +3,29 @@ import { describe, expect, it } from 'vitest'
 import { shortPath } from './format'
 
 describe('shortPath', () => {
-  it('ホームの下を ~ から始める', () => {
-    expect(shortPath('/Users/someone/ml-projects/churn')).toBe('~/ml-projects/churn')
-    expect(shortPath('/home/someone/data')).toBe('~/data')
-    expect(shortPath('/Users/someone')).toBe('~')
+  it('ホームの下を ~ にする', () => {
+    expect(shortPath('/Users/alice/ml-projects/churn', '/Users/alice')).toBe('~/ml-projects/churn')
+    expect(shortPath('/home/runner/work/x', '/home/runner')).toBe('~/work/x')
+    expect(shortPath('/Users/alice', '/Users/alice')).toBe('~')
+    expect(shortPath('/Users/John Doe/x', '/Users/John Doe')).toBe('~/x')
+    expect(shortPath('/Users/alice/x', '/Users/alice/')).toBe('~/x')
+  })
+
+  it('ホームでない場所は, 名前の形が似ていても縮めない', () => {
+    expect(shortPath('/home/datasets/x', '/home/runner')).toBe('/home/datasets/x')
+    expect(shortPath('/Users/Shared/data', '/Users/alice')).toBe('/Users/Shared/data')
+    expect(shortPath('/Users/alice2/x', '/Users/alice')).toBe('/Users/alice2/x')
+  })
+
+  it('ホームを受け取るまでと受け取れないときは, 全体のパスのまま返す', () => {
+    expect(shortPath('/Users/alice/x')).toBe('/Users/alice/x')
+    expect(shortPath('/Users/alice/x', null)).toBe('/Users/alice/x')
+    expect(shortPath('/Users/alice/x', '')).toBe('/Users/alice/x')
+    expect(shortPath('/Users/alice/x', '/')).toBe('/Users/alice/x')
   })
 
   it('ホームの外と相対パスはそのまま返す', () => {
-    expect(shortPath('/tmp/problems')).toBe('/tmp/problems')
-    expect(shortPath('/Users')).toBe('/Users')
-    expect(shortPath('models/model.yaml')).toBe('models/model.yaml')
-  })
-
-  it('macOS の共有フォルダ (/Users/Shared) は縮めない', () => {
-    expect(shortPath('/Users/Shared/data')).toBe('/Users/Shared/data')
-  })
-
-  it('空白を含む名前も 1 つの名前として扱う', () => {
-    expect(shortPath('/Users/John Doe/x')).toBe('~/x')
-    expect(shortPath('/home/runner/x')).toBe('~/x')
-  })
-
-  it('名前の形でホームを決めるので, ホームでない /home/datasets も縮む (限界)', () => {
-    expect(shortPath('/home/datasets/x')).toBe('~/x')
+    expect(shortPath('/private/tmp/x', '/Users/alice')).toBe('/private/tmp/x')
+    expect(shortPath('outputs/dataset', '/Users/alice')).toBe('outputs/dataset')
   })
 })

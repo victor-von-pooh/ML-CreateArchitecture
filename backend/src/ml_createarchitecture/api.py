@@ -1,4 +1,5 @@
 import threading
+from pathlib import Path
 from typing import Any, Optional
 
 from fastapi import APIRouter, HTTPException, Request
@@ -168,6 +169,32 @@ def list_units() -> list[dict[str, Any]]:
     units: list[dict[str, Any]] = describe_units()
 
     return units
+
+
+class AppInfo(BaseModel):
+    # このアプリを動かしている利用者のホームの実パス
+    home: str
+
+
+@router.get("/info")
+def get_info() -> AppInfo:
+    """
+    画面が場所を ~ から書くための, このアプリを動かしている利用者のホームを
+    返す関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    info: AppInfo
+        home (ホームの実パス. 記録や表示の場所は expanduser().resolve() なので,
+        リンクを通るホームでも合うように解決する)
+    """
+    info = AppInfo(home=str(Path.home().resolve()))
+
+    return info
 
 
 class CustomModule(BaseModel):

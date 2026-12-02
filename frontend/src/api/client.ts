@@ -10,6 +10,7 @@ export type Issue = Schemas['Issue']
 export type NodeResult = Schemas['NodeResult']
 export type CheckResult = Schemas['CheckResult']
 export type ModelSummary = Schemas['ModelSummary']
+export type Info = Schemas['AppInfo']
 export type ModelFile = Schemas['ModelFile']
 export type ExportResult = Schemas['ExportResult']
 export type ExampleSummary = Schemas['ExampleSummary']
@@ -128,6 +129,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export function createApi(base: string) {
   return {
     listUnits: () => request<UnitSpec[]>(`${base}/units`),
+    info: () => request<Info>(`${base}/info`),
     /** 起動の設定で読み込んだ自作の部品のモジュール */
     listModules: () => request<ModulesInfo>(`${base}/modules`),
     /** 確認と形の推定 (infer が false なら確認だけ) */
