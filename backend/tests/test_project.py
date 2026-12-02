@@ -1552,6 +1552,59 @@ def test_list_problems(client: TestClient, tmp_path: Path) -> None:
     assert first["usable"] is False and "問題の設定の段階" in first["reason"]
 
 
+def test_list_problems_reads_each_file_once(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    問題の一覧が, 変わらない problem.yaml を読み直さず, 変えたファイルは
+    読み直すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        モジュールの差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # 3 つの問題を置き, 読み込みの回数を数える
+    quest = pytest.importorskip("ml_quest")
+    home = tmp_path / "pathfinder"
+    problem = quest.example_problem(next(iter(quest.EXAMPLES)))
+    project = tmp_path / "proj"
+    quest.make_project(problem, project)
+    recorded = quest.record_project(problem, project)
+    paths = [save_problem(quest, home, name, recorded) for name in "abc"]
+    reads: list[Path] = []
+    original = quest.load_problem
+
+    def counting(path: Any) -> Any:
+        reads.append(Path(path))
+        return original(path)
+
+    monkeypatch.setattr(quest, "load_problem", counting)
+    first = client.get("/api/problems").json()
+    # 1 つの問題を 1 回だけ読む (一覧の 1 件の読み込みと保存先の確かめで 2 回読まない)
+    assert sorted(reads) == sorted(paths)
+
+    # 変えていなければ読み直さず, 同じ結果
+    reads.clear()
+    assert client.get("/api/problems").json() == first
+    assert reads == []
+
+    # 1 つ書き換えたら, そのファイルだけ読み直す
+    renamed = dict(recorded, name="書き換えた問題")
+    quest.save_problem(renamed, paths[1])
+    again = client.get("/api/problems").json()
+    assert reads == [paths[1]]
+    assert "書き換えた問題" in [item["name"] for item in again["problems"]]
+
+
 def rank_problem(quest: Any) -> dict[str, Any]:
     """
     見本の課題から, 並べる受け持ちを一から学習する問題の設定を作る関数
