@@ -1605,6 +1605,87 @@ def test_list_problems_reads_each_file_once(
     assert "書き換えた問題" in [item["name"] for item in again["problems"]]
 
 
+def test_problem_cache_reuses_handoff(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    問題の設定の記憶が handoff も使い回し, 上限を超えたら全て捨て, 読めない
+    問題と読む間に変わった問題を覚えないことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        モジュールの差し替え
+
+    Returns
+    ----------
+    None
+    """
+    from ml_createarchitecture import project as module
+
+    quest = pytest.importorskip("ml_quest")
+    problem = quest.example_problem(next(iter(quest.EXAMPLES)))
+    path = save_problem(quest, tmp_path / "pathfinder", "a", problem)
+    monkeypatch.setattr(module, "PROBLEM_CACHE", {})
+    loads: list[int] = []
+    handoffs: list[int] = []
+    load, handoff = quest.load_problem, quest.handoff
+
+    def counting_load(target: Any) -> Any:
+        loads.append(1)
+        return load(target)
+
+    def counting_handoff(value: Any) -> Any:
+        handoffs.append(1)
+        return handoff(value)
+
+    monkeypatch.setattr(quest, "load_problem", counting_load)
+    monkeypatch.setattr(quest, "handoff", counting_handoff)
+
+    # handoff は 1 回求めたら使い回す (読み込みも 1 回)
+    first = module.read_cached_problem(quest, path, with_stages=True)
+    second = module.read_cached_problem(quest, path, with_stages=True)
+    assert first[1] is second[1] and first[0] is second[0]
+    assert (len(loads), len(handoffs)) == (1, 1)
+    # 先に問題だけ読んでいても, 後から handoff を足せる
+    other = save_problem(quest, tmp_path / "pathfinder", "b", problem)
+    module.read_cached_problem(quest, other)
+    assert module.read_cached_problem(quest, other, with_stages=True)[1]
+    assert (len(loads), len(handoffs)) == (2, 2)
+
+    # 上限を超えたら全て捨てる
+    monkeypatch.setattr(module, "PROBLEM_CACHE_LIMIT", 2)
+    third = save_problem(quest, tmp_path / "pathfinder", "c", problem)
+    module.read_cached_problem(quest, third)
+    assert len(module.PROBLEM_CACHE) == 1
+
+    # 読めない問題は覚えない
+    broken = tmp_path / "pathfinder" / "problems" / "d" / "problem.yaml"
+    broken.parent.mkdir(parents=True)
+    broken.write_text("{ 壊れた", encoding="utf-8")
+    before = len(module.PROBLEM_CACHE)
+    for _ in range(2):
+        with pytest.raises(module.READ_ERRORS):
+            module.read_cached_problem(quest, broken)
+    assert len(module.PROBLEM_CACHE) == before
+
+    # 読む間にファイルが変わったら覚えない
+    monkeypatch.setattr(module, "PROBLEM_CACHE", {})
+
+    def changing(target: Any) -> Any:
+        result = load(target)
+        Path(target).write_text(
+            Path(target).read_text(encoding="utf-8") + "\n", encoding="utf-8"
+        )
+        return result
+
+    monkeypatch.setattr(quest, "load_problem", changing)
+    module.read_cached_problem(quest, path)
+    assert module.PROBLEM_CACHE == {}
+
+
 def rank_problem(quest: Any) -> dict[str, Any]:
     """
     見本の課題から, 並べる受け持ちを一から学習する問題の設定を作る関数

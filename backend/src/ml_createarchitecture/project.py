@@ -2056,9 +2056,37 @@ def recommended_example(stages: Any) -> Optional[str]:
     return example
 
 
-# 読んだ問題の設定と, 次の段階に渡す値 (handoff). キーはファイルの場所, 更新時刻, 大きさ.
-# ファイルが変われば別のキーになる. 値は読むだけで, 書き換えない
-PROBLEM_CACHE: dict[tuple[str, int, int], list[Any]] = {}
+# 読んだ問題の設定と, 次の段階に渡す値 (handoff). キーはファイルの解決後の場所, ino, 大きさ,
+# 更新時刻 (ns), 状態の変わった時刻 (ns) (データセットの sha256 の記憶と同じ形). ファイルが
+# 変われば別のキーになる. 値は読むだけで, 書き換えない
+PROBLEM_CACHE: dict[tuple[str, int, int, int, int], list[Any]] = {}
+
+
+def problem_cache_key(path: Path) -> Optional[tuple[str, int, int, int, int]]:
+    """
+    問題の設定のファイルの今の状態から, 記憶のキーを作る関数
+
+    Parameters
+    ----------
+    path: Path
+        問題の設定のファイル
+
+    Returns
+    ----------
+    key: Optional[tuple[str, int, int, int, int]]
+        解決後の場所, ino, 大きさ, 更新時刻 (ns), 状態の変わった時刻 (ns).
+        状態を読めない場合は None
+    """
+    try:
+        info = os.stat(path)
+        key = (
+            os.path.realpath(path), info.st_ino, info.st_size,
+            info.st_mtime_ns, info.st_ctime_ns
+        )
+    except (OSError, ValueError):
+        return None
+
+    return key
 
 
 def read_cached_problem(
@@ -2069,7 +2097,8 @@ def read_cached_problem(
     覚えて読む関数
 
     問題の設定の読み込みは YAML の解析で重く, 一覧は全ての問題を読むので,
-    同じファイルを読み直さないため
+    同じファイルを読み直さないため. 読む前と読んだ後のキーが同じときだけ
+    覚える (読む間の書き換えを覚えない)
 
     Parameters
     ----------
@@ -2091,16 +2120,11 @@ def read_cached_problem(
     READ_ERRORS
         ML-Quest が読めない場合 (失敗は覚えない)
     """
-    key = None
-    try:
-        status = Path(path).stat()
-        key = (str(path), status.st_mtime_ns, status.st_size)
-    except OSError:
-        pass
+    key = problem_cache_key(path)
     hit = PROBLEM_CACHE.get(key) if key is not None else None
     if hit is None:
         hit = [quest.load_problem(path), None]
-        if key is not None:
+        if key is not None and problem_cache_key(path) == key:
             if len(PROBLEM_CACHE) >= PROBLEM_CACHE_LIMIT:
                 PROBLEM_CACHE.clear()
             PROBLEM_CACHE[key] = hit
