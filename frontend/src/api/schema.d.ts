@@ -1292,7 +1292,7 @@ export interface components {
             price?: string | null;
             /**
              * Units
-             * @description 売れた数の列 (データセットの目的の列)
+             * @description 売れた数の列 (データセットの目的変数の列)
              */
             units?: string | null;
             /**
@@ -1468,7 +1468,7 @@ export interface components {
             users: number;
             /**
              * Items
-             * @description 学習用の品物の数 (入力 item の大きさ)
+             * @description 学習用のアイテムの数 (入力 item の大きさ)
              */
             items: number;
             /**
@@ -1615,7 +1615,7 @@ export interface components {
             columns: number | null;
             /**
              * Outcome
-             * @description 結果の列 (データセットの目的の列)
+             * @description 結果の列 (データセットの目的変数の列)
              */
             outcome?: string | null;
             /**
