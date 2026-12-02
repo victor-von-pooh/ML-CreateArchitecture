@@ -752,15 +752,22 @@ test('注意のあるノードを全体の情報に出し, 別名で部品を探
   await page.locator('[data-id="x"]').click()
   // (別名 residual で op.Add. つなぎ先が 1 つだけの注意も出る)
   await page.getByPlaceholder('部品を探す').fill('residual')
+  // 定義の確認の応答に add1 の項目が出たときの応答を受け取る
+  const checked = page.waitForResponse(async (response) => {
+    if (!response.url().includes('/check') || response.request().method() !== 'POST') return false
+    const body = (await response.json()) as { issues: { node: string }[] }
+    return body.issues.some((issue) => issue.node === 'add1')
+  })
   await page.getByPlaceholder('部品を探す').press('Enter')
   await expect(page.locator('[data-id="add1"]')).toBeVisible()
   await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } })
   const warnings = page.getByRole('region', { name: '誤りと注意のあるノード' })
   await expect(warnings).toContainText('add1', { timeout: 20_000 })
-  // add1 は誤りではなく注意 (注意の文は ML-ModelControl が決めるので写さず, 注意の色で確認する)
-  const message = warnings.getByRole('button', { name: /add1/ }).locator('span.block').first()
-  await expect(message).toHaveClass(/text-ink-2/)
-  await expect(message).not.toHaveClass(/text-critical-text/)
+  // add1 は誤りではなく注意 (注意の文は ML-ModelControl が決めるので写さず, 応答の重さで確認する)
+  const body = (await (await checked).json()) as { issues: { node: string; severity: string }[] }
+  const found = body.issues.filter((issue) => issue.node === 'add1')
+  expect(found.length).toBeGreaterThan(0)
+  expect(found.map((issue) => issue.severity)).toEqual(found.map(() => 'warning'))
 })
 
 test('値を反映した後の欄の中の Ctrl+Z は, 定義を戻して欄にも出す', async ({ page }) => {

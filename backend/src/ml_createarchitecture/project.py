@@ -2023,12 +2023,13 @@ def recommended_example(problem: Any, stages: Any) -> Optional[str]:
         同梱の例の名前. ML-Quest の model.example を先に使い, 無ければ,
         一から学習する列の予測 (分類か回帰) だけ, 記録のデータセットの
         入力の種類 (このアプリが読んで求める) を渡した ML-Quest の
-        column_model_example で選ぶ (無ければ None)
+        column_model_example で選ぶ (無ければ None. 当たるかは
+        column_model_applies で先に判定し, 当たらなければデータセットを読まない)
 
     Raises
     ----------
     HTTPException
-        ML-Quest が無いか, column_model_example の無い古い版の場合は 501
+        ML-Quest が無いか, column_model_applies の無い古い版の場合は 501
     """
     # ML-Quest が決めた雛形
     model = section(stages, "model")
@@ -2037,10 +2038,10 @@ def recommended_example(problem: Any, stages: Any) -> Optional[str]:
         return example
 
     # 一から学習する列の予測かの判定は ML-Quest. 当たらない問題では
-    # データセットを読まない (入力の種類に依らない判定を, 2 つの種類で試す)
-    quest = load_library("ml_quest", "column_model_example")
+    # データセットを読まない
+    quest = load_library("ml_quest", "column_model_applies")
     choose = quest.column_model_example
-    if not any(choose(problem, kind) for kind in ("image", "table")):
+    if not quest.column_model_applies(problem):
         return example
     dataset = section(stages, "data").get("project_dataset")
     if not isinstance(dataset, str) or not dataset:
