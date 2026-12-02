@@ -66,6 +66,10 @@ MODELS_DIR = "models"
 # 名前)
 PROBLEM_FILE = "problem.yaml"
 
+# 読んだ問題の設定の記憶の上限 (問題の一覧が毎回, 全ての problem.yaml を読み直さない
+# ため. これを超えたら全て捨てる)
+PROBLEM_CACHE_LIMIT = 512
+
 # 学習の設定を置くプロジェクトのディレクトリ (モデルの定義は書かない)
 CONFIG_DIR = "configs"
 
@@ -2052,6 +2056,84 @@ def recommended_example(stages: Any) -> Optional[str]:
     return example
 
 
+# 読んだ問題の設定と, 次の段階に渡す値 (handoff). キーはファイルの解決後の場所, ino, 大きさ,
+# 更新時刻 (ns), 状態の変わった時刻 (ns) (データセットの sha256 の記憶と同じ形). ファイルが
+# 変われば別のキーになる. 値は読むだけで, 書き換えない
+PROBLEM_CACHE: dict[tuple[str, int, int, int, int], list[Any]] = {}
+
+
+def problem_cache_key(path: Path) -> Optional[tuple[str, int, int, int, int]]:
+    """
+    問題の設定のファイルの今の状態から, 記憶のキーを作る関数
+
+    Parameters
+    ----------
+    path: Path
+        問題の設定のファイル
+
+    Returns
+    ----------
+    key: Optional[tuple[str, int, int, int, int]]
+        解決後の場所, ino, 大きさ, 更新時刻 (ns), 状態の変わった時刻 (ns).
+        状態を読めない場合は None
+    """
+    try:
+        info = os.stat(path)
+        key = (
+            os.path.realpath(path), info.st_ino, info.st_size,
+            info.st_mtime_ns, info.st_ctime_ns
+        )
+    except (OSError, ValueError):
+        return None
+
+    return key
+
+
+def read_cached_problem(
+    quest: Any, path: Path, with_stages: bool = False
+) -> tuple[Any, Any]:
+    """
+    問題の設定 (と, 必要なら次の段階に渡す値) を, ファイルが変わるまで
+    覚えて読む関数
+
+    問題の設定の読み込みは YAML の解析で重く, 一覧は全ての問題を読むので,
+    同じファイルを読み直さないため. 読む前と読んだ後のキーが同じときだけ
+    覚える (読む間の書き換えを覚えない)
+
+    Parameters
+    ----------
+    quest: Any
+        ML-Quest のモジュール
+    path: Path
+        問題の設定のファイル
+    with_stages: bool
+        handoff も求めるか
+
+    Returns
+    ----------
+    found: tuple[Any, Any]
+        問題の設定と, handoff の結果 (求めなかった場合は None). どちらも
+        読むだけで書き換えない
+
+    Raises
+    ----------
+    READ_ERRORS
+        ML-Quest が読めない場合 (失敗は覚えない)
+    """
+    key = problem_cache_key(path)
+    hit = PROBLEM_CACHE.get(key) if key is not None else None
+    if hit is None:
+        hit = [quest.load_problem(path), None]
+        if key is not None and problem_cache_key(path) == key:
+            if len(PROBLEM_CACHE) >= PROBLEM_CACHE_LIMIT:
+                PROBLEM_CACHE.clear()
+            PROBLEM_CACHE[key] = hit
+    if with_stages and hit[1] is None:
+        hit[1] = quest.handoff(hit[0])
+
+    return hit[0], hit[1]
+
+
 def missing_record(problem_path: Path) -> str:
     """
     問題の設定にモデルの定義の保存先の記録が無い理由を返す関数
@@ -2072,7 +2154,7 @@ def missing_record(problem_path: Path) -> str:
     # 場合は, 記録の無い文に)
     quest = load_library("ml_quest", "handoff")
     try:
-        stages = quest.handoff(quest.load_problem(problem_path))
+        stages = read_cached_problem(quest, problem_path, with_stages=True)[1]
     except READ_ERRORS:
         stages = {}
     project_path = section(stages, "project").get("path")
@@ -2126,8 +2208,9 @@ def from_problem(problem_path: Path) -> Optional[ProjectTarget]:
     # 読み方と版の確かめは ML-Quest に任せる
     quest = load_library("ml_quest", "handoff")
     try:
-        problem = quest.load_problem(problem_path)
-        stages = quest.handoff(problem)
+        problem, stages = read_cached_problem(
+            quest, problem_path, with_stages=True
+        )
     except READ_ERRORS as error:
         raise HTTPException(
             422, f"問題を読めません: {error}"
@@ -2721,7 +2804,7 @@ def problem_entry(path: Path) -> ProblemEntry:
     )
     quest = load_library("ml_quest", "handoff")
     try:
-        problem = quest.load_problem(path)
+        problem = read_cached_problem(quest, path)[0]
     except READ_ERRORS as error:
         entry.reason = f"問題を読めません: {error}"
         return entry
