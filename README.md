@@ -61,7 +61,7 @@
 
 ### 必要なもの
 
-- [uv](https://docs.astral.sh/uv/) 0.13.10 以上 (Python 3.10 以上は uv が用意する). ML-ModelControl が依存する PyTorch も入るので, 最初の `make setup` には時間がかかる
+- [uv](https://docs.astral.sh/uv/) 0.13.10 以上 (Python 3.11 以上が必要. uv が用意する). ML-ModelControl が依存する PyTorch も入るので, 最初の `make setup` には時間がかかる
 - Node.js 24 以上と [pnpm](https://pnpm.io/) 11 以上 (`corepack enable` で `package.json` の版が入る)
 
 ### 導入と起動
