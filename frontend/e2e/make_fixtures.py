@@ -14,6 +14,32 @@ import numpy as np
 import pandas as pd
 import yaml
 
+
+def classification_sample() -> str:
+    """
+    一から学習する表の分類の見本の名前を返す関数
+    (見本の名前は ML-Quest が決めるので, 名前を写さず答えで選ぶ)
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    name: str
+        見本の名前
+    """
+    value = ml_quest.active_value
+    for name in ml_quest.EXAMPLES:
+        problem = ml_quest.example_problem(name)
+        if value(problem, f"{ml_quest.PART}.method") != "scratch":
+            continue
+        if value(problem, f"{ml_quest.PART}.role") != "predict":
+            continue
+        if value(problem, f"{ml_quest.PART}.task") == "classification":
+            return str(name)
+    raise LookupError("一から学習する表の分類の見本がありません")
+
 # 異常の検知の表の列 (行の id, 度合いに使う 3 列, 異常の正解)
 READINGS = ["reading_id", "temp", "vibration", "current", "is_anomaly"]
 
@@ -202,7 +228,7 @@ def anomaly_problem(name: str, score: str) -> dict:
         列は is_anomaly, 行の id の列は reading_id)
     """
     # 見本の受け持ちの作り直し (ML-Quest のテストの受け持ちの入れ替えと同じ)
-    problem = ml_quest.example_problem("解約の引き止め")
+    problem = ml_quest.example_problem(classification_sample())
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
         problem["action"].pop(key, None)
@@ -278,7 +304,7 @@ def uplift_problem() -> dict:
         効果の見積もりに使う列は age と visits)
     """
     # 見本の受け持ちの作り直し (ML-Quest のテストの受け持ちの入れ替えと同じ)
-    problem = ml_quest.example_problem("解約の引き止め")
+    problem = ml_quest.example_problem(classification_sample())
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
         problem["action"].pop(key, None)
@@ -359,7 +385,7 @@ def price_problem() -> dict:
         列は size と weekday)
     """
     # 見本の受け持ちの作り直し (ML-Quest のテストの受け持ちの入れ替えと同じ)
-    problem = ml_quest.example_problem("解約の引き止め")
+    problem = ml_quest.example_problem(classification_sample())
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
         problem["action"].pop(key, None)
@@ -445,7 +471,7 @@ def demand_problem() -> dict:
         と 0.5 を足した 4 つを学ぶ)
     """
     # 見本の受け持ちの作り直し (ML-Quest のテストの受け持ちの入れ替えと同じ)
-    problem = ml_quest.example_problem("解約の引き止め")
+    problem = ml_quest.example_problem(classification_sample())
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
         problem["action"].pop(key, None)
