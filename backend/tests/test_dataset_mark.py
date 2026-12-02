@@ -56,6 +56,10 @@ class StubQuest:
 
         return problem
 
+    def column_model_example(self, problem: Any, kind: Any) -> None:
+        # 列の予測の雛形は, この作り物では決めない
+        return None
+
     def handoff(self, problem: dict[str, Any]) -> dict[str, Any]:
         """
         決まった受け渡しの値を返す関数

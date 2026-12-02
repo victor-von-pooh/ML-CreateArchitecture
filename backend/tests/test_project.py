@@ -773,6 +773,10 @@ class StubQuest:
 
         return problem
 
+    def column_model_example(self, problem: Any, kind: Any) -> None:
+        # 列の予測の雛形は, この作り物では決めない
+        return None
+
     def handoff(self, problem: dict[str, Any]) -> dict[str, Any]:
         """
         決まった受け渡しの値を返す関数
@@ -4492,7 +4496,8 @@ def test_project_save_old_quest(
         "data": {}, "project": {"path": str(project)}
     })
     old = SimpleNamespace(load_problem=stub.load_problem,
-                          handoff=stub.handoff)
+                          handoff=stub.handoff,
+                          column_model_example=stub.column_model_example)
     monkeypatch.setitem(sys.modules, "ml_quest", old)
 
     # 保存先は決まるが, 書く前の確かめで 501 (書き無し)
