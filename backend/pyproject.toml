@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "ML-ModelControl の部品を GUI で並べてつなぎ, モデルを組み立てるローカルの Web アプリ"
 readme = "README.md"
 license = "MIT"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115",
     "ml-modelcontrol",
@@ -72,7 +72,7 @@ packages = ["src/ml_createarchitecture"]
 
 [tool.ruff]
 line-length = 79
-target-version = "py310"
+target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]
@@ -80,7 +80,7 @@ ignore = ["E501", "UP007", "UP045"]
 
 [tool.mypy]
 strict = true
-python_version = "3.10"
+python_version = "3.11"
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
