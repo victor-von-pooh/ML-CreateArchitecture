@@ -546,7 +546,7 @@ export function tableWidthNote(table: TableWidth): string {
   )
 }
 
-/** 並べるで, 入力 user と item の大きさをどう決めたかの文 */
+/** ランキングで, 入力 user と item の大きさをどう決めたかの文 */
 export function rankSizeNote(rank: RankSize): string {
   const from = rank.problem ? `問題 ${rank.problem} はランキング` : 'ランキングの問題'
   const rates =
@@ -562,7 +562,7 @@ export function rankSizeNote(rank: RankSize): string {
   )
 }
 
-/** まとめるで, 入力 x の幅をどう決めたかの文 */
+/** クラスタリングで, 入力 x の幅をどう決めたかの文 */
 export function groupWidthNote(group: GroupWidth): string {
   const from = group.problem ? `問題 ${group.problem} はクラスタリング` : 'クラスタリングの問題'
   return (
@@ -594,7 +594,7 @@ export function anomalyWidthNote(anomaly: AnomalyWidth): string {
 }
 
 /**
- * 効果を見積もるで, 入力の幅と出力の大きさをどう決めたかの文 (入力に入れない列は, 初めての人にも
+ * 効果の見積もりで, 入力の幅と出力の大きさをどう決めたかの文 (入力に入れない列は, 初めての人にも
  * 分かるよう役を言葉で添える. 名前が分からない列は役だけ). offset は骨組みが入力の終わりに足す
  * 処置の列の数 (S-learner は 1, T-learner は 0)
  */

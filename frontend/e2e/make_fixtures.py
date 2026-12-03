@@ -277,7 +277,7 @@ def uplift_problem() -> dict:
     Returns
     ----------
     problem: dict
-        効果を見積もるで方策でなく, 今ある記録から集める問題の設定 (処置の
+        効果の見積もりで方策でなく, 今ある記録から集める問題の設定 (処置の
         列は coupon, 結果の列は purchased, 行の id の列は customer_id,
         効果の見積もりに使う列は age と visits)
     """
@@ -359,7 +359,7 @@ def price_problem() -> dict:
     Returns
     ----------
     problem: dict
-        効果を見積もるで方策でなく, 今ある記録で値段を変えた問題の設定 (値段
+        効果の見積もりで方策でなく, 今ある記録で値段を変えた問題の設定 (値段
         の列は price, 売れた数の列は units, 原価の列は unit_cost, 商品の id
         の列は product_id, 行の id の列は record_id, 売れ行きの予測に使う
         列は size と weekday)
@@ -446,7 +446,7 @@ def demand_problem() -> dict:
     Returns
     ----------
     problem: dict
-        予測するで正解の種類が先の期間の需要の問題の設定 (商品の id の列は
+        予測で正解の種類が先の期間の需要の問題の設定 (商品の id の列は
         product_id, 日付の列は date, 売れた数の列は units, 在庫の数の列は
         stock, 行の id の列は record_id, 商品の特徴の列は size. 学ぶ水準の
         答えは 0.1 と 0.9 で, 品切れの損 3 と売れ残りの損 1 の水準 τ 0.75

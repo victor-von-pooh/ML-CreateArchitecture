@@ -1068,7 +1068,7 @@ def anomaly_score(problem: Any) -> Optional[str]:
     ----------
     score: Optional[str]
         度合いの決め方 (autoencoder か distance. 答えていなければ空の文字.
-        予測するで正解の種類が異常, 作り方が既製のモデルをそのままでない
+        予測で正解の種類が異常, 作り方が既製のモデルをそのままでない
         役割でなければ None. 要らなくなった問いの古い答えは除外)
     """
     # ML-Quest の答えの読み方 (ML-Quest の異常の検知の役割と同じ
@@ -1171,7 +1171,7 @@ def uplift_columns(problem: Any) -> Optional[dict[str, Optional[str]]]:
     ----------
     columns: Optional[dict[str, Optional[str]]]
         treatment (処置の列) と id (行の id の列) の答え (答えていなければ
-        None). 今ある記録から学ぶ効果を見積もるで, 記録で変えたものが値段で
+        None). 今ある記録から学ぶ効果の見積もりで, 記録で変えたものが値段で
         ない役割でなければ None
     """
     # 記録で変えたものが値段なら価格の最適化 (ML-Quest の効果の見積もり
@@ -1201,7 +1201,7 @@ def price_columns(problem: Any) -> Optional[dict[str, Optional[str]]]:
     columns: Optional[dict[str, Optional[str]]]
         price (値段の列), cost (原価の列), product (商品の id の列) と id
         (行の id の列) の答え (答えていなければ None). 今ある記録から学ぶ
-        効果を見積もるで, 記録で変えたものが値段の役割でなければ None
+        効果の見積もりで, 記録で変えたものが値段の役割でなければ None
     """
     # 記録で変えたものが値段 (ML-Quest の価格の最適化の役割と同じ
     # 見分け方)
@@ -1354,7 +1354,7 @@ def demand_answers(problem: Any) -> Optional[dict[str, Any]]:
     answers: Optional[dict[str, Any]]
         product, date, units, stock, id (列の答え. 答えていなければ None),
         levels (受け渡しの demand.levels. 受け渡しにできなければ None) と
-        error (受け渡しにできない理由. できれば None). 予測するで正解の
+        error (受け渡しにできない理由. できれば None). 予測で正解の
         種類が先の期間の需要, 作り方が既製のモデルをそのままでない役割
         でなければ None. 要らなくなった問いの古い答えは除外
     """
@@ -1497,14 +1497,14 @@ def rank_size(problem: Any, dataset: Path) -> Optional[RankSize]:
     Returns
     ----------
     rank: Optional[RankSize]
-        学習用の利用者と品物の数と決め方 (並べるでなければ None. ランキングの
-        役割かは is_rank で先に見て, 並べる以外では ML-Quest の
+        学習用の利用者と品物の数と決め方 (ランキングでなければ None.
+        ランキングの役割かは is_rank で先に見て, 並べる以外では ML-Quest の
         rank_encoding を読まない)
 
     Raises
     ----------
     HTTPException
-        並べるで ML-Quest が古い場合と, 表を読む部品 (parquet の
+        ランキングで ML-Quest が古い場合と, 表を読む部品 (parquet の
         pyarrow) が無い場合は 501, 反応の表が無い場合は 404,
         数を求められない場合 (列が無い, 時刻を読めない, 学習用か検証用が
         空になるなど) は 422
@@ -1644,9 +1644,9 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
         表でない場合と, 効果の見積もりの問題の設定でデータセットが介入の
         記録の表でない場合と, 価格の最適化の問題の設定でデータセットが
         値段を変えた記録の表でない場合と, 需要の予測と発注の問題の設定で
-        データセットが需要の記録の表でない場合と, まとめるで群を作る列に
-        答えていないか幅を求められない場合は 422. 並べるで反応の表が無い場合と,
-        まとめるで群を作る表が無い場合は 404
+        データセットが需要の記録の表でない場合と, クラスタリングで群を作る列に
+        答えていないか幅を求められない場合は 422. ランキングで反応の表が
+        無い場合と, クラスタリングで群を作る表が無い場合は 404
     """
     # 並べるは反応の表のファイルから 2 塔の入力を, まとめるは群を作る表の
     # ファイルから符号化器の入力を作る
@@ -1845,7 +1845,7 @@ def contract_offsets(problem: Any) -> dict[str, int]:
 
     数は ML-Quest の model_contract の入力の offset (効果の見積もりの
     s_learner は処置の列を入力の終わりに足すので 1) で, このアプリには
-    写さない (雛形の名前で決めず, 骨組みの約束に合わせるため)
+    コピーしない (雛形の名前で決めず, 骨組みの約束に合わせるため)
 
     Parameters
     ----------
@@ -3364,7 +3364,7 @@ def contract_findings(
     約束に合うかを確かめる関数
 
     約束は ML-Quest の model_contract と check_model_contract が持ち, この
-    アプリには写さない. 定義の出力は形を持たないので, 出力の形の大きさ
+    アプリにはコピーしない. 定義の出力は形を持たないので, 出力の形の大きさ
     だけは, ML-ModelControl の形の推定の結果と約束の数をこのアプリで比べる
 
     Parameters

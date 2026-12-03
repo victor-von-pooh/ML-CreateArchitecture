@@ -39,7 +39,7 @@ export function SubgraphDialog({
     },
   })
   // 読み込んだ定義は, ダイアログを開いている間だけ写す (読み込みの途中で
-  // 閉じた場合は写さない. 呼び出しごとの onSuccess は閉じた後は呼ばれない)
+  // 閉じた場合はコピーしない. 呼び出しごとの onSuccess は閉じた後は呼ばれない)
   const [importError, setImportError] = useState<unknown>(null)
   const pick = (source: 'model' | 'example', name: string) => {
     setImportError(null)

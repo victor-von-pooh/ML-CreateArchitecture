@@ -137,7 +137,7 @@ function renameUnits(graph: Subgraph, renames: Map<string, string>): Subgraph {
 /**
  * 別の定義を部分モデルとして写した定義と, 付けた名前を返す
  *
- * 写す定義の部分モデルも一緒に写す. 同じ名前で中身の同じものは 1 つに
+ * コピーする定義の部分モデルも一緒に写す. 同じ名前で中身の同じものは 1 つに
  * まとめ, 中身の違うものは番号を付けた名前にする (写したものの中の
  * sub.<名前> も付け直す). 書き出すコードのクラスの名前 (本体の Model と
  * 他の部分モデル) と重なる名前も番号を付ける
@@ -156,7 +156,7 @@ export function embedSubgraph(
   const subgraphs = { ...(spec.subgraphs ?? {}) }
   const { format_version: _version, subgraphs: nested = {}, ...body } = structuredClone(source)
   void _version
-  // 置き換える部分モデルの前の中身は, 写す定義の中の部分モデルとまとめない
+  // 置き換える部分モデルの前の中身は, コピーする定義の中の部分モデルとまとめない
   if (options.replace) delete subgraphs[options.replace]
 
   // 使える名前 (同じ中身のものと同じ名前か, 空いていてクラスの名前も重ならない名前)
@@ -173,7 +173,7 @@ export function embedSubgraph(
     return used
   }
 
-  // 写す定義の部分モデルの名前を決めてから, 中の参照を付け直して写す
+  // コピーする定義の部分モデルの名前を決めてから, 中の参照を付け直して写す
   const renames = new Map<string, string>()
   for (const [key, value] of Object.entries(nested)) {
     const used = pick(key, value)
@@ -189,7 +189,7 @@ export function embedSubgraph(
     : renamed
   const used = options.replace ?? pick(subgraphStem(name), own)
   subgraphs[used] = own
-  // 写した部分モデルが (中の部分モデルを通って) 自分を使う場合は写さない
+  // 写した部分モデルが (中の部分モデルを通って) 自分を使う場合はコピーしない
   if (reachableSubgraphs(subgraphs, directSubgraphs(own)).has(used)) {
     throw new Error(
       `${name} の中で ${SUBGRAPH_PREFIX}${used} を使っているので, 同じ名前でコピーできません (互いに使い合うため)`,

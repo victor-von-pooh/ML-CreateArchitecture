@@ -468,7 +468,7 @@ test('エラーのある定義を部分モデルにする前に確かめる', as
   await expect(page.getByRole('button', { name: '保存', exact: true })).toBeVisible()
   await page.getByRole('button', { name: '新規' }).click()
 
-  // 写すかを確かめ, 断ると写さない
+  // 写すかを確かめ, 断るとコピーしない
   let asked = ''
   page.once('dialog', (dialog) => {
     asked = dialog.message()
