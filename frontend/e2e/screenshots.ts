@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-// README の画面の例 (docs/images/*.png) と操作ガイドの 4 章と 5 章の図を撮るスクリプト (CI では動かさない).
+// README の画面の例 (docs/images/*.png) と操作ガイドの図 (docs/images/guide/*.png) を撮るスクリプト (CI では動かさない).
 // 先に別の端末で pnpm build と bash e2e/serve.sh を動かし, frontend で
 // node e2e/screenshots.ts を実行する. 作業用の置き場の場所は ~ で示す
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -220,5 +220,74 @@ await shoot(page, 'error', guide)
 await page.locator('.react-flow__pane').click({ position: { x: 200, y: 700 } })
 await page.getByText('形の推定で失敗したもの').waitFor()
 await shoot(page, 'overview', guide)
+
+// 操作ガイドの 1 章から 8 章の図 (起動した直後, 最初のモデル, 開くの一覧, CNN と
+// YAML と Python, 部分モデル, 別の定義を部品にする, 下書き)
+page = await fresh()
+await page.getByRole('button', { name: '開く', exact: true }).waitFor()
+await shoot(page, 'home', guide)
+await placeLinear(page, '4')
+await page.getByLabel('保存する名前').fill('first_mlp')
+await page.getByRole('button', { name: /^保存/ }).click()
+await page.getByText('first_mlp に保存しました').waitFor()
+await page.locator('.react-flow__node', { hasText: 'out1' }).getByText('out1', { exact: true }).click()
+await shoot(page, 'first', guide)
+await page.getByRole('button', { name: '開く', exact: true }).click()
+await page.getByRole('button', { name: /^first_mlp \d/ }).waitFor()
+await shoot(page, 'open', guide)
+await page.keyboard.press('Escape')
+
+page = await fresh()
+await openExample(page, 'cnn_classifier', 'head', '[4, 10]')
+await arrange(page, 2)
+await shoot(page, 'cnn', guide)
+await page.getByRole('button', { name: 'YAML' }).click()
+await page.getByRole('dialog').waitFor()
+await shoot(page, 'yaml', guide)
+await page.keyboard.press('Escape')
+await page.getByRole('button', { name: 'Python' }).click()
+await page.getByRole('dialog').waitFor()
+await shoot(page, 'python', guide)
+await page.keyboard.press('Escape')
+
+page = await fresh()
+await page.getByRole('button', { name: '開く', exact: true }).click()
+await page.getByRole('button', { name: 'stacked_blocks', exact: true }).click()
+await page.locator('[data-id="block1"]').waitFor({ timeout: 20_000 })
+await arrange(page, 0)
+await page.locator('[data-id="block1"]').getByText('block1', { exact: true }).click()
+await page.locator('summary', { hasText: '部分モデルの中身' }).click()
+await shoot(page, 'stacked', guide)
+await page.locator('[data-id="block1"]').getByText('block1', { exact: true }).dblclick()
+await page.getByText(/を編集中/).first().waitFor()
+await shoot(page, 'stacked_inside', guide)
+await page.keyboard.press('Escape')
+
+page = await fresh()
+await page.getByRole('button', { name: '別の定義を部品にする' }).click()
+await page
+  .getByRole('dialog')
+  .getByRole('button', { name: /^first_mlp/ })
+  .waitFor()
+await shoot(page, 'subgraph_dialog', guide)
+await page
+  .getByRole('dialog')
+  .getByRole('button', { name: /^first_mlp/ })
+  .first()
+  .click()
+await page.locator('[data-id="x"]').click()
+await page.getByPlaceholder('部品を探す').fill('sub.first_mlp')
+await page
+  .getByRole('button', { name: /^sub\.first_mlp/ })
+  .first()
+  .click()
+await page.locator('header').getByRole('button', { name: '出力' }).click()
+await page.locator('header').getByText('パラメータ数 68').waitFor({ timeout: 20_000 })
+await arrange(page, 0)
+await shoot(page, 'subgraph_use', guide)
+await page.waitForTimeout(2500)
+await page.reload()
+await page.getByText(/の下書きがあります/).waitFor()
+await shoot(page, 'draft', guide)
 
 await browser.close()
