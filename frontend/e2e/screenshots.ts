@@ -1,7 +1,8 @@
 /// <reference lib="dom" />
-// README の画面の例 (docs/images/*.png) を撮るスクリプト (CI では動かさない).
+// README の画面の例 (docs/images/*.png) と操作ガイドの 4 章と 5 章の図を撮るスクリプト (CI では動かさない).
 // 先に別の端末で pnpm build と bash e2e/serve.sh を動かし, frontend で
 // node e2e/screenshots.ts を実行する. 作業用の置き場の場所は ~ で示す
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 import { chromium, type Page } from '@playwright/test'
@@ -29,10 +30,46 @@ function hidePrefix(prefix: string) {
   })
 }
 
-async function shoot(page: Page, name: string) {
+/** 操作ガイドの図 (docs/images/guide) の置き場 */
+const guide = fileURLToPath(new URL('../../docs/images/guide', import.meta.url))
+
+/** 操作ガイドの 4 章で作る残差接続のモデル (my_residual) を保存場所に置く */
+function writeResidual() {
+  const models = `${work}/home/models`
+  mkdirSync(models, { recursive: true })
+  writeFileSync(
+    `${models}/my_residual.yaml`,
+    [
+      'format_version: 1',
+      'name: my_residual',
+      'inputs:',
+      '  x: {shape: [4, 16]}',
+      'nodes:',
+      '  linear1:',
+      '    unit: nn.Linear',
+      '    params: {in_features: 16, out_features: 16}',
+      '    inputs: x',
+      '  relu1:',
+      '    unit: nn.ReLU',
+      '    inputs: linear1',
+      '  add1:',
+      '    unit: op.Add',
+      '    inputs: {xs: [relu1, x]}',
+      '  linear2:',
+      '    unit: nn.Linear',
+      '    params: {in_features: 16, out_features: 3}',
+      '    inputs: add1',
+      'outputs:',
+      '  out1: linear2',
+      '',
+    ].join('\n'),
+  )
+}
+
+async function shoot(page: Page, name: string, dir = images) {
   await page.mouse.move(1590, 890)
   await page.waitForTimeout(800)
-  await page.screenshot({ path: `${images}/${name}.png` })
+  await page.screenshot({ path: `${dir}/${name}.png` })
 }
 
 /** 下書きの残らない新しい画面を開く */
@@ -164,5 +201,24 @@ const report = state.getByRole('status', { name: '重みの読み込みの報告
 await report.getByText('linear1').waitFor({ timeout: 20_000 })
 await report.scrollIntoViewIfNeeded()
 await shoot(page, 'param_state')
+
+// 操作ガイドの 4 章と 5 章: 残差接続のモデルと, 形のエラー
+writeResidual()
+page = await fresh()
+await page.getByRole('button', { name: '開く', exact: true }).click()
+await page.getByRole('button', { name: /^my_residual \d/ }).click()
+await page.locator('[data-id="linear2"]').getByText('[4, 3]').waitFor({ timeout: 20_000 })
+await arrange(page, 0)
+await page.locator('[data-id="add1"]').getByText('add1', { exact: true }).click()
+await shoot(page, 'residual', guide)
+await page.locator('[data-id="linear2"]').getByText('linear2', { exact: true }).click()
+await page.getByLabel('in_features').fill('15')
+await page.getByLabel('in_features').press('Enter')
+await page.locator('header').getByText('エラー 1 件').waitFor({ timeout: 20_000 })
+await page.locator('[data-id="linear2"]').getByText('linear2', { exact: true }).click()
+await shoot(page, 'error', guide)
+await page.locator('.react-flow__pane').click({ position: { x: 200, y: 700 } })
+await page.getByText('形の推定で失敗したもの').waitFor()
+await shoot(page, 'overview', guide)
 
 await browser.close()
