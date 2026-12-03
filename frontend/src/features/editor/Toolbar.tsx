@@ -621,7 +621,7 @@ export function Toolbar({
             onClick={toggle}
             aria-label="ダークモード"
             aria-pressed={theme === 'dark'}
-            title={theme === 'dark' ? '明るい表示にする' : 'ダークモードにする'}
+            title={theme === 'dark' ? 'ライトモードにする' : 'ダークモードにする'}
           />
         )}
       </div>
