@@ -2042,7 +2042,7 @@ def test_dataset_inputs_text_vocabulary(
 
 def table_generation_problem(ml_quest: Any) -> dict[str, Any]:
     """
-    見本の課題から, 表の生成 (作るで正解の種類が表) の問題の設定を作る関数
+    見本の課題から, 表の生成 (生成で正解の種類が表) の問題の設定を作る関数
 
     Parameters
     ----------
@@ -2552,7 +2552,7 @@ def anomaly_problem(
     Returns
     ----------
     problem: dict[str, Any]
-        予測するで正解の種類が異常の問題の設定 (度合いに使う列は temp,
+        予測で正解の種類が異常の問題の設定 (度合いに使う列は temp,
         vibration, current. ML-Quest のテストの役割の入れ替えと同じ)
     """
     # 見本の役割の作り直し
@@ -2845,7 +2845,7 @@ def uplift_problem(ml_quest: Any) -> dict[str, Any]:
     Returns
     ----------
     problem: dict[str, Any]
-        効果を見積もるで方策でなく, 今ある記録から集める問題の設定 (処置の
+        効果の見積もりで方策でなく, 今ある記録から集める問題の設定 (処置の
         列は coupon, 結果の列は purchased, 行の id の列は customer_id,
         学習に使う列は age, visits, region. ML-Quest のテストの役割の
         入れ替えと同じ)
@@ -3260,7 +3260,7 @@ def price_problem(ml_quest: Any) -> dict[str, Any]:
     Returns
     ----------
     problem: dict[str, Any]
-        効果を見積もるで方策でなく, 今ある記録で値段を変えた問題の設定 (値段
+        効果の見積もりで方策でなく, 今ある記録で値段を変えた問題の設定 (値段
         の列は price, 売れた数の列は units, 原価の列は unit_cost, 商品の id
         の列は product_id, 行の id の列は record_id, 売れ行きの予測に使う
         列は category と weekday. ML-Quest のテストの役割の入れ替えと
@@ -3542,7 +3542,7 @@ def demand_problem(ml_quest: Any) -> dict[str, Any]:
     Returns
     ----------
     problem: dict[str, Any]
-        予測するで正解の種類が先の期間の需要の問題の設定 (商品の id の列は
+        予測で正解の種類が先の期間の需要の問題の設定 (商品の id の列は
         product_id, 日付の列は date, 売れた数の列は units, 在庫の数の列は
         stock, 行の id の列は record_id, 商品の特徴の列は size. 学ぶ水準の
         答えは 0.1 と 0.9 で, 品切れの損 3 と売れ残りの損 1 の水準 τ 0.75

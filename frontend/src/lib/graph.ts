@@ -364,7 +364,7 @@ export function pasteNode(
   position: { x: number; y: number },
 ): { spec: Spec; name: string } {
   const name = freshName(spec, source.unit)
-  // 共有 (share) は写さない (別の定義に貼ると元のノードが違うため. 共有する
+  // 共有 (share) はコピーしない (別の定義に貼ると元のノードが違うため. 共有する
   // 場合は貼った後に選び直す)
   const { share: _share, ...copy } = structuredClone(source)
   void _share
