@@ -1,7 +1,8 @@
 /// <reference lib="dom" />
-// README の画面の例 (docs/images/*.png) を撮るスクリプト (CI では動かさない).
+// README の画面の例 (docs/images/*.png) と操作ガイドの図 (docs/images/guide/*.png) を撮るスクリプト (CI では動かさない).
 // 先に別の端末で pnpm build と bash e2e/serve.sh を動かし, frontend で
 // node e2e/screenshots.ts を実行する. 作業用の置き場の場所は ~ で示す
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 import { chromium, type Page } from '@playwright/test'
@@ -29,10 +30,46 @@ function hidePrefix(prefix: string) {
   })
 }
 
-async function shoot(page: Page, name: string) {
+/** 操作ガイドの図 (docs/images/guide) の置き場 */
+const guide = fileURLToPath(new URL('../../docs/images/guide', import.meta.url))
+
+/** 操作ガイドの 4 章で作る残差接続のモデル (my_residual) を保存場所に置く */
+function writeResidual() {
+  const models = `${work}/home/models`
+  mkdirSync(models, { recursive: true })
+  writeFileSync(
+    `${models}/my_residual.yaml`,
+    [
+      'format_version: 1',
+      'name: my_residual',
+      'inputs:',
+      '  x: {shape: [4, 16]}',
+      'nodes:',
+      '  linear1:',
+      '    unit: nn.Linear',
+      '    params: {in_features: 16, out_features: 16}',
+      '    inputs: x',
+      '  relu1:',
+      '    unit: nn.ReLU',
+      '    inputs: linear1',
+      '  add1:',
+      '    unit: op.Add',
+      '    inputs: {xs: [relu1, x]}',
+      '  linear2:',
+      '    unit: nn.Linear',
+      '    params: {in_features: 16, out_features: 3}',
+      '    inputs: add1',
+      'outputs:',
+      '  out1: linear2',
+      '',
+    ].join('\n'),
+  )
+}
+
+async function shoot(page: Page, name: string, dir = images) {
   await page.mouse.move(1590, 890)
   await page.waitForTimeout(800)
-  await page.screenshot({ path: `${images}/${name}.png` })
+  await page.screenshot({ path: `${dir}/${name}.png` })
 }
 
 /** 下書きの残らない新しい画面を開く */
@@ -164,5 +201,99 @@ const report = state.getByRole('status', { name: '重みの読み込みの報告
 await report.getByText('linear1').waitFor({ timeout: 20_000 })
 await report.scrollIntoViewIfNeeded()
 await shoot(page, 'param_state')
+
+// 操作ガイドの 4 章と 5 章: 残差接続のモデルと, 形のエラー
+writeResidual()
+page = await fresh()
+await page.getByRole('button', { name: '開く', exact: true }).click()
+await page.getByRole('button', { name: /^my_residual \d/ }).click()
+await page.locator('[data-id="linear2"]').getByText('[4, 3]').waitFor({ timeout: 20_000 })
+await arrange(page, 0)
+await page.locator('[data-id="add1"]').getByText('add1', { exact: true }).click()
+await shoot(page, 'residual', guide)
+await page.locator('[data-id="linear2"]').getByText('linear2', { exact: true }).click()
+await page.getByLabel('in_features').fill('15')
+await page.getByLabel('in_features').press('Enter')
+await page.locator('header').getByText('エラー 1 件').waitFor({ timeout: 20_000 })
+await page.locator('[data-id="linear2"]').getByText('linear2', { exact: true }).click()
+await shoot(page, 'error', guide)
+await page.locator('.react-flow__pane').click({ position: { x: 200, y: 700 } })
+await page.getByText('形の推定で失敗したもの').waitFor()
+await shoot(page, 'overview', guide)
+
+// 操作ガイドの 1 章から 8 章の図 (起動した直後, 最初のモデル, 開くの一覧, CNN と
+// YAML と Python, 部分モデル, 別の定義を部品にする, 下書き)
+page = await fresh()
+await page.getByRole('button', { name: '開く', exact: true }).waitFor()
+await shoot(page, 'home', guide)
+await placeLinear(page, '4')
+await page.getByLabel('保存する名前').fill('first_mlp')
+await page.getByRole('button', { name: /^保存/ }).click()
+await page.getByText('first_mlp に保存しました').waitFor()
+await page
+  .locator('.react-flow__node', { hasText: 'out1' })
+  .getByText('out1', { exact: true })
+  .click()
+await shoot(page, 'first', guide)
+await page.getByRole('button', { name: '開く', exact: true }).click()
+await page.getByRole('button', { name: /^first_mlp \d/ }).waitFor()
+await shoot(page, 'open', guide)
+await page.keyboard.press('Escape')
+
+page = await fresh()
+await openExample(page, 'cnn_classifier', 'head', '[4, 10]')
+await arrange(page, 2)
+await shoot(page, 'cnn', guide)
+await page.getByRole('button', { name: 'YAML' }).click()
+await page.getByRole('dialog').waitFor()
+await shoot(page, 'yaml', guide)
+await page.keyboard.press('Escape')
+await page.getByRole('button', { name: 'Python' }).click()
+await page.getByRole('dialog').waitFor()
+await shoot(page, 'python', guide)
+await page.keyboard.press('Escape')
+
+page = await fresh()
+await page.getByRole('button', { name: '開く', exact: true }).click()
+await page.getByRole('button', { name: 'stacked_blocks', exact: true }).click()
+await page.locator('[data-id="block1"]').waitFor({ timeout: 20_000 })
+await arrange(page, 0)
+await page.locator('[data-id="block1"]').getByText('block1', { exact: true }).click()
+await page.locator('summary', { hasText: '部分モデルの中身' }).click()
+await shoot(page, 'stacked', guide)
+await page.locator('[data-id="block1"]').getByText('block1', { exact: true }).dblclick()
+await page
+  .getByText(/を編集中/)
+  .first()
+  .waitFor()
+await shoot(page, 'stacked_inside', guide)
+await page.keyboard.press('Escape')
+
+page = await fresh()
+await page.getByRole('button', { name: '別の定義を部品にする' }).click()
+await page
+  .getByRole('dialog')
+  .getByRole('button', { name: /^first_mlp/ })
+  .waitFor()
+await shoot(page, 'subgraph_dialog', guide)
+await page
+  .getByRole('dialog')
+  .getByRole('button', { name: /^first_mlp/ })
+  .first()
+  .click()
+await page.locator('[data-id="x"]').click()
+await page.getByPlaceholder('部品を探す').fill('sub.first_mlp')
+await page
+  .getByRole('button', { name: /^sub\.first_mlp/ })
+  .first()
+  .click()
+await page.locator('header').getByRole('button', { name: '出力' }).click()
+await page.locator('header').getByText('パラメータ数 68').waitFor({ timeout: 20_000 })
+await arrange(page, 0)
+await shoot(page, 'subgraph_use', guide)
+await page.waitForTimeout(2500)
+await page.reload()
+await page.getByText(/の下書きがあります/).waitFor()
+await shoot(page, 'draft', guide)
 
 await browser.close()
