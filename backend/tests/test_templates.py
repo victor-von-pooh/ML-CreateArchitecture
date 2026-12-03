@@ -24,7 +24,7 @@ def client(tmp_path: Path) -> TestClient:
     client: TestClient
         API を呼ぶクライアント
     """
-    # 一時ディレクトリを置き場にして, トークンの URL を開いた状態に設定
+    # 一時ディレクトリを保存場所にして, トークンの URL を開いた状態に設定
     app = create_app(
         data_dir=tmp_path, token="secret", allowed_hosts=["testserver"]
     )
@@ -204,7 +204,7 @@ def test_adapt_keeps_current_values(client: TestClient) -> None:
 
 def test_adapt_errors(client: TestClient) -> None:
     """
-    書き換えられない雛形は 404, 雛形のままでない定義は 409, 値の誤りは
+    書き換えられない雛形は 404, 雛形のままでない定義は 409, 値のエラーは
     422 を返すことを確かめる関数
 
     Parameters

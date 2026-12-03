@@ -1,9 +1,9 @@
 """
-モデルの定義の隣に残す, データセットの印
+モデルの定義の隣に残す, データセットの目印
 
 定義を保存するときに, 元にしたデータセットの dataset.yaml の sha256 を
 models/<名前>.dataset.json に残す. 定義の中には入れない (ML-ModelControl が
-知らない項目を誤りにし, 定義の sha256 も替わるため). 学習・評価の段階と
+知らない項目をエラーにし, 定義の sha256 も替わるため). 学習・評価の段階と
 進みが, データセットを書き出し直した後に定義が古いかを比べるために読む
 """
 
@@ -19,7 +19,7 @@ from typing import Any, Optional
 
 from ml_createarchitecture.store import FILE_MODE
 
-# 印のファイルの拡張子 (YAML でない. 学習・評価の段階が models/ の下の YAML
+# 目印のファイルの拡張子 (YAML でない. 学習・評価の段階が models/ の下の YAML
 # を定義の候補に並べるため)
 MARK_SUFFIX = ".dataset.json"
 
@@ -29,13 +29,13 @@ DATASET_FILE = "dataset.yaml"
 # 一定の大きさずつ読む大きさ
 CHUNK_BYTES = 1 << 20
 
-# 印のファイルとして読む大きさの上限
+# 目印のファイルとして読む大きさの上限
 MAX_MARK_BYTES = 1 << 16
 
 # 末尾が区切りの書き方 (table.csv/) はディレクトリの書き方
 TRAILING_SEPARATORS = ("/", "/.", os.sep, os.sep + ".")
 
-# 印の形の版
+# 目印の形のバージョン
 MARK_VERSION = 1
 
 # 使い回す sha256 を覚える数の上限
@@ -105,7 +105,7 @@ def hash_file(path: Path) -> tuple[Optional[str], Optional[str]]:
         求められなかった理由 (missing, invalid, not_file, unreadable),
         求めた場合は None
     """
-    # 一定の大きさずつ読み, 途中の誤りは読めないものと判定
+    # 一定の大きさずつ読み, 途中のエラーは読めないものと判定
     fd, reason = open_regular(path)
     if fd is None:
         return None, reason
@@ -206,7 +206,7 @@ def dataset_sha256(
     value: str, project: Path
 ) -> tuple[Optional[str], Optional[str]]:
     """
-    データセットの場所から, 印にする sha256 を求める関数
+    データセットの場所から, 目印にする sha256 を求める関数
 
     ディレクトリは中の dataset.yaml, ファイル 1 つのデータセットはその
     ファイルの中身の sha256 にする
@@ -331,7 +331,7 @@ class Sha256Cache:
 
 def mark_path(spec_path: Path) -> Path:
     """
-    モデルの定義の隣の印のファイルの場所を返す関数
+    モデルの定義の隣の目印のファイルの場所を返す関数
 
     Parameters
     ----------
@@ -350,7 +350,7 @@ def mark_path(spec_path: Path) -> Path:
 
 def remove_mark(spec_path: Path) -> None:
     """
-    定義の隣の印を消す関数 (無いか消せなければ何もしない)
+    定義の隣の目印を消す関数 (無いか消せなければ何もしない)
 
     Parameters
     ----------
@@ -361,7 +361,7 @@ def remove_mark(spec_path: Path) -> None:
     ----------
     None
     """
-    # 消せない場合は印の中の定義の sha256 が合わず無視される
+    # 消せない場合は目印の中の定義の sha256 が合わず無視される
     try:
         mark_path(spec_path).unlink(missing_ok=True)
     except OSError:
@@ -372,10 +372,10 @@ def write_mark(
     spec_path: Path, dataset: Optional[str], project: Path
 ) -> Optional[str]:
     """
-    書いた定義の隣に, データセットの印を残す関数
+    書いた定義の隣に, データセットの目印を残す関数
 
-    データセットを読めない場合は印を残さず前の印を消し (読めない知らせは
-    骨組みの約束の確かめが出す), 印を書けない場合は前の印を消して理由を
+    データセットを読めない場合は目印を残さず前の目印を消し (読めない知らせは
+    骨組みの約束の確認が出す), 目印を書けない場合は前の目印を消して理由を
     返す. どちらも例外は出さない (保存を落とさない)
 
     Parameters
@@ -383,16 +383,16 @@ def write_mark(
     spec_path: Path
         書いたモデルの定義のファイル
     dataset: Optional[str]
-        記録のデータセットの場所 (無ければ印を残さない)
+        記録のデータセットの場所 (無ければ目印を残さない)
     project: Path
         プロジェクトのディレクトリ
 
     Returns
     ----------
     note: Optional[str]
-        印を書けなかった理由の文 (残した場合と, 残さない場合は None)
+        目印を書けなかった理由の文 (残した場合と, 残さない場合は None)
     """
-    # 記録が無い場合は前の印の削除だけ
+    # 記録が無い場合は前の目印の削除だけ
     if not dataset:
         remove_mark(spec_path)
         return None
@@ -436,10 +436,10 @@ def write_mark(
 
 def read_mark(spec_path: Path) -> Optional[dict[str, Any]]:
     """
-    定義の隣の印を, 今の定義の印として読む関数
+    定義の隣の目印を, 今の定義の目印として読む関数
 
-    印が無い, 読めない, 形が違う, 印と一緒に書いた定義の sha256 が今の定義
-    と合わない (定義を他で書き換えた) 場合は, 印が無い物として None
+    目印が無い, 読めない, 形が違う, 目印と一緒に書いた定義の sha256 が今の定義
+    と合わない (定義を他で書き換えた) 場合は, 目印が無いものとして None
 
     Parameters
     ----------
@@ -449,7 +449,7 @@ def read_mark(spec_path: Path) -> Optional[dict[str, Any]]:
     Returns
     ----------
     dataset: Optional[dict[str, Any]]
-        印のデータセット (path, sha256). 印が無い物の場合は None
+        データセットの目印 (path と sha256). 目印が無い場合は None
     """
     # 小さいファイルだけを待たずに読む
     fd, _ = open_regular(mark_path(spec_path))
@@ -468,7 +468,7 @@ def read_mark(spec_path: Path) -> Optional[dict[str, Any]]:
     except (UnicodeDecodeError, ValueError, RecursionError):
         return None
 
-    # 形と今の定義の印かの確認
+    # 形と今の定義の目印かの確認
     if not isinstance(record, dict):
         return None
     dataset = record.get("dataset")

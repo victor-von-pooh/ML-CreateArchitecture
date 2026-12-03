@@ -15,7 +15,7 @@ export function flowNodes(
   check: CheckResult | undefined,
   selected: string | null,
 ): Node[] {
-  // ノードごとの誤りの数
+  // ノードごとのエラーの数
   const errors = new Map<string, number>()
   for (const issue of check?.issues ?? []) {
     if (issue.severity !== 'error') continue
@@ -87,7 +87,7 @@ export function flowEdges(
     sourceHandle: `out:${wire.sourcePort}`,
     target: wire.target,
     targetHandle: `in:${wire.targetPort}`,
-    // 読み上げの名前 (どこの口からどこの口へ)
+    // 読み上げの名前 (どこのポートからどこのポートへ)
     ariaLabel: `${wire.source}${wire.sourcePort === 'out' ? '' : ` の ${wire.sourcePort}`} から ${
       wire.target.startsWith('output:')
         ? `出力 ${wire.target.slice(7)}`
@@ -115,7 +115,7 @@ export function moveItem(spec: Spec, id: string, position: { x: number; y: numbe
   return { ...spec, nodes: { ...spec.nodes, [id]: { ...node, ui: { ...node.ui, ...ui } } } }
 }
 
-/** 部品のノードの読み上げの名前 (名前, 部品, 出力の形, 誤りの数) */
+/** 部品のノードの読み上げの名前 (名前, 部品, 出力の形, エラーの数) */
 function unitLabel(
   name: string,
   unit: string,

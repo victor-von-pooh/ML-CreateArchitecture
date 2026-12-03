@@ -19,7 +19,7 @@ import { isValidName, type ParamSpec, type Subgraph, type UnitSpec } from '../..
 
 // 入力の例に使える型と値の作り方 (ML-ModelControl と同じ)
 
-// 詳細の欄の部品 (引数, 名前, つなぎ先, 誤りの一覧, 部分モデルの中身)
+// 詳細の欄の部品 (引数, 名前, 入力元, エラーの一覧, 部分モデルの中身)
 
 /** 入力欄の値の候補 (数が多いので, 候補が変わらない限り描き直さない) */
 const Suggestions = memo(function Suggestions({
@@ -56,7 +56,7 @@ export function ParamField({
 }) {
   const id = useId()
   const errorId = `${id}-error`
-  // 反映しなかった値の誤り (元に戻すなどで値が変わったら消す)
+  // 反映しなかった値のエラー (元に戻すなどで値が変わったら消す)
   const [failure, setFailure] = useState<{ message: string } | null>(null)
   // 確かめてから反映 (合わない値は理由を出して反映しない)
   const commit = (text: string) => {
@@ -81,7 +81,7 @@ export function ParamField({
   // 欄の文字を定義の値に合わせる
   const inputRef = useRef<HTMLInputElement>(null)
   const text = format(value)
-  // 欄の外で値が変わったら, 前の誤りを消す
+  // 欄の外で値が変わったら, 前のエラーを消す
   const [seen, setSeen] = useState(text)
   if (seen !== text) {
     setSeen(text)
@@ -225,7 +225,7 @@ export function ParamField({
 
 /**
  * 部品を受け取る引数 (種類 unit. nn.TransformerEncoder の encoder_layer など)
- * の欄. 部品を選び, その引数を入れ子で書く (定義の版 3). 候補
+ * の欄. 部品を選び, その引数を入れ子で書く (定義のバージョン 3). 候補
  * (suggestions) を初めの選択肢にする
  */
 export function UnitParamField({
@@ -438,7 +438,7 @@ export function ExtraParams({
               }}
               value={value}
               onChange={(next) => onChange(key, next)}
-              // 空は外すのではなく誤り (外すのはごみ箱), null は文字で見せて残す
+              // 空は外すのではなくエラー (外すのはごみ箱), null は文字で見せて残す
               check={(text) =>
                 text.trim() === '' ? '値を入れてください (外す場合はごみ箱)' : null
               }
@@ -537,7 +537,7 @@ function swap<T>(items: T[], a: number, b: number): T[] {
   return next
 }
 
-/** 入力の口のつなぎ先の欄 (1 つは選択, 複数は並びと追加の選択. 線を引かずに,
+/** 入力ポートの入力元の欄 (1 つは選択, 複数は並びと追加の選択. 線を引かずに,
  * キーボードでもつなげる) */
 export function PortRefs({
   port,
@@ -549,7 +549,7 @@ export function PortRefs({
   onChange,
 }: {
   port: string
-  /** 登録簿の口の説明 (無ければ空. 欄の下に出し, 欄の説明として読み上げる) */
+  /** 登録簿のポートの説明 (無ければ空. 欄の下に出し, 欄の説明として読み上げる) */
   description?: string
   refs: string[]
   options: { value: string; label: string }[]
@@ -558,7 +558,7 @@ export function PortRefs({
   onChange: (refs: string[]) => void
 }) {
   const id = useId()
-  // つなぎ先を 1 つ上か下へ動かし, 動かした先の行の同じ向き (端なら逆向き) の
+  // 入力元を 1 つ上か下へ動かし, 動かした先の行の同じ向き (端なら逆向き) の
   // ボタンにフォーカスを移す
   const move = (index: number, step: -1 | 1) => {
     const target = index + step
@@ -576,7 +576,7 @@ export function PortRefs({
       {!optional && <span className="text-critical-text"> *</span>}
     </label>
   )
-  // 口の説明 (引数の欄の説明と同じく, 欄の下に小さく出す)
+  // ポートの説明 (引数の欄の説明と同じく, 欄の下に小さく出す)
   const hintId = `${id}-hint`
   const hint = description ? (
     <p id={hintId} className="col-start-2 text-[10px] text-ink-3">
@@ -584,7 +584,7 @@ export function PortRefs({
     </p>
   ) : null
   const hintRef = description ? hintId : undefined
-  // 1 つだけつなぐ口は選択, 複数つなぐ口は並びと追加の選択
+  // 1 つだけつなぐポートは選択, 複数つなぐポートは並びと追加の選択
   if (!variadic) {
     return (
       <div className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] items-center gap-x-2 gap-y-0.5">
@@ -620,7 +620,7 @@ export function PortRefs({
             <li key={index} className="flex items-center gap-1 font-mono text-xs">
               <span className="text-ink-3">{index + 1}.</span>
               <span className="min-w-0 flex-1 truncate">{ref}</span>
-              {/* 順に意味がある口 (Concat など) のための並べ替え */}
+              {/* 順に意味があるポート (Concat など) のための並べ替え */}
               <button
                 type="button"
                 disabled={index === 0}
@@ -676,7 +676,7 @@ export function PortRefs({
   )
 }
 
-/** 誤りと注意の一覧 */
+/** エラーと注意の一覧 */
 export function IssueList({ issues }: { issues: Issue[] }) {
   if (issues.length === 0) return null
   return (

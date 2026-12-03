@@ -70,7 +70,7 @@ export function checkValue(param: ParamSpec, text: string): string | null {
   return null
 }
 
-/** 部品を受け取る引数 (種類 unit) に書く値. 登録簿の部品の名前と, その引数 (定義の版 3) */
+/** 部品を受け取る引数 (種類 unit) に書く値. 登録簿の部品の名前と, その引数 (定義のバージョン 3) */
 export interface UnitValue {
   unit: string
   params?: Record<string, unknown>

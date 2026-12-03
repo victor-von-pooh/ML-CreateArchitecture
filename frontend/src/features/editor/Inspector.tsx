@@ -55,7 +55,7 @@ export function Inspector({
   selected: string | null
   onChange: (spec: Spec) => void
   onSelect: (id: string | null) => void
-  /** 部品のノードの写しを置く */
+  /** 部品のノードのコピーを置く */
   onDuplicate: (name: string) => void
   /** 部分モデルの中身の編集を始める */
   onEditSubgraph?: (name: string) => void
@@ -75,7 +75,7 @@ export function Inspector({
     onSelect(null)
   }
 
-  // 確認の誤りか注意のあるノードと, その文 (選ばないと見えないため)
+  // 確認のエラーか注意のあるノードと, その文 (選ばないと見えないため)
 
   const nodeWarnings = Object.entries(
     (check?.issues ?? []).reduce<Record<string, { error: boolean; messages: string[] }>>(
@@ -91,13 +91,13 @@ export function Inspector({
       {},
     ),
   )
-    // 誤りのあるノードを先に
+    // エラーのあるノードを先に
     .sort(([, a], [, b]) => Number(b.error) - Number(a.error))
     .map(([node, { error, messages }]) => ({ node, error, messages }))
 
   const failed = failedNodes(check, spec)
 
-  // 何も選んでいない場合は, 全体の情報と定義全体の誤り
+  // 何も選んでいない場合は, 全体の情報と定義全体のエラー
   if (!selected) {
     return (
       <div className="space-y-3 p-3 text-xs">
@@ -121,7 +121,7 @@ export function Inspector({
         {check?.estimated_only && (
           <p className="text-warning-text">パラメータ数が上限を超えるので, 形は推定していません.</p>
         )}
-        {/* 何も作っていない間は, 部品や出力が無いことを誤りにせず, 始め方を案内する */}
+        {/* 何も作っていない間は, 部品や出力が無いことをエラーにせず, 始め方を案内する */}
         {isUnstarted(spec) && (
           <p className="flex gap-1.5 rounded-md border border-line bg-surface-2 px-2 py-1.5 text-ink-2">
             <Info className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden />
@@ -140,7 +140,7 @@ export function Inspector({
         />
         {/* 登録されていない部品は, ノードを選ばなくても起動の設定の案内を出す */}
         <CustomModuleHint issues={check?.issues ?? []} />
-        {/* ノードの誤りと注意 (引数の不足, 出力に届かない, つなぎ忘れなど) は,
+        {/* ノードのエラーと注意 (引数の不足, 出力に届かない, つなぎ忘れなど) は,
             選ばないと見えないので一覧にする (押すと選ぶ) */}
         {nodeWarnings.length > 0 && (
           <section aria-label="エラーと注意のあるノード" className="space-y-1">
@@ -278,7 +278,7 @@ export function Inspector({
           の次元は他の大きさに合ってしまうので避けてください.
         </p>
         <ParamField
-          // 入力を選び直したら作り直して値と誤りを合わせる
+          // 入力を選び直したら作り直して値とエラーを合わせる
           key={`${selected}-shape`}
           param={{
             name: 'shape',
@@ -302,7 +302,7 @@ export function Inspector({
           }}
         />
         <ParamField
-          // 入力を選び直したら作り直して値と誤りを合わせる
+          // 入力を選び直したら作り直して値とエラーを合わせる
           key={`${selected}-dtype`}
           param={{
             name: 'dtype',
@@ -318,7 +318,7 @@ export function Inspector({
           onChange={(value) => update({ dtype: String(value) })}
         />
         <ParamField
-          // 入力を選び直したら作り直して値と誤りを合わせる
+          // 入力を選び直したら作り直して値とエラーを合わせる
           key={`${selected}-fill`}
           param={{
             name: 'fill',
@@ -400,12 +400,12 @@ export function Inspector({
           }
         />
       )}
-      {/* 中身が無い場合 (確認の誤りで計算しないノードなど) は欄を出さない */}
+      {/* 中身が無い場合 (確認のエラーで計算しないノードなど) は欄を出さない */}
       {(incoming.length > 0 ||
         result?.status === 'ok' ||
         (result && !nodeIssues.some((issue) => issue.severity === 'error'))) && (
         <div className="space-y-1 rounded-md bg-surface-2 p-2 text-xs">
-          {/* 入ってくる形 (形の合わない誤りを, 前のノードを見に行かずに直せるように) */}
+          {/* 入ってくる形 (形の合わないエラーを, 前のノードを見に行かずに直せるように) */}
           {incoming.length > 0 && (
             <div>
               <div className="text-ink-3">入る形</div>
@@ -427,7 +427,7 @@ export function Inspector({
               <div className="text-ink-3">パラメータ数 {formatCount(result.params)}</div>
             </div>
           ) : (
-            // 確認の誤りは下の一覧に出るので, 確認の誤りが無い場合だけ計算の誤り
+            // 確認のエラーは下の一覧に出るので, 確認のエラーが無い場合だけ計算のエラー
             result &&
             !nodeIssues.some((issue) => issue.severity === 'error') && (
               <div className="text-critical-text">{result.error}</div>

@@ -16,7 +16,7 @@ export interface ParamSpec {
   types?: string[] | null
 }
 
-/** 部品の口の定義 (ML-ModelControl の PortSpec) */
+/** 部品のポートの定義 (ML-ModelControl の PortSpec) */
 export interface PortSpec {
   name: string
   description: string
@@ -66,7 +66,7 @@ export interface RemapRule {
   offset?: number
 }
 
-/** 外部の重み (ファイル, Hugging Face の置き場, 学習済みの部品のどれか 1 つから読む) */
+/** 外部の重み (ファイル, Hugging Face の保存場所, 学習済みの部品のどれか 1 つから読む) */
 export interface WeightsDef {
   path?: string
   hub?: string
@@ -85,7 +85,7 @@ export interface NodeDef {
   forward_params?: Record<string, unknown>
   inputs?: Record<string, string | string[]> | string
   description?: string
-  /** 定義の版 2 のパラメータの状態 (凍結, 評価の形, 零初期化, 外部の重み, 共有) */
+  /** 定義のバージョン 2 のパラメータの状態 (凍結, 評価の形, 零初期化, 外部の重み, 共有) */
   train?: boolean
   eval_mode?: boolean
   zero_init?: boolean | string[]
@@ -113,13 +113,13 @@ export interface SubgraphOrigin {
   name: string
 }
 
-/** 部分モデルの定義 (版と部分モデルを除いた, 普通の定義と同じ形) */
+/** 部分モデルの定義 (バージョンと部分モデルを除いた, 普通の定義と同じ形) */
 export type Subgraph = Omit<Spec, 'format_version' | 'subgraphs'>
 
 /** 部分モデルの部品の名前の頭 */
 export const SUBGRAPH_PREFIX = 'sub.'
 
-/** キャンバスの線 (どのノードのどの口から, どのノードのどの口へ) */
+/** キャンバスの線 (どのノードのどのポートから, どのノードのどのポートへ) */
 export interface Wire {
   id: string
   source: string
@@ -140,20 +140,20 @@ export function emptySpec(name = 'model'): Spec {
   }
 }
 
-/** つなぎ先の文字 (名前か 名前:口) を, 名前と口に分ける */
+/** 入力元の文字 (名前か 名前:ポート) を, 名前とポートに分ける */
 export function parseRef(ref: string): { name: string; port: string | null } {
   const index = ref.indexOf(':')
   if (index < 0) return { name: ref, port: null }
   return { name: ref.slice(0, index), port: ref.slice(index + 1) }
 }
 
-/** ノードの inputs を, 省略形も含めて口ごとのつなぎ先のリストにする */
+/** ノードの inputs を, 省略形も含めてポートごとの入力元のリストにする */
 export function nodeInputs(node: NodeDef, unit: UnitSpec | undefined): Record<string, string[]> {
   const inputs = node.inputs
   if (inputs === undefined) return {}
   if (typeof inputs === 'string') {
-    // 省略形は, 必須の口がちょうど 1 つの部品はその口, 必須の口が無く可変の
-    // 数の口だけの部品 (op.Add など) はその口 (ML-ModelControl と同じ規則)
+    // 省略形は, 必須のポートがちょうど 1 つの部品はそのポート, 必須のポートが無く可変の
+    // 数のポートだけの部品 (op.Add など) はそのポート (ML-ModelControl と同じ規則)
     const required = (unit?.inputs ?? []).filter((port) => !port.optional && !port.variadic)
     const port = required.length === 1 ? required[0]!.name : (unit?.inputs[0]?.name ?? 'input')
     return { [port]: [inputs] }
@@ -163,7 +163,7 @@ export function nodeInputs(node: NodeDef, unit: UnitSpec | undefined): Record<st
   )
 }
 
-/** 出力の口の名前 (参照の口が無い場合は最初の口) */
+/** 出力ポートの名前 (参照のポートが無い場合は最初のポート) */
 function sourcePortOf(ref: string, spec: Spec, units: Map<string, UnitSpec>): string {
   const { name, port } = parseRef(ref)
   if (name in spec.inputs) return 'out'
@@ -172,7 +172,7 @@ function sourcePortOf(ref: string, spec: Spec, units: Map<string, UnitSpec>): st
   return unit?.outputs[0]?.name ?? 'out'
 }
 
-/** 定義のつなぎ先から, キャンバスの線の一覧を作る */
+/** 定義の入力元から, キャンバスの線の一覧を作る */
 export function specWires(spec: Spec, units: Map<string, UnitSpec>): Wire[] {
   const wires: Wire[] = []
   for (const [name, node] of Object.entries(spec.nodes)) {
@@ -205,7 +205,7 @@ export function specWires(spec: Spec, units: Map<string, UnitSpec>): Wire[] {
   return wires
 }
 
-/** 出力の口の参照の文字 (出力が 1 つの部品と入力は名前だけ) */
+/** 出力ポートの参照の文字 (出力が 1 つの部品と入力は名前だけ) */
 function refFor(spec: Spec, units: Map<string, UnitSpec>, source: string, port: string): string {
   if (source in spec.inputs) return source
   const unit = units.get(spec.nodes[source]?.unit ?? '')
@@ -213,7 +213,7 @@ function refFor(spec: Spec, units: Map<string, UnitSpec>, source: string, port: 
   return `${source}:${port}`
 }
 
-/** 線を 1 本加えた定義を返す (可変の数の口は後ろに加え, それ以外は置き換え) */
+/** 線を 1 本加えた定義を返す (可変の数のポートは後ろに加え, それ以外は置き換え) */
 export function connect(spec: Spec, units: Map<string, UnitSpec>, wire: Omit<Wire, 'id'>): Spec {
   const ref = refFor(spec, units, wire.source, wire.sourcePort)
   if (wire.target.startsWith('output:')) {
@@ -237,10 +237,10 @@ export function connect(spec: Spec, units: Map<string, UnitSpec>, wire: Omit<Wir
 /**
  * 選んでいるもの (入力かノード) から, 新しく置いたノードへの線を引いた定義
  *
- * つなぎ元の出力の口は最初のもの (出力が複数の部品も, 最初の口が主な出力.
+ * つなぎ元の出力ポートは最初のもの (出力が複数の部品も, 最初のポートが主な出力.
  * nn.MultiheadAttention の output, nn.LSTM の output など. 参照は
- * 「ノード:口」になるので違えば選び直せる). つなぎ先は必須の口か可変の数の口
- * (必須の口が複数ならその最初). 無ければそのまま. 他の必須の口は, 同じ名前の
+ * 「ノード:ポート」になるので違えば選び直せる). つなぐ先は必須のポートか可変の数のポート
+ * (必須のポートが複数ならその最初). 無ければそのまま. 他の必須のポートは, 同じ名前の
  * モデルの入力があればつなぐ
  */
 export function connectFrom(
@@ -264,7 +264,7 @@ export function connectFrom(
     unit.inputs.find((item) => item.variadic)
   if (!port) return spec
   let next = connect(spec, units, { source, sourcePort, target, targetPort: port.name })
-  // 他の必須の口は, 同じ名前のモデルの入力があればつなぐ (GNN の edge_index など)
+  // 他の必須のポートは, 同じ名前のモデルの入力があればつなぐ (GNN の edge_index など)
   for (const other of unit.inputs) {
     if (
       other.name === port.name ||
@@ -353,9 +353,9 @@ export function addNode(spec: Spec, unit: UnitSpec, position: { x: number; y: nu
 }
 
 /**
- * ノードの写しを置いた定義と, 写しの名前を返す
+ * ノードのコピーを置いた定義と, コピーの名前を返す
  *
- * 部品, 引数, 呼び出しの設定, 説明を写し, つなぎ先は写さない (別の所で
+ * 部品, 引数, 呼び出しの設定, 説明をコピーし, 入力元はコピーしない (別の所で
  * つなぐことが多いため). 名前は部品から新しく付ける
  */
 export function pasteNode(
@@ -372,7 +372,7 @@ export function pasteNode(
   return { spec: { ...spec, nodes: { ...spec.nodes, [name]: node } }, name }
 }
 
-/** ノードか入力を消し, それを参照するつなぎ先も外した定義を返す */
+/** ノードか入力を消し, それを参照する入力元も外した定義を返す */
 export function removeItem(spec: Spec, units: Map<string, UnitSpec>, name: string): Spec {
   if (name.startsWith('output:')) {
     const output = name.slice('output:'.length)
@@ -386,7 +386,7 @@ export function removeItem(spec: Spec, units: Map<string, UnitSpec>, name: strin
   const inputs = { ...spec.inputs }
   delete nodes[name]
   delete inputs[name]
-  // 消したものを参照するつなぎ先を, 全ての口と出力から 1 度に外す
+  // 消したものを参照する入力元を, 全てのポートと出力から 1 度に外す
   const refers = (ref: string) => parseRef(ref).name === name
   const cleaned = Object.fromEntries(
     Object.entries(nodes).map(([key, node]) => {
@@ -409,7 +409,7 @@ export function removeItem(spec: Spec, units: Map<string, UnitSpec>, name: strin
   return { ...spec, nodes: cleaned, inputs, outputs, ui: { ...spec.ui, outputs: uiOutputs } }
 }
 
-/** 名前を変え, それを参照するつなぎ先も書き換えた定義を返す */
+/** 名前を変え, それを参照する入力元も書き換えた定義を返す */
 export function renameItem(spec: Spec, oldName: string, newName: string): Spec {
   if (oldName === newName) return spec
   const rename = (ref: string) => {
@@ -447,7 +447,7 @@ export function isValidName(name: string): boolean {
   return /^[A-Za-z_][A-Za-z0-9_]*$/.test(name)
 }
 
-/** つなぎ先に選べるもの (入力と, 他のノードの出力の口) */
+/** 入力元に選べるもの (入力と, 他のノードの出力ポート) */
 export function refOptions(
   spec: Spec,
   units: Map<string, UnitSpec>,
@@ -498,7 +498,7 @@ export function downstream(spec: Spec, units: Map<string, UnitSpec>, name: strin
   return found
 }
 
-/** ノードの 1 つの口のつなぎ先を置き換えた定義を返す (空のリストは未接続) */
+/** ノードの 1 つのポートの入力元を置き換えた定義を返す (空のリストは未接続) */
 export function setPortRefs(
   spec: Spec,
   units: Map<string, UnitSpec>,

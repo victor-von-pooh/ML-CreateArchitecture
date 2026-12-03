@@ -46,7 +46,7 @@ function TextField({
   const errorId = `${id}-error`
   const [error, setError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  // 欄の外で値が変わったら (元に戻すなど), 前の誤りを消し, 打ちかけの文字が
+  // 欄の外で値が変わったら (元に戻すなど), 前のエラーを消し, 打ちかけの文字が
   // 無ければ欄に出す (作り直さないので Enter の後も focus が残る)
   const [seen, setSeen] = useState(value)
   if (seen !== value) {
@@ -151,7 +151,7 @@ function SelectField<T extends string>({
   )
 }
 
-/** ノードのパラメータの状態 (定義の版 2. 凍結, 評価の形, 零初期化, 共有, 外部の重み) の欄 */
+/** ノードのパラメータの状態 (定義のバージョン 2. 凍結, 評価の形, 零初期化, 共有, 外部の重み) の欄 */
 export function NodeState({
   spec,
   name,
@@ -171,7 +171,7 @@ export function NodeState({
     value: NodeDef[K] | undefined,
   ) => onChange(setNodeState(spec, name, key, value))
   const wholeShare = typeof node.share === 'string'
-  // 今の定義の印 (重みの報告を出すかの判定)
+  // 今の定義の目印 (重みの報告を出すかの判定)
   const stamp = JSON.stringify(spec)
   const leftover = (['train', 'eval_mode', 'zero_init', 'weights'] as const).filter(
     (key) => key in node,
@@ -382,7 +382,7 @@ function ShareLines({
   const id = useId()
   const text = formatShareLines(share)
   const [error, setError] = useState<string | null>(null)
-  // 欄の外で値が変わったら (元に戻すなど) 前の誤りを消す
+  // 欄の外で値が変わったら (元に戻すなど) 前のエラーを消す
   const [seen, setSeen] = useState(text)
   if (seen !== text) {
     setSeen(text)
@@ -424,7 +424,7 @@ function WeightsField({
   weights: WeightsDef | undefined
   onChange: (value: WeightsDef | undefined) => void
   onRead?: () => Promise<WeightsResult>
-  /** 今の定義の印 (読んだ後に定義が変わったら, 前の報告を出さない) */
+  /** 今の定義の目印 (読んだ後に定義が変わったら, 前の報告を出さない) */
   stamp: string
 }) {
   const source = weightsSource(weights)
@@ -623,7 +623,7 @@ function RemapRows({
 /** 外部の重みを実際に読み, ノードごとの数を出す */
 function ReadWeights({ onRead, stamp }: { onRead: () => Promise<WeightsResult>; stamp: string }) {
   const read = useMutation({ mutationFn: onRead })
-  // 読んだときの定義の印 (定義が変われば前の報告は今の定義のものではない)
+  // 読んだときの定義の目印 (定義が変われば前の報告は今の定義のものではない)
   const [readAt, setReadAt] = useState<string | null>(null)
   const current = readAt === stamp
   return (
@@ -663,7 +663,7 @@ const GATED_LINK: Record<string, string> = {
   invalid_token: '配布元のページを開く',
 }
 
-/** 重みを読めなかった誤りの文. 申請制の重みは, 理由に合わせて配布元のページへの案内も出す */
+/** 重みを読めなかったエラーメッセージ. 申請制の重みは, 理由に合わせて配布元のページへの案内も出す */
 export function WeightsError({ result }: { result: WeightsResult }) {
   const gated = result.gated
   // 配布元のページは https の URL だけをリンクにする (バックエンドの設定の値をそのまま開かないため)

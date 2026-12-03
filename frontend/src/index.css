@@ -1,5 +1,5 @@
 @import 'tailwindcss';
-/* 段階に固有の CSS (殻の下でも同じものを読む) */
+/* 段階に固有の CSS (ML-Studio に載せたときも同じものを読む) */
 @import './stage.css';
 
 /* クラスで切り替えるダークモード */

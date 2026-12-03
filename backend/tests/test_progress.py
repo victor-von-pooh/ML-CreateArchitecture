@@ -18,7 +18,7 @@ class StubQuest:
     def __init__(self, record: dict[str, Any]):
         # handoff が返す値を保存
         self.record = record
-        # 書きかけの判定の値 (ml.use の答えと確かめの結果)
+        # 書きかけの判定の値 (ml.use の答えと確認の結果)
         self.use: Any = True
         self.items: list[dict[str, Any]] = []
 
@@ -60,7 +60,7 @@ class StubQuest:
 
     def check(self, problem: dict[str, Any]) -> list[dict[str, Any]]:
         """
-        保存した確かめの結果を返す関数
+        保存した確認の結果を返す関数
 
         Parameters
         ----------
@@ -70,7 +70,7 @@ class StubQuest:
         Returns
         ----------
         items: list[dict[str, Any]]
-            確かめの結果
+            確認の結果
         """
         return self.items
 
@@ -201,7 +201,7 @@ def setup(
     tmp_path: Path
         一時ディレクトリ
     pathfinder_home: Path
-        問題の置き場の元
+        問題の保存場所の元
     monkeypatch: pytest.MonkeyPatch
         モジュールの差し替え
 
@@ -233,14 +233,14 @@ def setup(
 
 def save_spec(setup: Setup, mark: bool = True) -> None:
     """
-    定義と印を保存する関数
+    定義と目印を保存する関数
 
     Parameters
     ----------
     setup: Setup
         試験の場
     mark: bool
-        印も残すか
+        目印も残すか
 
     Returns
     ----------
@@ -273,7 +273,7 @@ def test_none(setup: Setup) -> None:
         "path": "/?dialog=project",
     }
 
-    # 応答を変えても次の応答は変わらない (決まった次の操作の写しを返す)
+    # 応答を変えても次の応答は変わらない (決まった次の操作のコピーを返す)
     progress["next"]["label"] = "x"
     assert setup.progress()["next"]["label"] == "入力と出力を作る"
 
@@ -285,8 +285,8 @@ def test_none(setup: Setup) -> None:
 
 def test_done_and_stale(setup: Setup) -> None:
     """
-    印が今のデータセットと同じなら done, 違えば stale になり,
-    印が無い定義は done で新しさ不明と書くことを確かめる関数
+    目印が今のデータセットと同じなら done, 違えば stale になり,
+    目印が無い定義は done で新しさ不明と書くことを確かめる関数
 
     Parameters
     ----------
@@ -303,7 +303,7 @@ def test_done_and_stale(setup: Setup) -> None:
     assert "分かりません" not in progress["summary"]
     assert progress["next"] is None
 
-    # データセットを書き換えると古い (GET は印を動かさない)
+    # データセットを書き換えると古い (GET は目印を動かさない)
     (setup.dataset / "dataset.yaml").write_text("name: b\n")
     progress = setup.progress()
     assert progress["state"] == "stale" and progress["back"] == "data"
@@ -314,7 +314,7 @@ def test_done_and_stale(setup: Setup) -> None:
     assert "作り直して" in progress["summary"]
     assert setup.spec.read_text() == "name: m\n"
 
-    # 印が無ければ新しさ不明の done
+    # 目印が無ければ新しさ不明の done
     mark_path(setup.spec).unlink()
     progress = setup.progress()
     assert progress["state"] == "done"
@@ -493,7 +493,7 @@ def test_shape_error_is_500(
     setup: Setup, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    記録の形の誤り (KeyError など) は握らず 500 になることを確かめる関数
+    記録の形のエラー (KeyError など) は握らず 500 になることを確かめる関数
 
     Parameters
     ----------
@@ -520,7 +520,7 @@ def test_unfinished_problem(
 ) -> None:
     """
     書きかけの問題 (ml.use が真でない, error が残る) は blocked になり,
-    他の handoff の ValueError は 500, 版を読めない問題は固定の文の 422
+    他の handoff の ValueError は 500, バージョンを読めない問題は固定の文の 422
     になることを確かめる関数
 
     Parameters
@@ -546,7 +546,7 @@ def test_unfinished_problem(
     progress = setup.progress()
     assert progress["state"] == "blocked" and progress["back"] == "problem"
 
-    # 確かめに error が残る
+    # 確認に error が残る
     stub.use = True
     stub.items = [{"level": "error"}]
     progress = setup.progress()
@@ -559,7 +559,7 @@ def test_unfinished_problem(
     assert response.status_code == 422
     assert "答えていません" not in response.text
 
-    # 形の誤り (KeyError) は握らない (500)
+    # 形のエラー (KeyError) は握らない (500)
     def broken(problem: dict[str, Any]) -> dict[str, Any]:
         raise KeyError("model")
 
@@ -569,7 +569,7 @@ def test_unfinished_problem(
     response = quiet.get("/api/progress", params={"problem": IDENT})
     assert response.status_code == 500
 
-    # 版を読めない問題は例外の文を出さない
+    # バージョンを読めない問題は例外の文を出さない
     monkeypatch.setattr(stub, "stage_needs", unfinished)
     response = setup.client.get("/api/progress", params={"problem": IDENT})
     assert response.status_code == 422
@@ -681,7 +681,7 @@ def test_config_is_directory(setup: Setup) -> None:
 
 def test_place_link_outside(setup: Setup, tmp_path: Path) -> None:
     """
-    置き場の外を指す問題のディレクトリのリンクは 404 になることを
+    保存場所の外を指す問題のディレクトリのリンクは 404 になることを
     確かめる関数
 
     Parameters
@@ -708,7 +708,7 @@ def test_place_link_outside(setup: Setup, tmp_path: Path) -> None:
 
 def test_mark_of_other_dataset(setup: Setup, tmp_path: Path) -> None:
     """
-    印が別のデータセットを指すなら新しさ不明の done になることを
+    目印が別のデータセットを指すなら新しさ不明の done になることを
     確かめる関数
 
     Parameters
@@ -762,12 +762,12 @@ def real_problem(
     setup_home: Path, change: Any = None
 ) -> None:
     """
-    実物の ML-Quest の例の問題を置き場に書く関数
+    実物の ML-Quest の例の問題を保存場所に書く関数
 
     Parameters
     ----------
     setup_home: Path
-        問題の置き場の元
+        問題の保存場所の元
     change: Any
         問題の設定を書き換える関数 (無ければそのまま)
 
@@ -793,7 +793,7 @@ def test_real_quest_skip(client: TestClient, pathfinder_home: Path) -> None:
     client: TestClient
         API を呼ぶクライアント
     pathfinder_home: Path
-        問題の置き場の元
+        問題の保存場所の元
 
     Returns
     ----------
@@ -818,7 +818,7 @@ def test_real_quest_blocked(client: TestClient, pathfinder_home: Path) -> None:
     client: TestClient
         API を呼ぶクライアント
     pathfinder_home: Path
-        問題の置き場の元
+        問題の保存場所の元
 
     Returns
     ----------
@@ -851,7 +851,7 @@ def count_hashes(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
     original = dataset_mark.hash_file
 
     def counting(path: Path) -> Any:
-        # 数える対象はデータセットの説明のファイルだけ (定義と印は除く)
+        # 数える対象はデータセットの説明のファイルだけ (定義と目印は除く)
         if path.name == "dataset.yaml":
             calls.append(path)
         return original(path)
@@ -1035,7 +1035,7 @@ def test_write_mark_ignores_cache(
     setup: Setup, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    進みが鍵を覚えた後でも, 印を残す側が新しい中身の sha256 を書くことを
+    進みが鍵を覚えた後でも, 目印を残す側が新しい中身の sha256 を書くことを
     確かめる関数
 
     Parameters
@@ -1059,7 +1059,7 @@ def test_write_mark_ignores_cache(
     assert setup.progress()["state"] == "done"
     assert PROGRESS_SHA256.items
 
-    # 覚えた鍵のまま中身を替えた後に書く印の sha256 (今の中身)
+    # 覚えた鍵のまま中身を替えた後に書く目印の sha256 (今の中身)
     stamp = target.stat()
     target.write_text("name: z\n")
     os.utime(target, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))

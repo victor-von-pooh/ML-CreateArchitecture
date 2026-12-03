@@ -25,19 +25,19 @@ export type UnitFlowNode = Node<UnitNodeData, 'unit'>
 export type InputFlowNode = Node<InputNodeData, 'modelInput'>
 export type OutputFlowNode = Node<OutputNodeData, 'modelOutput'>
 
-// 口の行の高さ (ハンドルの位置をそろえる)
+// ポートの行の高さ (ハンドルの位置をそろえる)
 const ROW = 22
 
-// ノードの幅の上限 (整列の段の間隔に収める. 長い口の名前と形は省略し,
+// ノードの幅の上限 (整列の段の間隔に収める. 長いポートの名前と形は省略し,
 // マウスを重ねると全体を出す)
 const NODE_MAX = 236
 
-/** 口の行のマウスを重ねたときの文字 (登録簿の口の説明があれば後ろに付ける) */
+/** ポートの行のマウスを重ねたときの文字 (登録簿のポートの説明があれば後ろに付ける) */
 function portTitle(label: string, description: string): string {
   return description ? `${label}: ${description}` : label
 }
 
-/** ノードの枠 (選択と誤りで色を変える) */
+/** ノードの枠 (選択とエラーで色を変える) */
 function frame(selected: boolean, errors: number): string {
   return clsx(
     'rounded-lg border bg-surface text-ink shadow-sm',
@@ -46,7 +46,7 @@ function frame(selected: boolean, errors: number): string {
   )
 }
 
-/** 部品のノード. 左に入力の口, 右に出力の口を並べる */
+/** 部品のノード. 左に入力ポート, 右に出力ポートを並べる */
 export function UnitNode({ data, selected }: NodeProps<UnitFlowNode>) {
   const inputs = data.unit?.inputs ?? []
   const outputs = data.unit?.outputs ?? [{ name: 'out', description: '' }]
@@ -67,7 +67,7 @@ export function UnitNode({ data, selected }: NodeProps<UnitFlowNode>) {
           </span>
         )}
       </div>
-      {/* 入力の口 (左の列) と出力の口と形 (右の列). 長い名前や形でも重ならない
+      {/* 入力ポート (左の列) と出力ポートと形 (右の列). 長い名前や形でも重ならない
           ように列に分け, ノードの幅を中身に合わせる */}
       <div
         className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 py-1"
@@ -88,7 +88,7 @@ export function UnitNode({ data, selected }: NodeProps<UnitFlowNode>) {
                 style={{ top: 9, left: -5 }}
                 className={clsx(port.optional && '!bg-surface-2')}
               />
-              {/* 省略は中の文字だけ (口の点は枠の外に出すので切らない) */}
+              {/* 省略は中の文字だけ (ポートの点は枠の外に出すので切らない) */}
               <span className="block truncate">
                 {port.name}
                 {port.variadic ? ' …' : port.optional ? ' ?' : ''}

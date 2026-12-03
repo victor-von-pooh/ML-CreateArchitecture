@@ -1,7 +1,7 @@
 /*
  * モデルの作成・選定の段階に固有の CSS (Tailwind の読み込みと色のトークン以外).
- * 単独では index.css が読み, 殻は根の部品と別にこのファイルを読む. React Flow の
- * CSS は根の部品 (StageApp.tsx) が読む
+ * 単独では index.css が読み, ML-Studio はルートの部品と別にこのファイルを読む. React Flow の
+ * CSS はルートの部品 (StageApp.tsx) が読む
  */
 
 /*

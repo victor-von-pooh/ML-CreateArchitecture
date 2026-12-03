@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 
-// 同じ印の続けて起きた変更 (ノードのドラッグなど) を 1 回分にまとめる間隔
+// 同じ目印の続けて起きた変更 (ノードのドラッグなど) を 1 回分にまとめる間隔
 // (ミリ秒)
 const MERGE_MS = 2000
 
@@ -21,7 +21,7 @@ type Update<T> = T | ((current: T) => T)
 export interface HistoryState<T> {
   value: T
   /**
-   * 変更 (履歴に残す). merge に同じ印を付けた続けての変更 (ドラッグなど)
+   * 変更 (履歴に残す). merge に同じ目印を付けた続けての変更 (ドラッグなど)
    * は 1 回分にまとめる. 中身の同じ変更は残さない
    */
   set: (next: Update<T>, merge?: string) => void
@@ -83,7 +83,7 @@ export function useHistory<T>(initial: () => T): HistoryState<T> {
     present: initial(),
     future: [],
   }))
-  // 最後に履歴に残した変更の印と時刻 (同じ印の続けての変更をまとめるため)
+  // 最後に履歴に残した変更の目印と時刻 (同じ目印の続けての変更をまとめるため)
   const last = useRef<{ merge: string | undefined; time: number }>({
     merge: undefined,
     time: 0,

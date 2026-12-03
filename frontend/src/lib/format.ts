@@ -9,7 +9,7 @@ export function failedNodes(
   check: CheckResult | undefined,
   spec: { nodes: Record<string, unknown>; outputs: Record<string, unknown> },
 ): { id: string; label: string; error: string }[] {
-  // 確認の誤りのあるノードは確認の誤りとして数えるので除く (形の推定でも
+  // 確認のエラーのあるノードは確認のエラーとして数えるので除く (形の推定でも
   // error になるため)
   const flagged = new Set(
     (check?.issues ?? [])

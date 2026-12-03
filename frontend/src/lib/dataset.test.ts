@@ -713,7 +713,7 @@ describe('applyDatasetInputs (異常の検知)', () => {
     },
     outputs: { recon: 'dec2' },
   }
-  /** 学習に使う 3 列と, 異常の行にだけ印のある正解の列の表 */
+  /** 学習に使う 3 列と, 異常の行にだけ目印のある正解の列の表 */
   const readings: DatasetInfo = {
     path: '/data/readings',
     inputs: [{ name: 'x', shape: [4, 3], dtype: 'float32', dataset_shape: [null, 3] }],

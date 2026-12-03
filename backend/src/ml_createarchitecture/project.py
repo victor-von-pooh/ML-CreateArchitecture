@@ -51,7 +51,7 @@ ID_PATTERN = re.compile(r"[0-9a-f]{12}")
 SETUP_HINT = "make setup (EXTRAS を書く場合は project も含める)"
 
 # 形の推定の例に使う, 決まらない次元 (バッチなど) の大きさ (1 はブロード
-# キャストで形の誤りを見逃すので使わない)
+# キャストで形のエラーを見逃すので使わない)
 EXAMPLE_SIZE = 4
 
 # 問題の設定の記録が無いプロジェクトを見分ける config と, その既定の保存先
@@ -62,7 +62,7 @@ DEFAULT_SPEC = Path("models/model.yaml")
 # 名前で選ぶ保存先のディレクトリ (ML-Dashboard のモデルの定義の候補の場所)
 MODELS_DIR = "models"
 
-# プロジェクトのディレクトリの問題の設定 (ML-Pathfinder の置き場でも同じ
+# プロジェクトのディレクトリの問題の設定 (ML-Pathfinder の保存場所でも同じ
 # 名前)
 PROBLEM_FILE = "problem.yaml"
 
@@ -74,7 +74,7 @@ PROBLEM_CACHE_LIMIT = 512
 CONFIG_DIR = "configs"
 
 # モデルの定義を書かない, プロジェクトの直下のディレクトリと理由 (ML-Quest
-# が写したデータ, ML-EDA のデータセットと ML-Found の実験の置き場)
+# が写したデータ, ML-EDA のデータセットと ML-Found の実験の保存場所)
 RESERVED_DIRS = {
     "data": "コピーしたデータのフォルダ",
     "outputs": "データセットと実験のフォルダ",
@@ -180,7 +180,7 @@ class GroupWidth(BaseModel):
 
 
 class RankSize(BaseModel):
-    # 並べるの学習用の利用者と品物の数と, その決め方 (ML-Quest の
+    # ランキングの学習用の利用者と品物の数と, その決め方 (ML-Quest の
     # rank_encoding)
     users: int = Field(description="学習用の利用者の数 (入力 user の大きさ)")
     items: int = Field(description="学習用のアイテムの数 (入力 item の大きさ)")
@@ -226,7 +226,7 @@ class AnomalyWidth(BaseModel):
 
 
 class UpliftWidth(BaseModel):
-    # 効果を見積もるの入力の幅 (処置の列を除いた学習に使う列の数) と,
+    # 効果の見積もりの入力の幅 (処置の列を除いた学習に使う列の数) と,
     # 数えない列
     columns: Optional[int] = Field(
         description="学習に使う列の数 (入力 x の幅. 処置の列, 結果の列と"
@@ -251,7 +251,7 @@ class UpliftWidth(BaseModel):
 
 
 class PriceWidth(BaseModel):
-    # 値段を変える判断の入力の幅 (商品の特徴の列と値段の列の数) と, 列の
+    # 価格の最適化の入力の幅 (商品の特徴の列と値段の列の数) と, 列の
     # 名前
     columns: Optional[int] = Field(
         description="特徴の列と値段の列の数 (入力 x の幅. 値段の列は最後. "
@@ -288,7 +288,7 @@ class PriceWidth(BaseModel):
 
 
 class DemandWidth(BaseModel):
-    # 時間をまたぐ量の判断の入力の幅 (学習に使う列の数), 数えない列と,
+    # 需要の予測と発注の入力の幅 (学習に使う列の数), 数えない列と,
     # 出力 quantiles の値の数にする学ぶ分位点の水準
     columns: Optional[int] = Field(
         description="学習に使う列の数 (入力 x の幅. 日ごとの売れた数, 先の"
@@ -431,7 +431,7 @@ class ProjectTarget(BaseModel):
 
 
 class ProblemEntry(BaseModel):
-    # ML-Pathfinder の置き場の問題の設定の 1 件と, そのプロジェクトの記録
+    # ML-Pathfinder の保存場所の問題の設定の 1 件と, そのプロジェクトの記録
     path: str = Field(description="problem.yaml の場所")
     name: str
     created_at: Optional[str] = None
@@ -452,7 +452,7 @@ class ProblemEntry(BaseModel):
 
 
 class ProblemList(BaseModel):
-    # 置き場の problems, 問題の設定 (更新の新しい順), 置き場を読めない理由
+    # 保存場所の problems, 問題の設定 (更新の新しい順), 保存場所を読めない理由
     root: str
     problems: list[ProblemEntry]
     error: Optional[str] = None
@@ -481,7 +481,7 @@ class ProjectSaveBody(BaseModel):
 
 
 class ProjectSaved(BaseModel):
-    # 書いたファイル, 更新時刻と, 骨組みの約束の確かめの知らせ
+    # 書いたファイル, 更新時刻と, 骨組みの約束の確認の知らせ
     path: str
     updated_at: str
     notes: list[str] = Field(
@@ -501,7 +501,7 @@ def load_library(name: str, attribute: str) -> ModuleType:
     name: str
         モジュールの名前 (ml_eda か ml_quest)
     attribute: str
-        使う関数の名前 (古い版で無い場合を見分けるため)
+        使う関数の名前 (古いバージョンで無い場合を見分けるため)
 
     Returns
     ----------
@@ -511,7 +511,7 @@ def load_library(name: str, attribute: str) -> ModuleType:
     Raises
     ----------
     HTTPException
-        入っていない場合と, 使う関数の無い古い版の場合は 501
+        入っていない場合と, 使う関数の無い古いバージョンの場合は 501
     """
     # 入っていなければ入れ方, 古ければ入れ直し方の案内
     try:
@@ -534,7 +534,7 @@ def load_library(name: str, attribute: str) -> ModuleType:
 
 def missing_reader(error: ImportError) -> HTTPException:
     """
-    データセットの表を読む部品が無い場合の誤りを作る関数
+    データセットの表を読む部品が無い場合のエラーを作る関数
 
     Parameters
     ----------
@@ -550,7 +550,7 @@ def missing_reader(error: ImportError) -> HTTPException:
     ----------
     ImportError
         表を読む部品 (pyarrow か fastparquet) の欠落でない場合 (ライブラリ
-        の中の import の誤りなど. 握らずにそのまま出す)
+        の中の import のエラーなど. 握らずにそのまま出す)
     """
     # 欠けている部品の名前 (pandas が部品を見つけられない場合は, 追加の
     # 依存 project で入れる pyarrow)
@@ -685,7 +685,7 @@ def read_problem(problem_path: Path) -> Any:
         ML-Quest が無い場合は 501, ファイルが無い場合は 404, 読めない場合は
         422
     """
-    # 読み方と版の確かめは ML-Quest に任せる
+    # 読み方とバージョンの確認は ML-Quest に任せる
     if not problem_path.is_file():
         raise HTTPException(404, f"問題 {problem_path} が見つかりません")
     quest = load_library("ml_quest", "load_problem")
@@ -816,7 +816,7 @@ def is_group(problem: Any) -> bool:
 
 def group_width(problem: Any, table: Path) -> GroupWidth:
     """
-    まとめるの問題の設定で, 群を作る表の符号化した行の幅を求める関数
+    クラスタリングの問題の設定で, 群を作る表の符号化した行の幅を求める関数
 
     幅は ML-EDA の describe_groups の width (数の列は 1 つずつ, 種類の
     列は値の種類の数. ML-Fathom の群の要約と同じ数え方). 全ての行で数える
@@ -843,7 +843,7 @@ def group_width(problem: Any, table: Path) -> GroupWidth:
         pyarrow) が無い場合は 501, 表が無い場合は 404, 群を作る列に
         答えていない場合と幅を求められない場合 (列が無い, 行が無い, 幅が
         大きすぎる, 表が大きすぎてメモリが足りないなど. ライブラリの中の
-        他の誤りも含む) は 422
+        他のエラーも含む) は 422
     """
     # 群を作る列と表の読み方 (問題の設定の答え)
     quest = load_library("ml_quest", "active_value")
@@ -888,7 +888,7 @@ def group_width(problem: Any, table: Path) -> GroupWidth:
             "(入力 x の幅) を求められません"
         ) from error
     except Exception as error:
-        # 表の読み込みと k-means の中の誤り (READ_ERRORS の外も. 500 に
+        # 表の読み込みと k-means の中のエラー (READ_ERRORS の外も. 500 に
         # せずに理由を出す)
         raise HTTPException(
             422,
@@ -923,7 +923,7 @@ def group_width(problem: Any, table: Path) -> GroupWidth:
 
 def group_inputs(path: Path, group: GroupWidth) -> DatasetInputs:
     """
-    まとめるの符号化器の入力 (行の特徴) を作る関数
+    クラスタリングの符号化器の入力 (行の特徴) を作る関数
 
     Parameters
     ----------
@@ -1028,7 +1028,7 @@ def split_rates(problem: Any) -> tuple[dict[str, float], list[str]]:
 
 def is_rank(problem: Any) -> bool:
     """
-    問題の設定の受け持ちが並べるかを返す関数
+    問題の設定の役割が並べるかを返す関数
 
     並べる以外では rank_encoding を求めない (rank_encoding の無い古い
     ML-Quest でも, 表の生成や列の予測を止めないため)
@@ -1041,7 +1041,7 @@ def is_rank(problem: Any) -> bool:
     Returns
     ----------
     rank: bool
-        受け持ちの答えが並べる (rank) か (要らなくなった問いの古い答えは
+        役割の答えが並べる (rank) か (要らなくなった問いの古い答えは
         除外. 読めなければ False)
     """
     # 答えの読み方は ML-Quest に任せる
@@ -1057,7 +1057,7 @@ def is_rank(problem: Any) -> bool:
 
 def anomaly_score(problem: Any) -> Optional[str]:
     """
-    問題の設定の受け持ちが異常の検知なら, 度合いの決め方を返す関数
+    問題の設定の役割が異常の検知なら, 度合いの決め方を返す関数
 
     Parameters
     ----------
@@ -1069,9 +1069,9 @@ def anomaly_score(problem: Any) -> Optional[str]:
     score: Optional[str]
         度合いの決め方 (autoencoder か distance. 答えていなければ空の文字.
         予測するで正解の種類が異常, 作り方が既製のモデルをそのままでない
-        受け持ちでなければ None. 要らなくなった問いの古い答えは除外)
+        役割でなければ None. 要らなくなった問いの古い答えは除外)
     """
-    # ML-Quest の答えの読み方 (ML-Quest の異常の検知の受け持ちと同じ
+    # ML-Quest の答えの読み方 (ML-Quest の異常の検知の役割と同じ
     # 見分け方)
     quest = load_library("ml_quest", "active_value")
     try:
@@ -1093,7 +1093,7 @@ def logged_answers(
     problem: Any, keys: tuple[str, ...]
 ) -> Optional[dict[str, Any]]:
     """
-    問題の設定の受け持ちが今ある記録から学ぶ効果を見積もるなら, 受け持ちの
+    問題の設定の役割が今ある記録から学ぶ効果を見積もるなら, 役割の
     答えを返す関数
 
     Parameters
@@ -1101,16 +1101,16 @@ def logged_answers(
     problem: Any
         問題の設定 (read_problem)
     keys: tuple[str, ...]
-        受け持ちの中の答えの場所 (varied は常に読む)
+        役割の中の答えの場所 (varied は常に読む)
 
     Returns
     ----------
     values: Optional[dict[str, Any]]
         場所から答え (答えていなければ None. varied も含む). 効果を見積もる
         で方策でなく, 今ある記録から集め, 作り方が既製のモデルをそのまま
-        でない受け持ちでなければ None. 要らなくなった問いの古い答えは除外
+        でない役割でなければ None. 要らなくなった問いの古い答えは除外
     """
-    # ML-Quest の答えの読み方 (ML-Quest の今ある記録から学ぶ受け持ちと同じ
+    # ML-Quest の答えの読み方 (ML-Quest の今ある記録から学ぶ役割と同じ
     # 見分け方)
     quest = load_library("ml_quest", "active_value")
     try:
@@ -1159,7 +1159,7 @@ def column_names(
 
 def uplift_columns(problem: Any) -> Optional[dict[str, Optional[str]]]:
     """
-    問題の設定の受け持ちが効果の見積もりなら, 処置の列と行の id の列を返す
+    問題の設定の役割が効果の見積もりなら, 処置の列と行の id の列を返す
     関数
 
     Parameters
@@ -1172,10 +1172,10 @@ def uplift_columns(problem: Any) -> Optional[dict[str, Optional[str]]]:
     columns: Optional[dict[str, Optional[str]]]
         treatment (処置の列) と id (行の id の列) の答え (答えていなければ
         None). 今ある記録から学ぶ効果を見積もるで, 記録で変えたものが値段で
-        ない受け持ちでなければ None
+        ない役割でなければ None
     """
-    # 記録で変えたものが値段なら値段を変える判断 (ML-Quest の効果の見積もり
-    # の受け持ちと同じ見分け方)
+    # 記録で変えたものが値段なら価格の最適化 (ML-Quest の効果の見積もり
+    # の役割と同じ見分け方)
     values = logged_answers(problem, ("uplift.treatment", "uplift.id"))
     if values is None or values.get("varied") == "price":
         return None
@@ -1188,7 +1188,7 @@ def uplift_columns(problem: Any) -> Optional[dict[str, Optional[str]]]:
 
 def price_columns(problem: Any) -> Optional[dict[str, Optional[str]]]:
     """
-    問題の設定の受け持ちが値段を変える判断なら, 値段, 原価, 商品の id と
+    問題の設定の役割が価格の最適化なら, 値段, 原価, 商品の id と
     行の id の列を返す関数
 
     Parameters
@@ -1201,9 +1201,9 @@ def price_columns(problem: Any) -> Optional[dict[str, Optional[str]]]:
     columns: Optional[dict[str, Optional[str]]]
         price (値段の列), cost (原価の列), product (商品の id の列) と id
         (行の id の列) の答え (答えていなければ None). 今ある記録から学ぶ
-        効果を見積もるで, 記録で変えたものが値段の受け持ちでなければ None
+        効果を見積もるで, 記録で変えたものが値段の役割でなければ None
     """
-    # 記録で変えたものが値段 (ML-Quest の値段を変える判断の受け持ちと同じ
+    # 記録で変えたものが値段 (ML-Quest の価格の最適化の役割と同じ
     # 見分け方)
     keys = {
         name: f"price.{name}" for name in ("price", "cost", "product", "id")
@@ -1288,7 +1288,7 @@ def described_names(
     written: dict[str, Any]
         データセットの説明の項目 (price, demand など. 無ければ空)
     answers: Optional[dict[str, Any]]
-        問題の設定の答え (その受け持ちの問題の設定でなければ None)
+        問題の設定の答え (その役割の問題の設定でなければ None)
     keys: tuple[str, ...]
         列の名前の場所 (説明と答えで同じ名前)
 
@@ -1298,7 +1298,7 @@ def described_names(
         場所から列の名前 (無ければ None. 説明の値が null の項目は, その列
         が無いので答えで埋めない)
     """
-    # 説明にある項目の説明の値 (null は列が無い印) と, 説明に無い項目の
+    # 説明にある項目の説明の値 (null は列が無い目印) と, 説明に無い項目の
     # 問題の設定の答え
     columns = {
         key: (
@@ -1323,7 +1323,7 @@ def price_names(
     written: dict[str, Any]
         データセットの説明の price (無ければ空)
     answers: Optional[dict[str, Optional[str]]]
-        問題の設定の答え (price_columns. 値段を変える判断の問題の設定で
+        問題の設定の答え (price_columns. 価格の最適化の問題の設定で
         なければ None)
 
     Returns
@@ -1341,7 +1341,7 @@ def price_names(
 
 def demand_answers(problem: Any) -> Optional[dict[str, Any]]:
     """
-    問題の設定の受け持ちが時間をまたぐ量の判断なら, 列の答えと学ぶ分位点の
+    問題の設定の役割が需要の予測と発注なら, 列の答えと学ぶ分位点の
     水準を返す関数
 
     Parameters
@@ -1355,10 +1355,10 @@ def demand_answers(problem: Any) -> Optional[dict[str, Any]]:
         product, date, units, stock, id (列の答え. 答えていなければ None),
         levels (受け渡しの demand.levels. 受け渡しにできなければ None) と
         error (受け渡しにできない理由. できれば None). 予測するで正解の
-        種類が先の期間の需要, 作り方が既製のモデルをそのままでない受け
-        持ちでなければ None. 要らなくなった問いの古い答えは除外
+        種類が先の期間の需要, 作り方が既製のモデルをそのままでない役割
+        でなければ None. 要らなくなった問いの古い答えは除外
     """
-    # 受け持ちの見分け方は ML-Quest の時間をまたぐ量の判断の受け持ちと同じ
+    # 役割の見分け方は ML-Quest の需要の予測と発注の役割と同じ
     quest = load_library("ml_quest", "active_value")
     names = ("product", "date", "units", "stock", "id")
     try:
@@ -1408,8 +1408,8 @@ def config_levels(config: dict[str, Any]) -> Optional[list[float]]:
         水準の並び (無いか, 空か, 0 より大きく 1 より小さい数を小さい順に
         重ねずに並べ, 0.5 を含む並びでなければ None)
     """
-    # 骨組みの学習のスクリプトが止める値は使わない (ML-Quest の時間をまたぐ
-    # 量の判断の骨組みの config の確かめと同じ条件)
+    # 骨組みの学習のスクリプトが止める値は使わない (ML-Quest の需要の予測と
+    # 発注の骨組みの config の確認と同じ条件)
     value = section(config, "demand").get("levels")
     if not isinstance(value, list) or not value or not all(
         isinstance(level, (int, float)) and not isinstance(level, bool)
@@ -1428,13 +1428,13 @@ def demand_levels(
     problem: Any, answers: dict[str, Any]
 ) -> tuple[Optional[list[float]], Optional[str], list[str]]:
     """
-    時間をまたぐ量の判断の学ぶ分位点の水準を, 記録のプロジェクトの学習の
+    需要の予測と発注の学ぶ分位点の水準を, 記録のプロジェクトの学習の
     設定を先に, 無ければ問題の設定の受け渡しから決める関数
 
     Parameters
     ----------
     problem: Any
-        問題の設定 (read_problem. 時間をまたぐ量の判断)
+        問題の設定 (read_problem. 需要の予測と発注)
     answers: dict[str, Any]
         問題の設定の答えと受け渡しの水準 (demand_answers)
 
@@ -1484,7 +1484,7 @@ def demand_levels(
 
 def rank_size(problem: Any, dataset: Path) -> Optional[RankSize]:
     """
-    並べるの問題の設定なら, 反応の表から学習用の利用者と品物の数を求める
+    ランキングの問題の設定なら, 反応の表から学習用の利用者と品物の数を求める
     関数
 
     Parameters
@@ -1497,8 +1497,8 @@ def rank_size(problem: Any, dataset: Path) -> Optional[RankSize]:
     Returns
     ----------
     rank: Optional[RankSize]
-        学習用の利用者と品物の数と決め方 (並べるでなければ None. 並べるの
-        受け持ちかは is_rank で先に見て, 並べる以外では ML-Quest の
+        学習用の利用者と品物の数と決め方 (並べるでなければ None. ランキングの
+        役割かは is_rank で先に見て, 並べる以外では ML-Quest の
         rank_encoding を読まない)
 
     Raises
@@ -1562,7 +1562,7 @@ def rank_size(problem: Any, dataset: Path) -> Optional[RankSize]:
 
 def rank_inputs(path: Path, rank: RankSize) -> DatasetInputs:
     """
-    並べるの 2 塔のモデルの入力 (利用者と品物の番号のワンホット) を作る
+    ランキングの 2 塔のモデルの入力 (利用者と品物の番号のワンホット) を作る
     関数
 
     Parameters
@@ -1604,16 +1604,16 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
     入力 x の幅を符号化した行の幅 (ML-EDA の describe_groups) にする.
     異常の検知のデータセットでは, 学習に使う列の数
     (ML-EDA の outputs) と, 問題の設定の度合いの決め方も返す. 効果を
-    見積もるのデータセットでは, 学習に使う列の数 (ML-EDA の入力 x の幅) と,
-    処置の列と行の id の列 (データセットの説明を先, 無ければ問題の設定の
-    答え) も返す. 値段を変える判断のデータセットでは, 特徴の列と値段の列の
-    数 (ML-EDA の入力 x の幅) と, 値段, 売れた数, 原価, 商品の id と行の id
-    の列 (データセットの説明を先, 説明に無ければ問題の設定の答え) も返す.
-    需要の記録のデータセットでは, 学習に使う列の数 (ML-EDA の入力 x の
-    幅), 数えない列 (データセットの説明を先, 説明に無ければ問題の設定の
-    答え) と, 時間をまたぐ量の判断の問題の設定なら学ぶ分位点の水準 (記録の
-    プロジェクトの学習の設定を先, 無ければ問題の設定の受け渡し) も返し,
-    出す値の数を水準の数にする (水準が分からなければ無し)
+    効果の見積もりのデータセットでは, 学習に使う列の数 (ML-EDA の入力 x の幅)
+    と, 処置の列と行の id の列 (データセットの説明を先, 無ければ問題の設定の
+    答え) も返す. 価格の最適化のデータセットでは, 特徴の列と値段の列の数
+    (ML-EDA の入力 x の幅) と, 値段, 売れた数, 原価, 商品の id と行の id の列
+    (データセットの説明を先, 説明に無ければ問題の設定の答え) も返す. 需要の
+    記録のデータセットでは, 学習に使う列の数 (ML-EDA の入力 x の幅), 数えない列
+    (データセットの説明を先, 説明に無ければ問題の設定の答え) と, 需要の予測と
+    発注の問題の設定なら学ぶ分位点の水準 (記録のプロジェクトの学習の設定を先,
+    無ければ問題の設定の受け渡し) も返し, 出す値の数を水準の数にする (水準が
+    分からなければ無し)
 
     Parameters
     ----------
@@ -1626,28 +1626,27 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
     result: DatasetInputs
         入力 (形はバッチの次元を例の大きさにしたものと, データセットの
         形), タスク, 目的の列, クラス, 正解の種類, 出す値の数, 表の生成の
-        符号化した行の幅, 並べるの学習用の利用者と品物の数, まとめるの
-        符号化した行の幅, 異常の検知の
-        学習に使う列の数と度合いの決め方, 効果を見積もるの学習に使う列の数と
-        数えない列, 値段を変える判断の特徴の列と値段の列の数と列の名前,
-        需要の学習に使う列の数, 数えない列と学ぶ分位点の水準
+        符号化した行の幅, ランキングの学習用の利用者と品物の数,
+        クラスタリングの符号化した行の幅, 異常の検知の学習に使う列の数と
+        度合いの決め方, 効果の見積もりの学習に使う列の数と数えない列, 価格の
+        最適化の特徴の列と値段の列の数と列の名前, 需要の学習に使う列の数,
+        数えない列と学ぶ分位点の水準
 
     Raises
     ----------
     HTTPException
         ML-EDA か ML-Quest が要るのに無い場合と, 表を読む部品
         (parquet の pyarrow) が無い場合は 501, ディレクトリ, 説明か
-        問題の設定が無い場合は 404, 読めない場合 (知らない版, 知らない項目の
-        組など) と, 表の生成の幅か並べるの数を求められない場合と, 表の生成
-        で入力が表の行 (バッチと列の 2 次元の 1 つ) でない場合と, 異常の
-        検知の問題の設定でデータセットが異常の検知の表でない場合と, 効果を
-        見積もるの問題の設定でデータセットが介入の記録の表でない場合と, 値段
-        を変える判断の問題の設定でデータセットが値段を変えた記録の表でない
-        場合と, 時間をまたぐ量の判断の問題の設定でデータセットが需要の記録の
-        表でない場合と, まとめるで群を作る列に答えていないか幅を
-        求められない場合は 422.
-        並べるで反応の表が無い場合と, まとめるで群を作る表が無い場合は
-        404
+        問題の設定が無い場合は 404, 読めない場合 (知らないバージョン,
+        知らない項目の組など) と, 表の生成の幅かランキングの数を
+        求められない場合と, 表の生成で入力が表の行 (バッチと列の 2 次元の 1 つ)
+        でない場合と, 異常の検知の問題の設定でデータセットが異常の検知の
+        表でない場合と, 効果の見積もりの問題の設定でデータセットが介入の
+        記録の表でない場合と, 価格の最適化の問題の設定でデータセットが
+        値段を変えた記録の表でない場合と, 需要の予測と発注の問題の設定で
+        データセットが需要の記録の表でない場合と, まとめるで群を作る列に
+        答えていないか幅を求められない場合は 422. 並べるで反応の表が無い場合と,
+        まとめるで群を作る表が無い場合は 404
     """
     # 並べるは反応の表のファイルから 2 塔の入力を, まとめるは群を作る表の
     # ファイルから符号化器の入力を作る
@@ -1663,7 +1662,7 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
             result = group_inputs(path, group_width(problem, path))
             return result
 
-    # 説明の版と読み方は ML-EDA に任せる
+    # 説明のバージョンと読み方は ML-EDA に任せる
     if not path.is_dir():
         raise HTTPException(
             404, f"フォルダ {path} が見つかりません. 絶対パスを確認してください"
@@ -1705,7 +1704,7 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
     target = optional_text(info, "target")
 
     # 異常の検知の入力と出力の幅 (ML-EDA の outputs) と, 問題の設定が
-    # 異常の検知の場合の表の種類の確かめ
+    # 異常の検知の場合の表の種類の確認
     score = None if problem is None else anomaly_score(problem)
     anomaly = None
     if score is not None and task != "anomaly":
@@ -1723,9 +1722,9 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
             problem=None if score is None else problem_name(problem)
         )
 
-    # 効果を見積もるの入力 x の幅 (ML-EDA の入力 x の最後の次元), 数えない
+    # 効果の見積もりの入力 x の幅 (ML-EDA の入力 x の最後の次元), 数えない
     # 列の名前 (データセットの説明を先, 無ければ問題の設定の答え) と, 問題
-    # の設定が効果の見積もりの場合の表の種類の確かめ
+    # の設定が効果の見積もりの場合の表の種類の確認
     roles = None if problem is None else uplift_columns(problem)
     uplift = None
     if roles is not None and task != "uplift":
@@ -1748,9 +1747,9 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
             problem=None if roles is None else problem_name(problem)
         )
 
-    # 値段を変える判断の入力 x の幅 (ML-EDA の入力 x の最後の次元), 列の
+    # 価格の最適化の入力 x の幅 (ML-EDA の入力 x の最後の次元), 列の
     # 名前 (データセットの説明を先, 説明に無ければ問題の設定の答え) と, 問題
-    # の設定が値段を変える判断の場合の表の種類の確かめ
+    # の設定が価格の最適化の場合の表の種類の確認
     answers = None if problem is None else price_columns(problem)
     price = None
     if answers is not None and task != "price":
@@ -1771,11 +1770,11 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
             problem=None if answers is None else problem_name(problem)
         )
 
-    # 時間をまたぐ量の判断の入力 x の幅 (ML-EDA の入力 x の最後の次元),
+    # 需要の予測と発注の入力 x の幅 (ML-EDA の入力 x の最後の次元),
     # 数えない列の名前 (データセットの説明を先, 説明に無ければ問題の設定の
     # 答え), 出す値の数にする学ぶ分位点の水準の数 (ML-EDA の outputs は
-    # 水準 1 つあたりの 1) と, 問題の設定が時間をまたぐ量の判断の場合の表の
-    # 種類の確かめ
+    # 水準 1 つあたりの 1) と, 問題の設定が需要の予測と発注の場合の表の
+    # 種類の確認
     needs = None if problem is None else demand_answers(problem)
     demand = None
     if needs is not None and task != "demand":
@@ -1864,7 +1863,7 @@ def contract_offsets(problem: Any) -> dict[str, int]:
         ML-Quest が無いか古い場合は 501
     """
     # 約束の入力のうち, 足す数のあるものだけ. 約束を読めない問題の設定は
-    # 足さない (読めない理由は保存の前の約束の確かめが出すため)
+    # 足さない (読めない理由は保存の前の約束の確認が出すため)
     quest = load_library("ml_quest", "model_contract")
     try:
         contract = quest.model_contract(problem)
@@ -2029,7 +2028,8 @@ def recommended_example(problem: Any, stages: Any) -> Optional[str]:
     Raises
     ----------
     HTTPException
-        ML-Quest が無いか, column_model_applies の無い古い版の場合は 501
+        ML-Quest が無いか, column_model_applies の無い古いバージョンの場合は
+        501
     """
     # ML-Quest が決めた雛形
     model = section(stages, "model")
@@ -2057,7 +2057,8 @@ def recommended_example(problem: Any, stages: Any) -> Optional[str]:
 
 # 読んだ問題の設定と, 次の段階に渡す値 (handoff). キーはファイルの解決後の場所, ino, 大きさ,
 # 更新時刻 (ns), 状態の変わった時刻 (ns) (データセットの sha256 の記憶と同じ形). ファイルが
-# 変われば別のキーになる. 返すときは写しを返す (書き換えが他の要求に残らないため)
+# 変われば別のキーになる. 返すときはコピーを返す (書き換えが他の要求に
+# 残らないため)
 PROBLEM_CACHE: dict[tuple[str, int, int, int, int], list[Any]] = {}
 
 
@@ -2130,7 +2131,8 @@ def read_cached_problem(
     if with_stages and hit[1] is None:
         hit[1] = quest.handoff(hit[0])
 
-    # 覚えた物は書き換えさせない (呼び出し側の書き換えが他の要求に残らないよう写しを返す)
+    # 覚えた物は書き換えさせない (呼び出し側の書き換えが他の要求に
+    # 残らないようコピーを返す)
     return copy.deepcopy(hit[0]), copy.deepcopy(hit[1])
 
 
@@ -2147,7 +2149,7 @@ def missing_record(problem_path: Path) -> str:
     ----------
     reason: str
         プロジェクトを書き出していないか, 書き出したプロジェクトに定義の
-        置き場の記録が無いか (異常の検知の距離に基づく度合いは, 定義が
+        保存場所の記録が無いか (異常の検知の距離に基づく度合いは, 定義が
         要らないこと)
     """
     # プロジェクトの場所の記録の有無で分ける (読み直しの間に読めなくなった
@@ -2205,7 +2207,7 @@ def from_problem(problem_path: Path) -> Optional[ProjectTarget]:
         保存先がプロジェクトの外か, プロジェクトの場所の記録が無い場合は
         422
     """
-    # 読み方と版の確かめは ML-Quest に任せる
+    # 読み方とバージョンの確認は ML-Quest に任せる
     quest = load_library("ml_quest", "handoff")
     try:
         problem, stages = read_cached_problem(
@@ -2287,7 +2289,7 @@ def named_target(target: ProjectTarget, name: str) -> ProjectTarget:
         名前が規則に合わない場合, プロジェクトの場所が無い場合と, models/
         かそのファイルがリンクの場合は 422
     """
-    # 置き場の名前と同じ規則 (/ を受け取らないので models/ の直下だけ)
+    # 保存場所の名前と同じ規則 (/ を受け取らないので models/ の直下だけ)
     if not NAME_PATTERN.fullmatch(name):
         raise HTTPException(
             422,
@@ -2329,7 +2331,7 @@ def actual_entry(folder: Path, path: Path) -> Path:
     """
     既にあるファイルを, ディレクトリの中の実際の名前の場所にする関数
 
-    大文字と小文字を区別しないファイルシステムで, 確かめの文と保存先に
+    大文字と小文字を区別しないファイルシステムで, 確認の文と保存先に
     実際のファイル名を出すため
 
     Parameters
@@ -2391,8 +2393,8 @@ def same_file(first: Path, second: Path) -> bool:
             same = False
         return same
 
-    # 無いファイルは場所の文字で比べ, 大文字と小文字だけ違う場合は置き場が
-    # 区別しないかで決める (片方だけあるなら区別する置き場)
+    # 無いファイルは場所の文字で比べ, 大文字と小文字だけ違う場合は保存場所が
+    # 区別しないかで決める (片方だけあるなら区別する保存場所)
     if str(first).casefold() == str(second).casefold() and not (
         first.exists() or second.exists()
     ):
@@ -2403,7 +2405,7 @@ def same_file(first: Path, second: Path) -> bool:
 
 def ignores_case(path: Path) -> bool:
     """
-    場所の置き場が大文字と小文字を区別しないかを返す関数
+    場所の保存場所が大文字と小文字を区別しないかを返す関数
 
     まだ無いファイルが, 既にある別の名前のファイルと同じになるかを
     見分けるため. 一番近いある上のディレクトリの名前を, 大文字と小文字を
@@ -2769,7 +2771,7 @@ def modified_at(path: Path) -> Optional[str]:
     Returns
     ----------
     stamp: Optional[str]
-        手元の時刻帯の更新時刻 (読めなければ None)
+        手元のタイムゾーンの更新時刻 (読めなければ None)
     """
     # 一覧の並べ替えと表示の時刻 (ML-Fathom の一覧と同じ)
     try:
@@ -2784,7 +2786,7 @@ def modified_at(path: Path) -> Optional[str]:
 
 def problem_entry(path: Path) -> ProblemEntry:
     """
-    ML-Pathfinder の置き場の問題の設定を, 一覧の 1 件にする関数
+    ML-Pathfinder の保存場所の問題の設定を, 一覧の 1 件にする関数
 
     Parameters
     ----------
@@ -2858,17 +2860,17 @@ def updated_of(entry: ProblemEntry) -> str:
 @router.get("/problems")
 def list_problems(request: Request) -> ProblemList:
     """
-    ML-Pathfinder の置き場にある問題の設定の一覧を返す関数
+    ML-Pathfinder の保存場所にある問題の設定の一覧を返す関数
 
     Parameters
     ----------
     request: Request
-        リクエスト (request.app は問題の設定の置き場を持つ)
+        リクエスト (request.app は問題の設定の保存場所を持つ)
 
     Returns
     ----------
     result: ProblemList
-        置き場の problems, 問題の設定 (更新の新しい順), 置き場を読めない
+        保存場所の problems, 問題の設定 (更新の新しい順), 保存場所を読めない
         場合の理由
 
     Raises
@@ -2876,8 +2878,8 @@ def list_problems(request: Request) -> ProblemList:
     HTTPException
         ML-Quest が無い場合は 501
     """
-    # problems/<識別子>/problem.yaml (置き場が無ければ空. ML-Fathom と同じ).
-    # 保存先の problem_path と比べるための, 実際のパスの置き場
+    # problems/<識別子>/problem.yaml (保存場所が無ければ空. ML-Fathom と同じ).
+    # 保存先の problem_path と比べるための, 実際のパスの保存場所
     load_library("ml_quest", "handoff")
     root: Path = request.app.state.problems_dir
     files: list[Path] = []
@@ -2902,7 +2904,7 @@ def progress_problem(
     request: Request, problem_id: str
 ) -> tuple[Any, Path]:
     """
-    問題の置き場の直下の識別子から, 問題の設定とその場所を読む関数
+    問題の保存場所の直下の識別子から, 問題の設定とその場所を読む関数
 
     Parameters
     ----------
@@ -2919,11 +2921,11 @@ def progress_problem(
     Raises
     ----------
     HTTPException
-        無いか形の違う識別子, 置き場の外を指すものと普通のファイルでない
+        無いか形の違う識別子, 保存場所の外を指すものと普通のファイルでない
         problem.yaml は 404, 壊れたファイルと調べられない場所は固定の文の
         422
     """
-    # 形の違う識別子と, ファイルでないか置き場の外を指すものは無い物と同じ
+    # 形の違う識別子と, ファイルでないか保存場所の外を指すものは無い物と同じ
     missing = HTTPException(404, f"問題 {problem_id} が見つかりません")
     if not ID_PATTERN.fullmatch(problem_id):
         raise missing
@@ -2990,7 +2992,7 @@ def same_dataset(first: str, second: Any, root: Path) -> bool:
     Parameters
     ----------
     first: str
-        印のデータセットの場所
+        データセットの目印にある場所
     second: Any
         今の記録のデータセットの場所
     root: Path
@@ -3030,7 +3032,7 @@ def progress_state(
     back: Optional[str]
         戻る段階の鍵
     action: Optional[Mapping[str, Optional[str]]]
-        次の操作 (label, detail, path). 無ければ None. 写しを返す
+        次の操作 (label, detail, path). 無ければ None. コピーを返す
 
     Returns
     ----------
@@ -3047,9 +3049,10 @@ def progress_state(
     return progress
 
 
-# 次の操作. label は押すボタンの文と同じにする (殻の帯から同じ文のボタンを
-# 探せるため). 保存の枠は検索の引数 dialog=project で開く (段階は他に経路を
-# 持たない). 部品を並べるところからの操作は段階の頭 (path は None)
+# 次の操作. label は押すボタンの文と同じにする (ML-Studio の上部の
+# バーから同じ文のボタンを探せるため). 保存の枠は検索の引数 dialog=project で
+# 開く (段階は他に経路を持たない). 部品を並べるところからの操作は段階の頭 (path
+# は None)
 NEXT_BUILD = MappingProxyType({
     "label": "入力と出力を作る",
     "detail": "作った後, 「この場所に保存」で学習のプロジェクトに保存します",
@@ -3087,7 +3090,8 @@ def progress_of(problem: Any) -> dict[str, Any]:
     Raises
     ----------
     HTTPException
-        版を読めない問題の設定と, 受け渡しの値を作れない問題の設定は 422
+        バージョンを読めない問題の設定と, 受け渡しの値を作れない問題の設定は
+        422
     """
     # 要らない問題を先に採る (前提が足りなくても進める物が無いため)
     quest = load_library("ml_quest", "stage_needs")
@@ -3128,7 +3132,7 @@ def progress_of(problem: Any) -> dict[str, Any]:
             422, "問題の設定から受け渡しの値を作れません"
         ) from error
 
-    # 形の誤りは握らない (500)
+    # 形のエラーは握らない (500)
     model = stages["model"]
     data = stages["data"]
 
@@ -3179,7 +3183,8 @@ def progress_of(problem: Any) -> dict[str, Any]:
         )
         return progress
 
-    # 印のデータセットと今のデータセット (印が無いか別の場所は新しさ不明)
+    # 目印にあるデータセットと今のデータセット (目印が無いか別の場所は
+    # 新しさ不明)
     done = progress_state("done", "モデルの定義を保存しています")
     if not data_needed:
         return done
@@ -3204,7 +3209,7 @@ def progress_of(problem: Any) -> dict[str, Any]:
 @router.get("/progress")
 def get_progress(request: Request, problem: str) -> dict[str, Any]:
     """
-    殻の段階の並びに出す, モデルの作成・選定の段階の進みを問題の単位で
+    ML-Studio の段階の並びに出す, モデルの作成・選定の段階の進みを問題の単位で
     返す関数
 
     記録の場所の定義だけを数え (models/ の下の別の名前の定義は数えない),
@@ -3216,7 +3221,7 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
     request: Request
         リクエスト
     problem: str
-        問題の識別子 (置き場の直下のディレクトリの名前)
+        問題の識別子 (保存場所の直下のディレクトリの名前)
 
     Returns
     ----------
@@ -3231,7 +3236,7 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
         問題が無いか識別子の形が違えば 404, 壊れた問題のファイルと読めない
         場所は 422
     """
-    # 読めない場所は 422 (例外の文は出さない). 形の誤りは 500
+    # 読めない場所は 422 (例外の文は出さない). 形のエラーは 500
     found, _ = progress_problem(request, problem)
     try:
         progress = progress_of(found)
@@ -3284,7 +3289,7 @@ def contract_widths(kind: str, info: DatasetInputs) -> dict[str, int]:
         最後の大きさの鍵 (features, users, items) から数 (分からない鍵と,
         数を求めない骨組みは無し)
     """
-    # 骨組みの型ごとに, 同じ意味の数だけを使う形 (別の受け持ちの数との
+    # 骨組みの型ごとに, 同じ意味の数だけを使う形 (別の役割の数との
     # 比べを避けるため)
     widths = {}
     parts = {"anomaly": info.anomaly, "uplift": info.uplift,
@@ -3327,8 +3332,8 @@ def dataset_widths(
     note: Optional[str]
         数を求められない理由 (求められれば None)
     """
-    # 記録が無いか読めないデータセットは, 名前と出力だけの確かめ (数は
-    # 確かめの助けなので, 読めない理由を問わず保存を止めない)
+    # 記録が無いか読めないデータセットは, 名前と出力だけの確認 (数は
+    # 確認の助けなので, 読めない理由を問わず保存を止めない)
     note: Optional[str]
     if target.dataset is None:
         note = ("問題の設定にデータセットの場所が記録されていないため, "
@@ -3374,7 +3379,7 @@ def contract_findings(
     found: list[dict[str, Any]]
         合わない所 (level, id, message. id は直す場所)
     notes: list[str]
-        確かめの知らせ (最後の大きさを確かめていない理由など)
+        確認の知らせ (最後の大きさを確かめていない理由など)
     widths: dict[str, int]
         比べた大きさの数 (データセットの数と学ぶ水準の数 levels)
 
@@ -3384,7 +3389,7 @@ def contract_findings(
         ML-Quest が無いか古い場合は 501, 問題の設定が無い場合は 404, 読め
         ない場合と確かめられない場合は 422
     """
-    # 問題の設定の無い保存先と, 約束の無い骨組みは確かめ無し
+    # 問題の設定の無い保存先と, 約束の無い骨組みは確認無し
     if target.problem_path is None:
         return [], [], {}
     quest = load_library("ml_quest", "check_model_contract")
@@ -3427,7 +3432,7 @@ def contract_findings(
 
 def learned_levels(problem: Any) -> Optional[int]:
     """
-    時間をまたぐ量の判断の学ぶ分位点の水準の数を, データセットに依らず
+    需要の予測と発注の学ぶ分位点の水準の数を, データセットに依らず
     求める関数
 
     「データセットから入力と出力を作る」と同じ決め方 (記録のプロジェクトの
@@ -3441,10 +3446,10 @@ def learned_levels(problem: Any) -> Optional[int]:
     Returns
     ----------
     count: Optional[int]
-        水準の数 (時間をまたぐ量の判断でないか, どちらも読めなければ None.
+        水準の数 (需要の予測と発注でないか, どちらも読めなければ None.
         その場合は約束の size で見る)
     """
-    # 受け持ちの答えと, 学習の設定を先にした水準
+    # 役割の答えと, 学習の設定を先にした水準
     answers = demand_answers(problem)
     if answers is None:
         return None
@@ -3505,7 +3510,7 @@ def output_pairs(
     ----------
     pairs: list[tuple[dict[str, Any], str]]
         項目と定義の出力の名前の組 (定義に無い名前と, 数が合わず当てられ
-        ない名前を問わない項目は除く. 名前と数の誤りは約束の比べが出す)
+        ない名前を問わない項目は除く. 名前と数のエラーは約束の比べが出す)
     """
     # 名前を決めた項目は同じ名前, 名前を問わない項目は他の出力に順に当て
     # (数が合う場合だけ)
@@ -3537,10 +3542,10 @@ def inferred_shapes(spec: dict[str, Any]) -> dict[str, Any]:
     Returns
     ----------
     result: dict[str, Any]
-        ML-ModelControl の infer の結果 (推定で起きた誤りは, issues の
-        1 件の誤りにした空の結果)
+        ML-ModelControl の infer の結果 (推定で起きたエラーは, issues の
+        1 件のエラーにした空の結果)
     """
-    # 推定は定義を書き換えるので写しで (推定で起きた誤りは, 確かめの助け
+    # 推定は定義を書き換えるのでコピーで (推定で起きたエラーは, 確認の助け
     # なので保存を止めない)
     try:
         result: dict[str, Any] = infer(copy.deepcopy(spec))
@@ -3574,8 +3579,8 @@ def unsized_reason(result: dict[str, Any], ref: Any, name: str) -> str:
     reason: str
         理由の文
     """
-    # 出力そのものの誤り, 出どころのノードの誤り, 推定の上限, 定義の誤りの
-    # 順
+    # 出力そのもののエラー, 出どころのノードのエラー, 推定の上限, 定義の
+    # エラーの順
     value = result["outputs"].get(name)
     node = result["nodes"].get(str(ref).partition(":")[0])
     issues = result["issues"]
@@ -3688,7 +3693,7 @@ def output_size_findings(
     定義の出力の形の大きさを, 形の推定で求めて約束の数と比べる関数
 
     定義の出力は形を持たないので, 定義の入力の形から ML-ModelControl の
-    形の推定で求める (入力の形の誤りは入力の比べが出すので, 入力の形は
+    形の推定で求める (入力の形のエラーは入力の比べが出すので, 入力の形は
     定義のまま)
 
     Parameters
@@ -3707,7 +3712,7 @@ def output_size_findings(
     notes: list[str]
         形を推定できず確かめなかった出力ごとの知らせ
     """
-    # 渡した数を約束の数より先に (入力の比べと同じ). 数の無い出力は確かめ
+    # 渡した数を約束の数より先に (入力の比べと同じ). 数の無い出力は確認
     # 無し (知らせは unchecked_widths)
     listed = spec.get("outputs")
     outputs = listed if isinstance(listed, dict) else {}
@@ -3808,10 +3813,10 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
     Returns
     ----------
     saved: ProjectSaved
-        書いたファイル, 更新時刻と, 骨組みの約束の確かめの知らせ
+        書いたファイル, 更新時刻と, 骨組みの約束の確認の知らせ
 
     問題の記録から決めた保存先では, 定義の隣の models/<名前>.dataset.json
-    にデータセットの印 (dataset.yaml か, ファイル 1 つのデータセットの
+    にデータセットの目印 (dataset.yaml か, ファイル 1 つのデータセットの
     ファイルの sha256 と, 書いた定義の sha256) を残す
 
     Raises
@@ -3841,7 +3846,7 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
         raise HTTPException(422, str(error)) from error
 
     # 問題の設定の骨組みの約束に合わない所があれば, 書くかは利用者の選択
-    # (学習を始めてから食い違いに気付かないため. 直さずに書く指定では確かめ
+    # (学習を始めてから食い違いに気付かないため. 直さずに書く指定では確認
     # 無し)
     found, notes, widths = (
         ([], [], {}) if body.accept_contract
@@ -3866,9 +3871,9 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
             500, f"{path} に書けません: {error}"
         ) from error
 
-    # 問題の記録から決めた保存先には, 元にしたデータセットの印を隣に残す.
+    # 問題の記録から決めた保存先には, 元にしたデータセットの目印を隣に残す.
     # 学習のプロジェクトのディレクトリから決めた保存先では, 記録のデータ
-    # セットが分からないので残さず, 前の印は消す. 印を残せなくても保存は
+    # セットが分からないので残さず, 前の目印は消す. 目印を残せなくても保存は
     # 落とさず, 知らせに書く
     if target.problem_path is not None and target.project is not None:
         note = write_mark(path, target.dataset, Path(target.project))

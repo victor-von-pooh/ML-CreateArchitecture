@@ -1,11 +1,11 @@
 """
-学習の実験に残ったモデルの定義の写しを開く API
+学習の実験に残ったモデルの定義のコピーを開く API
 
 ML-Found は実験のディレクトリ (<output_dir>/<名前>/<日付>/<時刻>/) に, 学習
-に使った定義を model_spec.yaml として写し, 中身の sha256 を source.yaml の
+に使った定義を model_spec.yaml としてコピーし, 中身の sha256 を source.yaml の
 model_spec に書く. 候補を比べて選んだ定義を, 名前を付けてプロジェクトの
-models/ に保存し直すために, その写しを画面に開く. 読むのはプロジェクトの
-中の実験の置き場だけで, リンクはたどらない
+models/ に保存し直すために, そのコピーを画面に開く. 読むのはプロジェクトの
+中の実験の保存場所だけで, リンクはたどらない
 """
 
 import datetime as dt
@@ -37,7 +37,7 @@ from ml_createarchitecture.store import NAME_PATTERN
 
 router = APIRouter()
 
-# 実験の置き場を書く config (ML-Dashboard の get_output_dirs と同じ. 既定の
+# 実験の保存場所を書く config (ML-Dashboard の get_output_dirs と同じ. 既定の
 # config の値 (無ければ ML-Found の既定の outputs) に, 他の default の config
 # と experiment の config の値を足す)
 DEFAULT_DIR = Path("configs/default")
@@ -48,17 +48,17 @@ DEFAULT_OUTPUT = "outputs"
 SPEC_COPY = "model_spec.yaml"
 RUN_FILES = ("config.yaml", "source.yaml")
 
-# 読む大きさの上限 (写しは ML-Found が写す上限と同じ 16 MiB, config と記録
+# 読む大きさの上限 (コピーは ML-Found が写す上限と同じ 16 MiB, config と記録
 # は 1 MiB)
 MAX_SPEC_BYTES = 16 * 1024 * 1024
 MAX_RECORD_BYTES = 1024 * 1024
 
-# 写しの入れ子の深さの上限 (ML-Dashboard が写しを使う決まりと同じ)
+# コピーの入れ子の深さの上限 (ML-Dashboard がコピーを使う決まりと同じ)
 MAX_SPEC_DEPTH = 100
 OPEN_EVENTS = (yaml.MappingStartEvent, yaml.SequenceStartEvent)
 CLOSE_EVENTS = (yaml.MappingEndEvent, yaml.SequenceEndEvent)
 
-# 一覧で辿るディレクトリの数の上限 (大きな置き場で長く止まらないため)
+# 一覧で辿るディレクトリの数の上限 (大きな保存場所で長く止まらないため)
 MAX_VISITS = 5000
 
 # 実験の 3 段 (<名前>/<日付>/<時刻>)
@@ -107,7 +107,7 @@ class ExperimentBody(BaseModel):
 
 
 class ExperimentEntry(BaseModel):
-    # 実験と, その定義の写しを開けるか
+    # 実験と, その定義のコピーを開けるか
     run: str = Field(description="実験の保存場所からの <名前>/<日付>/<時刻>")
     root: str = Field(description="実験の保存場所")
     path: str = Field(description="実験のディレクトリ")
@@ -125,7 +125,7 @@ class ExperimentEntry(BaseModel):
 
 
 class ExperimentList(BaseModel):
-    # プロジェクト, 探した実験の置き場, 新しい順の実験, 読まなかった理由
+    # プロジェクト, 探した実験の保存場所, 新しい順の実験, 読まなかった理由
     project: str
     roots: list[str]
     experiments: list[ExperimentEntry]
@@ -308,7 +308,7 @@ def output_values(project: Path) -> list[str]:
 
 def output_roots(project: Path) -> tuple[list[Path], list[str]]:
     """
-    config の experiment.output_dir から実験の置き場を求める関数
+    config の experiment.output_dir から実験の保存場所を求める関数
 
     Parameters
     ----------
@@ -318,11 +318,11 @@ def output_roots(project: Path) -> tuple[list[Path], list[str]]:
     Returns
     ----------
     roots: list[Path]
-        プロジェクトの中の実験の置き場 (重なりは 1 つに)
+        プロジェクトの中の実験の保存場所 (重なりは 1 つに)
     notes: list[str]
-        読まない置き場の理由
+        読まない保存場所の理由
     """
-    # プロジェクトの中で, 途中にリンクの無い置き場だけを読む (決まった
+    # プロジェクトの中で, 途中にリンクの無い保存場所だけを読む (決まった
     # 場所の外を読まないため)
     roots: list[Path] = []
     notes: list[str] = []
@@ -366,7 +366,7 @@ def child_dirs(folder: Path) -> list[Path]:
     children: list[Path]
         名前の順の子のディレクトリ (読めなければ空)
     """
-    # リンクはたどらない (置き場の外を読まないため)
+    # リンクはたどらない (保存場所の外を読まないため)
     try:
         children = sorted(
             child for child in folder.iterdir()
@@ -402,7 +402,7 @@ def is_run_dir(path: Path) -> bool:
 
 def copy_reason(record: dict[str, Any]) -> Optional[str]:
     """
-    source.yaml の model_spec から, 写しを開けない理由を返す関数
+    source.yaml の model_spec から, コピーを開けない理由を返す関数
 
     Parameters
     ----------
@@ -448,7 +448,7 @@ def read_copy(
     run_dir: Path, record: dict[str, Any]
 ) -> tuple[Optional[bytes], Optional[str]]:
     """
-    実験の定義の写しを読み, 記録の sha256 と合うかを確かめる関数
+    実験の定義のコピーを読み, 記録の sha256 と合うかを確かめる関数
 
     Parameters
     ----------
@@ -460,7 +460,7 @@ def read_copy(
     Returns
     ----------
     data: Optional[bytes]
-        写しの中身 (開けない場合は None)
+        コピーの中身 (開けない場合は None)
     reason: Optional[str]
         開けない理由 (開ける場合は None)
     """
@@ -495,17 +495,17 @@ def read_copy(
 
 def parse_copy(data: bytes) -> dict[str, Any]:
     """
-    写しの中身を定義として読む関数
+    コピーの中身を定義として読む関数
 
     Parameters
     ----------
     data: bytes
-        写しの中身
+        コピーの中身
 
     Returns
     ----------
     spec: dict[str, Any]
-        定義 (版を今の版に直したもの)
+        定義 (バージョンを今のバージョンに直したもの)
 
     Raises
     ----------
@@ -515,7 +515,7 @@ def parse_copy(data: bytes) -> dict[str, Any]:
     """
     # 別名 (&a と *a) と深い入れ子は読む前の字句の段で断つ (自分を指す別名,
     # 別名を重ねて膨らむ定義, 深い入れ子で長く止まらないため. ML-Dashboard
-    # が写しを使う決まりと同じ)
+    # がコピーを使う決まりと同じ)
     depth = 0
     try:
         for event in yaml.parse(data, Loader=yaml.SafeLoader):
@@ -588,7 +588,7 @@ def suggested_name(spec_path: Optional[str], run: str) -> str:
     Parameters
     ----------
     spec_path: Optional[str]
-        写した元の定義の場所
+        コピーした元の定義の場所
     run: str
         実験 (<名前>/<日付>/<時刻>)
 
@@ -598,7 +598,7 @@ def suggested_name(spec_path: Optional[str], run: str) -> str:
         元の定義の名前, 無ければ実験の名前 (どちらも規則に合わなければ
         model)
     """
-    # 写しから起動し直した実験の元は model_spec.yaml なので実験の名前に
+    # コピーから起動し直した実験の元は model_spec.yaml なので実験の名前に
     stem = Path(spec_path).stem if spec_path else ""
     for candidate in (stem, run.split("/")[0]):
         if candidate != "model_spec" and NAME_PATTERN.fullmatch(candidate):
@@ -620,10 +620,10 @@ def updated_time(run_dir: Path) -> Optional[str]:
     Returns
     ----------
     stamp: Optional[str]
-        定義の写しがリンクでない普通のファイルならその更新時刻, そうで
+        定義のコピーがリンクでない普通のファイルならその更新時刻, そうで
         なければ実験のディレクトリの更新時刻
     """
-    # 写しは lstat で見て, リンクはたどらない (他の読みと同じ決まり)
+    # コピーは lstat で見て, リンクはたどらない (他の読みと同じ決まり)
     try:
         found = (run_dir / SPEC_COPY).lstat()
     except OSError:
@@ -647,18 +647,18 @@ def experiment_entry(
     Parameters
     ----------
     root: Path
-        実験の置き場
+        実験の保存場所
     run_dir: Path
         実験のディレクトリ
     record: dict[str, Any]
         source.yaml の model_spec (spec_record で読んだもの)
     reason: Optional[str]
-        写しを開けない理由 (開ける場合は None)
+        コピーを開けない理由 (開ける場合は None)
 
     Returns
     ----------
     entry: ExperimentEntry
-        実験と, 定義の写しを開けるか
+        実験と, 定義のコピーを開けるか
     """
     run = run_dir.relative_to(root).as_posix()
     spec_path = record.get("path")
@@ -680,21 +680,21 @@ def walk_runs(roots: list[Path], notes: list[str]) -> Iterator[
     tuple[Path, Path]
 ]:
     """
-    実験の置き場の 3 段を辿り, 実験のディレクトリを返す関数
+    実験の保存場所の 3 段を辿り, 実験のディレクトリを返す関数
 
     Parameters
     ----------
     roots: list[Path]
-        実験の置き場
+        実験の保存場所
     notes: list[str]
         辿る数の上限で打ち切った知らせを足すリスト
 
     Returns
     ----------
     runs: Iterator[tuple[Path, Path]]
-        置き場と実験のディレクトリ
+        保存場所と実験のディレクトリ
     """
-    # 辿るディレクトリの数に上限 (大きな置き場で長く止まらないため)
+    # 辿るディレクトリの数に上限 (大きな保存場所で長く止まらないため)
     visits = 0
     for root in roots:
         level = [root]
@@ -728,9 +728,9 @@ def find_experiments(project: Path) -> ExperimentList:
     Returns
     ----------
     found: ExperimentList
-        実験の置き場と, 新しい順の実験
+        実験の保存場所と, 新しい順の実験
     """
-    # 実験のディレクトリは <置き場>/<名前>/<日付>/<時刻>/ で, config と
+    # 実験のディレクトリは <保存場所>/<名前>/<日付>/<時刻>/ で, config と
     # source.yaml を持つもの (ML-Found の形)
     roots, notes = output_roots(project)
     # source.yaml は実験 1 件ごとに 1 回だけ読む
@@ -755,9 +755,9 @@ def find_run(
     project: Path, run: str, root_text: Optional[str]
 ) -> tuple[Path, Path]:
     """
-    置き場の 3 段を名前で辿り, 一覧の run の実験のディレクトリを探す関数
+    保存場所の 3 段を名前で辿り, 一覧の run の実験のディレクトリを探す関数
 
-    送られた文字は, 置き場の中の子のディレクトリの名前と比べるだけで, 場所
+    送られた文字は, 保存場所の中の子のディレクトリの名前と比べるだけで, 場所
     を組み立てない
 
     Parameters
@@ -767,17 +767,17 @@ def find_run(
     run: str
         <名前>/<日付>/<時刻>
     root_text: Optional[str]
-        実験の置き場 (無ければ全ての置き場から探す)
+        実験の保存場所 (無ければ全ての保存場所から探す)
 
     Returns
     ----------
     found: tuple[Path, Path]
-        置き場と実験のディレクトリ
+        保存場所と実験のディレクトリ
 
     Raises
     ----------
     HTTPException
-        無い場合は 404, 置き場が複数で run が重なり置き場を送っていない
+        無い場合は 404, 保存場所が複数で run が重なり保存場所を送っていない
         場合は 409
     """
     parts = run.split("/")
@@ -812,7 +812,7 @@ def find_run(
 @router.post("/project/experiments")
 def list_experiments(body: PathBody) -> ExperimentList:
     """
-    プロジェクトの実験と, 定義の写しを開けるかの一覧を返す関数
+    プロジェクトの実験と, 定義のコピーを開けるかの一覧を返す関数
 
     Parameters
     ----------
@@ -822,7 +822,7 @@ def list_experiments(body: PathBody) -> ExperimentList:
     Returns
     ----------
     found: ExperimentList
-        実験の置き場と, 新しい順の実験
+        実験の保存場所と, 新しい順の実験
     """
     found = find_experiments(project_dir(body.path))
 
@@ -832,7 +832,8 @@ def list_experiments(body: PathBody) -> ExperimentList:
 @router.post("/project/model/read")
 def read_project_model(body: PathBody) -> ProjectModel:
     """
-    プロジェクトの保存先の定義を読む関数 (殻で選んだ問題の定義を開くため)
+    プロジェクトの保存先の定義を読む関数 (ML-Studio で選んだ問題の定義を
+    開くため)
 
     Parameters
     ----------
@@ -842,7 +843,7 @@ def read_project_model(body: PathBody) -> ProjectModel:
     Returns
     ----------
     found: ProjectModel
-        既定の保存先と, あればその定義 (版を今の版に直したもの)
+        既定の保存先と, あればその定義 (バージョンを今のバージョンに直したもの)
 
     Raises
     ----------
@@ -875,12 +876,12 @@ def read_project_model(body: PathBody) -> ProjectModel:
 @router.post("/project/experiment-spec")
 def open_experiment_spec(body: ExperimentBody) -> ExperimentSpec:
     """
-    実験の定義の写しを読む関数
+    実験の定義のコピーを読む関数
 
     Parameters
     ----------
     body: ExperimentBody
-        プロジェクトの場所, 実験と置き場
+        プロジェクトの場所, 実験と保存場所
 
     Returns
     ----------
@@ -890,7 +891,7 @@ def open_experiment_spec(body: ExperimentBody) -> ExperimentSpec:
     Raises
     ----------
     HTTPException
-        実験が無い場合は 404, 置き場が重なる場合は 409, 写しを開けないか
+        実験が無い場合は 404, 保存場所が重なる場合は 409, コピーを開けないか
         定義として読めない場合は 422
     """
     root, run_dir = find_run(project_dir(body.path), body.run, body.root)

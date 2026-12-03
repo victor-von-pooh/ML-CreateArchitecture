@@ -56,7 +56,7 @@ describe('パラメータの状態', () => {
     }
     expect(usesUnitParams(spec)).toBe(true)
     expect(withStateVersion(spec).format_version).toBe(3)
-    // 版 2 の項目を併せて使っても 3
+    // バージョン 2 の項目を併せて使っても 3
     expect(withStateVersion(setNodeState(spec, 'enc', 'train', false)).format_version).toBe(3)
     const nested: Spec = {
       ...linearSpec(),
@@ -65,7 +65,7 @@ describe('パラメータの状態', () => {
       },
     }
     expect(withStateVersion(nested).format_version).toBe(3)
-    // unit の無い辞書や部品を書かない定義は版を上げない
+    // unit の無い辞書や部品を書かない定義はバージョンを変えない
     expect(usesUnitParams(linearSpec())).toBe(false)
     expect(withStateVersion({ ...spec, format_version: 3 }).format_version).toBe(3)
   })

@@ -45,7 +45,7 @@ def client(tmp_path: Path) -> TestClient:
     client: TestClient
         API を呼ぶクライアント
     """
-    # 一時ディレクトリを置き場にして, トークンの URL を開いた状態に設定
+    # 一時ディレクトリを保存場所にして, トークンの URL を開いた状態に設定
     app = create_app(
         data_dir=tmp_path, token="secret", allowed_hosts=["testserver"]
     )
@@ -124,7 +124,7 @@ def test_standalone_checks(
     tmp_path: Path
         pytest が用意する一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        画面の置き場の差し替え
+        画面の保存場所の差し替え
 
     Returns
     ----------
@@ -144,7 +144,7 @@ def test_standalone_checks(
 
     # 違うトークンは 401, 合うトークンは Cookie を置いて画面へ
     assert client.get("/api/auth?token=x").status_code == 401
-    # GET でない /api/auth もトークンの確かめの対象
+    # GET でない /api/auth もトークンの確認の対象
     assert client.post("/api/auth?token=secret").status_code == 401
     assert client.get("/api/models").status_code == 401
     moved = client.get("/api/auth?token=secret", follow_redirects=False)
@@ -175,7 +175,7 @@ def test_standalone_checks(
     other = client.get("/api/models", headers={"host": "evil.example"})
     assert other.status_code == 400
 
-    # 画面の配信と, 無い API と仕様の画面の 404 (根の仕様の画面も出さず,
+    # 画面の配信と, 無い API と仕様の画面の 404 (ルートの仕様の画面も出さず,
     # 画面の中の移動先として index.html)
     assert client.get("/").text == "画面"
     assert client.get("/somewhere").text == "画面"
@@ -183,7 +183,7 @@ def test_standalone_checks(
     for path in ["/api", "/api/nothing", "/api/openapi.json", "/api/docs"]:
         assert client.get(path).status_code == 404, path
     # 頭だけの /api は経路の文, /api の下の知らない経路は FastAPI の既定の文
-    # (画面の errorText が経路の誤りと言い換える)
+    # (画面の errorText が経路のエラーと言い換える)
     assert client.get("/api").json()["detail"] == "API の経路 /api が見つかりません"
     assert client.get("/api/nothing").json()["detail"] == "Not Found"
     for path in ["/docs", "/openapi.json"]:
@@ -244,7 +244,7 @@ def test_empty_token(
 def test_create_api_mounted(tmp_path: Path) -> None:
     """
     API だけのアプリを別の頭の下に mount して, 部品の一覧, 確認, 定義の
-    保存と読み込み, 問題の設定の一覧が動き, 確かめを持たないことを
+    保存と読み込み, 問題の設定の一覧が動き, 確認を持たないことを
     確かめる関数
 
     Parameters
@@ -256,7 +256,8 @@ def test_create_api_mounted(tmp_path: Path) -> None:
     ----------
     None
     """
-    # 殻の代わりのアプリ (確かめは殻が持つので, ここでは付けない)
+    # ML-Studio の代わりのアプリ (確認は ML-Studio が持つので, ここでは
+    # 付けない)
     problems_dir = tmp_path / "shared" / "problems"
     shell = FastAPI()
     shell.mount(
@@ -265,7 +266,7 @@ def test_create_api_mounted(tmp_path: Path) -> None:
     )
     client = TestClient(shell)
 
-    # トークン無しで, 別の Origin からも呼べる (確かめは殻の役目)
+    # トークン無しで, 別の Origin からも呼べる (確認は ML-Studio の役目)
     names = {unit["name"] for unit in client.get("/api/model/units").json()}
     assert "nn.Linear" in names
     checked = client.post("/api/model/check", json={"spec": SPEC}).json()
@@ -283,14 +284,14 @@ def test_create_api_mounted(tmp_path: Path) -> None:
     for path in ["/auth", "/openapi.json", "/docs", "/redoc"]:
         assert client.get(f"/api/model{path}").status_code == 404, path
 
-    # 2 度呼んでも誤りにならず, 別の置き場の別のアプリ
+    # 2 度呼んでもエラーにならず, 別の保存場所の別のアプリ
     again = TestClient(create_api(tmp_path / "other", modules=[]))
     assert again.get("/models").json() == []
 
 
 def test_create_api_problems_dir(tmp_path: Path) -> None:
     """
-    問題の設定の一覧が, create_api に渡した置き場か, 渡さなければ
+    問題の設定の一覧が, create_api に渡した保存場所か, 渡さなければ
     ML_PATHFINDER_HOME の下を読むことを確かめる関数
 
     Parameters
@@ -302,7 +303,7 @@ def test_create_api_problems_dir(tmp_path: Path) -> None:
     ----------
     None
     """
-    # 渡した問題の設定の置き場に 1 つ置く (環境変数の置き場とは別)
+    # 渡した問題の設定の保存場所に 1 つ置く (環境変数の保存場所とは別)
     quest = pytest.importorskip("ml_quest")
     problems_dir = tmp_path / "shared" / "problems"
     problem = quest.example_problem(next(iter(quest.EXAMPLES)))
@@ -349,7 +350,7 @@ def test_units_and_check(client: TestClient) -> None:
     assert result["params"] == 8
     assert "unit: nn.Linear" in result["yaml"]
 
-    # 誤りのあるノードがあっても, そこを除いた部分は形を推定
+    # エラーのあるノードがあっても, そこを除いた部分は形を推定
     broken = {**SPEC, "nodes": {**SPEC["nodes"], "act": {"unit": "nn.Nope"}}}
     result = client.post("/api/check", json={"spec": broken}).json()
     assert any(issue["code"] == "unknown_unit" for issue in result["issues"])
@@ -357,7 +358,7 @@ def test_units_and_check(client: TestClient) -> None:
     assert result["nodes"]["fc"]["outputs"]["out"]["shape"] == [4, 2]
     assert result["nodes"]["act"]["status"] == "error"
 
-    # 読めない定義 (新しい版) は YAML なし
+    # 読めない定義 (新しいバージョン) は YAML なし
     newer = {**SPEC, "format_version": 99}
     result = client.post("/api/check", json={"spec": newer}).json()
     assert result["issues"][0]["code"] == "invalid_spec"
@@ -377,7 +378,7 @@ def test_export(client: TestClient) -> None:
     ----------
     None
     """
-    # 正しい定義はコード, 誤りのある定義は 400
+    # 正しい定義はコード, エラーのある定義は 400
     response = client.post(
         "/api/export", json={"spec": SPEC, "class_name": "Mlp"}
     )
@@ -390,7 +391,7 @@ def test_export(client: TestClient) -> None:
 
 def test_models_save_and_load(client: TestClient, tmp_path: Path) -> None:
     """
-    定義の保存, 一覧, 読み込みと, 置き場の外を指す名前の拒否を確かめる関数
+    定義の保存, 一覧, 読み込みと, 保存場所の外を指す名前の拒否を確かめる関数
 
     Parameters
     ----------
@@ -414,7 +415,7 @@ def test_models_save_and_load(client: TestClient, tmp_path: Path) -> None:
     loaded = client.get("/api/models/mlp").json()
     assert loaded["spec"]["nodes"]["fc"]["ui"] == {"x": 100, "y": 40}
 
-    # 置き場の外を指す名前と, 無い定義
+    # 保存場所の外を指す名前と, 無い定義
     assert client.put(
         "/api/models/..%2Fx", json={"spec": SPEC}
     ).status_code in (400, 404, 405)
@@ -441,7 +442,7 @@ def test_models_save_and_load(client: TestClient, tmp_path: Path) -> None:
 def test_review_fixes(client: TestClient, tmp_path: Path) -> None:
     """
     壊れた定義のファイル, 末尾の改行の名前, 大きすぎる入力, 形の無い入力,
-    型の誤りの扱いを確かめる関数
+    型のエラーの扱いを確かめる関数
 
     Parameters
     ----------
@@ -460,7 +461,7 @@ def test_review_fixes(client: TestClient, tmp_path: Path) -> None:
     assert client.get("/api/models/bad").status_code == 404
 
     # 末尾に改行のある名前は不可 (単独では /api の mount の照合が改行を
-    # 含む経路に合わずに 404, API だけのアプリでは名前の確かめで 400)
+    # 含む経路に合わずに 404, API だけのアプリでは名前の確認で 400)
     assert client.put(
         "/api/models/abc%0A", json={"spec": SPEC}
     ).status_code == 404
@@ -546,7 +547,7 @@ def test_pretrained(
     client: TestClient
         API を呼ぶクライアント
     monkeypatch: pytest.MonkeyPatch
-        差し替えの道具
+        差し替えのツール
 
     Returns
     ----------
@@ -563,7 +564,7 @@ def test_pretrained(
     assert info["pinned_revision"] == "a" * 40
     assert "Hugging Face" in info["source"]
 
-    # 表示の義務, 出どころの表記の例 (作者は置き場の組織), 重みの大きさ
+    # 表示の義務, 出どころの表記の例 (作者は保存場所の組織), 重みの大きさ
     assert info["attribution"]
     assert info["credit"].startswith("org の org/nc")
     assert info["author"] is None
@@ -586,9 +587,9 @@ def fake_hub(hub_id: str, revision: str) -> dict[str, Any]:
     Parameters
     ----------
     hub_id: str
-        置き場の名前
+        保存場所の名前
     revision: str
-        版
+        バージョン
 
     Returns
     ----------
@@ -606,20 +607,20 @@ def fake_hub(hub_id: str, revision: str) -> dict[str, Any]:
 def test_weights_report(client: TestClient, tmp_path: Path) -> None:
     """
     外部の重みを読んで, ノードごとの数の報告を返すことと, 読めない場合の
-    誤りの文を確かめる関数
+    エラーメッセージを確かめる関数
 
     Parameters
     ----------
     client: TestClient
         API を呼ぶクライアント
     tmp_path: Path
-        pytest が用意する一時ディレクトリ (下の models が定義の置き場)
+        pytest が用意する一時ディレクトリ (下の models が定義の保存場所)
 
     Returns
     ----------
     None
     """
-    # 定義の置き場に重みのファイルを置き (相対のパスの元), 一部だけを読む
+    # 定義の保存場所に重みのファイルを置き (相対のパスの元), 一部だけを読む
     (tmp_path / "models").mkdir()
     torch.save(
         {"model.fc.weight": torch.ones(2, 3), "model.head.weight":
@@ -652,7 +653,8 @@ def test_weights_report(client: TestClient, tmp_path: Path) -> None:
     assert report["new_keys"] == ["bias"]
     assert report["license"] is None
 
-    # 確認は重みを読まず, 凍結を学習するパラメータ数に反映し, YAML は版 2
+    # 確認は重みを読まず, 凍結を学習するパラメータ数に反映し, YAML はバージョン
+    # 2
     checked = client.post("/api/check", json={"spec": spec}).json()
     assert checked["nodes"]["fc"]["trainable"] == 0
     assert "format_version: 2" in checked["yaml"]
@@ -666,7 +668,7 @@ def test_weights_report(client: TestClient, tmp_path: Path) -> None:
         "ok": True, "reports": [], "error": None, "gated": None
     }
 
-    # 定義の置き場の外のファイルは読まない (手元の絶対のパスも出さない)
+    # 定義の保存場所の外のファイルは読まない (手元の絶対のパスも出さない)
     outside = tmp_path / "outside.pt"
     torch.save({"weight": torch.ones(2, 3)}, outside)
     away = {**spec, "nodes": {**spec["nodes"], "fc": {
@@ -687,7 +689,7 @@ def test_weights_report(client: TestClient, tmp_path: Path) -> None:
     assert not body["ok"]
     assert "上限" in body["error"]
 
-    # strict (既定) では合わない重みで誤りの文
+    # strict (既定) では合わない重みでエラーメッセージ
     del spec["nodes"]["fc"]["weights"]["strict"]
     body = client.post("/api/weights", json={"spec": spec}).json()
     assert not body["ok"]
@@ -695,7 +697,7 @@ def test_weights_report(client: TestClient, tmp_path: Path) -> None:
 
 
 class GatedRepoError(Exception):
-    # huggingface_hub の申請制の誤りの代わり (置き場の名前を持つ)
+    # huggingface_hub の申請制のエラーの代わり (保存場所の名前を持つ)
     repo_id = "org/gated"
 
 
@@ -704,20 +706,20 @@ def test_weights_gated(
 ) -> None:
     """
     申請制の重みを読めなかった場合は, 型の名前を付けない日本語の理由と
-    配布元のページを返し, 他の誤りは型の名前を付けることを確かめる関数
+    配布元のページを返し, 他のエラーは型の名前を付けることを確かめる関数
 
     Parameters
     ----------
     client: TestClient
         API を呼ぶクライアント
     monkeypatch: pytest.MonkeyPatch
-        差し替えの道具
+        差し替えのツール
 
     Returns
     ----------
     None
     """
-    # トークンの無い環境で, 部品の作成が申請制の誤りで止まるように差し替え
+    # トークンの無い環境で, 部品の作成が申請制のエラーで止まるように差し替え
     monkeypatch.delenv("HF_TOKEN", raising=False)
     monkeypatch.delenv("HUGGING_FACE_HUB_TOKEN", raising=False)
     monkeypatch.delenv("HF_ENDPOINT", raising=False)
@@ -743,7 +745,7 @@ def test_weights_gated(
         "url": "https://huggingface.co/org/gated"
     }
 
-    # ノードの外で起きた申請制の誤りも同じ形
+    # ノードの外で起きた申請制のエラーも同じ形
     def hub_build(*args: Any, **kwargs: Any) -> None:
         raise GatedRepoError("401 Client Error")
 
@@ -752,7 +754,7 @@ def test_weights_gated(
     assert body["error"].startswith("申請制の重み (リポジトリ org/gated")
     assert body["gated"]["reason"] == "no_token"
 
-    # 申請制でない誤りは型の名前を付け, gated は null
+    # 申請制でないエラーは型の名前を付け, gated は null
     def other_build(*args: Any, **kwargs: Any) -> None:
         raise RuntimeError("壊れたファイル")
 

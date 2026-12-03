@@ -84,7 +84,7 @@ describe('useDraftWriter', () => {
         useDraftWriter(true, nextOf(changed()), shown, key),
       { initialProps: { shown: asking as Draft | null, key: 'a' } },
     )
-    // 聞いている間に殻で替えると, 別の画面の下書きとして書く
+    // 聞いている間に ML-Studio で替えると, 別の画面の下書きとして書く
     rerender({ shown: asking, key: 'b' })
     // 「下書きを捨てる」で聞き終え, 待つ間 (1 秒以内) に外す
     rerender({ shown: null, key: 'b' })

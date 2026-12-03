@@ -1,9 +1,9 @@
-// 確認の誤りと注意の, 画面に出す形
+// 確認のエラーと注意の, 画面に出す形
 
 import type { Issue } from '../api/client'
 
 /**
- * 誤りの場所を画面向けにする (引数とつなぎ先は名前だけにし, 定義全体の項目の
+ * エラーの場所を画面向けにする (引数と入力元は名前だけにし, 定義全体の項目の
  * 場所は文に含まれるので出さない)
  */
 export function friendlyLocation(issue: Issue): string | null {
@@ -12,7 +12,7 @@ export function friendlyLocation(issue: Issue): string | null {
   return location.replace(/^(params|forward_params|inputs)\./, '')
 }
 
-/** 画面の操作で直す誤りは, 画面の言葉の文にする (定義の項目の名前を出さない) */
+/** 画面の操作で直すエラーは, 画面の言葉の文にする (定義の項目の名前を出さない) */
 export function friendlyMessage(issue: Issue): string {
   if (issue.code === 'no_nodes') return '部品を 1 つ以上置いてください'
   if (issue.code === 'no_outputs') return '出力を 1 つ以上足してください (上の「出力」)'
@@ -20,7 +20,7 @@ export function friendlyMessage(issue: Issue): string {
   return issue.message
 }
 
-// 何も作っていない定義で, 誤りや注意として出さない確認の結果 (部品が無い, 出力が無い,
+// 何も作っていない定義で, エラーや注意として出さない確認の結果 (部品が無い, 出力が無い,
 // 入力を使っていない). まだ始めていないだけなので, 代わりに始め方を案内する
 const UNSTARTED_CODES = new Set(['no_nodes', 'no_outputs', 'unused_input'])
 
@@ -37,7 +37,7 @@ export function isUnstarted(spec: {
   )
 }
 
-/** 定義全体の誤りと注意のうち, 画面に出すもの (何も作っていない定義では, 始める前の結果を除く) */
+/** 定義全体のエラーと注意のうち, 画面に出すもの (何も作っていない定義では, 始める前の結果を除く) */
 export function shownIssues(spec: Parameters<typeof isUnstarted>[0], issues: Issue[]): Issue[] {
   return isUnstarted(spec) ? withoutUnstarted(issues) : issues
 }

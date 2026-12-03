@@ -1,14 +1,14 @@
 import type { NodeDef, RemapRule, Spec } from './graph'
 import { isUnitValue } from './params'
 
-/** 定義の版 2 で足したノードの項目 (パラメータの状態) */
+/** 定義のバージョン 2 で足したノードの項目 (パラメータの状態) */
 export const STATE_KEYS = ['train', 'eval_mode', 'zero_init', 'weights', 'share'] as const
 export type StateKey = (typeof STATE_KEYS)[number]
 
 /** 外部の重みの出どころの種類 */
 export type WeightsSource = 'none' | 'path' | 'hub' | 'unit'
 
-/** 定義 (本体か部分モデル) のノードに版 2 の項目があるか */
+/** 定義 (本体か部分モデル) のノードにバージョン 2 の項目があるか */
 export function usesState(spec: Spec): boolean {
   const graphs = [spec, ...Object.values(spec.subgraphs ?? {})]
   return graphs.some((graph) =>
@@ -16,7 +16,7 @@ export function usesState(spec: Spec): boolean {
   )
 }
 
-/** 定義 (本体か部分モデル) のノードの引数に, 版 3 の項目 (部品と引数の辞書) があるか */
+/** 定義 (本体か部分モデル) のノードの引数に, バージョン 3 の項目 (部品と引数の辞書) があるか */
 export function usesUnitParams(spec: Spec): boolean {
   const graphs = [spec, ...Object.values(spec.subgraphs ?? {})]
   return graphs.some((graph) =>
@@ -27,9 +27,9 @@ export function usesUnitParams(spec: Spec): boolean {
 }
 
 /**
- * 版 2 の項目を使う定義の版を 2 以上, 版 3 の項目 (引数に書いた部品) を使う
- * 定義の版を 3 以上にしたもの (使わなければそのまま. 保存では ML-ModelControl
- * が書ける最も低い版に直す)
+ * バージョン 2 の項目を使う定義のバージョンを 2 以上, バージョン 3 の項目 (引数に書いた部品) を使う
+ * 定義のバージョンを 3 以上にしたもの (使わなければそのまま. 保存では ML-ModelControl
+ * が書ける最も低いバージョンに直す)
  */
 export function withStateVersion(spec: Spec): Spec {
   const needed = usesUnitParams(spec) ? 3 : usesState(spec) ? 2 : 1
@@ -76,7 +76,7 @@ export function parseNames(text: string): string[] {
     .filter((item) => item.length > 0)
 }
 
-/** パラメータごとの共有の文字 (1 行に「名前 = ノード.名前」) を辞書に. 読めない行は誤り */
+/** パラメータごとの共有の文字 (1 行に「名前 = ノード.名前」) を辞書に. 読めない行はエラー */
 export function parseShareLines(text: string): Record<string, string> | string {
   const result: Record<string, string> = {}
   const lines = text

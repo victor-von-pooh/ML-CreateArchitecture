@@ -32,7 +32,7 @@ export function subgraphOrigin(sub: Subgraph | undefined): SubgraphOrigin | unde
 
 /**
  * 定義の部分モデルを部品にした一覧 (ML-ModelControl の describe_spec_units と
- * 同じ口. 入力は全て必須の口, 出力は出力の口. 中の誤りは確認の結果で示す)
+ * 同じポート. 入力は全て必須のポート, 出力は出力ポート. 中のエラーは確認の結果で示す)
  */
 export function subgraphUnits(spec: Spec): UnitSpec[] {
   return Object.entries(spec.subgraphs ?? {}).map(([name, sub]) => ({
@@ -147,9 +147,9 @@ export function embedSubgraph(
   name: string,
   source: Spec,
   options: {
-    /** 写した元 (部分モデルの ui.source に書き, 写し直しに使う) */
+    /** 写した元 (部分モデルの ui.source に書き, コピーし直しに使う) */
     origin?: SubgraphOrigin
-    /** この名前の部分モデルを置き換える (元の定義からの写し直し) */
+    /** この名前の部分モデルを置き換える (元の定義からのコピーし直し) */
     replace?: string
   } = {},
 ): { spec: Spec; name: string } {
@@ -214,7 +214,7 @@ function withoutLayout(sub: Subgraph | undefined): unknown {
   return { ...rest, inputs: strip(sub.inputs), nodes: strip(sub.nodes) }
 }
 
-/** 前の部分モデルの位置 (同じ名前の入力, ノード, 出力) を写し直した部分モデルに移す */
+/** 前の部分モデルの位置 (同じ名前の入力, ノード, 出力) をコピーし直した部分モデルに移す */
 function carryLayout(before: Subgraph | undefined, after: Subgraph): Subgraph {
   if (!before) return after
   const keep = <T extends { ui?: Ui }>(
@@ -236,7 +236,7 @@ function carryLayout(before: Subgraph | undefined, after: Subgraph): Subgraph {
 }
 
 /**
- * 部分モデル name を, 写した元の定義の今の中身で置き換えた定義
+ * 部分モデル name を, コピーした元の定義の今の中身で置き換えた定義
  *
  * 名前はそのまま. 前の中身の位置は同じ名前のものに移す. 前の中身だけが
  * 使っていた部分モデルで, どこからも使われなくなったものは消す. 部分モデルが
@@ -279,7 +279,7 @@ export function refreshSubgraph(
 }
 
 /**
- * 部分モデルを 1 つの定義として編集するための定義 (版と, 中で使う部分モデルを
+ * 部分モデルを 1 つの定義として編集するための定義 (バージョンと, 中で使う部分モデルを
  * 引くための subgraphs を付けたもの)
  */
 export function subgraphView(document: Spec, name: string): Spec {
@@ -342,12 +342,12 @@ export function subgraphCheckTarget(view: Spec, editing: string): Spec {
 // 入力の例に使える型 (ML-ModelControl と同じ)
 const DTYPES = new Set(['float32', 'float64', 'float16', 'bfloat16', 'int64', 'int32', 'bool'])
 
-/** 形の推定の結果のうち, ここで使う部分 (ノードごとの出力の口の形) */
+/** 形の推定の結果のうち, ここで使う部分 (ノードごとの出力ポートの形) */
 export interface InferredShapes {
   nodes: Record<string, { status: string; outputs?: Record<string, unknown> }>
 }
 
-/** 部分モデルの入力の口に入る値の例の作り方 (形, 型, 値の作り方) */
+/** 部分モデルの入力ポートに入る値の例の作り方 (形, 型, 値の作り方) */
 export interface UsageShape {
   shape: number[]
   dtype: string
@@ -355,10 +355,10 @@ export interface UsageShape {
 }
 
 /**
- * 本体で部分モデル name を使うノードに入ってくる値の形 (口ごと)
+ * 本体で部分モデル name を使うノードに入ってくる値の形 (ポートごと)
  *
  * 部分モデルの中を, 実際に使う所の形で推定するために使う. 使うノードを計算の
- * 順 (形の推定の結果の順) に見て, 全ての入力の口の形が分かる最初のノードを
+ * 順 (形の推定の結果の順) に見て, 全ての入力ポートの形が分かる最初のノードを
  * 使う. そのようなノードが無ければ null. 入力から来る値は入力の型と値の
  * 作り方, ノードから来る値は出力の型と 0 (値は分からないので安全な値)
  */
@@ -424,8 +424,8 @@ export function withInputShapes(target: Spec, shapes: Record<string, UsageShape>
 }
 
 /**
- * ノードの入力の口ごとに入ってくる値の形の結果 (入力はその形, ノードは推定
- * した出力の口の値). 形の分からないつなぎ先は含めない
+ * ノードの入力ポートごとに入ってくる値の形の結果 (入力はその形, ノードは推定
+ * した出力ポートの値). 形の分からない入力元は含めない
  */
 export function incomingValues(
   spec: Spec,
@@ -458,7 +458,7 @@ export function incomingValues(
  * 使うようにした定義と, 新しい部分モデルの名前
  *
  * 同じ部分モデルを使う他のノードは変わらない. 写したものは元の定義からの
- * 写し直しの対象にしない (別のものとして直していくため). inside は, ノードが
+ * コピーし直しの対象にしない (別のものとして直していくため). inside は, ノードが
  * 部分モデルの中にある場合のその部分モデルの名前
  */
 export function forkSubgraph(
@@ -500,11 +500,11 @@ export function forkSubgraph(
 }
 
 /**
- * 使えない部品 (ライブラリが無いもの) と登録されていない部品のノードの, 口を
+ * 使えない部品 (ライブラリが無いもの) と登録されていない部品のノードの, ポートを
  * 定義から推し量った仮の部品
  *
- * 口が分からないと線を描けないので, 入力の口はノードの inputs の名前 (省略形は
- * input), 出力の口は他から「ノード:口」で参照される名前 (無ければ out) にする
+ * ポートが分からないと線を描けないので, 入力ポートはノードの inputs の名前 (省略形は
+ * input), 出力ポートは他から「ノード:ポート」で参照される名前 (無ければ out) にする
  */
 export function placeholderUnits(spec: Spec, units: Map<string, UnitSpec>): UnitSpec[] {
   const found = new Map<string, { inputs: Set<string>; outputs: Set<string> }>()
@@ -517,7 +517,7 @@ export function placeholderUnits(spec: Spec, units: Map<string, UnitSpec>): Unit
     found.set(node.unit, entry)
   }
   if (found.size === 0) return []
-  // 他から参照される出力の口
+  // 他から参照される出力ポート
   const refs: string[] = []
   const collect = (value: unknown) => {
     if (typeof value === 'string') refs.push(value)
@@ -567,7 +567,7 @@ export function withoutSubgraph(subgraphs: Spec['subgraphs'], name: string): Spe
   return Object.keys(rest).length > 0 ? rest : undefined
 }
 
-/** 編集した部分モデルの定義を, 元の定義の subgraphs に書き戻した定義 */
+/** 編集した部分モデルの定義を, 元の定義の subgraphs に反映した定義 */
 export function writeSubgraph(document: Spec, name: string, view: Spec): Spec {
   const { format_version: _version, subgraphs: _subgraphs, ...body } = view
   void _version

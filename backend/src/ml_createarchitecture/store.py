@@ -42,14 +42,14 @@ class ModelError(ValueError):
     pass
 
 
-# 定義が無い場合の誤り (消す場合に, 消せない誤りと分けるため)
+# 定義が無い場合のエラー (消す場合に, 消せないエラーと分けるため)
 class ModelNotFoundError(ModelError):
     pass
 
 
 def spec_text(spec: dict[str, Any]) -> str:
     """
-    定義を, 版を確かめて保存する形の YAML にする関数
+    定義を, バージョンを確かめて保存する形の YAML にする関数
 
     Parameters
     ----------
@@ -59,12 +59,12 @@ def spec_text(spec: dict[str, Any]) -> str:
     Returns
     ----------
     text: str
-        dump_spec が書ける最も低い版の YAML
+        dump_spec が書ける最も低いバージョンの YAML
 
     Raises
     ----------
     ModelError
-        版を読めない場合
+        バージョンを読めない場合
     """
     # 読める定義であることを確かめてから変換
     try:
@@ -136,14 +136,14 @@ class ModelStore:
         Returns
         ----------
         path: Path
-            置き場の中の YAML のファイルのパス
+            保存場所の中の YAML のファイルのパス
 
         Raises
         ----------
         ModelError
             名前の規則に合わない場合
         """
-        # 置き場の外を指せないように名前の文字を限定
+        # 保存場所の外を指せないように名前の文字を限定
         if not NAME_PATTERN.fullmatch(name):
             raise ModelError(
                 f"名前 {name!r} は英数字, _, - (64 文字まで) にしてください"
@@ -154,7 +154,7 @@ class ModelStore:
 
     def list_models(self) -> list[dict[str, Any]]:
         """
-        置き場の定義のファイルの一覧を返す関数
+        保存場所の定義のファイルの一覧を返す関数
 
         Parameters
         ----------
@@ -165,7 +165,7 @@ class ModelStore:
         models: list[dict[str, Any]]
             名前と更新時刻 (新しい順)
         """
-        # 置き場が無ければ空, ある場合は規則に合う名前のファイルだけを一覧に
+        # 保存場所が無ければ空, ある場合は規則に合う名前のファイルだけを一覧に
         models: list[dict[str, Any]] = []
         if not self.root.is_dir():
             return models
@@ -233,9 +233,10 @@ class ModelStore:
         Raises
         ----------
         ModelError
-            名前の規則に合わない場合, 版を読めない場合, 書き込めない場合
+            名前の規則に合わない場合, バージョンを読めない場合,
+            書き込めない場合
         """
-        # 版を確かめてから YAML に変換
+        # バージョンを確かめてから YAML に変換
         path = self.path_for(name)
         text = spec_text(spec)
 
@@ -267,7 +268,7 @@ class ModelStore:
         ModelError
             名前の規則に合わない場合, ファイルが無い場合, 消せない場合
         """
-        # 名前の規則で置き場の中に限定し, 無い場合は誤り
+        # 名前の規則で保存場所の中に限定し, 無い場合はエラー
         path = self.path_for(name)
         try:
             path.unlink()

@@ -11,7 +11,7 @@ const ROW_GAP = 120
 // 段を飛び越すつなぎのために, またぐ段のノードを下げる量
 const LANE = 110
 
-// ノードの高さの見積もり (見出しと, 口の行ごとの高さ)
+// ノードの高さの見積もり (見出しと, ポートの行ごとの高さ)
 const HEADER = 60
 const PORT_ROW = 22
 
@@ -26,7 +26,7 @@ function outputNames(spec: Spec): string[] {
   return [...new Set([...Object.keys(spec.outputs), ...Object.keys(spec.ui?.outputs ?? {})])]
 }
 
-/** ノードの高さの見積もり (入力と出力の口の多い方の行の数から) */
+/** ノードの高さの見積もり (入力と出力ポートの多い方の行の数から) */
 function heightOf(id: string, spec: Spec, units: Map<string, UnitSpec>): number {
   const node = spec.nodes[id]
   if (!node) return HEADER
@@ -220,7 +220,7 @@ export function freeSpot(
   return candidates.find((point) => inside(point) && !overlaps(point)) ?? wanted
 }
 
-/** 部品のノードの大きさの見積もり (口の数から. 新しく置く所を探すため) */
+/** 部品のノードの大きさの見積もり (ポートの数から. 新しく置く所を探すため) */
 export function unitSize(unit: UnitSpec | undefined): { width: number; height: number } {
   const rows = Math.max(unit?.inputs.length ?? 1, unit?.outputs.length ?? 1, 1)
   return { width: 220, height: HEADER + rows * PORT_ROW }

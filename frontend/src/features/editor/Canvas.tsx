@@ -48,7 +48,7 @@ export function Canvas({
   check: CheckResult | undefined
   selected: string | null
   /**
-   * 定義の変更 (merge に同じ印の続けての変更は, 元に戻すで 1 回分). 同じ処理の
+   * 定義の変更 (merge に同じ目印の続けての変更は, 元に戻すで 1 回分). 同じ処理の
    * 中で続けて呼ばれる場合 (線とノードを一緒に消すなど) のために, 今の定義から
    * 新しい定義を作る関数も受け取る
    */
@@ -78,7 +78,7 @@ export function Canvas({
   const { theme } = useTheme()
 
   // Delete キーで消すと, キャンバスは線とノードの削除を別々に知らせるので,
-  // 同じ操作の中の削除を元に戻す 1 回分にまとめる印
+  // 同じ操作の中の削除を元に戻す 1 回分にまとめる目印
   const deleting = useRef<string | null>(null)
   const deleteMark = () => {
     if (deleting.current === null) {
@@ -139,7 +139,7 @@ export function Canvas({
     }
   }
 
-  // 線を引いたら, つなぎ先を定義に追加
+  // 線を引いたら, 入力元を定義に追加
   const onConnect = (connection: Connection) => {
     if (!connection.sourceHandle || !connection.targetHandle) return
     onChange(
@@ -159,7 +159,7 @@ export function Canvas({
 
   return (
     <ReactFlow
-      // 部品の一覧からのドラッグを受け, 落とした位置に置く
+      // 部品の一覧からのドラッグを受け付け, 落とした位置に置く
       onDragOver={(event) => {
         if (event.dataTransfer.types.includes(UNIT_DRAG_TYPE)) {
           event.preventDefault()
@@ -189,7 +189,7 @@ export function Canvas({
         setSelectedEdge(null)
       }}
       deleteKeyCode={['Backspace', 'Delete']}
-      // React Flow は Delete を document で聞くので, focus が部品の範囲の外 (殻の上の帯など)
+      // React Flow は Delete を document で聞くので, focus が部品の範囲の外 (ML-Studio の上部のバーなど)
       // にあるときは消さない
       onBeforeDelete={() => Promise.resolve(!outsideStage(document.activeElement))}
       fitView

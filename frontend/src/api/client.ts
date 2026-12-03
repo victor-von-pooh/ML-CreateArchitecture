@@ -30,7 +30,7 @@ export type ExperimentSpec = Schemas['ExperimentSpec']
 export type TemplateMatch = Schemas['TemplateMatch']
 export type TemplateAdapted = Schemas['TemplateAdapted']
 
-/** 進みの次の操作 (殻が出すボタン. path は段階の経路の頭からの相対で, 頭でよければ null) */
+/** 進みの次の操作 (ML-Studio が出すボタン. path は段階の経路の頭からの相対で, 頭でよければ null) */
 export interface StageNext {
   label: string
   detail: string
@@ -88,7 +88,7 @@ export function contractDetail(
 
 /**
  * エラーのレスポンスから表示する文と, 文でない detail を取り出す. 文は共通の
- * errorText で作る (422 は欄ごとに 1 行, 既定の 404 は経路の誤り, message を持つ
+ * errorText で作る (422 は欄ごとに 1 行, 既定の 404 は経路のエラー, message を持つ
  * detail はその文)
  */
 async function readError(response: Response): Promise<{ message: string; detail: unknown }> {
@@ -122,7 +122,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 /**
- * API の頭 (単独では `/api`, 殻の下では `/api/model`) の下に送る呼び出しの一式を作る
+ * API の頭 (単独では `/api`, ML-Studio に載せたときは `/api/model`) の下に送る呼び出しの一式を作る
  *
  * @param base - API の頭 (末尾の `/` は無し)
  */
@@ -180,9 +180,9 @@ export function createApi(base: string) {
         method: 'POST',
         body: JSON.stringify({ spec, name, values }),
       }),
-    /** ML-Pathfinder の置き場の問題の設定 (更新の新しい順. 使えないものは理由付き) */
+    /** ML-Pathfinder の保存場所の問題の設定 (更新の新しい順. 使えないものは理由付き) */
     listProblems: () => request<ProblemList>(`${base}/problems`),
-    /** 殻で選んだ問題の, この段階の進み (識別子は問題の置き場のディレクトリの名前) */
+    /** ML-Studio で選んだ問題の, この段階の進み (識別子は問題の保存場所のディレクトリの名前) */
     getProgress: (problem: string) =>
       request<StageProgress>(`${base}/progress?problem=${encodeURIComponent(problem)}`),
     /** プロジェクトのディレクトリか問題の設定から, 定義の保存先を求める (name は models/ の下の名前. 空なら既定) */
@@ -215,19 +215,19 @@ export function createApi(base: string) {
           accept_contract: acceptContract,
         }),
       }),
-    /** プロジェクトか問題の保存先の定義を読む (殻で選んだ問題の定義を開くため. 無ければ exists が偽) */
+    /** プロジェクトか問題の保存先の定義を読む (ML-Studio で選んだ問題の定義を開くため. 無ければ exists が偽) */
     readProjectModel: (path: string) =>
       request<ProjectModel>(`${base}/project/model/read`, {
         method: 'POST',
         body: JSON.stringify({ path }),
       }),
-    /** プロジェクトの実験と, 学習に使った定義の写しを開けるかの一覧 */
+    /** プロジェクトの実験と, 学習に使った定義のコピーを開けるかの一覧 */
     listExperiments: (path: string) =>
       request<ExperimentList>(`${base}/project/experiments`, {
         method: 'POST',
         body: JSON.stringify({ path }),
       }),
-    /** 実験の定義の写しを読む (run と root は一覧の run と置き場) */
+    /** 実験の定義のコピーを読む (run と root は一覧の run と保存場所) */
     openExperimentSpec: (path: string, run: string, root: string) =>
       request<ExperimentSpec>(`${base}/project/experiment-spec`, {
         method: 'POST',
@@ -244,10 +244,10 @@ export function createApi(base: string) {
 /** API の呼び出しの一式 */
 export type Api = ReturnType<typeof createApi>
 
-/** 根の部品が決めた API の頭の呼び出しの一式 (既定は単独の頭 `/api`) */
+/** ルートの部品が決めた API の頭の呼び出しの一式 (既定は単独の頭 `/api`) */
 export const ApiContext = createContext<Api>(createApi('/api'))
 
-/** 根の部品が決めた API の頭の呼び出しの一式を使う */
+/** ルートの部品が決めた API の頭の呼び出しの一式を使う */
 export function useApi(): Api {
   return useContext(ApiContext)
 }

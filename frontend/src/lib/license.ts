@@ -1,5 +1,5 @@
-// 読む重みを決める引数 (これと重みを読む引数だけが変わったときに聞き直す). 名前と版と,
-// 名前と版以外で重みを変える引数 (ML-ModelControl の pretrained.py の WEIGHT_OVERRIDE_PARAMS
+// 読む重みを決める引数 (これと重みを読む引数だけが変わったときに聞き直す). 名前とバージョンと,
+// 名前とバージョン以外で重みを変える引数 (ML-ModelControl の pretrained.py の WEIGHT_OVERRIDE_PARAMS
 // と timm の pretrained_cfg. 足したら合わせる)
 export const SOURCE_PARAMS = [
   'model_name',

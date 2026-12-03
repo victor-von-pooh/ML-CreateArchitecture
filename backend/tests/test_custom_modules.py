@@ -13,7 +13,7 @@ from ml_modelcontrol.registry import REGISTRY
 from ml_createarchitecture.app import create_api, create_app
 from ml_createarchitecture.settings import MODULES_ENV, get_custom_modules
 
-# 起動の設定から読み込む見本のモジュールの置き場
+# 起動の設定から読み込む見本のモジュールの保存場所
 MODULES_DIR = Path(__file__).parent / "custom_modules"
 
 
@@ -25,12 +25,12 @@ def lab_path(monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     Parameters
     ----------
     monkeypatch: pytest.MonkeyPatch
-        sys.path を一時的に変える道具
+        sys.path を一時的に変えるツール
 
     Returns
     ----------
     path: Iterator[Path]
-        見本のモジュールの置き場
+        見本のモジュールの保存場所
     """
     monkeypatch.syspath_prepend(str(MODULES_DIR))
     yield MODULES_DIR
@@ -75,7 +75,7 @@ def test_modules_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
     Parameters
     ----------
     monkeypatch: pytest.MonkeyPatch
-        環境変数を一時的に変える道具
+        環境変数を一時的に変えるツール
 
     Returns
     ----------
@@ -99,9 +99,9 @@ def test_load_custom_modules(
     tmp_path: Path
         pytest が用意する一時ディレクトリ
     lab_path: Path
-        見本のモジュールの置き場
+        見本のモジュールの保存場所
     capsys: pytest.CaptureFixture[str]
-        標準出力を読む道具
+        標準出力を読むツール
 
     Returns
     ----------
@@ -140,7 +140,7 @@ def test_unknown_unit_is_not_imported(
     tmp_path: Path, lab_path: Path
 ) -> None:
     """
-    登録されていない部品が案内付きの誤りになり, 何も読み込まないことを
+    登録されていない部品が案内付きのエラーになり, 何も読み込まないことを
     確かめる関数
 
     Parameters
@@ -148,7 +148,7 @@ def test_unknown_unit_is_not_imported(
     tmp_path: Path
         pytest が用意する一時ディレクトリ
     lab_path: Path
-        見本のモジュールの置き場 (読み込める場所にあっても読み込まない)
+        見本のモジュールの保存場所 (読み込める場所にあっても読み込まない)
 
     Returns
     ----------
@@ -190,7 +190,7 @@ def test_bad_module_stops_startup(tmp_path: Path, lab_path: Path) -> None:
     tmp_path: Path
         pytest が用意する一時ディレクトリ
     lab_path: Path
-        見本のモジュールの置き場
+        見本のモジュールの保存場所
 
     Returns
     ----------
@@ -205,10 +205,10 @@ def test_create_api_twice_and_shared_registry(
 ) -> None:
     """
     自作の部品のモジュールを渡した create_api を 2 度呼べ, 同じプロセスの
-    別のアプリが先に同じモジュールを登録していても誤りにならないことを
+    別のアプリが先に同じモジュールを登録していてもエラーにならないことを
     確かめる関数
 
-    殻 (ML-Studio) は 1 つのプロセスで 5 つのアプリを動かし, ML-Provide
+    ML-Studio は 1 つのプロセスで 5 つのアプリを動かし, ML-Provide
     も ML-Inference を通して同じ ML-ModelControl の登録簿に部品を入れる
 
     Parameters
@@ -216,7 +216,7 @@ def test_create_api_twice_and_shared_registry(
     tmp_path: Path
         pytest が用意する一時ディレクトリ
     lab_path: Path
-        見本のモジュールの置き場
+        見本のモジュールの保存場所
 
     Returns
     ----------
