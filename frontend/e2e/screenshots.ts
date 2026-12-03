@@ -230,7 +230,10 @@ await placeLinear(page, '4')
 await page.getByLabel('保存する名前').fill('first_mlp')
 await page.getByRole('button', { name: /^保存/ }).click()
 await page.getByText('first_mlp に保存しました').waitFor()
-await page.locator('.react-flow__node', { hasText: 'out1' }).getByText('out1', { exact: true }).click()
+await page
+  .locator('.react-flow__node', { hasText: 'out1' })
+  .getByText('out1', { exact: true })
+  .click()
 await shoot(page, 'first', guide)
 await page.getByRole('button', { name: '開く', exact: true }).click()
 await page.getByRole('button', { name: /^first_mlp \d/ }).waitFor()
@@ -259,7 +262,10 @@ await page.locator('[data-id="block1"]').getByText('block1', { exact: true }).cl
 await page.locator('summary', { hasText: '部分モデルの中身' }).click()
 await shoot(page, 'stacked', guide)
 await page.locator('[data-id="block1"]').getByText('block1', { exact: true }).dblclick()
-await page.getByText(/を編集中/).first().waitFor()
+await page
+  .getByText(/を編集中/)
+  .first()
+  .waitFor()
 await shoot(page, 'stacked_inside', guide)
 await page.keyboard.press('Escape')
 
