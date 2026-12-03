@@ -868,7 +868,7 @@ export interface components {
             path: string;
             /**
              * Problem
-             * @description 問題の設定のファイルの絶対のパス (表の生成なら, 入力と出力の幅を ML-Quest の table_encoding の符号化した行の幅にする. 並べるなら, path は反応の表のファイルで, 入力 user と item の大きさを ML-Quest の rank_encoding の学習用の利用者と品物の数にする. まとめるなら, path は群を作る表のファイルで, 入力 x の幅を ML-EDA の describe_groups の符号化した行の幅にする. 異常の検知なら, 度合いの決め方を受け持ちの答えから読む. 効果を見積もるなら, データセットの説明に無い処置の列と行の id の列を受け持ちの答えから読む. 値段を変える判断なら, データセットの説明に無い値段, 原価, 商品の id と行の id の列を受け持ちの答えから読む. 時間をまたぐ量の判断なら, 出す値の数を学ぶ分位点の水準の数 (記録のプロジェクトの学習の設定の demand.levels. 無ければ受け渡しの demand.levels) にする)
+             * @description 問題の設定のファイルの絶対のパス (表の生成なら, 入力と出力の幅を ML-Quest の table_encoding の符号化した行の幅にする. ランキングなら, path は反応の表のファイルで, 入力 user と item の大きさを ML-Quest の rank_encoding の学習用の利用者と品物の数にする. クラスタリングなら, path は群を作る表のファイルで, 入力 x の幅を ML-EDA の describe_groups の符号化した行の幅にする. 異常の検知なら, 度合いの決め方を役割の答えから読む. 効果を見積もるなら, データセットの説明に無い処置の列と行の id の列を役割の答えから読む. 価格の最適化なら, データセットの説明に無い値段, 原価, 商品の id と行の id の列を役割の答えから読む. 需要の予測と発注なら, 出す値の数を学ぶ分位点の水準の数 (記録のプロジェクトの学習の設定の demand.levels. 無ければ受け渡しの demand.levels) にする)
              */
             problem?: string | null;
         };
@@ -912,17 +912,17 @@ export interface components {
             outputs?: number | null;
             /** @description 表の生成の問題の設定で, 入力と出力の幅にした符号化した行の幅 (他は無し) */
             table?: components["schemas"]["TableWidth"] | null;
-            /** @description 並べるの問題の設定で, 入力 user と item の大きさにした学習用の利用者と品物の数 (他は無し) */
+            /** @description ランキングの問題の設定で, 入力 user と item の大きさにした学習用の利用者と品物の数 (他は無し) */
             rank?: components["schemas"]["RankSize"] | null;
-            /** @description まとめるの問題の設定で, 入力 x の幅にした符号化した行の幅 (他は無し) */
+            /** @description クラスタリングの問題の設定で, 入力 x の幅にした符号化した行の幅 (他は無し) */
             group?: components["schemas"]["GroupWidth"] | null;
             /** @description 異常の検知のデータセットか問題の設定で, 入力と出力の幅にした学習に使う列の数と度合いの決め方 (他は無し) */
             anomaly?: components["schemas"]["AnomalyWidth"] | null;
-            /** @description 効果を見積もるのデータセットか問題の設定で, 入力 x の幅にした学習に使う列の数と数えない列 (他は無し) */
+            /** @description 効果の見積もりのデータセットか問題の設定で, 入力 x の幅にした学習に使う列の数と数えない列 (他は無し) */
             uplift?: components["schemas"]["UpliftWidth"] | null;
-            /** @description 値段を変える判断のデータセットか問題の設定で, 入力 x の幅にした特徴の列と値段の列の数と列の名前 (他は無し) */
+            /** @description 価格の最適化のデータセットか問題の設定で, 入力 x の幅にした特徴の列と値段の列の数と列の名前 (他は無し) */
             price?: components["schemas"]["PriceWidth"] | null;
-            /** @description 需要の記録のデータセットか時間をまたぐ量の判断の問題の設定で, 入力 x の幅にした学習に使う列の数, 数えない列と, 出力の値の数にした学ぶ分位点の水準 (他は無し) */
+            /** @description 需要の記録のデータセットか需要の予測と発注の問題の設定で, 入力 x の幅にした学習に使う列の数, 数えない列と, 出力の値の数にした学ぶ分位点の水準 (他は無し) */
             demand?: components["schemas"]["DemandWidth"] | null;
             /**
              * Offsets
@@ -966,7 +966,7 @@ export interface components {
             id?: string | null;
             /**
              * Levels
-             * @description 学ぶ分位点の水準 (出力 quantiles の列の順. 記録のプロジェクトの学習の設定の demand.levels を先, 無ければ問題の設定の受け渡しの demand.levels. 時間をまたぐ量の判断の問題の設定を渡していないか, どちらも読めなければ無し)
+             * @description 学ぶ分位点の水準 (出力 quantiles の列の順. 記録のプロジェクトの学習の設定の demand.levels を先, 無ければ問題の設定の受け渡しの demand.levels. 需要の予測と発注の問題の設定を渡していないか, どちらも読めなければ無し)
              */
             levels?: number[] | null;
             /**
@@ -1001,12 +1001,12 @@ export interface components {
             path: string;
             /**
              * Run
-             * @description 実験の置き場からの実験のディレクトリ (<名前>/<日付>/<時刻>. 一覧の run)
+             * @description 実験の保存場所からの実験のディレクトリ (<名前>/<日付>/<時刻>. 一覧の run)
              */
             run: string;
             /**
              * Root
-             * @description 実験の置き場 (一覧の root. 置き場が複数で run が重なる場合に見分ける)
+             * @description 実験の保存場所 (一覧の root. 保存場所が複数で run が重なる場合に見分ける)
              */
             root?: string | null;
         };
@@ -1014,12 +1014,12 @@ export interface components {
         ExperimentEntry: {
             /**
              * Run
-             * @description 実験の置き場からの <名前>/<日付>/<時刻>
+             * @description 実験の保存場所からの <名前>/<日付>/<時刻>
              */
             run: string;
             /**
              * Root
-             * @description 実験の置き場
+             * @description 実験の保存場所
              */
             root: string;
             /**
@@ -1350,7 +1350,7 @@ export interface components {
             target?: string | null;
             /**
              * Example
-             * @description 受け持ちに合う雛形 (ML-ModelControl の同梱の例の名前)
+             * @description 役割に合う雛形 (ML-ModelControl の同梱の例の名前)
              */
             example?: string | null;
         };
@@ -1418,7 +1418,7 @@ export interface components {
             updated_at: string;
             /**
              * Notes
-             * @description 骨組みの約束の確かめの知らせ (データセットを読めず, 入力と出力の形の大きさを確かめていない, 出力の形を推定できないなど)
+             * @description 骨組みの約束の確認の知らせ (データセットを読めず, 入力と出力の形の大きさを確かめていない, 出力の形を推定できないなど)
              */
             notes?: string[];
         };
@@ -1449,7 +1449,7 @@ export interface components {
             problem_path?: string | null;
             /**
              * Example
-             * @description 問題の設定の受け持ちに合う雛形 (ML-ModelControl の同梱の例の名前. 合うものが無ければ無し)
+             * @description 問題の設定の役割に合う雛形 (ML-ModelControl の同梱の例の名前. 合うものが無ければ無し)
              */
             example?: string | null;
             /**

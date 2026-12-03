@@ -96,20 +96,20 @@ class ExperimentBody(BaseModel):
         "のパス (~ から書ける)"
     )
     run: str = Field(
-        description="実験の置き場からの実験のディレクトリ (<名前>/<日付>/"
+        description="実験の保存場所からの実験のディレクトリ (<名前>/<日付>/"
         "<時刻>. 一覧の run)"
     )
     root: Optional[str] = Field(
         default=None,
-        description="実験の置き場 (一覧の root. 置き場が複数で run が重なる"
+        description="実験の保存場所 (一覧の root. 保存場所が複数で run が重なる"
         "場合に見分ける)"
     )
 
 
 class ExperimentEntry(BaseModel):
     # 実験と, その定義の写しを開けるか
-    run: str = Field(description="実験の置き場からの <名前>/<日付>/<時刻>")
-    root: str = Field(description="実験の置き場")
+    run: str = Field(description="実験の保存場所からの <名前>/<日付>/<時刻>")
+    root: str = Field(description="実験の保存場所")
     path: str = Field(description="実験のディレクトリ")
     spec: Optional[str] = Field(
         default=None,
@@ -181,7 +181,7 @@ def project_dir(text: str) -> Path:
     if not problem.is_file():
         raise HTTPException(
             422,
-            f"{path} は学習のプロジェクト ({PROJECT_CONFIG} を持つ"
+            f"{path} は学習のプロジェクト ({PROJECT_CONFIG} がある"
             "フォルダ) ではありません. 学習のプロジェクトのフォルダ"
             "か問題のファイルを選んでください"
         )

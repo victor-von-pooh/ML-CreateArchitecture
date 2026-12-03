@@ -395,7 +395,7 @@ function templateNotes(template: TemplateApplied, info: DatasetInfo): string[] {
   if (levelsArg && !given.has(levelsArg)) {
     notes.push(
       '学ぶ分位点の水準の数は問題が決めるので, 出力の値の数は変えていません. ' +
-        '時間をまたぐ量の判断の問題を選び, 保存先を確認してから入れ直すと, 水準の数にします',
+        '需要の予測と発注の問題を選び, 保存先を確認してから入れ直すと, 水準の数にします',
     )
   }
   const outputArg = OUTPUT_ARGS[template.name]
@@ -637,9 +637,7 @@ export function upliftWidthNote(uplift: UpliftWidth, offset = 0): string {
  * 無い原価と商品の id の列は出さない. 名前の分からない列は役だけ)
  */
 export function priceWidthNote(price: PriceWidth): string {
-  const from = price.problem
-    ? `問題 ${price.problem} は値段を変える判断`
-    : '値段を変える判断のデータセット'
+  const from = price.problem ? `問題 ${price.problem} は価格の最適化` : '価格の最適化のデータセット'
   const named = (role: string, name: string | null | undefined) => (name ? `${role} ${name}` : role)
   const width =
     price.columns === null
@@ -666,7 +664,7 @@ export function priceWidthNote(price: PriceWidth): string {
  */
 export function demandWidthNote(demand: DemandWidth): string {
   const from = demand.problem
-    ? `問題 ${demand.problem} は時間をまたぐ量の判断`
+    ? `問題 ${demand.problem} は需要の予測と発注`
     : '需要の記録のデータセット'
   const named = (role: string, name: string | null | undefined) => (name ? `${role} ${name}` : role)
   const width =
@@ -711,7 +709,7 @@ function fitDemandOutputs(
   if (!levels || levels.length === 0) {
     notes.push(
       '学ぶ分位点の水準の数は問題が決めるので, 出力の値の数は変えていません. ' +
-        '時間をまたぐ量の判断の問題を選び, 保存先を確認してから入れ直すと, 水準の数にします',
+        '需要の予測と発注の問題を選び, 保存先を確認してから入れ直すと, 水準の数にします',
     )
     return { spec, notes }
   }

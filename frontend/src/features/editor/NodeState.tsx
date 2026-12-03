@@ -473,7 +473,7 @@ function WeightsField({
                 onCommit={(text) => onChange({ ...weights, file: text })}
               />
               <TextField
-                label="版 (既定 main)"
+                label="バージョン (既定 main)"
                 value={weights.revision ?? ''}
                 onCommit={(text) => update({ revision: text })}
               />

@@ -51,8 +51,8 @@ export function SubgraphDialog({
           if (
             errors.length > 0 &&
             !window.confirm(
-              `${model.name} には誤りが ${errors.length} 件あります (${errors[0]!.message}). ` +
-                'コピーすると, 置いたノードは誤りになります (コピーした後に中身を直せます). コピーしますか',
+              `${model.name} にはエラーが ${errors.length} 件あります (${errors[0]!.message}). ` +
+                'コピーすると, 置いたノードはエラーになります (コピーした後に中身を直せます). コピーしますか',
             )
           ) {
             return
@@ -73,7 +73,7 @@ export function SubgraphDialog({
       <p className="mb-3 text-xs text-ink-2">
         選んだ定義を, 今の定義の中に部分モデルとしてコピーします.
         部品の一覧の「部分モデル」から置いて, 普通の部品と同じようにつなげます
-        (定義の入力が入力の口, 出力が出力の口). 元の定義を後で変えても,
+        (定義の入力が入力ポート, 出力が出力ポート). 元の定義を後で変えても,
         コピーしたものは変わりません. 今開いている定義自身はコピーできないので一覧に出しません.
       </p>
       {load.isPending && <Spinner label="定義を読み込み中" />}

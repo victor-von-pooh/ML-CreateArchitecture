@@ -2458,7 +2458,7 @@ def test_dataset_inputs_group_all_rows(
     assert (group["width"], group["values"]) == (7, 5)
 
     # メモリの不足と, ライブラリの中の他の誤りは 422
-    for error in (MemoryError(), RuntimeError("k-means の誤り")):
+    for error in (MemoryError(), RuntimeError("k-means のエラー")):
         def describe_groups(*args: Any, error: Exception = error,
                             **kwargs: Any) -> None:
             raise error

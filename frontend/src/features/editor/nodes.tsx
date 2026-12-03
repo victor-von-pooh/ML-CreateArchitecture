@@ -63,7 +63,7 @@ export function UnitNode({ data, selected }: NodeProps<UnitFlowNode>) {
           <span className="flex items-center gap-0.5 text-[11px] text-critical-text">
             <AlertTriangle className="size-3.5" aria-hidden />
             {data.errors > 0 ? data.errors : '!'}
-            <span className="sr-only">{data.errors > 0 ? '件の誤り' : '計算の誤り'}</span>
+            <span className="sr-only">{data.errors > 0 ? '件のエラー' : '計算のエラー'}</span>
           </span>
         )}
       </div>

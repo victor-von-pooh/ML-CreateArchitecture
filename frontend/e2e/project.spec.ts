@@ -99,7 +99,7 @@ async function expectSaved(page: Page, dialog: Locator, file: string, overwrite 
   if (overwrite) expect(asked).toContain('上書きしますか')
 }
 
-test('データセットから入力と出力を作ると, 誤り無しで形が出る', async ({ page }) => {
+test('データセットから入力と出力を作ると, エラー無しで形が出る', async ({ page }) => {
   await page.goto('/')
   const dialog = await openDialog(page)
   const section = dialog.getByRole('region', { name: 'データセットから入力と出力を作る' })
@@ -118,7 +118,7 @@ test('データセットから入力と出力を作ると, 誤り無しで形が
 
   // 部品の無い定義に head が置かれ, 形の推定で [4, 3] が出る
   await expect(page.locator('[data-id="head"]')).toContainText('[4, 3]', { timeout: 20_000 })
-  await expect(page.locator('header')).toContainText('誤り 0 件')
+  await expect(page.locator('header')).toContainText('エラー 0 件')
 
   // 元に戻すで, 入れる前 (部品の無い定義) に戻る
   await page.getByRole('button', { name: '元に戻す' }).click()
@@ -142,7 +142,7 @@ test('表の分類の雛形 mlp に表のデータセットを入れると, fc1 
 
   // 入力に直につながる fc1 は列の数, 出力の手前の head はクラスの数になる
   await expect(page.locator('[data-id="head"]')).toContainText('[4, 3]', { timeout: 20_000 })
-  await expect(page.locator('header')).toContainText('誤り 0 件')
+  await expect(page.locator('header')).toContainText('エラー 0 件')
   await page.locator('[data-id="fc1"]').click()
   await expect(page.getByLabel('in_features')).toHaveValue('3')
   await page.locator('[data-id="head"]').click()
@@ -181,7 +181,7 @@ test('同梱の U-Net の例を, ファイルの組のデータセットのチ�
   await expect(page.locator('[data-id="head"]')).toContainText('[4, 3, 32, 32]', {
     timeout: 20_000,
   })
-  await expect(page.locator('header')).toContainText('誤り 0 件')
+  await expect(page.locator('header')).toContainText('エラー 0 件')
 })
 
 test('同梱の点群の例を, ファイルの組のデータセットの入力の点の数と出す点の数に合わせる', async ({
@@ -215,7 +215,7 @@ test('同梱の点群の例を, ファイルの組のデータセットの入力
   await expect(page.locator('[data-id="cloud"]')).toContainText('[4, 64, 3]', {
     timeout: 20_000,
   })
-  await expect(page.locator('header')).toContainText('誤り 0 件')
+  await expect(page.locator('header')).toContainText('エラー 0 件')
 
   // 入れた後の雛形にも, 入れ直せる (今の値を雛形の引数として読む)
   const again = await openDialog(page)
@@ -260,7 +260,7 @@ test('同梱の拡散の例に表のデータセットを入れると, 残す時
 
   // x_fc と t_act の和 (add) が通り, 出力 noise のつなぎ元 head が [4, 3] になる
   await expect(page.locator('[data-id="head"]')).toContainText('[4, 3]', { timeout: 20_000 })
-  await expect(page.locator('header')).toContainText('誤り 0 件')
+  await expect(page.locator('header')).toContainText('エラー 0 件')
 })
 
 test('データセットでない場所は, 理由を出して定義を変えない', async ({ page }) => {
@@ -593,7 +593,7 @@ test('異常の検知の問題の設定を新しく始めるときに選ぶと�
   // 入れた後の形を先に待つ)
   await expect(page.locator('[data-id="dec2"]')).toContainText('[4, 3]', { timeout: 20_000 })
   await expect(page.locator('[data-id="enc2"]')).toContainText('[4, 4]')
-  await expect(page.locator('header')).toContainText('誤り 0 件')
+  await expect(page.locator('header')).toContainText('エラー 0 件')
   await expect(page.getByRole('button', { name: '保存 *' })).toBeVisible()
 })
 
@@ -664,11 +664,11 @@ test('効果の見積もりの問題の設定を新しく始めるときに選�
   })
   await expect(page.locator('[data-id="treated2"]')).toContainText('[4, 1]')
   await expect(page.locator('[data-id="control2"]')).toContainText('[4, 1]')
-  await expect(page.locator('header')).toContainText('誤り 0 件')
+  await expect(page.locator('header')).toContainText('エラー 0 件')
   await expect(page.getByRole('button', { name: '保存 *' })).toBeVisible()
 })
 
-test('値段を変える判断の問題の設定を新しく始めるときに選ぶと売れ行きの雛形を開き, 入力の幅を特徴の列と値段の列の数にする', async ({
+test('価格の最適化の問題の設定を新しく始めるときに選ぶと売れ行きの雛形を開き, 入力の幅を特徴の列と値段の列の数にする', async ({
   page,
 }) => {
   await page.goto('/')
@@ -709,7 +709,7 @@ test('値段を変える判断の問題の設定を新しく始めるときに�
     'データセットから入れました: 入力 x [4, 3], タスク price, 目的変数 units, 出力の値の数 1',
   )
   await expect(result).toContainText(
-    '問題 e2e の値段の見直し は値段を変える判断なので, ' +
+    '問題 e2e の値段の見直し は価格の最適化なので, ' +
       '入力の幅を, 商品の特徴の列と値段の列を合わせた 3 列にしました. ' +
       '値段 (商品の売り値) の列 price は入力の最後の列です. ' +
       '次の列は入力に入れません: 販売数 (予測する値) の列 units, ' +
@@ -736,11 +736,11 @@ test('値段を変える判断の問題の設定を新しく始めるときに�
     timeout: 20_000,
   })
   await expect(page.locator('[data-id="units_softplus"]')).toContainText('[4, 1]')
-  await expect(page.locator('header')).toContainText('誤り 0 件')
+  await expect(page.locator('header')).toContainText('エラー 0 件')
   await expect(page.getByRole('button', { name: '保存 *' })).toBeVisible()
 })
 
-test('時間をまたぐ量の判断の問題の設定を新しく始めるときに選ぶと需要の雛形を開き, 入力の幅と出力の値の数を学ぶ水準の数にする', async ({
+test('需要の予測と発注の問題の設定を新しく始めるときに選ぶと需要の雛形を開き, 入力の幅と出力の値の数を学ぶ水準の数にする', async ({
   page,
 }) => {
   await page.goto('/')
@@ -782,7 +782,7 @@ test('時間をまたぐ量の判断の問題の設定を新しく始めると�
     'データセットから入れました: 入力 x [4, 5], タスク demand, 目的変数 demand, 出力の値の数 4',
   )
   await expect(result).toContainText(
-    '問題 e2e の発注の見直し は時間をまたぐ量の判断なので, ' +
+    '問題 e2e の発注の見直し は需要の予測と発注なので, ' +
       '入力の幅を, 学習に使う 5 列にしました ' +
       '(商品の特徴, 過去の販売数のラグと移動平均, 曜日などの列). ' +
       '次の列は入力に入れません: ' +
@@ -812,7 +812,7 @@ test('時間をまたぐ量の判断の問題の設定を新しく始めると�
     timeout: 20_000,
   })
   await expect(page.locator('[data-id="demand_cumsum"]')).toContainText('[4, 4]')
-  await expect(page.locator('header')).toContainText('誤り 0 件')
+  await expect(page.locator('header')).toContainText('エラー 0 件')
   await expect(page.getByRole('button', { name: '保存 *' })).toBeVisible()
 })
 
@@ -868,7 +868,7 @@ test('ランキングの問題の設定を選んで入力と出力を作ると, 
   await expectSaved(page, dialog, file)
   await dialog.getByRole('button', { name: '閉じる' }).click()
   await expect(page.locator('[data-id="user_fc1"]')).toBeVisible({ timeout: 20_000 })
-  await expect(page.locator('header')).toContainText('誤り 0 件', { timeout: 20_000 })
+  await expect(page.locator('header')).toContainText('エラー 0 件', { timeout: 20_000 })
 })
 
 test('名前を書いてから問題の設定を一覧から選ぶと, 記録のプロジェクトの models/ の下の名前が保存先になる', async ({
@@ -887,7 +887,7 @@ test('名前を書いてから問題の設定を一覧から選ぶと, 記録の
   await expect(target).toContainText('モデルの定義の候補')
 })
 
-test('確かめが重なった場合は最後の確かめの結果だけを出し, 確かめに失敗すると一覧の選択を外す', async ({
+test('確認が重なった場合は最後の確認の結果だけを出し, 確かめに失敗すると一覧の選択を外す', async ({
   page,
 }) => {
   await page.goto('/')
@@ -912,7 +912,7 @@ test('確かめが重なった場合は最後の確かめの結果だけを出�
         await new Promise((resolve) => setTimeout(resolve, 1500))
         await (response
           ? route.fulfill({ response })
-          : route.fulfill({ status: 422, json: { detail: '遅れて返った誤り' } }))
+          : route.fulfill({ status: 422, json: { detail: '遅れて返ったエラー' } }))
         finish()
       },
       { times: 1 },
@@ -954,7 +954,9 @@ test('確かめが重なった場合は最後の確かめの結果だけを出�
   await expect(recorded).toHaveAttribute('aria-pressed', 'false')
 })
 
-test('実験の定義の写しを開き, 名前を付けてプロジェクトの models/ に保存する', async ({ page }) => {
+test('実験の定義のコピーを開き, 名前を付けてプロジェクトの models/ に保存する', async ({
+  page,
+}) => {
   await page.goto('/')
   await page.getByRole('button', { name: '開く', exact: true }).click()
   const open = page.getByRole('dialog', { name: '定義を開く' })

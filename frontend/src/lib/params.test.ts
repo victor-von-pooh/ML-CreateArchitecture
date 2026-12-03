@@ -84,7 +84,7 @@ describe('引数に書く部品', () => {
     expect(setUnitParam(value, 'normalized_shape', undefined)).toEqual({ unit: 'nn.LayerNorm' })
   })
 
-  it('unit を持つ辞書だけを部品の値とみなす', () => {
+  it('unit がある辞書だけを部品の値とみなす', () => {
     expect(isUnitValue({ unit: 'nn.Linear' })).toBe(true)
     expect(isUnitValue({ params: {} })).toBe(false)
     expect(isUnitValue(['nn.Linear'])).toBe(false)

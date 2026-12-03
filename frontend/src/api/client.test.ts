@@ -27,7 +27,7 @@ afterEach(() => {
 })
 
 describe('readError と contractDetail', () => {
-  it('文の detail はその文で, 中身を持たない', async () => {
+  it('文の detail はその文で, 中身が無い', async () => {
     mockFetch(409, { detail: '/p/models/model.yaml が既にあります' })
     const error = await caught()
     expect(error).toBeInstanceOf(ApiError)
@@ -69,7 +69,7 @@ describe('readError と contractDetail', () => {
     })
   })
 
-  it('入力の検証の誤りは欄ごとに 1 行で, 409 でなければ約束の detail としない', async () => {
+  it('入力の検証のエラーは欄ごとに 1 行で, 409 でなければ約束の detail としない', async () => {
     mockFetch(422, {
       detail: [
         { loc: ['body', 'spec', 'nodes'], msg: 'Field required' },
@@ -83,7 +83,7 @@ describe('readError と contractDetail', () => {
     expect(contractDetail(await caught())).toBeNull()
   })
 
-  it('既定の 404 は経路の誤りで, JSON でない本文は状態の番号と文', async () => {
+  it('既定の 404 は経路のエラーで, JSON でない本文は状態の番号と文', async () => {
     mockFetch(404, { detail: 'Not Found' })
     expect(((await caught()) as ApiError).message).toBe('API の経路が見つかりません (404)')
     vi.stubGlobal(

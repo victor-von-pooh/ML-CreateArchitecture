@@ -57,7 +57,7 @@ describe('LicenseCard', () => {
 })
 
 describe('WeightsError', () => {
-  it('申請制の重みは, 誤りの文と配布元のページへの案内を出す', () => {
+  it('申請制の重みは, エラーの文と配布元のページへの案内を出す', () => {
     render(
       <WeightsError
         result={{
@@ -111,7 +111,7 @@ describe('WeightsError', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('申請制の重みを読めません')
   })
 
-  it('申請制でない誤りは文だけを出す', () => {
+  it('申請制でないエラーは文だけを出す', () => {
     render(
       <WeightsError result={{ ok: false, reports: [], error: 'RuntimeError: 壊れたファイル' }} />,
     )

@@ -27,7 +27,7 @@ function linearSpec(): Spec {
 }
 
 describe('パラメータの状態', () => {
-  it('版 2 の項目を書くと版を 2 にし, 消すと項目を除く', () => {
+  it('バージョン 2 の項目を書くとバージョンを 2 にし, 消すと項目を除く', () => {
     const spec = linearSpec()
     expect(spec.format_version).toBe(1)
     expect(usesState(spec)).toBe(false)
@@ -38,7 +38,7 @@ describe('パラメータの状態', () => {
     expect('train' in back.nodes.embed!).toBe(false)
   })
 
-  it('部分モデルの中の項目でも版を 2 にする', () => {
+  it('部分モデルの中の項目でもバージョンを 2 にする', () => {
     const spec: Spec = {
       ...linearSpec(),
       subgraphs: {
@@ -48,7 +48,7 @@ describe('パラメータの状態', () => {
     expect(withStateVersion(spec).format_version).toBe(2)
   })
 
-  it('引数に部品を書いた定義は版を 3 にし, 部分モデルの中も見る', () => {
+  it('引数に部品を書いた定義はバージョンを 3 にし, 部分モデルの中も見る', () => {
     const layer = { unit: 'nn.TransformerEncoderLayer', params: { d_model: 16, nhead: 4 } }
     const spec: Spec = {
       ...linearSpec(),
