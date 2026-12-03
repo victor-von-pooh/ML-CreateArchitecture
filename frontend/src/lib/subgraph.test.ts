@@ -30,7 +30,7 @@ function block(): Spec {
 }
 
 describe('subgraphs', () => {
-  it('写した定義は部分モデルの部品になり, 入力と出力が口になる', () => {
+  it('写した定義は部分モデルの部品になり, 入力と出力がポートになる', () => {
     const { spec, name } = embedSubgraph(emptySpec(), 'my-block', block())
     expect(name).toBe('my_block')
     expect(spec.subgraphs?.my_block).not.toHaveProperty('format_version')
@@ -102,7 +102,7 @@ describe('subgraphs', () => {
     expect(removeSubgraph(spec, 'block')).not.toHaveProperty('subgraphs')
   })
 
-  it('部分モデルを 1 つの定義として編集し, 書き戻すと他は変わらない', () => {
+  it('部分モデルを 1 つの定義として編集し, 反映すると他は変わらない', () => {
     const spec = embedSubgraph(emptySpec(), 'block', block()).spec
     const view = subgraphView(spec, 'block')
     expect(view.format_version).toBe(1)

@@ -611,7 +611,7 @@ export function Toolbar({
             className={errors > 0 ? 'flex items-center gap-1 text-critical-text' : 'text-ink-3'}
           >
             {errors > 0 && <AlertTriangle className="size-3.5" aria-hidden />}
-            誤り {errors} 件
+            エラー {errors} 件
           </span>
         )}
         {!embedded && (
@@ -619,9 +619,9 @@ export function Toolbar({
             variant="ghost"
             icon={theme === 'dark' ? Sun : Moon}
             onClick={toggle}
-            aria-label="暗い表示"
+            aria-label="ダークモード"
             aria-pressed={theme === 'dark'}
-            title={theme === 'dark' ? '明るい表示にする' : '暗い表示にする'}
+            title={theme === 'dark' ? 'ライトモードにする' : 'ダークモードにする'}
           />
         )}
       </div>

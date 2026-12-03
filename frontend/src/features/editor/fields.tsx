@@ -626,7 +626,7 @@ export function PortRefs({
                 disabled={index === 0}
                 data-move={`${id}-${index}-up`}
                 onClick={() => move(index, -1)}
-                aria-label={`${port} の ${index + 1} 番目のつなぎ先 ${ref} を上へ`}
+                aria-label={`${port} の ${index + 1} 番目の入力元 ${ref} を上へ`}
                 title="上へ"
                 className="rounded px-1 text-ink-3 hover:bg-surface-2 hover:text-ink disabled:opacity-30"
               >
@@ -637,7 +637,7 @@ export function PortRefs({
                 disabled={index === refs.length - 1}
                 data-move={`${id}-${index}-down`}
                 onClick={() => move(index, 1)}
-                aria-label={`${port} の ${index + 1} 番目のつなぎ先 ${ref} を下へ`}
+                aria-label={`${port} の ${index + 1} 番目の入力元 ${ref} を下へ`}
                 title="下へ"
                 className="rounded px-1 text-ink-3 hover:bg-surface-2 hover:text-ink disabled:opacity-30"
               >
@@ -646,7 +646,7 @@ export function PortRefs({
               <button
                 type="button"
                 onClick={() => onChange(refs.filter((_, position) => position !== index))}
-                aria-label={`${port} の ${index + 1} 番目のつなぎ先 ${ref} を外す`}
+                aria-label={`${port} の ${index + 1} 番目の入力元 ${ref} を外す`}
                 title="外す"
                 className="rounded px-1 text-ink-3 hover:bg-surface-2 hover:text-critical-text"
               >
@@ -658,12 +658,12 @@ export function PortRefs({
         <select
           id={id}
           value=""
-          aria-label={`${port} につなぎ先を足す`}
+          aria-label={`${port} に入力元を足す`}
           aria-describedby={hintRef}
           onChange={(event) => event.target.value && onChange([...refs, event.target.value])}
           className="h-7 w-full rounded-md border border-line bg-bg px-1 font-mono text-xs"
         >
-          <option value="">(つなぎ先を足す)</option>
+          <option value="">(入力元を足す)</option>
           {options.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
@@ -696,7 +696,7 @@ export function IssueList({ issues }: { issues: Issue[] }) {
             <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           )}
           <span>
-            <span className="sr-only">{issue.severity === 'error' ? '誤り' : '注意'}: </span>
+            <span className="sr-only">{issue.severity === 'error' ? 'エラー' : '注意'}: </span>
             {friendlyLocation(issue) && (
               <span className="font-mono">{friendlyLocation(issue)}: </span>
             )}

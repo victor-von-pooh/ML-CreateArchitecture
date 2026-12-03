@@ -159,7 +159,7 @@ describe('applyDatasetInputs', () => {
     expect(notes.join('\n')).not.toContain('このまま保存して学習できます')
   })
 
-  it('名前を変えてつなぎ先も書き換え, 最初と最後の大きさを合わせる', () => {
+  it('名前を変えて入力元も書き換え, 最初と最後の大きさを合わせる', () => {
     const before: Spec = {
       ...emptySpec(),
       inputs: { x: { shape: [8, 16], fill: 'ones', ui: { x: 1, y: 2 } } },
@@ -194,7 +194,7 @@ describe('applyDatasetInputs', () => {
     expect(notes.join('\n')).toContain('入力 a はデータセットにありませんが')
   })
 
-  it('出力が複数か, 最後が out_features を持たない場合は知らせるだけ', () => {
+  it('出力が複数か, 最後が out_features が無い場合は知らせるだけ', () => {
     const before: Spec = {
       ...emptySpec(),
       nodes: { act: { unit: 'nn.ReLU', inputs: 'x' } },
@@ -910,7 +910,7 @@ describe('applyDatasetInputs (効果を見積もる)', () => {
     )
   })
 
-  it('out_features を持たないつなぎ元の出力は手で入れるよう知らせる', () => {
+  it('out_features が無いつなぎ元の出力は手で入れるよう知らせる', () => {
     const relu: Spec = {
       ...twoHeads,
       nodes: { ...twoHeads.nodes, act: { unit: 'nn.ReLU', inputs: 'control2' } },
@@ -972,7 +972,7 @@ describe('applyDatasetInputs (効果を見積もる)', () => {
   })
 })
 
-describe('applyDatasetInputs (値段を変える判断)', () => {
+describe('applyDatasetInputs (価格の最適化)', () => {
   /** 同梱の例 tabular_price の形 (特徴の 16 列と値段の 1 列を通し, 最後に softplus) */
   const sales: Spec = {
     ...emptySpec(),
@@ -1018,7 +1018,7 @@ describe('applyDatasetInputs (値段を変える判断)', () => {
     expect(spec.nodes.units1!.params).toEqual({ in_features: 5, out_features: 32 })
     expect(spec.nodes.units2!.params).toEqual({ in_features: 32, out_features: 1 })
     expect(notes[0]).toBe(
-      '問題 値段の見直し は値段を変える判断なので, ' +
+      '問題 値段の見直し は価格の最適化なので, ' +
         '入力の幅を, 商品の特徴の列と値段の列を合わせた 5 列にしました. ' +
         '値段 (商品の売り値) の列 price は入力の最後の列です. ' +
         '次の列は入力に入れません: 販売数 (予測する値) の列 units, ' +
@@ -1058,7 +1058,7 @@ describe('applyDatasetInputs (値段を変える判断)', () => {
     const { spec, notes } = applyDatasetInputs(wide, bare, units)
     expect(spec.nodes.units2!.params).toEqual({ in_features: 32, out_features: 3 })
     expect(notes[0]).toBe(
-      '値段を変える判断のデータセットなので, ' +
+      '価格の最適化のデータセットなので, ' +
         '入力の幅はデータセットの入力の幅のままにしました (商品の特徴の列と値段の列を合わせた数). ' +
         '値段 (商品の売り値) の列は入力の最後の列です. ' +
         '次の列は入力に入れません: 販売数 (予測する値) の列 units, 行を見分ける id の列',
@@ -1066,7 +1066,7 @@ describe('applyDatasetInputs (値段を変える判断)', () => {
     expect(notes.at(-1)).toBe(kept)
   })
 
-  it('値段を変える判断でないデータセットでは, softplus の前を書き換えない', () => {
+  it('価格の最適化でないデータセットでは, softplus の前を書き換えない', () => {
     const regression: DatasetInfo = { ...record, task: 'regression', price: null }
     const { spec, notes } = applyDatasetInputs(sales, regression, units)
     expect(spec.nodes.units2!.params).toEqual({ in_features: 32, out_features: 1 })
@@ -1074,7 +1074,7 @@ describe('applyDatasetInputs (値段を変える判断)', () => {
   })
 })
 
-describe('applyDatasetInputs (時間をまたぐ量の判断)', () => {
+describe('applyDatasetInputs (需要の予測と発注)', () => {
   /** 同梱の例 tabular_demand の形 (16 列を通し, 9 つの水準の値に softplus をかけて前から足す) */
   const quantiles: Spec = {
     ...emptySpec(),
@@ -1121,7 +1121,7 @@ describe('applyDatasetInputs (時間をまたぐ量の判断)', () => {
     expect(spec.nodes.demand2!.params).toEqual({ in_features: 32, out_features: 4 })
     expect(spec.nodes.demand_cumsum!.params).toEqual({ dim: 1 })
     expect(notes[0]).toBe(
-      '問題 発注の見直し は時間をまたぐ量の判断なので, ' +
+      '問題 発注の見直し は需要の予測と発注なので, ' +
         '入力の幅を, 学習に使う 5 列にしました ' +
         '(商品の特徴, 過去の販売数のラグと移動平均, 曜日などの列). ' +
         '次の列は入力に入れません: ' +
@@ -1205,7 +1205,7 @@ describe('applyDatasetInputs (時間をまたぐ量の判断)', () => {
     )
     expect(notes.at(-1)).toBe(
       '学ぶ分位点の水準の数は問題が決めるので, 出力の値の数は変えていません. ' +
-        '時間をまたぐ量の判断の問題を選び, 保存先を確認してから入れ直すと, 水準の数にします',
+        '需要の予測と発注の問題を選び, 保存先を確認してから入れ直すと, 水準の数にします',
     )
   })
 

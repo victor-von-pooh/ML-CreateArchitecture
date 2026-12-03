@@ -489,7 +489,7 @@ describe('StageApp', () => {
     for (const url of urls) expect(url.startsWith('/api/model/')).toBe(true)
   })
 
-  it('embedded ではアプリの名前と明暗の切り替えを出さず, html のクラスを書き換えない', async () => {
+  it('embedded ではアプリの名前とライトモードとダークモードの切り替えを出さず, html のクラスを書き換えない', async () => {
     stubApi()
     document.documentElement.classList.add('dark')
     renderStage()
@@ -499,7 +499,7 @@ describe('StageApp', () => {
     expect(screen.getAllByRole('heading', { level: 1 }).map((item) => item.textContent)).toEqual([
       'モデルの作成・選定',
     ])
-    expect(screen.queryByRole('button', { name: '暗い表示' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'ダークモード' })).not.toBeInTheDocument()
     // 殻が html のクラスを替えると, キャンバスの明暗 (React Flow の colorMode) も替わり,
     // 部品は html のクラスを書き戻さない
     const canvas = document.querySelector('.react-flow')!
@@ -643,7 +643,7 @@ describe('StageApp', () => {
     }
   })
 
-  it('使えない問題の設定は理由を出し, 置き場に無い識別子は無いと出す', async () => {
+  it('使えない問題の設定は理由を出し, 保存場所に無い識別子は無いと出す', async () => {
     stubApi()
     const { rerender } = renderStage({ project: 'cccccccccccc' })
     const dialog = await openProjectDialog()
@@ -706,7 +706,7 @@ describe('StageApp', () => {
     expect(onProjectChange).toHaveBeenCalledTimes(1)
   })
 
-  it('殻が知らせた値を返しても入れ直さず, 置き場の外の場所では知らせない', async () => {
+  it('殻が知らせた値を返しても入れ直さず, 保存場所の外の場所では知らせない', async () => {
     const fetchMock = stubApi()
     const onProjectChange = vi.fn()
     const props = {
@@ -790,7 +790,7 @@ describe('StageApp', () => {
     expect(onProjectChange).toHaveBeenCalledTimes(1)
   })
 
-  it('実験の定義の写しの場所の欄を, 殻の問題の設定のプロジェクトにする', async () => {
+  it('実験の定義のコピーの場所の欄を, 殻の問題の設定のプロジェクトにする', async () => {
     stubApi()
     renderStage({ project: 'bbbbbbbbbbbb' })
     fireEvent.click(await screen.findByRole('button', { name: '開く' }))
@@ -935,7 +935,7 @@ describe('StageApp', () => {
     ).toBeInTheDocument()
   })
 
-  it('単独では名前と明暗の切り替えを出し, 問題の設定を選ばない', async () => {
+  it('単独では名前とライトモードとダークモードの切り替えを出し, 問題の設定を選ばない', async () => {
     stubApi('/api')
     render(
       <StageApp
@@ -958,7 +958,7 @@ describe('StageApp', () => {
     expect(within(dialog).getByRole('textbox', { name: '学習のプロジェクトか問題' })).toHaveValue(
       '',
     )
-    fireEvent.click(screen.getByRole('button', { name: '暗い表示' }))
+    fireEvent.click(screen.getByRole('button', { name: 'ダークモード' }))
     expect(document.documentElement.classList.contains('dark')).toBe(true)
   })
 
@@ -1237,7 +1237,7 @@ describe('進捗の次の操作がダイアログのときに自動で開く', (
   const queryDialog = () =>
     screen.queryByRole('dialog', { name: 'データセットと学習のプロジェクト', hidden: true })
 
-  it('押さずに開き, 選んだ問題のデータセットと保存先を入れる', async () => {
+  it('自動で開き, 選んだ問題のデータセットと保存先を入れる', async () => {
     const fetchMock = stubApi('/api/model', null, BUILD)
     renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn() })
     const dialog = await findDialog()
@@ -1314,7 +1314,7 @@ describe('進捗の次の操作がダイアログのときに自動で開く', (
 })
 
 describe('何も作っていないキャンバス', () => {
-  it('部品や出力が無いことを誤りにせず, 始め方を案内する', async () => {
+  it('部品や出力が無いことをエラーにせず, 始め方を案内する', async () => {
     const fetchMock = stubApi()
     fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
       const path = String(input).slice('/api/model'.length)

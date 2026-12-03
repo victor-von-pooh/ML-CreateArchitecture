@@ -114,14 +114,14 @@ class DatasetBody(BaseModel):
         default=None,
         description="問題の設定のファイルの絶対のパス (表の生成なら, 入力と"
         "出力の幅を ML-Quest の table_encoding の符号化した行の幅にする. "
-        "並べるなら, path は反応の表のファイルで, 入力 user と item の大きさ"
+        "ランキングなら, path は反応の表のファイルで, 入力 user と item の大きさ"
         "を ML-Quest の rank_encoding の学習用の利用者と品物の数にする. "
-        "まとめるなら, path は群を作る表のファイルで, 入力 x の幅を ML-EDA "
-        "の describe_groups の符号化した行の幅にする. 異常の検知なら, 度合いの決め方を受け持ちの答えから読む. 効果を"
-        "見積もるなら, データセットの説明に無い処置の列と行の id の列を受け"
-        "持ちの答えから読む. 値段を変える判断なら, データセットの説明に無い"
-        "値段, 原価, 商品の id と行の id の列を受け持ちの答えから読む. 時間を"
-        "またぐ量の判断なら, 出す値の数を学ぶ分位点の水準の数 (記録の"
+        "クラスタリングなら, path は群を作る表のファイルで, 入力 x の幅を ML-EDA "
+        "の describe_groups の符号化した行の幅にする. 異常の検知なら, 度合いの決め方を役割の答えから読む. 効果を"
+        "見積もるなら, データセットの説明に無い処置の列と行の id の列を役"
+        "割の答えから読む. 価格の最適化なら, データセットの説明に無い"
+        "値段, 原価, 商品の id と行の id の列を役割の答えから読む. 需要の"
+        "予測と発注なら, 出す値の数を学ぶ分位点の水準の数 (記録の"
         "プロジェクトの学習の設定の demand.levels. 無ければ受け渡しの "
         "demand.levels) にする)"
     )
@@ -326,7 +326,7 @@ class DemandWidth(BaseModel):
         default=None,
         description="学ぶ分位点の水準 (出力 quantiles の列の順. 記録の"
         "プロジェクトの学習の設定の demand.levels を先, 無ければ問題の設定の"
-        "受け渡しの demand.levels. 時間をまたぐ量の判断の問題の設定を渡して"
+        "受け渡しの demand.levels. 需要の予測と発注の問題の設定を渡して"
         "いないか, どちらも読めなければ無し)"
     )
     levels_from: Optional[str] = Field(
@@ -363,12 +363,12 @@ class DatasetInputs(BaseModel):
     )
     rank: Optional[RankSize] = Field(
         default=None,
-        description="並べるの問題の設定で, 入力 user と item の大きさにした"
+        description="ランキングの問題の設定で, 入力 user と item の大きさにした"
         "学習用の利用者と品物の数 (他は無し)"
     )
     group: Optional[GroupWidth] = Field(
         default=None,
-        description="まとめるの問題の設定で, 入力 x の幅にした符号化した"
+        description="クラスタリングの問題の設定で, 入力 x の幅にした符号化した"
         "行の幅 (他は無し)"
     )
     anomaly: Optional[AnomalyWidth] = Field(
@@ -378,17 +378,17 @@ class DatasetInputs(BaseModel):
     )
     uplift: Optional[UpliftWidth] = Field(
         default=None,
-        description="効果を見積もるのデータセットか問題の設定で, 入力 x の幅"
+        description="効果の見積もりのデータセットか問題の設定で, 入力 x の幅"
         "にした学習に使う列の数と数えない列 (他は無し)"
     )
     price: Optional[PriceWidth] = Field(
         default=None,
-        description="値段を変える判断のデータセットか問題の設定で, 入力 x "
+        description="価格の最適化のデータセットか問題の設定で, 入力 x "
         "の幅にした特徴の列と値段の列の数と列の名前 (他は無し)"
     )
     demand: Optional[DemandWidth] = Field(
         default=None,
-        description="需要の記録のデータセットか時間をまたぐ量の判断の問題の"
+        description="需要の記録のデータセットか需要の予測と発注の問題の"
         "設定で, 入力 x の幅にした学習に使う列の数, 数えない列と, 出力の"
         "値の数にした学ぶ分位点の水準 (他は無し)"
     )
@@ -420,7 +420,7 @@ class ProjectTarget(BaseModel):
     )
     example: Optional[str] = Field(
         default=None,
-        description="問題の設定の受け持ちに合う雛形 (ML-ModelControl の"
+        description="問題の設定の役割に合う雛形 (ML-ModelControl の"
         "同梱の例の名前. 合うものが無ければ無し)"
     )
     default: bool = Field(
@@ -447,7 +447,7 @@ class ProblemEntry(BaseModel):
     )
     example: Optional[str] = Field(
         default=None,
-        description="受け持ちに合う雛形 (ML-ModelControl の同梱の例の名前)"
+        description="役割に合う雛形 (ML-ModelControl の同梱の例の名前)"
     )
 
 
@@ -486,7 +486,7 @@ class ProjectSaved(BaseModel):
     updated_at: str
     notes: list[str] = Field(
         default_factory=list,
-        description="骨組みの約束の確かめの知らせ (データセットを読めず, "
+        description="骨組みの約束の確認の知らせ (データセットを読めず, "
         "入力と出力の形の大きさを確かめていない, 出力の形を推定でき"
         "ないなど)"
     )
@@ -1756,7 +1756,7 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
     if answers is not None and task != "price":
         raise HTTPException(
             422,
-            "値段を変える判断の問題ですが, このデータセットは, データの"
+            "価格の最適化の問題ですが, このデータセットは, データの"
             "分析の段階で値段を変えた記録の表として書き出したものではあり"
             "ません. 値段を変えた記録の表として書き出したデータセットを"
             "選んでください"
@@ -1781,7 +1781,7 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
     if needs is not None and task != "demand":
         raise HTTPException(
             422,
-            "時間をまたぐ量の判断の問題ですが, このデータセットは, データ"
+            "需要の予測と発注の問題ですが, このデータセットは, データ"
             "の分析の段階で需要の記録の表として書き出したものではありま"
             "せん. 需要の記録の表として書き出したデータセットを選んで"
             "ください"
@@ -2482,7 +2482,7 @@ def resolve_target(text: str, name: Optional[str] = None) -> ProjectTarget:
         if not (path / PROJECT_CONFIG).is_file():
             raise HTTPException(
                 422,
-                f"{path} は学習のプロジェクト ({PROJECT_CONFIG} を持つ"
+                f"{path} は学習のプロジェクト ({PROJECT_CONFIG} がある"
                 "フォルダ) ではありません. 学習のプロジェクトのフォルダ"
                 "か問題のファイルを選んでください"
             )
@@ -2660,7 +2660,7 @@ def check_reserved(path: Path, parts: tuple[str, ...]) -> None:
     保存先が, プロジェクトの中の他の段階のファイルの場所でないかを確かめる
     関数
 
-    学習の設定 (configs/ の下), 問題の設定の写し (直下の problem.yaml),
+    学習の設定 (configs/ の下), 問題の設定のコピー (直下の problem.yaml),
     データと実験 (data/ と outputs/ の下) をモデルの定義で上書きしない
     ため. 大文字と小文字を区別しないファイルシステムでも同じ場所を断る
     ため, 名前は大小を無視して比べる
@@ -2951,7 +2951,7 @@ def progress_problem(
             raise
         LOGGER.warning("問題を読めません: %s", error.detail)
         raise HTTPException(
-            422, "問題の設定を読めません (ファイルが壊れているか, 版が"
+            422, "問題の設定を読めません (ファイルが壊れているか, バージョンが"
             "合いません)"
         ) from error
 
@@ -3096,7 +3096,7 @@ def progress_of(problem: Any) -> dict[str, Any]:
     except ValueError as error:
         LOGGER.warning("段階の要否を決められません", exc_info=error)
         raise HTTPException(
-            422, "問題の設定の版を読めません"
+            422, "問題の設定のバージョンを読めません"
         ) from error
     if needs["model"]["needed"] is False:
         progress = progress_state(
@@ -3621,7 +3621,7 @@ def shape_reason(value: Any) -> Optional[str]:
     if kind != "tensor" or not isinstance(shape, list):
         reason = f"出力がテンソルではありません (種類 {kind})"
     elif not shape:
-        reason = "出力がバッチの次元を持たないテンソルです (形 [])"
+        reason = "出力がバッチの次元が無いテンソルです (形 [])"
 
     return reason
 

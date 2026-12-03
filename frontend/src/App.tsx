@@ -923,7 +923,7 @@ function Editor() {
             ).length
             setSavedNotice(
               errorCount > 0
-                ? `${name} に保存しました (誤り ${errorCount} 件のまま)`
+                ? `${name} に保存しました (エラー ${errorCount} 件のまま)`
                 : `${name} に保存しました`,
             )
             window.setTimeout(() => setSavedNotice(''), 3000)
@@ -1229,7 +1229,7 @@ function Editor() {
                   </span>
                 )}
                 {wholeErrors > 0 && (
-                  <span className="text-critical-text">本体に誤り {wholeErrors} 件</span>
+                  <span className="text-critical-text">本体にエラー {wholeErrors} 件</span>
                 )}
                 <span role="status" className="sr-only">
                   sub.{editingName} を編集中

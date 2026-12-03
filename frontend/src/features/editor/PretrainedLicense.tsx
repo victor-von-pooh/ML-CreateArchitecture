@@ -92,7 +92,7 @@ export function LicenseCard({ info }: { info: PretrainedInfo }) {
         <dd className="font-mono [overflow-wrap:anywhere]">{info.hub_id ?? info.model}</dd>
         {info.pinned_revision && (
           <>
-            <dt className="text-ink-3">読んだ版</dt>
+            <dt className="text-ink-3">読んだバージョン</dt>
             <dd className="font-mono" title={info.pinned_revision}>
               {info.pinned_revision.slice(0, 12)}
             </dd>
@@ -108,7 +108,7 @@ export function LicenseCard({ info }: { info: PretrainedInfo }) {
         <dd>
           {info.redistributable
             ? '重みをコピーして固定できる'
-            : '重みをコピーせず, 出どころの名前と版から読む'}
+            : '重みをコピーせず, 出どころの名前とバージョンから読む'}
         </dd>
         {info.attribution && (
           <>

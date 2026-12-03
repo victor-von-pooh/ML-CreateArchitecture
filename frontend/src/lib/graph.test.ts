@@ -78,7 +78,7 @@ describe('graph', () => {
     expect(spec.outputs).toEqual({})
   })
 
-  it('可変の数の口は線を加え, 出力が複数の部品は口の名前で参照する', () => {
+  it('可変の数のポートは線を加え, 出力が複数の部品はポートの名前で参照する', () => {
     let spec: Spec = addNode(emptySpec(), units.get('op.Add')!, { x: 0, y: 0 })
     spec = addNode(spec, units.get('nn.LSTM')!, { x: 0, y: 0 })
     spec = connect(spec, units, {
@@ -97,7 +97,7 @@ describe('graph', () => {
     expect(specWires(spec, units)[1]!.sourcePort).toBe('h_n')
   })
 
-  it('名前を変えると, それを参照するつなぎ先も変わる', () => {
+  it('名前を変えると, それを参照する入力元も変わる', () => {
     let spec: Spec = addNode(emptySpec(), units.get('nn.Linear')!, { x: 0, y: 0 })
     spec = connect(spec, units, {
       source: 'x',
@@ -113,7 +113,7 @@ describe('graph', () => {
     expect(spec.outputs).toEqual({ y: 'head' })
   })
 
-  it('同じノードを 2 回つないだ可変の口と出力から, 消したノードを外す', () => {
+  it('同じノードを 2 回つないだ可変のポートと出力から, 消したノードを外す', () => {
     let spec: Spec = addNode(emptySpec(), units.get('op.Add')!, { x: 0, y: 0 })
     spec = addNode(spec, units.get('nn.Linear')!, { x: 0, y: 0 })
     spec = {
@@ -133,7 +133,7 @@ describe('graph', () => {
 })
 
 describe('inputs editor', () => {
-  it('つなぎ先の候補と, 口のつなぎ先の置き換え', () => {
+  it('入力元の候補と, ポートの入力元の置き換え', () => {
     let spec: Spec = addNode(emptySpec(), units.get('nn.LSTM')!, { x: 0, y: 0 })
     spec = addNode(spec, units.get('op.Add')!, { x: 0, y: 0 })
     expect(refOptions(spec, units, 'add1').map((option) => option.value)).toEqual([
@@ -163,7 +163,7 @@ describe('params', () => {
     expect(parseShape('(4, 16]')).toBeNull()
   })
 
-  it('ノードの写しは, つなぎ先を除いて独立に写す', () => {
+  it('ノードのコピーは, 入力元を除いて独立に写す', () => {
     const source = {
       unit: 'nn.Linear',
       params: { in_features: 4, sizes: [1, 2] },
@@ -203,7 +203,7 @@ describe('params', () => {
 })
 
 describe('つなぎ方が決まる場合の線', () => {
-  it('選んでいる入力かノードから, 新しいノードの最初の必須の口に線を引く', () => {
+  it('選んでいる入力かノードから, 新しいノードの最初の必須のポートに線を引く', () => {
     const units = new Map([
       ['nn.ReLU', unit('nn.ReLU', ['input'])],
       ['op.Add', unit('op.Add', ['xs'], ['out'], true)],
@@ -233,8 +233,8 @@ describe('つなぎ方が決まる場合の線', () => {
   })
 })
 
-describe('使えない部品の仮の口', () => {
-  it('定義のつなぎ先から入力と出力の口を推し量る', () => {
+describe('使えない部品の仮のポート', () => {
+  it('定義の入力元から入力と出力ポートを推し量る', () => {
     const spec: Spec = {
       ...emptySpec(),
       inputs: { x: {}, edge_index: {} },

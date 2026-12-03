@@ -15,8 +15,8 @@ test('起動の設定のモジュールの自作の部品が, モジュールの
   await page.getByRole('button', { name: /^e2e_lab\.Shift/ }).click()
   await page.getByLabel(/^x/).selectOption('x')
   await page.getByRole('button', { name: '出力', exact: true }).click()
-  await page.getByLabel(/つなぎ先/).selectOption('shift1')
-  await expect(page.locator('header')).toContainText('誤り 0 件', { timeout: 20_000 })
+  await page.getByLabel(/入力元/).selectOption('shift1')
+  await expect(page.locator('header')).toContainText('エラー 0 件', { timeout: 20_000 })
   await expect(page.locator('[data-id="shift1"]')).toContainText('[')
 })
 

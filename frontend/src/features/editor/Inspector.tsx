@@ -103,13 +103,14 @@ export function Inspector({
       <div className="space-y-3 p-3 text-xs">
         <p className="text-ink-3">
           ノードを選ぶと, 引数と推定した出力の形を確認して編集できます. 左の一覧から部品を足し,
-          口から口へドラッグするか, ノードの「入力のつなぎ先」から選んでつなぎます.
+          ポートからポートへドラッグするか, ノードの「入力元」から選んでつなぎます.
           線とノードは選んで Delete で消せます.
         </p>
         <p className="text-ink-3">
-          口 (ノードの左右の点) は左が入る口, 右が出る口. 名前の後の{' '}
-          <span className="font-mono">?</span> は省略できる口, <span className="font-mono">…</span>{' '}
-          は複数つなげる口. 引数の <span className="text-critical-text">*</span> は必須.
+          ポート (ノードの左右の点) は左が入力ポート, 右が出力ポート. 名前の後の{' '}
+          <span className="font-mono">?</span> は省略できるポート,{' '}
+          <span className="font-mono">…</span> は複数つなげるポート. 引数の{' '}
+          <span className="text-critical-text">*</span> は必須.
         </p>
         <dl className="grid grid-cols-2 gap-1">
           <dt className="text-ink-3">パラメータ数</dt>
@@ -142,9 +143,9 @@ export function Inspector({
         {/* ノードの誤りと注意 (引数の不足, 出力に届かない, つなぎ忘れなど) は,
             選ばないと見えないので一覧にする (押すと選ぶ) */}
         {nodeWarnings.length > 0 && (
-          <section aria-label="誤りと注意のあるノード" className="space-y-1">
+          <section aria-label="エラーと注意のあるノード" className="space-y-1">
             <h3 className="text-xs font-semibold text-ink-2">
-              誤りと注意のあるノード ({nodeWarnings.length})
+              エラーと注意のあるノード ({nodeWarnings.length})
             </h3>
             <ul className="space-y-1">
               {nodeWarnings.map(({ node, error, messages }) => (
@@ -232,7 +233,7 @@ export function Inspector({
         )}
         <PortRefs
           key={`refs:${name}`}
-          port="つなぎ先"
+          port="入力元"
           refs={name in spec.outputs ? [spec.outputs[name]!] : []}
           options={refOptions(spec, units, null)}
           variadic={false}
@@ -438,7 +439,7 @@ export function Inspector({
       <CustomModuleHint issues={nodeIssues} />
       {(unit?.inputs.length ?? 0) > 0 && (
         <fieldset className="space-y-2">
-          <legend className="mb-1 text-xs font-semibold">入力のつなぎ先</legend>
+          <legend className="mb-1 text-xs font-semibold">入力元</legend>
           {unit!.inputs.map((port) => (
             <PortRefs
               key={`${selected}-${port.name}`}
