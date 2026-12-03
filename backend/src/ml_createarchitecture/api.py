@@ -31,13 +31,13 @@ router = APIRouter()
 
 
 class Issue(BaseModel):
-    # 誤りか注意か, 識別子, 説明, ノードの名前, 場所, 部分モデルの名前
+    # エラーか注意か, 識別子, 説明, ノードの名前, 場所, 部分モデルの名前
     severity: str
     code: str
     message: str
     node: Optional[str] = None
     location: Optional[str] = None
-    # 部分モデルの中の誤りの場合の部分モデルの名前
+    # 部分モデルの中のエラーの場合の部分モデルの名前
     subgraph: Optional[str] = None
 
 
@@ -51,7 +51,7 @@ class NodeResult(BaseModel):
 
 
 class CheckResult(BaseModel):
-    # 誤りと注意, 形の推定をしたか, ノードごとの結果, 出力の形, パラメータ数,
+    # エラーと注意, 形の推定をしたか, ノードごとの結果, 出力の形, パラメータ数,
     # 上限を超えて計算しなかったか, 保存する形の YAML
     issues: list[Issue]
     inferred: bool
@@ -95,7 +95,7 @@ class ModelFile(BaseModel):
 
 def get_store(request: Request) -> ModelStore:
     """
-    アプリに保存した定義のファイルの置き場を取り出す関数
+    アプリに保存した定義のファイルの保存場所を取り出す関数
 
     Parameters
     ----------
@@ -105,7 +105,7 @@ def get_store(request: Request) -> ModelStore:
     Returns
     ----------
     store: ModelStore
-        定義のファイルの置き場
+        定義のファイルの保存場所
     """
     store: ModelStore = request.app.state.store
 
@@ -239,7 +239,7 @@ def list_custom_modules(request: Request) -> ModulesInfo:
 @router.post("/check")
 def check_spec(body: SpecBody) -> CheckResult:
     """
-    モデルの定義を確かめ, 誤りがなければ形を推定する関数
+    モデルの定義を確かめ, エラーがなければ形を推定する関数
 
     Parameters
     ----------
@@ -249,10 +249,10 @@ def check_spec(body: SpecBody) -> CheckResult:
     Returns
     ----------
     result: CheckResult
-        誤りと注意, ノードごとの形とパラメータ数, YAML
+        エラーと注意, ノードごとの形とパラメータ数, YAML
     """
-    # 確かめて, 誤りが無ければ形を推定 (誤りがある場合は確認の結果だけ)
-    # 予期しないエラー (極端な形など) は, 定義全体の誤りとして返却
+    # 確かめて, エラーが無ければ形を推定 (エラーがある場合は確認の結果だけ)
+    # 予期しないエラー (極端な形など) は, 定義全体のエラーとして返却
     try:
         result = run_check(body)
     except Exception as error:
@@ -279,10 +279,10 @@ def run_check(body: SpecBody) -> CheckResult:
     Returns
     ----------
     result: CheckResult
-        誤りと注意, ノードごとの形とパラメータ数, YAML
+        エラーと注意, ノードごとの形とパラメータ数, YAML
     """
     # 定義として読めない場合と, 入力の例の要素数が大きすぎる場合は形を
-    # 推定しない. 他の誤りがあっても, 誤りのあるノードとその先を除いて
+    # 推定しない. 他のエラーがあっても, エラーのあるノードとその先を除いて
     # 推定する (組み立ての途中でも形を確かめられるように)
     issues = validate(body.spec)
     unreadable = any(issue["code"] == "invalid_spec" for issue in issues)
@@ -332,7 +332,7 @@ def export_spec(body: ExportBody) -> ExportResult:
     result: ExportResult
         Python のコード
     """
-    # 定義に誤りがある場合と, 書き出せない場合は 400
+    # 定義にエラーがある場合と, 書き出せない場合は 400
     try:
         code = export_python(body.spec, class_name=body.class_name)
     except (SpecError, ValueError, TypeError) as error:
@@ -351,8 +351,8 @@ class PretrainedBody(BaseModel):
 class PretrainedInfo(BaseModel):
     # 学習済みの重みのライセンスの情報 (ML-ModelControl の pretrained_info).
     # 分類 (commercial, noncommercial, unknown), 警告するか, 画面に出す説明,
-    # どこから読んだか, 推論の一式に写せるか, 読んだ版, 作者, 表示の義務,
-    # 出どころの表記の例, 重みの大きさ (バイト数)
+    # どこから読んだか, 推論の一式に写せるか, 読んだバージョン, 作者, 表示の
+    # 義務, 出どころの表記の例, 重みの大きさ (バイト数)
     unit: str
     library: str
     model: str
@@ -393,7 +393,7 @@ def read_pretrained(body: PretrainedBody) -> Optional[PretrainedInfo]:
     info: Optional[PretrainedInfo]
         ライセンスの情報, 重みを読まない場合は null
     """
-    # 登録簿に無い部品は 404 (情報を読む途中の誤りと分けるため先に確認)
+    # 登録簿に無い部品は 404 (情報を読む途中のエラーと分けるため先に確認)
     try:
         get_unit(body.unit)
     except KeyError as error:
@@ -412,7 +412,7 @@ class WeightsBody(BaseModel):
 
 
 class WeightsLicense(PretrainedInfo):
-    # 外部の重みのライセンス (Hugging Face の置き場から読む場合は部品が無い)
+    # 外部の重みのライセンス (Hugging Face の保存場所から読む場合は部品が無い)
     unit: Optional[str] = None  # type: ignore[assignment]
 
 
@@ -438,15 +438,15 @@ class WeightsReport(BaseModel):
 
 class GatedInfo(BaseModel):
     # 申請制の重みを読めなかった理由 (no_token, invalid_token,
-    # not_granted), 置き場の名前, 配布元のページ
+    # not_granted), 保存場所の名前, 配布元のページ
     reason: str
     hub_id: Optional[str] = None
     url: Optional[str] = None
 
 
 class WeightsResult(BaseModel):
-    # 読めたか, ノードごとの報告, 読めない場合の誤りの文, 申請制の重みを
-    # 読めなかった場合の理由
+    # 読めたか, ノードごとの報告, 読めない場合のエラーメッセージ, 申請制の
+    # 重みを読めなかった場合の理由
     ok: bool
     reports: list[WeightsReport] = []
     error: Optional[str] = None
@@ -505,7 +505,7 @@ def too_large_to_build(spec: dict[str, Any]) -> Optional[str]:
         大きすぎる場合の説明, 組み立ててよい場合は None
     """
     # 入力の例の要素数と, パラメータ数の上限 (形の推定と同じ) の確認.
-    # 読めない定義は組み立てで誤りの文になるので, ここでは止めない
+    # 読めない定義は組み立てでエラーメッセージになるので, ここでは止めない
     message = input_too_large(spec)
     if message is not None:
         return message
@@ -535,12 +535,12 @@ def read_weights(body: WeightsBody, request: Request) -> WeightsResult:
     body: WeightsBody
         モデルの定義
     request: Request
-        リクエスト (相対のパスの元にする定義の置き場を取り出す)
+        リクエスト (相対のパスの元にする定義の保存場所を取り出す)
 
     Returns
     ----------
     result: WeightsResult
-        読めたか, ノードごとの報告, 読めない場合の誤りの文
+        読めたか, ノードごとの報告, 読めない場合のエラーメッセージ
     """
     # 外部の重みが無ければ組み立てない (学習済みの重みの取得を避けるため).
     # 読んでいる途中なら待たずに知らせる
@@ -559,8 +559,8 @@ def read_weights(body: WeightsBody, request: Request) -> WeightsResult:
         )
         return result
 
-    # 相対のパスは定義の置き場から (保存した定義の置き場と同じ)
-    # 定義の誤りと読み込みの誤りは, 誤りの文として返却
+    # 相対のパスは定義の保存場所から (保存した定義の保存場所と同じ)
+    # 定義のエラーと読み込みのエラーは, エラーメッセージとして返却
     base_dir = get_store(request).root
     try:
         model = build_model(body.spec, base_dir=base_dir)
@@ -582,22 +582,22 @@ def read_weights(body: WeightsBody, request: Request) -> WeightsResult:
 
 def build_error(error: Exception) -> WeightsResult:
     """
-    組み立てで起きた誤りを, 画面に出す誤りの文にする関数
+    組み立てで起きたエラーを, 画面に出すエラーメッセージにする関数
 
     Parameters
     ----------
     error: Exception
-        組み立てか重みの読み込みで起きた誤り
+        組み立てか重みの読み込みで起きたエラー
 
     Returns
     ----------
     result: WeightsResult
-        読めなかった結果. 申請制の重みの誤りは, 型の名前を付けない日本語の
+        読めなかった結果. 申請制の重みのエラーは, 型の名前を付けない日本語の
         理由と次にすること, 理由と配布元のページ. それ以外は型の名前を
-        付けた誤りの文
+        付けたエラーメッセージ
     """
-    # ノードの誤り (NodeBuildError) は申請制の誤りを持ち, 文にノードの
-    # 名前がある. 他の道 (外部の重みの hub など) は原因の誤りから探す
+    # ノードのエラー (NodeBuildError) は申請制のエラーを持ち, 文にノードの
+    # 名前がある. 他の道 (外部の重みの hub など) は原因のエラーから探す
     gated = getattr(error, "gated", None)
     message = str(error)
     if gated is None:
@@ -720,7 +720,7 @@ def get_model(name: str, request: Request) -> ModelFile:
 @router.put("/models/{name}")
 def save_model(name: str, body: SpecBody, request: Request) -> ModelSummary:
     """
-    定義を保存する関数 (誤りがあっても途中の状態として保存できる)
+    定義を保存する関数 (エラーがあっても途中の状態として保存できる)
 
     Parameters
     ----------
@@ -736,7 +736,7 @@ def save_model(name: str, body: SpecBody, request: Request) -> ModelSummary:
     summary: ModelSummary
         保存した定義の名前と更新時刻
     """
-    # 名前の規則に合わない場合と, 版の読めない定義は 400
+    # 名前の規則に合わない場合と, バージョンの読めない定義は 400
     try:
         saved = get_store(request).save(name, body.spec)
     except ModelError as error:

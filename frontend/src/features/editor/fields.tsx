@@ -19,7 +19,7 @@ import { isValidName, type ParamSpec, type Subgraph, type UnitSpec } from '../..
 
 // 入力の例に使える型と値の作り方 (ML-ModelControl と同じ)
 
-// 詳細の欄の部品 (引数, 名前, つなぎ先, 誤りの一覧, 部分モデルの中身)
+// 詳細の欄の部品 (引数, 名前, つなぎ先, エラーの一覧, 部分モデルの中身)
 
 /** 入力欄の値の候補 (数が多いので, 候補が変わらない限り描き直さない) */
 const Suggestions = memo(function Suggestions({
@@ -56,7 +56,7 @@ export function ParamField({
 }) {
   const id = useId()
   const errorId = `${id}-error`
-  // 反映しなかった値の誤り (元に戻すなどで値が変わったら消す)
+  // 反映しなかった値のエラー (元に戻すなどで値が変わったら消す)
   const [failure, setFailure] = useState<{ message: string } | null>(null)
   // 確かめてから反映 (合わない値は理由を出して反映しない)
   const commit = (text: string) => {
@@ -81,7 +81,7 @@ export function ParamField({
   // 欄の文字を定義の値に合わせる
   const inputRef = useRef<HTMLInputElement>(null)
   const text = format(value)
-  // 欄の外で値が変わったら, 前の誤りを消す
+  // 欄の外で値が変わったら, 前のエラーを消す
   const [seen, setSeen] = useState(text)
   if (seen !== text) {
     setSeen(text)
@@ -225,7 +225,7 @@ export function ParamField({
 
 /**
  * 部品を受け取る引数 (種類 unit. nn.TransformerEncoder の encoder_layer など)
- * の欄. 部品を選び, その引数を入れ子で書く (定義の版 3). 候補
+ * の欄. 部品を選び, その引数を入れ子で書く (定義のバージョン 3). 候補
  * (suggestions) を初めの選択肢にする
  */
 export function UnitParamField({
@@ -438,7 +438,7 @@ export function ExtraParams({
               }}
               value={value}
               onChange={(next) => onChange(key, next)}
-              // 空は外すのではなく誤り (外すのはごみ箱), null は文字で見せて残す
+              // 空は外すのではなくエラー (外すのはごみ箱), null は文字で見せて残す
               check={(text) =>
                 text.trim() === '' ? '値を入れてください (外す場合はごみ箱)' : null
               }
@@ -676,7 +676,7 @@ export function PortRefs({
   )
 }
 
-/** 誤りと注意の一覧 */
+/** エラーと注意の一覧 */
 export function IssueList({ issues }: { issues: Issue[] }) {
   if (issues.length === 0) return null
   return (

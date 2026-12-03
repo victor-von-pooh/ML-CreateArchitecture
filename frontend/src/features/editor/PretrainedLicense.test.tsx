@@ -79,7 +79,7 @@ describe('WeightsError', () => {
     )
   })
 
-  // 申請制の誤りの結果 (理由と配布元のページだけを変える)
+  // 申請制のエラーの結果 (理由と配布元のページだけを変える)
   const gatedResult = (reason: string, url: string | null) => ({
     ok: false,
     reports: [],

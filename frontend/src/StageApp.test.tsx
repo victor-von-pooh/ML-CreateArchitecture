@@ -13,10 +13,10 @@ import { ThemeProvider } from './lib/theme'
 import { useTheme } from './lib/themeContext'
 import { StageApp, type StageAppProps } from './StageApp'
 
-/** 問題の設定の置き場 */
+/** 問題の設定の保存場所 */
 const ROOT = '/home/user/.ml-pathfinder/problems'
 
-/** 置き場の問題の設定の 1 件 (reason があれば使えない) */
+/** 保存場所の問題の設定の 1 件 (reason があれば使えない) */
 function entryOf(id: string, name: string, reason: string | null = null): ProblemEntry {
   const project = `/work/${id}`
   return {
@@ -43,7 +43,7 @@ const PROBLEMS: ProblemList = {
   error: null,
 }
 
-/** 問題の設定の受け持ちに合う雛形の定義 (入力から出力へ 1 つの部品でつなぐ) */
+/** 問題の設定の役割に合う雛形の定義 (入力から出力へ 1 つの部品でつなぐ) */
 const TEMPLATE = {
   format_version: 1,
   name: 'tabular_mlp',
@@ -54,7 +54,7 @@ const TEMPLATE = {
   outputs: { logits: 'head' },
 }
 
-/** 確かめの結果 (空の定義) */
+/** 確認の結果 (空の定義) */
 const CHECKED = {
   issues: [],
   inferred: true,
@@ -67,7 +67,7 @@ const CHECKED = {
   yaml: '',
 }
 
-/** 保存先を確かめた結果 (置き場の問題の設定か, 置き場の外のプロジェクトのディレクトリ) */
+/** 保存先を確かめた結果 (保存場所の問題の設定か, 保存場所の外のプロジェクトのディレクトリ) */
 function targetOf(text: string): ProjectTarget {
   const entry = PROBLEMS.problems.find((item) => item.path === text)
   if (entry) {
@@ -104,7 +104,7 @@ let readGate: Promise<void> | null = null
 /** 記録した定義の models/ の下の名前 (null なら問題の既定の保存先 model) */
 let recordedName: string | null = null
 
-/** データセットの入力の応答の本文を読み終えた印 (試しごとに作り直す) */
+/** データセットの入力の応答の本文を読み終えた目印 (試しごとに作り直す) */
 let inputsRead: { promise: Promise<void>; resolve: () => void } = {
   promise: Promise.resolve(),
   resolve: () => undefined,
@@ -146,7 +146,7 @@ function stubApi(
         typeof dataset === 'number'
           ? new Response(JSON.stringify({ detail: '読めません' }), { status: dataset })
           : Response.json(dataset)
-      // 本文を読み終えたら印を立てる (画面が結果を受け取った後に不在を確かめるため)
+      // 本文を読み終えたら目印を立てる (画面が結果を受け取った後に不在を確かめるため)
       for (const name of ['json', 'text'] as const) {
         const read = response[name].bind(response)
         response[name] = async () => {
@@ -197,7 +197,7 @@ function onlyDraft(): { spec: { inputs: object; nodes: object } } {
   return drafts[0]!
 }
 
-/** 殻の下の形 (経路の頭 `/model`, API の頭 `/api/model`) で描く */
+/** ML-Studio に載せたときの形 (経路の頭 `/model`, API の頭 `/api/model`) で描く */
 function renderStage(props: Partial<StageAppProps> = {}) {
   const onProjectChange = vi.fn()
   const onProjectsChange = vi.fn()
@@ -222,7 +222,7 @@ async function openProjectDialog() {
 }
 
 beforeEach(() => {
-  // jsdom は対話の枠を開けず, 大きさの変化も見られないので, 開いた印と空の見張りを置く
+  // jsdom はダイアログを開けず, 大きさの変化も見られないので, 開いた目印と空の見張りを置く
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
     this.open = true
   }
@@ -321,7 +321,7 @@ const RECORDED = {
   outputs: { logits: 'head' },
 }
 
-/** 殻で選んだ問題だけを替えて描き直す */
+/** ML-Studio で選んだ問題だけを替えて描き直す */
 function switchProject(view: ReturnType<typeof renderStage>, project: string | null) {
   view.rerender(
     <StageApp
@@ -495,13 +495,13 @@ describe('StageApp', () => {
     renderStage()
     await screen.findByRole('button', { name: 'データセットと学習のプロジェクト' })
     expect(screen.queryByText('ML-CreateArchitecture')).not.toBeInTheDocument()
-    // 見出し (h1) は段階の名前で, 殻の下でも 1 つ
+    // 見出し (h1) は段階の名前で, ML-Studio に載せたときも 1 つ
     expect(screen.getAllByRole('heading', { level: 1 }).map((item) => item.textContent)).toEqual([
       'モデルの作成・選定',
     ])
     expect(screen.queryByRole('button', { name: 'ダークモード' })).not.toBeInTheDocument()
-    // 殻が html のクラスを替えると, キャンバスの明暗 (React Flow の colorMode) も替わり,
-    // 部品は html のクラスを書き戻さない
+    // ML-Studio が html のクラスを替えると, キャンバスのライトモードとダークモード (React Flow の colorMode) も替わり,
+    // 部品は html のクラスを反映しない
     const canvas = document.querySelector('.react-flow')!
     expect(canvas).toHaveClass('dark')
     document.documentElement.classList.remove('dark')
@@ -564,7 +564,7 @@ describe('StageApp', () => {
         hidden: true,
       })
       expect(await within(dialog).findByRole('region', { name: '選んだ問題' })).toBeInTheDocument()
-      // 経路, 他の引数 (書き方も), 位置の印と履歴の状態は保つ
+      // 経路, 他の引数 (書き方も), 位置の目印と履歴の状態は保つ
       expect(`${window.location.pathname}${window.location.search}${window.location.hash}`).toBe(
         '/model/?q=a+b%7e&project=aaaaaaaaaaaa#x',
       )
@@ -722,14 +722,14 @@ describe('StageApp', () => {
     await waitFor(() => expect(field).toHaveValue(`${ROOT}/aaaaaaaaaaaa/problem.yaml`))
     fireEvent.click(within(dialog).getByRole('button', { name: /解約の予測/ }))
     await waitFor(() => expect(onProjectChange).toHaveBeenCalledWith('bbbbbbbbbbbb'))
-    // 殻が受け取った値を返す (同じ保存先を確かめ直さない)
+    // ML-Studio が受け取った値を返す (同じ保存先を確かめ直さない)
     rerender(<StageApp {...props} project="bbbbbbbbbbbb" />)
     await waitFor(() => expect(field).toHaveValue(`${ROOT}/bbbbbbbbbbbb/problem.yaml`))
     const count = () =>
       fetchMock.mock.calls.filter(([input]) => String(input) === '/api/model/project/target').length
     expect(count()).toBe(2)
 
-    // 置き場の外のプロジェクトを書いて確かめても知らせない
+    // 保存場所の外のプロジェクトを書いて確かめても知らせない
     fireEvent.change(field, { target: { value: '/backup/bbbbbbbbbbbb' } })
     fireEvent.click(within(dialog).getByRole('button', { name: '保存先を確認する' }))
     expect(
@@ -748,7 +748,7 @@ describe('StageApp', () => {
     fireEvent.change(dataset(), { target: { value: '/other' } })
     fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
     await waitFor(() => expect(dialog).not.toBeInTheDocument())
-    // 覚えた場所からでなく, 殻の問題の設定から入ることを見るため, 覚えた場所を替える
+    // 覚えた場所からでなく, ML-Studio の問題の設定から入ることを見るため, 覚えた場所を替える
     window.localStorage.setItem('ml-createarchitecture:project-path', '/remembered')
     window.localStorage.setItem('ml-createarchitecture:dataset-path', '/remembered')
     dialog = await openProjectDialog()
@@ -772,7 +772,7 @@ describe('StageApp', () => {
     const dialog = await openProjectDialog()
     const field = within(dialog).getByRole('textbox', { name: '学習のプロジェクトか問題' })
     await waitFor(() => expect(field).toHaveValue(`${ROOT}/aaaaaaaaaaaa/problem.yaml`))
-    // B を選んで知らせ (殻は受け付けない), A に戻す (殻の選びと同じなので知らせない)
+    // B を選んで知らせ (ML-Studio は受け付けない), A に戻す (ML-Studio での選択と同じなので知らせない)
     fireEvent.click(within(dialog).getByRole('button', { name: /解約の予測/ }))
     await waitFor(() => expect(field).toHaveValue(`${ROOT}/bbbbbbbbbbbb/problem.yaml`))
     fireEvent.click(within(dialog).getByRole('button', { name: /総菜を作る量/ }))
@@ -781,7 +781,7 @@ describe('StageApp', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '保存先を確認する' }))
     await within(dialog).findByText('/work/aaaaaaaaaaaa/models/model.yaml')
     expect(onProjectChange.mock.calls).toEqual([['bbbbbbbbbbbb']])
-    // 殻が B に選び直すと入れる
+    // ML-Studio が B に選び直すと入れる
     rerender(<StageApp {...props} project="bbbbbbbbbbbb" />)
     await waitFor(() => expect(field).toHaveValue(`${ROOT}/bbbbbbbbbbbb/problem.yaml`))
     expect(within(dialog).getByRole('textbox', { name: 'データセットのフォルダ' })).toHaveValue(
@@ -834,12 +834,12 @@ describe('StageApp', () => {
     stubApi('/api/model', 'tabular_mlp')
     const first = renderStage({ project: 'aaaaaaaaaaaa' })
     const dialog = await openProjectDialog()
-    // 新しく始める定義なので, 殻の問題の設定の雛形を開く (保存していない変更になる)
+    // 新しく始める定義なので, ML-Studio の問題の設定の雛形を開く (保存していない変更になる)
     await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
     const saving = within(dialog).getByRole('region', { name: '学習のプロジェクトに保存' })
     fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
     await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
-    // 置き場には保存していないので印 (*) は残り, 学習のプロジェクトに保存済みと出す
+    // 保存場所には保存していないので目印 (*) は残り, 学習のプロジェクトに保存済みと出す
     expect(screen.getByRole('button', { name: '保存 *' })).toBeInTheDocument()
     expect(screen.getByText('学習のプロジェクトに保存済み')).toBeInTheDocument()
     // 段階を移る (部品が外される) と, 書いたものと同じ定義は下書きに書かない
@@ -947,7 +947,7 @@ describe('StageApp', () => {
         embedded={false}
       />,
     )
-    // 単独ではアプリの名前を帯に出し, 見出し (h1) は段階の名前
+    // 単独ではアプリの名前をバーに出し, 見出し (h1) は段階の名前
     expect(await screen.findByText('ML-CreateArchitecture')).toBeInTheDocument()
     expect(
       screen.getByRole('heading', { level: 1, name: 'モデルの作成・選定' }),

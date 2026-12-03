@@ -27,7 +27,7 @@ LOOSE_KEYS = ("ui", "name", "description")
 # 照らさない入力の項目 (形と型はデータセットから入れ直すため)
 LOOSE_INPUT_KEYS = ("ui", "shape", "dtype")
 
-# 定義の値を読めない場合の誤り
+# 定義の値を読めない場合のエラー
 READ_ERRORS = (KeyError, IndexError, TypeError, ValueError, AttributeError)
 
 
@@ -82,7 +82,7 @@ class AdaptBody(BaseModel):
 
 def loose_spec(spec: dict[str, Any]) -> dict[str, Any]:
     """
-    定義から照らさない項目を除いた写しを返す関数
+    定義から照らさない項目を除いたコピーを返す関数
 
     Parameters
     ----------
@@ -92,7 +92,7 @@ def loose_spec(spec: dict[str, Any]) -> dict[str, Any]:
     Returns
     ----------
     loose: dict[str, Any]
-        位置, 名前と説明, 入力の形と型と, 空の項目を除いた写し
+        位置, 名前と説明, 入力の形と型と, 空の項目を除いたコピー
     """
     # 上の段の位置, 名前, 説明と空の項目
     loose = {
@@ -117,7 +117,7 @@ def loose_spec(spec: dict[str, Any]) -> dict[str, Any]:
 
 def drop_keys(value: Any, keys: tuple[str, ...]) -> Any:
     """
-    辞書から鍵と空の項目を除いた写しを返す関数
+    辞書から鍵と空の項目を除いたコピーを返す関数
 
     Parameters
     ----------
@@ -129,7 +129,7 @@ def drop_keys(value: Any, keys: tuple[str, ...]) -> Any:
     Returns
     ----------
     dropped: Any
-        鍵と, 値が None か空の辞書の項目を除いた写し
+        鍵と, 値が None か空の辞書の項目を除いたコピー
     """
     # 辞書でない値はそのまま
     if not isinstance(value, dict):
@@ -179,7 +179,7 @@ def current_args(
     name: str
         雛形の名前 (TEMPLATE_ARGS にある同梱の例)
     loose: Optional[dict[str, Any]] = None
-        定義の照らさない項目を除いた写し (無ければ求める. 雛形ごとに
+        定義の照らさない項目を除いたコピー (無ければ求める. 雛形ごとに
         照らすときに 1 回だけ求めるため)
 
     Returns
@@ -371,7 +371,7 @@ def adapt_template(body: AdaptBody) -> TemplateAdapted:
             409, f"定義が雛形 {body.name} のままではないので書き換えません"
         )
 
-    # 今の値に渡した値を重ねた書き換え (値の誤りは 422)
+    # 今の値に渡した値を重ねた書き換え (値のエラーは 422)
     try:
         spec = adapt_example(body.name, {**current, **body.values})
     except ValueError as error:

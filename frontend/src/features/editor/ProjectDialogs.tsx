@@ -121,7 +121,7 @@ function PathField({
 type Suggestion = { path: string | null; chosen: boolean }
 
 /**
- * 殻で選んだ問題の設定の, 置き場の一覧の 1 件 (entry は置き場にあれば. reason は使えない理由.
+ * ML-Studio で選んだ問題の設定の, 保存場所の一覧の 1 件 (entry は保存場所にあれば. reason は使えない理由.
  * pending は一覧を読んでいる間)
  */
 type StageProblem = {
@@ -132,7 +132,7 @@ type StageProblem = {
 }
 
 /**
- * 殻で選んだ問題の設定 (識別子) を, 置き場の一覧 (`GET /problems`) の場所の親のディレクトリの
+ * ML-Studio で選んだ問題の設定 (識別子) を, 保存場所の一覧 (`GET /problems`) の場所の親のディレクトリの
  * 名前で探す. 選んでいなければ null
  */
 function useStageProblem(): StageProblem | null {
@@ -161,7 +161,7 @@ function useStageProblem(): StageProblem | null {
   return { ...base, entry }
 }
 
-/** 殻で選んだ問題の設定の名前か, 使えない理由 (ダイアログの頭に出す) */
+/** ML-Studio で選んだ問題の設定の名前か, 使えない理由 (ダイアログの頭に出す) */
 function StageProblemNote({ stage }: { stage: StageProblem }) {
   const titleId = useId()
   return (
@@ -195,7 +195,7 @@ function StageProblemNote({ stage }: { stage: StageProblem }) {
 }
 
 /**
- * ML-Pathfinder の置き場にある問題の設定の一覧. 押すとその問題の設定を選ぶ.
+ * ML-Pathfinder の保存場所にある問題の設定の一覧. 押すとその問題の設定を選ぶ.
  * 使えないもの (プロジェクトを書き出していないなど) も理由を付けて並べる
  */
 function StoredProblems({
@@ -299,7 +299,7 @@ const RUN_STATUS: Record<string, string> = {
 }
 
 /**
- * 学習の実験に残った定義の写し (model_spec.yaml) を選んで開く欄 (「定義を開く」のダイアログの中)
+ * 学習の実験に残った定義のコピー (model_spec.yaml) を選んで開く欄 (「定義を開く」のダイアログの中)
  *
  * 候補を比べて選んだ定義を, 開いた後に「プロジェクトに保存」で models/ に名前を付けて保存するため.
  * 探したプロジェクトの場所は, 「プロジェクトに保存」の欄にも入るように覚える
@@ -309,17 +309,17 @@ export function ExperimentCopies({
   opening,
   openError,
 }: {
-  /** 写しを開く (場所は探したプロジェクト, run と root は一覧の run と置き場) */
+  /** コピーを開く (場所は探したプロジェクト, run と root は一覧の run と保存場所) */
   onOpen: (path: string, run: string, root: string) => void
   /** 開いている間 (押し直しを止める) */
   opening: boolean
-  /** 写しを開けなかった誤り (この欄の中に出す) */
+  /** コピーを開けなかったエラー (この欄の中に出す) */
   openError: unknown
 }) {
   const short = useShortPath()
   const api = useApi()
   const [path, setPath] = useState(() => remembered(PROJECT_KEY))
-  // 殻で選んだ問題の設定のプロジェクトの場所 (この欄に打つ前だけ欄に入れる)
+  // ML-Studio で選んだ問題の設定のプロジェクトの場所 (この欄に打つ前だけ欄に入れる)
   const stagePath = useStageProblem()?.entry?.project ?? null
   const [touched, setTouched] = useState(false)
   const [seenStage, setSeenStage] = useState<string | null>(null)
@@ -393,7 +393,7 @@ export function ExperimentCopies({
               <button
                 type="button"
                 onClick={() => onOpen(list.project, item.run, item.root)}
-                // 写しの記録が無いか, 中身が記録と違うものは理由を出して選べなくする
+                // コピーの記録が無いか, 中身が記録と違うものは理由を出して選べなくする
                 disabled={!item.usable || opening}
                 aria-describedby={item.reason ? `${reasonId}-${index}` : undefined}
                 className="flex w-full items-start gap-2 px-3 py-1.5 text-left text-sm hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-70"
@@ -442,7 +442,7 @@ function DatasetSection({
   disabled: string | null
   /** 学習のスクリプトが読むデータセットの場所 (問題の設定の記録か, 無ければ config の data.dataset. この欄に打つ前か, 一覧から問題の設定を選んだ場合に入れる) */
   suggested: Suggestion | null
-  /** 最後に保存先を確かめた問題の設定のファイル (表の生成なら幅を符号化した行の幅に, 並べるなら入力の大きさを学習用の利用者とアイテムの数に, 異常の検知なら度合いの決め方を, 効果を見積もるならデータセットの説明に無い処置の列と行の id の列の名前を, 値段を変える判断ならデータセットの説明に無い値段, 原価, 商品の id と行の id の列の名前を, 時間をまたぐ量の判断なら出力の値の数にする学ぶ分位点の水準を読むため. 無ければ null) */
+  /** 最後に保存先を確かめた問題の設定のファイル (表の生成なら幅を符号化した行の幅に, 並べるなら入力の大きさを学習用の利用者とアイテムの数に, 異常の検知なら度合いの決め方を, 効果を見積もるならデータセットの説明に無い処置の列と行の id の列の名前を, 価格の最適化ならデータセットの説明に無い値段, 原価, 商品の id と行の id の列の名前を, 需要の予測と発注なら出力の値の数にする学ぶ分位点の水準を読むため. 無ければ null) */
   problem: string | null
   /** 読んだ結果 (と雛形のままの定義を書き換えた結果) を定義に入れ, 知らせる文を返す */
   onApply: (info: DatasetInputs, template: DatasetTemplate) => string[]
@@ -581,7 +581,7 @@ export function TemplateNote({
   folded?: boolean
   /** 雛形を読んでいる間 (押し直しを止める) */
   opening: boolean
-  /** 雛形を読めなかった誤り */
+  /** 雛形を読めなかったエラー */
   error: unknown
   onOpen: () => void
 }) {
@@ -636,7 +636,7 @@ type SaveRequest = {
   overwrite: boolean
   saved: Spec
   accept: boolean
-  /** 送ったときの確かめの番号 (保存の間に確かめ直したかを見分ける) */
+  /** 送ったときの確認の番号 (保存の間に確かめ直したかを見分ける) */
   resolved: number
 }
 
@@ -694,7 +694,7 @@ function ProjectSaveSection({
   foreign,
   onForeignAccept,
 }: {
-  /** 画面の定義が殻で選んだ問題と別の問題で作った物のときの, 両方の名前 */
+  /** 画面の定義が ML-Studio で選んだ問題と別の問題で作った物のときの, 両方の名前 */
   foreign: { from: string; to: string } | null
   /** 別の問題の物と知って保存すると決めた */
   onForeignAccept: () => void
@@ -706,7 +706,7 @@ function ProjectSaveSection({
   onSaved: (path: string, spec: Spec) => void
   /** 保存先を確かめた (記録のデータセットの場所をデータセットの欄に入れるため. chosen は一覧から選んだ場合) */
   onTarget: (target: ProjectTarget, text: string, chosen: boolean) => void
-  /** 保存先の確かめに失敗した (確かめた場所とデータセットの欄の候補を消すため) */
+  /** 保存先の確認に失敗した (確かめた場所とデータセットの欄の候補を消すため) */
   onFailed: () => void
   /** 保存の途中かが変わった (途中はダイアログを閉じないため) */
   onSavingChange: (saving: boolean) => void
@@ -715,7 +715,7 @@ function ProjectSaveSection({
   const api = useApi()
   const stageValue = useStage()
   const { onStageChange, nextStage } = stageValue
-  // 進みを読み直させてから殻に知らせる
+  // 進みを読み直させてから ML-Studio の画面に知らせる
   const onProgressChange = useProgressChange(useQueryClient(), stageValue.onProgressChange)
   const [path, setPath] = useState(() => remembered(PROJECT_KEY))
   // models/ の下の名前 (候補ごとに変えるので覚えない. 空なら既定の保存先)
@@ -726,7 +726,7 @@ function ProjectSaveSection({
     name: string
     value: ProjectTarget
   } | null>(null)
-  // 書いたファイルと確かめの知らせ (確かめ直すか保存し直すまで出す)
+  // 書いたファイルと確認の知らせ (確かめ直すか保存し直すまで出す)
   const [written, setWritten] = useState<{ path: string; notes: string[] } | null>(null)
   // 骨組みの約束に合わない所で断られた保存 (定義と保存先が同じ間だけ出し, 直さずに保存できる)
   // (定義は中身で比べる. 親が描くたびに新しい値を渡すため)
@@ -751,7 +751,7 @@ function ProjectSaveSection({
     target !== null && target.path === path.trim() && target.name === name.trim()
       ? target.value
       : null
-  // 最後に送った確かめの番号 (確かめが重なった場合に, 遅れて返った前の
+  // 最後に送った確認の番号 (確認が重なった場合に, 遅れて返った前の
   // 要求の結果で後の結果を上書きしないため. 送るのは resolveTarget だけ)
   const latest = useRef(0)
   const resolve = useMutation({
@@ -775,8 +775,8 @@ function ProjectSaveSection({
       setConflict(reason ?? null)
       onTarget(value, text, chosen)
     },
-    // 確かめに失敗した場合は, 前に確かめた保存先 (と書いた知らせ) を消して
-    // 誤りだけを出す (確かめ直しの知らせを重ねず, 前の保存先のまま書かない)
+    // 確認に失敗した場合は, 前に確かめた保存先 (と書いた知らせ) を消して
+    // エラーだけを出す (確かめ直しの知らせを重ねず, 前の保存先のまま書かない)
     onError: (_error, { id }) => {
       if (id !== latest.current) return
       setTarget(null)
@@ -814,7 +814,7 @@ function ProjectSaveSection({
       api.saveProjectModel(text, named, saved, checkedPath, overwrite, accept),
     onSuccess: (saved, { text, named, saved: spec }) => {
       onSaved(saved.path, spec)
-      // 学習のプロジェクトに書いたので, 殻に進みを読み直させる
+      // 学習のプロジェクトに書いたので, ML-Studio に進みを読み直させる
       onProgressChange()
       // 書いた後は既にある扱い (続けて保存すると上書きを確かめる). 保存の
       // 間に別の場所を確かめた場合は, その場所には付けない
@@ -1020,7 +1020,7 @@ export function ProjectDialog({
   onTemplate,
   onClose,
 }: {
-  /** 画面の定義が殻で選んだ問題と別の問題で作った物のときの, 両方の名前 */
+  /** 画面の定義が ML-Studio で選んだ問題と別の問題で作った物のときの, 両方の名前 */
   foreign: { from: string; to: string } | null
   /** 別の問題の物と知って保存すると決めた */
   onForeignAccept: () => void
@@ -1050,9 +1050,9 @@ export function ProjectDialog({
   const [choice, setChoice] = useState<{ path: string } | null>(null)
   // 最後に保存先を確かめた問題の設定のファイル (データセットの欄に渡す)
   const [problemPath, setProblemPath] = useState<string | null>(null)
-  // 殻で選んだ問題の設定を, 開いたときと殻で選び直したときに, 一覧から選んだのと同じく
-  // 欄に入れる (followed は扱った殻の選び). 確かめてある保存先が既にその問題の設定の
-  // ものなら入れ直さない (このダイアログが知らせた値が殻から返ってきた場合など)
+  // ML-Studio で選んだ問題の設定を, 開いたときと ML-Studio で選び直したときに, 一覧から選んだのと同じく
+  // 欄に入れる (followed は扱った ML-Studio での選択). 確かめてある保存先が既にその問題の設定の
+  // ものなら入れ直さない (このダイアログが知らせた値が ML-Studio から返ってきた場合など)
   const [followed, setFollowed] = useState<string | null>(null)
   const stagePath = stage?.entry && stage.reason === null ? stage.entry.path : null
   if (project === null && followed !== null) setFollowed(null)
@@ -1120,8 +1120,8 @@ export function ProjectDialog({
           foreign={foreign}
           onForeignAccept={onForeignAccept}
           onTarget={(target, text, chosen) => {
-            // 置き場の別の問題の設定から決めた保存先なら, 殻にその識別子を知らせる (置き場に
-            // あるかは, 記録を読んだ場所と一覧の場所 (どちらも実際のパス) で比べる. 殻の選びと
+            // 保存場所の別の問題の設定から決めた保存先なら, ML-Studio にその識別子を知らせる (保存場所に
+            // あるかは, 記録を読んだ場所と一覧の場所 (どちらも実際のパス) で比べる. ML-Studio での選択と
             // 同じか, 前に確かめた保存先と同じ問題の設定なら知らせない)
             const stored = queryClient.getQueryData<ProblemList>(['problems'])
             const known = stored?.problems.find((item) => item.path === target.problem_path)

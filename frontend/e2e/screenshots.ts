@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 // README の画面の例 (docs/images/*.png) と操作ガイドの図 (docs/images/guide/*.png) を撮るスクリプト (CI では動かさない).
 // 先に別の端末で pnpm build と bash e2e/serve.sh を動かし, frontend で
-// node e2e/screenshots.ts を実行する. 作業用の置き場の場所は ~ で示す
+// node e2e/screenshots.ts を実行する. 作業用の保存場所の場所は ~ で示す
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
@@ -11,7 +11,7 @@ const port = Number(process.env.E2E_PORT ?? 8792)
 const work = fileURLToPath(new URL('.work', import.meta.url))
 const images = fileURLToPath(new URL('../../docs/images', import.meta.url))
 
-/** 画面の文字と欄の値の作業用の置き場の場所を ~ に置き換える */
+/** 画面の文字と欄の値の作業用の保存場所の場所を ~ に置き換える */
 function hidePrefix(prefix: string) {
   const swap = (text: string) => text.split(prefix).join('~')
   const hide = () => {
@@ -30,7 +30,7 @@ function hidePrefix(prefix: string) {
   })
 }
 
-/** 操作ガイドの図 (docs/images/guide) の置き場 */
+/** 操作ガイドの図 (docs/images/guide) の保存場所 */
 const guide = fileURLToPath(new URL('../../docs/images/guide', import.meta.url))
 
 /** 操作ガイドの 4 章で作る残差接続のモデル (my_residual) を保存場所に置く */
@@ -135,14 +135,14 @@ await arrange(page, 0)
 await page.locator('[data-id="conv1"]').getByText('conv1', { exact: true }).click()
 await shoot(page, 'cnn')
 
-// 開くの一覧 (保存した定義, 同梱の例と雛形, 学習の実験の定義の写し)
+// 開くの一覧 (保存した定義, 同梱の例と雛形, 学習の実験の定義のコピー)
 page = await fresh()
 await page.getByRole('button', { name: '開く', exact: true }).click()
 const open = page.getByRole('dialog', { name: '定義を開く' })
 await open.getByRole('button', { name: 'vae', exact: true }).waitFor()
 await shoot(page, 'open')
 
-// 学習の実験の定義の写しを探す
+// 学習の実験の定義のコピーを探す
 const copies = open.getByRole('region', { name: '学習の実験の定義のコピー' })
 await copies.getByLabel('学習のプロジェクトか問題').fill(`${work}/project`)
 await copies.getByRole('button', { name: '実験を探す' }).click()
@@ -151,7 +151,7 @@ await run.waitFor()
 await run.scrollIntoViewIfNeeded()
 await shoot(page, 'run_copy')
 
-// 形の誤り (入る形 16 に対して in_features 8)
+// 形のエラー (入る形 16 に対して in_features 8)
 page = await fresh()
 await placeLinear(page, '4')
 await arrange(page, -3)

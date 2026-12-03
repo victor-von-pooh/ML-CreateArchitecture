@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from ml_createarchitecture.app import create_app
 
-# 学習に使った定義 (版 1)
+# 学習に使った定義 (バージョン 1)
 SPEC: dict[str, Any] = {
     "format_version": 1,
     "name": "mlp",
@@ -87,7 +87,7 @@ def make_run(
     Parameters
     ----------
     root: Path
-        実験の置き場
+        実験の保存場所
     run: str
         <名前>/<日付>/<時刻>
     spec: Optional[dict[str, Any]]
@@ -97,7 +97,7 @@ def make_run(
     status: str
         source.yaml の model_spec.status
     sha: Optional[str]
-        記録する sha256 (None なら写しの中身のもの)
+        記録する sha256 (None ならコピーの中身のもの)
 
     Returns
     ----------
@@ -122,7 +122,7 @@ def make_run(
 
 
 def test_list_and_open(client: TestClient, tmp_path: Path) -> None:
-    # 既定の outputs の下の実験を並べ, 写しを開ける
+    # 既定の outputs の下の実験を並べ, コピーを開ける
     project = make_project(tmp_path / "proj")
     make_run(project / "outputs", "mlp/2026-11-20/10-00-00")
     response = client.post(
@@ -159,7 +159,7 @@ def test_output_dir_from_config(client: TestClient, tmp_path: Path) -> None:
 
 
 def test_unusable_copies(client: TestClient, tmp_path: Path) -> None:
-    # 記録の無い写し, 中身が記録と違う写し, リンクの写しは開けない
+    # 記録の無い写し, 中身が記録と違う写し, リンクのコピーは開けない
     project = make_project(tmp_path / "proj")
     root = project / "outputs"
     make_run(root, "a/d/1", status="missing")
@@ -207,7 +207,7 @@ def test_open_only_listed(
 def test_output_dir_outside(
     client: TestClient, tmp_path: Path, output_dir: str
 ) -> None:
-    # プロジェクトの外とプロジェクトそのものの置き場は読まない
+    # プロジェクトの外とプロジェクトそのものの保存場所は読まない
     project = make_project(tmp_path / "proj", output_dir=output_dir)
     make_run(tmp_path / "elsewhere", "a/d/t")
     body = client.post(
@@ -219,7 +219,7 @@ def test_output_dir_outside(
 
 
 def test_linked_dirs_skipped(client: TestClient, tmp_path: Path) -> None:
-    # 置き場と途中のディレクトリのリンクはたどらない
+    # 保存場所と途中のディレクトリのリンクはたどらない
     outside = tmp_path / "outside"
     make_run(outside, "a/d/t")
     linked = make_project(tmp_path / "linked")
@@ -240,7 +240,7 @@ def test_linked_dirs_skipped(client: TestClient, tmp_path: Path) -> None:
 def test_name_from_relaunched_copy(
     client: TestClient, tmp_path: Path
 ) -> None:
-    # 写しから起動し直した実験の名前の候補は, 実験の名前
+    # コピーから起動し直した実験の名前の候補は, 実験の名前
     project = make_project(tmp_path / "proj")
     make_run(
         project / "outputs", "cnn/d/t",
@@ -269,7 +269,7 @@ def test_not_project(client: TestClient, tmp_path: Path) -> None:
 
 
 def test_open_keeps_saved(client: TestClient, tmp_path: Path) -> None:
-    # 開いた写しを models/ に保存しても, 既にある定義は確かめずに上書き
+    # 開いたコピーを models/ に保存しても, 既にある定義は確かめずに上書き
     # しない (今の保存の守りのまま)
     project = make_project(tmp_path / "proj")
     make_run(project / "outputs", "mlp/d/t")
@@ -331,7 +331,7 @@ def test_output_dir_only_in_experiment(
 def test_output_dir_home(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # ~ から書いた置き場はホームに展開し, プロジェクトの中だけを読む
+    # ~ から書いた保存場所はホームに展開し, プロジェクトの中だけを読む
     monkeypatch.setenv("HOME", str(tmp_path))
     project = make_project(tmp_path / "proj", output_dir="~/proj/runs")
     make_run(project / "runs", "a/d/t")
@@ -367,7 +367,7 @@ def test_copy_status_reasons(client: TestClient, tmp_path: Path) -> None:
 
 
 def test_copy_too_large(client: TestClient, tmp_path: Path) -> None:
-    # 16 MiB を超える写しは, 記録と合っても開かない
+    # 16 MiB を超えるコピーは, 記録と合っても開かない
     project = make_project(tmp_path / "proj")
     run_dir = make_run(project / "outputs", "a/d/t")
     data = b"# " + b"x" * (16 * 1024 * 1024) + b"\n"
@@ -397,7 +397,7 @@ def test_copy_too_large(client: TestClient, tmp_path: Path) -> None:
 def test_copy_unsafe_yaml(
     client: TestClient, tmp_path: Path, text: str, reason: str
 ) -> None:
-    # 別名と深い入れ子の写しは, 記録と合っても読まずに 422
+    # 別名と深い入れ子のコピーは, 記録と合っても読まずに 422
     project = make_project(tmp_path / "proj")
     run_dir = make_run(project / "outputs", "a/d/t")
     data = text.encode()
@@ -414,7 +414,7 @@ def test_copy_unsafe_yaml(
 
 
 def test_same_run_in_two_roots(client: TestClient, tmp_path: Path) -> None:
-    # 置き場が複数で run が重なる場合は, 置き場で見分ける
+    # 保存場所が複数で run が重なる場合は, 保存場所で見分ける
     project = make_project(tmp_path / "proj")
     other = project / "configs" / "default" / "other.yaml"
     other.write_text("experiment:\n  output_dir: runs\n")
@@ -479,7 +479,7 @@ def test_from_problem_file(client: TestClient, tmp_path: Path) -> None:
 def test_updated_at_skips_linked_copy(
     client: TestClient, tmp_path: Path
 ) -> None:
-    # 写しがリンクなら, リンク先でなく実験のディレクトリの時刻を出す
+    # コピーがリンクなら, リンク先でなく実験のディレクトリの時刻を出す
     project = make_project(tmp_path / "proj")
     root = project / "outputs"
     plain = make_run(root, "a/d/1")

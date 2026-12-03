@@ -43,7 +43,7 @@ export function datasetMismatch(spec: Spec, raw: DatasetInputs): string | null {
 }
 
 /**
- * 殻で選んだ問題に記録したデータセットの入力の形を読み, 開いている定義の入力と違うときの
+ * ML-Studio で選んだ問題に記録したデータセットの入力の形を読み, 開いている定義の入力と違うときの
  * 知らせの文を返す. 問題を選んでいない間, 読み込み中, 読めなかった間は null
  */
 export function useDatasetMismatch(project: string | null, spec: Spec): string | null {

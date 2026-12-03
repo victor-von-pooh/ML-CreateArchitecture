@@ -11,7 +11,7 @@ test('起動の設定のモジュールの自作の部品が, モジュールの
   const group = page.getByRole('button', { name: /^自作 \(e2e_lab_units\)/ })
   await expect(group).toHaveAttribute('aria-expanded', 'true')
 
-  // 置いて入力と出力につなぐと, 誤り無しで形が出る
+  // 置いて入力と出力につなぐと, エラー無しで形が出る
   await page.getByRole('button', { name: /^e2e_lab\.Shift/ }).click()
   await page.getByLabel(/^x/).selectOption('x')
   await page.getByRole('button', { name: '出力', exact: true }).click()
@@ -31,7 +31,7 @@ test('登録されていない部品の定義を開くと, 起動の設定の案
   const saved = await request.put('/api/models/e2e_unregistered', { data: { spec } })
   expect(saved.ok()).toBe(true)
 
-  // 開いてノードを選ぶと, 誤りと起動の設定の案内 (環境変数と読み込んでいるモジュール)
+  // 開いてノードを選ぶと, エラーと起動の設定の案内 (環境変数と読み込んでいるモジュール)
   await page.goto('/')
   await page.getByRole('button', { name: '開く' }).click()
   await page.getByRole('button', { name: /^e2e_unregistered \d/ }).click()

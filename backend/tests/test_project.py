@@ -62,7 +62,7 @@ def client(tmp_path: Path) -> TestClient:
     client: TestClient
         API を呼ぶクライアント
     """
-    # 一時ディレクトリを置き場にして, トークンの URL を開いた状態に設定
+    # 一時ディレクトリを保存場所にして, トークンの URL を開いた状態に設定
     app = create_app(
         data_dir=tmp_path / "home", token="secret",
         allowed_hosts=["testserver"]
@@ -80,14 +80,15 @@ def stub_inputs(path: Any) -> dict[str, Any]:
     Parameters
     ----------
     path: Any
-        データセットのディレクトリ (dataset.yaml の中の版で振る舞いを変える)
+        データセットのディレクトリ (dataset.yaml の中のバージョンで振る舞いを
+        変える)
 
     Returns
     ----------
     result: dict[str, Any]
         model_inputs と同じ形の結果
     """
-    # 知らない版と説明の無い場合は ML-EDA と同じ例外
+    # 知らないバージョンと説明の無い場合は ML-EDA と同じ例外
     description = Path(path) / "dataset.yaml"
     if not description.is_file():
         raise FileNotFoundError(str(description))
@@ -111,14 +112,14 @@ def stub_inputs(path: Any) -> dict[str, Any]:
 
 def write_dataset(path: Path, version: int) -> Path:
     """
-    版だけを書いたデータセットの説明を作る関数
+    バージョンだけを書いたデータセットの説明を作る関数
 
     Parameters
     ----------
     path: Path
         データセットのディレクトリ
     version: int
-        説明の版
+        説明のバージョン
 
     Returns
     ----------
@@ -170,7 +171,8 @@ def test_dataset_inputs_stub(
     assert body["classes"] == ["a", "b", "c"]
     assert body["path"] == str(dataset.resolve())
 
-    # 知らない版は ML-EDA の誤りの文で 422, 説明が無い場合は 404
+    # 知らないバージョンは ML-EDA のエラーメッセージで 422, 説明が無い場合は
+    # 404
     other = write_dataset(tmp_path / "ds9", 9)
     response = client.post("/api/dataset/inputs", json={"path": str(other)})
     assert response.status_code == 422
@@ -222,7 +224,7 @@ def test_dataset_inputs_missing_library(
     assert response.status_code == 501
     assert "make setup" in response.json()["detail"]
 
-    # model_inputs の無い古い版
+    # model_inputs の無い古いバージョン
     monkeypatch.setitem(sys.modules, "ml_eda", SimpleNamespace())
     response = client.post(
         "/api/dataset/inputs", json={"path": str(dataset)}
@@ -281,7 +283,7 @@ def test_dataset_inputs_real(client: TestClient, tmp_path: Path) -> None:
 
 def test_dataset_inputs_items(client: TestClient, tmp_path: Path) -> None:
     """
-    本物の ML-EDA で書き出した画像と領域のデータセット (版 3) から,
+    本物の ML-EDA で書き出した画像と領域のデータセット (バージョン 3) から,
     入力の形とクラスの数を読むことを確かめる関数
 
     Parameters
@@ -300,8 +302,8 @@ def test_dataset_inputs_items(client: TestClient, tmp_path: Path) -> None:
     if not hasattr(ml_eda.pipeline, "items_model_inputs"):
         pytest.skip("ML-EDA の model_inputs がファイルの組を読みません")
 
-    # 32 x 32 にそろえた画像と, 値 0, 1, 2 の領域の説明 (版 3. model_inputs
-    # は説明だけを読む)
+    # 32 x 32 にそろえた画像と, 値 0, 1, 2 の領域の説明 (バージョン 3.
+    # model_inputs は説明だけを読む)
     dataset = tmp_path / "ds"
     dataset.mkdir()
     (dataset / "dataset.yaml").write_text(yaml.safe_dump({
@@ -602,7 +604,7 @@ def test_project_named_sibling(client: TestClient, tmp_path: Path) -> None:
         assert target["path"] == str(models / "wide.yaml")
         assert target["exists"] is False
 
-    # config の model.spec と同じ名前は既定の保存先と同じ印
+    # config の model.spec と同じ名前は既定の保存先と同じ目印
     response = client.post(
         "/api/project/target", json={"path": str(project), "name": "model"}
     )
@@ -673,7 +675,7 @@ def test_same_file_missing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    まだ無いファイルの同じかの判定が, 大文字と小文字を区別しない置き場で
+    まだ無いファイルの同じかの判定が, 大文字と小文字を区別しない保存場所で
     大小だけ違う名前を同じとみなすことを確かめる関数
 
     Parameters
@@ -681,26 +683,26 @@ def test_same_file_missing(
     tmp_path: Path
         pytest が用意する一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        置き場の見分けを替える
+        保存場所の見分けを替える
 
     Returns
     ----------
     None
     """
-    # 置き場の見分けは, 実際に大小を入れ替えた名前で探した結果と同じ
+    # 保存場所の見分けは, 実際に大小を入れ替えた名前で探した結果と同じ
     folder = tmp_path / "Models"
     folder.mkdir()
     swapped = tmp_path / "mODELS"
     assert ignores_case(folder / "a.yaml") == swapped.exists()
 
-    # 両方無く大小だけ違う名前は, 置き場の見分けで決める
+    # 両方無く大小だけ違う名前は, 保存場所の見分けで決める
     first, second = folder / "Model.yaml", folder / "model.yaml"
     monkeypatch.setattr(project_module, "ignores_case", lambda path: True)
     assert same_file(first, second) is True
     monkeypatch.setattr(project_module, "ignores_case", lambda path: False)
     assert same_file(first, second) is False
 
-    # 名前の違うものと, 片方だけあるものは区別する置き場の別のファイル
+    # 名前の違うものと, 片方だけあるものは区別する保存場所の別のファイル
     monkeypatch.setattr(project_module, "ignores_case", lambda path: True)
     assert same_file(folder / "a.yaml", second) is False
     first.write_text("x\n")
@@ -741,7 +743,7 @@ def test_project_upper_suffix(client: TestClient, tmp_path: Path) -> None:
     assert not (project / "models").exists()
 
     # 名前の保存先が大文字の拡張子の既にあるファイルになる場合 (区別しない
-    # 置き場) も断り, 区別する置き場なら小文字の別のファイル
+    # 保存場所) も断り, 区別する保存場所なら小文字の別のファイル
     models = project / "models"
     models.mkdir()
     (models / "wide.YML").write_text("old\n")
@@ -780,11 +782,11 @@ class StubQuest:
         return problem
 
     def column_model_example(self, problem: Any, kind: Any) -> None:
-        # 列の予測の雛形は, この作り物では決めない
+        # 列の予測の雛形は, このダミーでは決めない
         return None
 
     def column_model_applies(self, problem: Any) -> bool:
-        # 列の予測の雛形は, この作り物では当たらない
+        # 列の予測の雛形は, このダミーでは当たらない
         return False
 
     def handoff(self, problem: dict[str, Any]) -> dict[str, Any]:
@@ -827,7 +829,7 @@ class StubQuest:
         self, problem: dict[str, Any], spec: Any, widths: Any = None
     ) -> list[dict[str, Any]]:
         """
-        約束の無い骨組みの確かめ (合わない所無し) を返す関数
+        約束の無い骨組みの確認 (合わない所無し) を返す関数
 
         Parameters
         ----------
@@ -910,7 +912,7 @@ def test_problem_record(
     assert response.json()["path"] == str(project / "models" / "cnn.yaml")
     assert response.json()["problem"] == "sales"
 
-    # 受け持ちに合う雛形の名前を渡す (名前の保存先でも. 異常の検知の
+    # 役割に合う雛形の名前を渡す (名前の保存先でも. 異常の検知の
     # 自己符号化器も). 同梱の例に無い名前と名前でない値は渡さない (開けない
     # 雛形を出さないため)
     for example in ("unet_segmentation", "tabular_autoencoder"):
@@ -1207,7 +1209,7 @@ def test_project_refuses_configs(
 ) -> None:
     """
     config の model.spec が学習の設定のディレクトリ (configs/) を指す
-    場合に, 確かめも保存も断ることを確かめる関数
+    場合に, 確認も保存も断ることを確かめる関数
 
     Parameters
     ----------
@@ -1254,7 +1256,7 @@ def test_project_refuses_reserved(
 ) -> None:
     """
     config の model.spec がプロジェクトの直下の problem.yaml か, data/
-    か outputs/ の中を指す場合に, 確かめも保存も断ることを確かめる関数
+    か outputs/ の中を指す場合に, 確認も保存も断ることを確かめる関数
 
     Parameters
     ----------
@@ -1271,7 +1273,7 @@ def test_project_refuses_reserved(
     ----------
     None
     """
-    # 確かめの時点で理由を付けて断り, 何も書かない
+    # 確認の時点で理由を付けて断り, 何も書かない
     project = make_project_dir(tmp_path / "proj").resolve()
     config = project / "configs" / "default" / "train.yaml"
     config.write_text(f"model:\n  spec: {spec}\n")
@@ -1328,7 +1330,7 @@ def test_project_parent_is_file(
     client: TestClient, tmp_path: Path, spec: str, blocker: str
 ) -> None:
     """
-    保存先までの途中の名前がファイルの場合に, 確かめの時点で断ることを
+    保存先までの途中の名前がファイルの場合に, 確認の時点で断ることを
     確かめる関数
 
     Parameters
@@ -1375,7 +1377,7 @@ def test_project_parent_is_file(
 
 def test_project_named_models_file(client: TestClient, tmp_path: Path) -> None:
     """
-    名前で選ぶ保存先で models がファイルの場合に, 確かめの時点で断る
+    名前で選ぶ保存先で models がファイルの場合に, 確認の時点で断る
     ことを確かめる関数
 
     Parameters
@@ -1442,14 +1444,14 @@ def save_problem(
     quest: Any, home: Path, name: str, problem: dict[str, Any]
 ) -> Path:
     """
-    問題の設定を, ML-Pathfinder の置き場の形で保存する関数
+    問題の設定を, ML-Pathfinder の保存場所の形で保存する関数
 
     Parameters
     ----------
     quest: Any
         ML-Quest のモジュール
     home: Path
-        ML-Pathfinder の置き場
+        ML-Pathfinder の保存場所
     name: str
         問題の設定の識別子 (ディレクトリの名前)
     problem: dict[str, Any]
@@ -1468,7 +1470,7 @@ def save_problem(
 
 def test_list_problems(client: TestClient, tmp_path: Path) -> None:
     """
-    ML-Pathfinder の置き場の問題の設定を並べ, プロジェクトを書き出した
+    ML-Pathfinder の保存場所の問題の設定を並べ, プロジェクトを書き出した
     ものだけを使えるとし, 他は理由を付けることを確かめる関数
 
     Parameters
@@ -1482,7 +1484,7 @@ def test_list_problems(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 置き場が無ければ空
+    # 保存場所が無ければ空
     quest = pytest.importorskip("ml_quest")
     home = tmp_path / "pathfinder"
     response = client.get("/api/problems")
@@ -1536,7 +1538,7 @@ def test_list_problems(client: TestClient, tmp_path: Path) -> None:
     assert entries["b"]["usable"] is False
     assert "書き出していません" in entries["b"]["reason"]
 
-    # 書き出してあり, 定義の置き場の記録だけが無いものは, その理由
+    # 書き出してあり, 定義の保存場所の記録だけが無いものは, その理由
     assert entries["f"]["usable"] is False
     assert "書き出していません" not in entries["f"]["reason"]
     assert "書き出してありますが" in entries["f"]["reason"]
@@ -1603,7 +1605,8 @@ def test_list_problems_reads_each_file_once(
 
     monkeypatch.setattr(quest, "load_problem", counting)
     first = client.get("/api/problems").json()
-    # 1 つの問題を 1 回だけ読む (一覧の 1 件の読み込みと保存先の確かめで 2 回読まない)
+    # 1 つの問題を 1 回だけ読む (一覧の 1 件の読み込みと保存先の確認で 2
+    # 回読まない)
     assert sorted(reads) == sorted(paths)
 
     # 変えていなければ読み直さず, 同じ結果
@@ -1670,7 +1673,7 @@ def test_problem_cache_reuses_handoff(
     assert module.read_cached_problem(quest, other, with_stages=True)[1]
     assert (len(loads), len(handoffs)) == (2, 2)
 
-    # 返した物を書き換えても, 次に読んだ物は元のまま (覚えた物の写しを返す)
+    # 返した物を書き換えても, 次に読んだ物は元のまま (覚えた物のコピーを返す)
     again = module.read_cached_problem(quest, path, with_stages=True)
     again[0]["name"] = "書き換えた"
     again[1].clear()
@@ -1711,7 +1714,7 @@ def test_problem_cache_reuses_handoff(
 
 def rank_problem(quest: Any) -> dict[str, Any]:
     """
-    見本の課題から, 並べる受け持ちを一から学習する問題の設定を作る関数
+    見本の課題から, 並べる役割を一から学習する問題の設定を作る関数
 
     Parameters
     ----------
@@ -1724,7 +1727,7 @@ def rank_problem(quest: Any) -> dict[str, Any]:
         問題の設定 (雛形は two_tower_retrieval. 反応の表の列は member,
         item_id, ts, qty)
     """
-    # 見本の受け持ちを作り直す (ML-Quest のテストの受け持ちの入れ替えと同じ)
+    # 見本の役割を作り直す (ML-Quest のテストの役割の入れ替えと同じ)
     problem = quest.example_problem(next(iter(quest.EXAMPLES)))
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
@@ -1784,7 +1787,7 @@ def test_problem_example(client: TestClient, tmp_path: Path) -> None:
     assert entries["rank"]["example"] == "two_tower_retrieval"
     assert entries["column"]["example"] is None
 
-    # 保存先の確かめでも同じ名前 (保存先と出力の大きさの受け取りは変えない)
+    # 保存先の確認でも同じ名前 (保存先と出力の大きさの受け取りは変えない)
     response = client.post("/api/project/target", json={"path": str(rank)})
     assert response.status_code == 200, response.text
     target = response.json()
@@ -2006,7 +2009,7 @@ def test_dataset_inputs_text_vocabulary(
     ----------
     None
     """
-    # 固定した ML-EDA (語彙の大きさを返す版)
+    # 固定した ML-EDA (語彙の大きさを返すバージョン)
     ml_eda = pytest.importorskip("ml_eda")
 
     # 2 クラスの短い文を語の番号の並びで書き出す
@@ -2049,9 +2052,9 @@ def table_generation_problem(ml_quest: Any) -> dict[str, Any]:
     Returns
     ----------
     problem: dict[str, Any]
-        受け持ちを表の生成に答え直した問題の設定
+        役割を表の生成に答え直した問題の設定
     """
-    # 受け持ちの答えだけを作り直す
+    # 役割の答えだけを作り直す
     problem = ml_quest.example_problem(FORECAST_SAMPLE)
     problem["ml"]["parts"] = [{}]
     for key, value in [("role", "generate"), ("unit", "row"),
@@ -2157,7 +2160,7 @@ def test_dataset_inputs_table_generation(
 
 def test_dataset_inputs_rank(client: TestClient, tmp_path: Path) -> None:
     """
-    並べるの問題の設定と反応の表を渡すと, 入力 user と item の大きさを
+    ランキングの問題の設定と反応の表を渡すと, 入力 user と item の大きさを
     学習用の利用者と品物の数にし, 割合はプロジェクトの config から読む
     ことを確かめる関数 (ML-EDA と rank_encoding のある ML-Quest が無ければ
     飛ばす)
@@ -2276,7 +2279,7 @@ def test_dataset_inputs_rank(client: TestClient, tmp_path: Path) -> None:
 
 def group_problem(quest: Any) -> dict[str, Any]:
     """
-    見本の課題から, まとめる受け持ちを一から学習する問題の設定を作る関数
+    見本の課題から, まとめる役割を一から学習する問題の設定を作る関数
 
     Parameters
     ----------
@@ -2289,7 +2292,7 @@ def group_problem(quest: Any) -> dict[str, Any]:
         問題の設定 (雛形は contrastive_encoder. 表の列は customer, spend,
         visits, region で, 群を作る列は spend, visits, region)
     """
-    # 見本の受け持ちを作り直す (ML-Quest のテストの受け持ちの入れ替えと同じ)
+    # 見本の役割を作り直す (ML-Quest のテストの役割の入れ替えと同じ)
     problem = quest.example_problem(next(iter(quest.EXAMPLES)))
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
@@ -2344,7 +2347,7 @@ def write_group_rows(path: Path) -> None:
 
 def test_dataset_inputs_group(client: TestClient, tmp_path: Path) -> None:
     """
-    まとめるの問題の設定と群を作る表のファイルを渡すと, 入力 x の幅を
+    クラスタリングの問題の設定と群を作る表のファイルを渡すと, 入力 x の幅を
     ML-EDA の make_encoding と同じ数え方の符号化した行の幅にすることを
     確かめる関数 (ML-EDA と ML-Quest が無ければ飛ばす)
 
@@ -2416,10 +2419,10 @@ def test_dataset_inputs_group_all_rows(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    まとめるの幅は, 1 行にだけ出る種類の値 (学習用と検証用に分けると検証用
-    にだけ出うる値) も数えた全ての行の幅になり, 幅を求める所の READ_ERRORS
-    の外の誤りは 500 でなく 422 になることを確かめる関数 (ML-EDA と
-    ML-Quest が無ければ飛ばす)
+    クラスタリングの幅は, 1 行にだけ出る種類の値 (学習用と検証用に分けると
+    検証用にだけ出うる値) も数えた全ての行の幅になり, 幅を求める所の
+    READ_ERRORS の外のエラーは 500 でなく 422 になることを確かめる関数 (ML-EDA
+    と ML-Quest が無ければ飛ばす)
 
     Parameters
     ----------
@@ -2457,7 +2460,7 @@ def test_dataset_inputs_group_all_rows(
     group = response.json()["group"]
     assert (group["width"], group["values"]) == (7, 5)
 
-    # メモリの不足と, ライブラリの中の他の誤りは 422
+    # メモリの不足と, ライブラリの中の他のエラーは 422
     for error in (MemoryError(), RuntimeError("k-means のエラー")):
         def describe_groups(*args: Any, error: Exception = error,
                             **kwargs: Any) -> None:
@@ -2477,7 +2480,7 @@ def test_dataset_inputs_without_rank_encoding(
 ) -> None:
     """
     rank_encoding の無い古い ML-Quest でも, 並べる以外の問題の設定は 501
-    にならず, 並べるの問題の設定だけが 501 になることを確かめる関数
+    にならず, ランキングの問題の設定だけが 501 になることを確かめる関数
     (ML-EDA と ML-Quest が無ければ飛ばす)
 
     Parameters
@@ -2493,7 +2496,7 @@ def test_dataset_inputs_without_rank_encoding(
     ----------
     None
     """
-    # 目的の列の無い表のデータセットと, 表の生成, 列の予測, 並べるの
+    # 目的の列の無い表のデータセットと, 表の生成, 列の予測, ランキングの
     # 問題の設定
     ml_eda = pytest.importorskip("ml_eda")
     ml_quest = pytest.importorskip("ml_quest")
@@ -2550,9 +2553,9 @@ def anomaly_problem(
     ----------
     problem: dict[str, Any]
         予測するで正解の種類が異常の問題の設定 (度合いに使う列は temp,
-        vibration, current. ML-Quest のテストの受け持ちの入れ替えと同じ)
+        vibration, current. ML-Quest のテストの役割の入れ替えと同じ)
     """
-    # 見本の受け持ちの作り直し
+    # 見本の役割の作り直し
     problem = ml_quest.example_problem(CLASSIFICATION_SAMPLE)
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
@@ -2597,7 +2600,7 @@ def write_anomaly_dataset(
     root: Path
         書き出す場所の親
     labeled: bool
-        異常の行にだけ印のある正解の列 is_anomaly を持つか
+        異常の行にだけ目印のある正解の列 is_anomaly を持つか
 
     Returns
     ----------
@@ -2686,7 +2689,7 @@ def test_dataset_inputs_anomaly(client: TestClient, tmp_path: Path) -> None:
         }
 
         # 雛形 tabular_autoencoder の入力と出力の幅に入れた定義の形の推定
-        # (誤り無し. 再構成は入力と同じ形で, 縮めた幅はそのまま)
+        # (エラー無し. 再構成は入力と同じ形で, 縮めた幅はそのまま)
         spec = client.get("/api/examples/tabular_autoencoder").json()["spec"]
         spec["inputs"]["x"]["shape"] = body["inputs"][0]["shape"]
         spec["nodes"]["enc1"]["params"]["in_features"] = body["outputs"]
@@ -2776,7 +2779,7 @@ def test_problem_anomaly(client: TestClient, tmp_path: Path) -> None:
     assert distance["usable"] is False and distance["example"] is None
     assert "モデルの定義は必要ありません" in distance["reason"]
 
-    # 保存先の確かめも同じ理由で 422
+    # 保存先の確認も同じ理由で 422
     response = client.post(
         "/api/project/target", json={"path": str(places["distance"])}
     )
@@ -2844,10 +2847,10 @@ def uplift_problem(ml_quest: Any) -> dict[str, Any]:
     problem: dict[str, Any]
         効果を見積もるで方策でなく, 今ある記録から集める問題の設定 (処置の
         列は coupon, 結果の列は purchased, 行の id の列は customer_id,
-        学習に使う列は age, visits, region. ML-Quest のテストの受け持ちの
+        学習に使う列は age, visits, region. ML-Quest のテストの役割の
         入れ替えと同じ)
     """
-    # 見本の受け持ちの作り直し
+    # 見本の役割の作り直し
     problem = ml_quest.example_problem(CLASSIFICATION_SAMPLE)
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
@@ -2973,7 +2976,7 @@ def test_dataset_inputs_uplift(client: TestClient, tmp_path: Path) -> None:
         "id": "customer_id", "problem": CLASSIFICATION_SAMPLE
     }
 
-    # 雛形 tabular_uplift の入力の幅に入れた定義の形の推定 (誤り無し. 2 つの
+    # 雛形 tabular_uplift の入力の幅に入れた定義の形の推定 (エラー無し. 2 つの
     # 出力はどちらも (バッチ, 1). 隠れ層の幅はそのまま)
     spec = client.get("/api/examples/tabular_uplift").json()["spec"]
     spec["inputs"]["x"]["shape"] = body["inputs"][0]["shape"]
@@ -3030,7 +3033,7 @@ MISSING_READERS = [
     ), "fastparquet"),
 ]
 
-# 表を読む部品の欠落でない import の誤り (ライブラリの中の誤り)
+# 表を読む部品の欠落でない import のエラー (ライブラリの中のエラー)
 OTHER_IMPORT_ERRORS = [
     ModuleNotFoundError("No module named 'ml_eda.gone'", name="ml_eda.gone"),
     ImportError("cannot import name 'gone' from 'ml_quest'"),
@@ -3050,7 +3053,7 @@ def missing_reader_case(
     tmp_path: Path
         pytest が用意する一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        pandas の parquet の読み込みを差し替える道具
+        pandas の parquet の読み込みを差し替えるツール
     error: ImportError
         parquet を読むときに出す例外
 
@@ -3093,7 +3096,7 @@ def test_dataset_inputs_missing_reader(
     tmp_path: Path
         pytest が用意する一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        pandas の parquet の読み込みを差し替える道具
+        pandas の parquet の読み込みを差し替えるツール
     error: ImportError
         parquet を読むときに出す例外
     name: str
@@ -3127,7 +3130,7 @@ def test_dataset_inputs_other_import_error(
     error: ImportError
 ) -> None:
     """
-    表を読む部品の欠落でない import の誤りは, 501 にも 422 にもせず, 握り
+    表を読む部品の欠落でない import のエラーは, 501 にも 422 にもせず, 握り
     つぶさずにそのまま出すことを確かめる関数 (ML-EDA と ML-Quest が無けれ
     ば飛ばす)
 
@@ -3138,7 +3141,7 @@ def test_dataset_inputs_other_import_error(
     tmp_path: Path
         pytest が用意する一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        pandas の parquet の読み込みを差し替える道具
+        pandas の parquet の読み込みを差し替えるツール
     error: ImportError
         parquet を読むときに出す例外
 
@@ -3168,15 +3171,15 @@ def test_rank_size_missing_reader(
     error: ImportError, name: str | None
 ) -> None:
     """
-    並べるの反応の表を読む rank_encoding の道でも, 表を読む部品の欠落は
-    501, 他の import の誤りはそのまま出すことを確かめる関数
+    ランキングの反応の表を読む rank_encoding の道でも, 表を読む部品の欠落は
+    501, 他の import のエラーはそのまま出すことを確かめる関数
 
     Parameters
     ----------
     tmp_path: Path
         pytest が用意する一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        ML-Quest の読み込みと並べるの見分けを差し替える道具
+        ML-Quest の読み込みとランキングの見分けを差し替えるツール
     error: ImportError
         rank_encoding が出す例外
     name: str | None
@@ -3186,7 +3189,7 @@ def test_rank_size_missing_reader(
     ----------
     None
     """
-    # 並べるの問題の設定として扱い, rank_encoding が error を出す
+    # ランキングの問題の設定として扱い, rank_encoding が error を出す
     def rank_encoding(*args: Any, **kwargs: Any) -> None:
         raise error
 
@@ -3260,10 +3263,10 @@ def price_problem(ml_quest: Any) -> dict[str, Any]:
         効果を見積もるで方策でなく, 今ある記録で値段を変えた問題の設定 (値段
         の列は price, 売れた数の列は units, 原価の列は unit_cost, 商品の id
         の列は product_id, 行の id の列は record_id, 売れ行きの予測に使う
-        列は category と weekday. ML-Quest のテストの受け持ちの入れ替えと
+        列は category と weekday. ML-Quest のテストの役割の入れ替えと
         同じ)
     """
-    # 見本の受け持ちの作り直し
+    # 見本の役割の作り直し
     problem = ml_quest.example_problem(CLASSIFICATION_SAMPLE)
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
@@ -3364,7 +3367,7 @@ def test_dataset_inputs_price(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 値段を変える判断, 効果の見積もりと列の予測の問題の設定
+    # 価格の最適化, 効果の見積もりと列の予測の問題の設定
     ml_eda = pytest.importorskip("ml_eda")
     ml_quest = pytest.importorskip("ml_quest")
     places = {}
@@ -3398,7 +3401,7 @@ def test_dataset_inputs_price(client: TestClient, tmp_path: Path) -> None:
         "problem": CLASSIFICATION_SAMPLE
     }
 
-    # 雛形 tabular_price の入力の幅に入れた定義の形の推定 (誤り無し. 出力
+    # 雛形 tabular_price の入力の幅に入れた定義の形の推定 (エラー無し. 出力
     # は (バッチ, 1). 隠れ層の幅はそのまま)
     spec = client.get("/api/examples/tabular_price").json()["spec"]
     spec["inputs"]["x"]["shape"] = body["inputs"][0]["shape"]
@@ -3410,7 +3413,7 @@ def test_dataset_inputs_price(client: TestClient, tmp_path: Path) -> None:
     ]
     assert result["nodes"]["units1"]["outputs"]["out"]["shape"] == [4, 32]
 
-    # 問題の設定を渡さないか値段を変える判断でない問題の設定でも, データ
+    # 問題の設定を渡さないか価格の最適化でない問題の設定でも, データ
     # セットの説明の列の名前 (問題の設定の名前は無し)
     for extra in ({}, {"problem": str(places["column"])}):
         response = client.post(
@@ -3424,7 +3427,7 @@ def test_dataset_inputs_price(client: TestClient, tmp_path: Path) -> None:
         }
 
     # 原価と商品の id の列の無い表の, 問題の設定の答えに依らない原価と商品
-    # の id の無し (説明の null は列が無い印)
+    # の id の無し (説明の null は列が無い目印)
     bare = write_price_dataset(ml_eda, tmp_path, "bare", cost=False)
     response = client.post(
         "/api/dataset/inputs",
@@ -3436,7 +3439,7 @@ def test_dataset_inputs_price(client: TestClient, tmp_path: Path) -> None:
         "product": None, "id": "record_id", "problem": CLASSIFICATION_SAMPLE
     }
 
-    # 値段を変える判断の問題の設定に介入の記録の表を渡した場合と, 効果の
+    # 価格の最適化の問題の設定に介入の記録の表を渡した場合と, 効果の
     # 見積もりの問題の設定に値段を変えた記録の表を渡した場合の 422
     uplift = write_uplift_dataset(ml_eda, tmp_path)
     for path, problem, message in (
@@ -3495,7 +3498,7 @@ def test_dataset_inputs_price_answers(
 
 def test_problem_price(client: TestClient, tmp_path: Path) -> None:
     """
-    骨組みを書き出した値段を変える判断の問題の設定が選べて, 雛形
+    骨組みを書き出した価格の最適化の問題の設定が選べて, 雛形
     tabular_price を返すことを確かめる関数 (ML-Quest が無ければ飛ばす)
 
     Parameters
@@ -3543,10 +3546,10 @@ def demand_problem(ml_quest: Any) -> dict[str, Any]:
         product_id, 日付の列は date, 売れた数の列は units, 在庫の数の列は
         stock, 行の id の列は record_id, 商品の特徴の列は size. 学ぶ水準の
         答えは 0.1 と 0.9 で, 品切れの損 3 と売れ残りの損 1 の水準 τ 0.75
-        と 0.5 を足した 4 つを学ぶ. ML-Quest のテストの受け持ちの入れ替えと
+        と 0.5 を足した 4 つを学ぶ. ML-Quest のテストの役割の入れ替えと
         同じ)
     """
-    # 見本の受け持ちの作り直し
+    # 見本の役割の作り直し
     problem = ml_quest.example_problem(CLASSIFICATION_SAMPLE)
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
@@ -3656,7 +3659,7 @@ def test_dataset_inputs_demand(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 時間をまたぐ量の判断, 値段を変える判断と列の予測の問題の設定
+    # 需要の予測と発注, 価格の最適化と列の予測の問題の設定
     ml_eda = pytest.importorskip("ml_eda")
     ml_quest = pytest.importorskip("ml_quest")
     places = {}
@@ -3691,7 +3694,7 @@ def test_dataset_inputs_demand(client: TestClient, tmp_path: Path) -> None:
         "notes": [], "problem": CLASSIFICATION_SAMPLE
     }
 
-    # 雛形 tabular_demand の入力の幅と水準の数に入れた定義の形の推定 (誤り
+    # 雛形 tabular_demand の入力の幅と水準の数に入れた定義の形の推定 (エラー
     # 無し. 出力は (バッチ, 水準の数). 隠れ層の幅はそのまま)
     spec = client.get("/api/examples/tabular_demand").json()["spec"]
     spec["inputs"]["x"]["shape"] = body["inputs"][0]["shape"]
@@ -3704,7 +3707,7 @@ def test_dataset_inputs_demand(client: TestClient, tmp_path: Path) -> None:
     ]
     assert result["nodes"]["demand1"]["outputs"]["out"]["shape"] == [4, 32]
 
-    # 問題の設定を渡さないか時間をまたぐ量の判断でない問題の設定では, 水準
+    # 問題の設定を渡さないか需要の予測と発注でない問題の設定では, 水準
     # が分からないので出す値の数は無し (列の名前はデータセットの説明)
     for extra in ({}, {"problem": str(places["column"])}):
         response = client.post(
@@ -3720,7 +3723,7 @@ def test_dataset_inputs_demand(client: TestClient, tmp_path: Path) -> None:
         }
 
     # 在庫の数の列の無い表の, 問題の設定の答えに依らない在庫の数の無し
-    # (説明の null は列が無い印)
+    # (説明の null は列が無い目印)
     bare = write_demand_dataset(ml_eda, tmp_path, "bare", stock=False)
     response = client.post(
         "/api/dataset/inputs",
@@ -3729,8 +3732,8 @@ def test_dataset_inputs_demand(client: TestClient, tmp_path: Path) -> None:
     assert response.status_code == 200, response.text
     assert response.json()["demand"]["stock"] is None
 
-    # 時間をまたぐ量の判断の問題の設定に値段を変えた記録の表を渡した場合と,
-    # 値段を変える判断の問題の設定に需要の記録の表を渡した場合の 422
+    # 需要の予測と発注の問題の設定に値段を変えた記録の表を渡した場合と,
+    # 価格の最適化の問題の設定に需要の記録の表を渡した場合の 422
     price = write_price_dataset(ml_eda, tmp_path)
     for path, problem, message in (
         (price, "demand", "需要の記録の表として書き出したものでは"),
@@ -3748,7 +3751,7 @@ def test_dataset_inputs_demand_levels(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    時間をまたぐ量の判断の学ぶ水準を, 記録のプロジェクトの学習の設定から
+    需要の予測と発注の学ぶ水準を, 記録のプロジェクトの学習の設定から
     先に読み, 問題の設定と数が違うか, 学習の設定を読めないか, 問題の設定を
     受け渡しにできない場合に知らせることを確かめる関数 (ML-EDA と ML-Quest
     が無ければ飛ばす)
@@ -3847,7 +3850,7 @@ def test_dataset_inputs_demand_levels(
 
 def test_problem_demand(client: TestClient, tmp_path: Path) -> None:
     """
-    骨組みを書き出した時間をまたぐ量の判断の問題の設定が選べて, 雛形
+    骨組みを書き出した需要の予測と発注の問題の設定が選べて, 雛形
     tabular_demand を返すことを確かめる関数 (ML-Quest が無ければ飛ばす)
 
     Parameters
@@ -3880,7 +3883,7 @@ def test_problem_demand(client: TestClient, tmp_path: Path) -> None:
     assert entries["demand"]["example"] == "tabular_demand"
 
 
-# 骨組みの約束を確かめる受け持ちごとの, 雛形と出力の 1 つの名前
+# 骨組みの約束を確かめる役割ごとの, 雛形と出力の 1 つの名前
 CONTRACT_CASES = {
     "anomaly": ("tabular_autoencoder", "recon"),
     "rank": ("two_tower_retrieval", "score"),
@@ -3892,7 +3895,7 @@ CONTRACT_CASES = {
 
 
 # 雛形のままの出力の形の最後の大きさが, 骨組みが読む数と違う出力 (異常の
-# 検知の再構成は雛形の列の数, 時間をまたぐ量の判断は雛形の水準の数)
+# 検知の再構成は雛形の列の数, 需要の予測と発注は雛形の水準の数)
 TEMPLATE_OUTPUTS = {
     "anomaly": ["outputs.recon"],
     "demand": ["outputs.quantiles"],
@@ -3912,7 +3915,7 @@ def contract_problem(
     ml_quest: Any
         ML-Quest のモジュール
     kind: str
-        受け持ち (CONTRACT_CASES の鍵)
+        役割 (CONTRACT_CASES の鍵)
     root: Path
         プロジェクト, データセットと問題の設定を置く場所
 
@@ -3921,7 +3924,7 @@ def contract_problem(
     place: Path
         保存した問題の設定のファイル
     """
-    # 受け持ちごとの問題の設定
+    # 役割ごとの問題の設定
     makers = {
         "anomaly": anomaly_problem, "rank": rank_problem,
         "uplift": uplift_problem, "price": price_problem,
@@ -4001,7 +4004,7 @@ def test_project_save_contract(
     tmp_path: Path
         pytest が用意する一時ディレクトリ
     kind: str
-        受け持ち (CONTRACT_CASES の鍵)
+        役割 (CONTRACT_CASES の鍵)
 
     Returns
     ----------
@@ -4056,8 +4059,8 @@ def test_project_save_contract(
     ids = {item["id"] for item in response.json()["detail"]["findings"]}
     assert ids == {"inputs", f"inputs.{names[0]}_in", "outputs"}
 
-    # 合う定義は確かめの知らせ無しの書き込み. 既にあるファイルは, 約束の
-    # 確かめより先に上書きの確かめ. 直さずに書く指定は合わなくても書き込み
+    # 合う定義は確認の知らせ無しの書き込み. 既にあるファイルは, 約束の
+    # 確認より先に上書きの確認. 直さずに書く指定は合わなくても書き込み
     response = client.put(
         "/api/project/model", json={"path": str(place), "spec": spec}
     )
@@ -4077,7 +4080,7 @@ def test_project_save_contract(
     assert f"{output}_out" in written["outputs"]
 
 
-# 出力の形の最後の大きさを変える受け持ちごとの, 出力の名前, 書き換える
+# 出力の形の最後の大きさを変える役割ごとの, 出力の名前, 書き換える
 # ノード, 書き換える前と後の値の差と, 直し方の文の数の説明
 OUTPUT_CASES = {
     "anomaly": ("recon", "dec2", 1, "学習に使う列の数"),
@@ -4092,7 +4095,7 @@ def test_project_save_output_size(
 ) -> None:
     """
     入力が合っていて出力の形の最後の大きさだけが骨組みが読む数と違う
-    定義を, 形の推定で求めた大きさと直す場所付きの 409 で断ることを確かめ
+    定義を, 形の推定で求めた大きさと直す場所付きの 409 で断ることを確認
     る関数 (ML-EDA と check_model_contract のある ML-Quest が無ければ
     飛ばす)
 
@@ -4103,7 +4106,7 @@ def test_project_save_output_size(
     tmp_path: Path
         pytest が用意する一時ディレクトリ
     kind: str
-        受け持ち (OUTPUT_CASES の鍵)
+        役割 (OUTPUT_CASES の鍵)
 
     Returns
     ----------
@@ -4302,7 +4305,7 @@ def test_project_save_output_batch_shapes(
     assert response.status_code == 200, response.text
     assert response.json()["notes"] == []
 
-    # 時間をまたぐ量の判断の (件数, 水準の数, 1) は水準の数として通し, 違う
+    # 需要の予測と発注の (件数, 水準の数, 1) は水準の数として通し, 違う
     # 数は形と積を添えた直す場所
     place = contract_problem(ml_eda, ml_quest, "demand", tmp_path / "d")
     spec, _ = adapted_spec(client, place, "tabular_demand")
@@ -4510,7 +4513,7 @@ def test_project_save_old_quest(
                           column_model_applies=stub.column_model_applies)
     monkeypatch.setitem(sys.modules, "ml_quest", old)
 
-    # 保存先は決まるが, 書く前の確かめで 501 (書き無し)
+    # 保存先は決まるが, 書く前の確認で 501 (書き無し)
     response = client.put(
         "/api/project/model", json={"path": str(problem), "spec": SPEC}
     )

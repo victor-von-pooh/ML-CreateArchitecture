@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test'
 
-// 画面の通しのテスト. e2e/serve.sh が作業用の置き場でアプリを起動する
+// 画面の E2E テスト. e2e/serve.sh が作業用の保存場所でアプリを起動する
 const port = Number(process.env.E2E_PORT ?? 8792)
 
 export default defineConfig({

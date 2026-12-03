@@ -7,7 +7,7 @@ import { ErrorBox } from '../../components/ui'
 import { useDebounced } from '../../lib/debounce'
 import { formatBytes, licenseParams } from '../../lib/license'
 
-// 分類ごとの見出しと色 (商用で使えないものは誤り, 分からないものは注意の色)
+// 分類ごとの見出しと色 (商用で使えないものはエラー, 分からないものは注意の色)
 const STATUS_STYLE: Record<string, { label: string; className: string }> = {
   commercial: { label: '商用で使える', className: 'border-accent/30 bg-accent/5' },
   noncommercial: {

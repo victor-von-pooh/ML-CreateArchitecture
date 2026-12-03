@@ -66,7 +66,7 @@ export interface RemapRule {
   offset?: number
 }
 
-/** 外部の重み (ファイル, Hugging Face の置き場, 学習済みの部品のどれか 1 つから読む) */
+/** 外部の重み (ファイル, Hugging Face の保存場所, 学習済みの部品のどれか 1 つから読む) */
 export interface WeightsDef {
   path?: string
   hub?: string
@@ -85,7 +85,7 @@ export interface NodeDef {
   forward_params?: Record<string, unknown>
   inputs?: Record<string, string | string[]> | string
   description?: string
-  /** 定義の版 2 のパラメータの状態 (凍結, 評価の形, 零初期化, 外部の重み, 共有) */
+  /** 定義のバージョン 2 のパラメータの状態 (凍結, 評価の形, 零初期化, 外部の重み, 共有) */
   train?: boolean
   eval_mode?: boolean
   zero_init?: boolean | string[]
@@ -113,7 +113,7 @@ export interface SubgraphOrigin {
   name: string
 }
 
-/** 部分モデルの定義 (版と部分モデルを除いた, 普通の定義と同じ形) */
+/** 部分モデルの定義 (バージョンと部分モデルを除いた, 普通の定義と同じ形) */
 export type Subgraph = Omit<Spec, 'format_version' | 'subgraphs'>
 
 /** 部分モデルの部品の名前の頭 */
@@ -353,7 +353,7 @@ export function addNode(spec: Spec, unit: UnitSpec, position: { x: number; y: nu
 }
 
 /**
- * ノードの写しを置いた定義と, 写しの名前を返す
+ * ノードのコピーを置いた定義と, コピーの名前を返す
  *
  * 部品, 引数, 呼び出しの設定, 説明を写し, つなぎ先は写さない (別の所で
  * つなぐことが多いため). 名前は部品から新しく付ける

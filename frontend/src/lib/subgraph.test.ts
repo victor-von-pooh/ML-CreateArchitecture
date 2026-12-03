@@ -116,7 +116,7 @@ describe('subgraphs', () => {
     expect(written.subgraphs?.block).not.toHaveProperty('format_version')
     expect(written.subgraphs?.block).not.toHaveProperty('subgraphs')
     expect(written.inputs).toEqual(spec.inputs)
-    // 変えずに書き戻すと同じ中身
+    // 変えずに反映すると同じ中身
     expect(JSON.stringify(writeSubgraph(spec, 'block', view))).toBe(JSON.stringify(spec))
   })
 
@@ -289,7 +289,7 @@ describe('subgraphs', () => {
     expect(forked.name).toBe('block_b')
     expect(forked.spec.nodes.a?.unit).toBe('sub.block')
     expect(forked.spec.nodes.b?.unit).toBe('sub.block_b')
-    // 写したものは写し直しの対象にしない
+    // 写したものはコピーし直しの対象にしない
     expect(subgraphOrigin(forked.spec.subgraphs?.block_b)).toBeUndefined()
     expect(subgraphOrigin(forked.spec.subgraphs?.block)).toEqual(origin)
     // 部分モデルの中のノード

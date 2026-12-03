@@ -7,24 +7,24 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 // e2e/serve.sh が ML-EDA と ML-Quest で作った, 書き出したデータセット (3 列の
 // 3 クラスの分類) と学習のプロジェクトの骨組み
 const dataset = fileURLToPath(new URL('.work/dataset', import.meta.url))
-// 灰色の画像と背景を含む 3 クラスの領域のファイルの組 (版 3. 高さと幅は決まらない)
+// 灰色の画像と背景を含む 3 クラスの領域のファイルの組 (バージョン 3. 高さと幅は決まらない)
 const masks = fileURLToPath(new URL('.work/masks', import.meta.url))
-// 128 点の観測の点群から 64 点の点群を当てるファイルの組 (版 2)
+// 128 点の観測の点群から 64 点の点群を当てるファイルの組 (バージョン 2)
 const clouds = fileURLToPath(new URL('.work/clouds', import.meta.url))
 const project = fileURLToPath(new URL('.work/project', import.meta.url))
 const modelFile = `${project}/models/model.yaml`
 // 役割に合う雛形 (two_tower_retrieval) のある問題の設定のプロジェクト
 const rankProject = fileURLToPath(new URL('.work/rank_project', import.meta.url))
 // 異常の検知 (自己符号化器) の問題の設定のプロジェクト (記録の場所に, 学習に使う 3 列と
-// 異常の行にだけ印のある正解の列の, 異常の検知の表がある)
+// 異常の行にだけ目印のある正解の列の, 異常の検知の表がある)
 const anomalyProject = fileURLToPath(new URL('.work/anomaly_project', import.meta.url))
 // 効果の見積もりの問題の設定のプロジェクト (記録の場所に, 効果の見積もりに使う 2 列と処置の列
 // と結果の列の, 介入の記録の表がある)
 const upliftProject = fileURLToPath(new URL('.work/uplift_project', import.meta.url))
-// 値段を変える判断の問題の設定のプロジェクト (記録の場所に, 特徴の 2 列と値段の列と, 売れた数,
+// 価格の最適化の問題の設定のプロジェクト (記録の場所に, 特徴の 2 列と値段の列と, 売れた数,
 // 原価, 商品の id の列の, 値段を変えた記録の表がある)
 const priceProject = fileURLToPath(new URL('.work/price_project', import.meta.url))
-// 時間をまたぐ量の判断の問題の設定のプロジェクト (記録の場所に, 学習に使う 5 列と, 売れた数,
+// 需要の予測と発注の問題の設定のプロジェクト (記録の場所に, 学習に使う 5 列と, 売れた数,
 // 商品の id, 日付, 在庫の数の列の, 需要の記録の表がある. 学習の設定の学ぶ水準は 4 つ)
 const demandProject = fileURLToPath(new URL('.work/demand_project', import.meta.url))
 
@@ -42,7 +42,7 @@ const written = [
 ]
 
 // 書く前の形から始める (直列のテストの再試行は最初のテストからやり直すが,
-// 前の試行が書いたファイルは残り, 「まだ無い」の確かめが別の誤りで落ちるため)
+// 前の試行が書いたファイルは残り, 「まだ無い」の確認が別のエラーで落ちるため)
 test.beforeAll(() => {
   for (const file of written) rmSync(file, { force: true })
 })
@@ -345,7 +345,7 @@ test('名前を変えて学習のプロジェクトに保存すると, models/ �
   await save.getByLabel('models/ の下の名前').fill('-bad')
   await expect(save).toContainText('保存先を確認し直してください')
 
-  // 確かめに失敗すると誤りだけを出し, 前の保存先と保存の知らせを消す
+  // 確認に失敗するとエラーだけを出し, 前の保存先と保存の知らせを消す
   // (先頭の - は使えない)
   await save.getByRole('button', { name: '保存先を確認する' }).click()
   await expect(save.getByRole('alert')).toContainText('先頭に - は使えません')
@@ -353,7 +353,7 @@ test('名前を変えて学習のプロジェクトに保存すると, models/ �
   await expect(save.getByRole('group', { name: '保存先' })).toHaveCount(0)
   await expect(save.getByRole('status')).not.toContainText('に保存しました')
 
-  // 失敗した後に書き換えても, 確かめ直しの知らせは出さない (誤りのまま)
+  // 失敗した後に書き換えても, 確かめ直しの知らせは出さない (エラーのまま)
   await save.getByLabel('models/ の下の名前').fill('model')
   await expect(save.getByRole('alert')).toBeVisible()
   await expect(save).not.toContainText('保存先を確認し直してください')
@@ -375,7 +375,7 @@ test('名前を変えて学習のプロジェクトに保存すると, models/ �
   await expect(save.getByRole('alert')).toContainText('使えません')
 
   // 保存先を決められない場所 (学習のプロジェクトでないディレクトリ) も,
-  // 誤りだけを出す
+  // エラーだけを出す
   await save.getByLabel('models/ の下の名前').fill('')
   await save.getByRole('button', { name: '保存先を確認する' }).click()
   await expect(save.getByRole('group', { name: '保存先' })).toBeVisible()
@@ -415,7 +415,7 @@ test('問題の設定を一覧から選ぶと, 記録のデータセットと保
   await expect(draft).toBeDisabled()
   await expect(draft).toContainText('学習のプロジェクトを書き出していません')
 
-  // 書き出してあり, 定義の置き場の記録だけが無いものは, その理由で選べない
+  // 書き出してあり, 定義の保存場所の記録だけが無いものは, その理由で選べない
   const noSpec = list.getByRole('button', { name: /e2e の定義の記録なし/ })
   await expect(noSpec).toBeDisabled()
   await expect(noSpec).toContainText('書き出してありますが')
@@ -447,7 +447,7 @@ test('問題の設定を一覧から選ぶと, 記録のデータセットと保
   await expect(save.getByRole('status')).toHaveAttribute('title', modelFile)
   expect(readFileSync(modelFile, 'utf-8')).toContain('out_features: 3')
 
-  // 置き場には保存していないので印 (*) は残るが, 書いた定義と同じものは下書きに残さない
+  // 保存場所には保存していないので目印 (*) は残るが, 書いた定義と同じものは下書きに残さない
   // (下書きを書くまで待ってから読み込み直しても, 戻すかを聞かない)
   await dialog.getByRole('button', { name: '閉じる' }).click()
   await expect(page.getByRole('button', { name: '保存 *' })).toBeVisible()
@@ -589,7 +589,7 @@ test('異常の検知の問題の設定を新しく始めるときに選ぶと�
   expect(readFileSync(anomalyFile, 'utf-8')).toContain('in_features: 3')
   await dialog.getByRole('button', { name: '閉じる' }).click()
 
-  // 縮めた幅は変えず, 再構成は入力と同じ形 (誤り 0 件は確認の結果が届く前にも出るので,
+  // 縮めた幅は変えず, 再構成は入力と同じ形 (エラー 0 件は確認の結果が届く前にも出るので,
   // 入れた後の形を先に待つ)
   await expect(page.locator('[data-id="dec2"]')).toContainText('[4, 3]', { timeout: 20_000 })
   await expect(page.locator('[data-id="enc2"]')).toContainText('[4, 4]')
@@ -657,7 +657,7 @@ test('効果の見積もりの問題の設定を新しく始めるときに選�
   await expectSaved(page, dialog, file)
   await dialog.getByRole('button', { name: '閉じる' }).click()
 
-  // 隠れ層の幅は変えず, 2 つの出力はどちらも (バッチ, 1) (誤り 0 件は確認の結果が届く前にも
+  // 隠れ層の幅は変えず, 2 つの出力はどちらも (バッチ, 1) (エラー 0 件は確認の結果が届く前にも
   // 出るので, 入れた後の形を先に待つ)
   await expect(page.locator('[data-id="treated1"]')).toContainText('[4, 32]', {
     timeout: 20_000,
@@ -730,7 +730,7 @@ test('価格の最適化の問題の設定を新しく始めるときに選ぶ�
   await expectSaved(page, dialog, file)
   await dialog.getByRole('button', { name: '閉じる' }).click()
 
-  // 隠れ層の幅は変えず, 出力は (バッチ, 1) (誤り 0 件は確認の結果が届く前にも出るので, 入れた
+  // 隠れ層の幅は変えず, 出力は (バッチ, 1) (エラー 0 件は確認の結果が届く前にも出るので, 入れた
   // 後の形を先に待つ)
   await expect(page.locator('[data-id="units1"]')).toContainText('[4, 32]', {
     timeout: 20_000,
@@ -806,7 +806,7 @@ test('需要の予測と発注の問題の設定を新しく始めるときに�
   await expectSaved(page, dialog, file)
   await dialog.getByRole('button', { name: '閉じる' }).click()
 
-  // 隠れ層の幅は変えず, 出力は (バッチ, 水準の数) (誤り 0 件は確認の結果が届く前にも出るので,
+  // 隠れ層の幅は変えず, 出力は (バッチ, 水準の数) (エラー 0 件は確認の結果が届く前にも出るので,
   // 入れた後の形を先に待つ)
   await expect(page.locator('[data-id="demand1"]')).toContainText('[4, 32]', {
     timeout: 20_000,
@@ -899,7 +899,7 @@ test('確認が重なった場合は最後の確認の結果だけを出し, 確
   const button = save.getByRole('button', { name: /保存先を確認する|確認しています/ })
   const target = save.getByRole('group', { name: '保存先' })
 
-  // 次の 1 回の確かめを遅らせる (late が成功か誤りで返す). 返し終わるまで待つ
+  // 次の 1 回の確認を遅らせる (late が成功かエラーで返す). 返し終わるまで待つ
   // ための Promise を包んで返す (async の関数から Promise をそのまま返すと,
   // 呼ぶ側の await が返し終わるまで待つため)
   const delayNext = async (late: 'success' | 'error') => {
@@ -920,7 +920,7 @@ test('確認が重なった場合は最後の確認の結果だけを出し, 確
     return { finished }
   }
 
-  // 打った場所の確かめが遅れて成功で返っても, 後に一覧から選んだ確かめの
+  // 打った場所の確認が遅れて成功で返っても, 後に一覧から選んだ確認の
   // 結果のまま (確かめ直しの知らせを出さず, 一覧の選択も外さない)
   let delayed = await delayNext('success')
   await field.fill(project)
@@ -934,7 +934,7 @@ test('確認が重なった場合は最後の確認の結果だけを出し, 確
   await expect(save).not.toContainText('保存先を確認し直してください')
   await expect(recorded).toHaveAttribute('aria-pressed', 'true')
 
-  // 遅れて誤りで返っても, 後の確かめの結果のまま
+  // 遅れてエラーで返っても, 後の確認の結果のまま
   delayed = await delayNext('error')
   await field.fill(project)
   await button.click()
@@ -946,7 +946,7 @@ test('確認が重なった場合は最後の確認の結果だけを出し, 確
   await expect(target).toContainText('問題 e2e の売上 の記録の保存先')
   await expect(recorded).toHaveAttribute('aria-pressed', 'true')
 
-  // 確かめに失敗すると, 一覧の選択も外す (先頭の - は使えない)
+  // 確認に失敗すると, 一覧の選択も外す (先頭の - は使えない)
   await save.getByLabel('models/ の下の名前').fill('-bad')
   await button.click()
   await expect(save.getByRole('alert')).toContainText('先頭に - は使えません')
@@ -968,7 +968,7 @@ test('実験の定義のコピーを開き, 名前を付けてプロジェクト
   await expect(run).toContainText('完了')
   await run.click()
 
-  // 写しの定義が開き, 保存の仕方を知らせる
+  // コピーの定義が開き, 保存の仕方を知らせる
   await expect(open).toHaveCount(0)
   await expect(page.locator('[data-id="e2e_fc"]')).toContainText('[4, 2]', { timeout: 20_000 })
   await expect(page.getByText('実験の定義のコピーを開きました')).toBeVisible()

@@ -32,7 +32,7 @@ export function subgraphOrigin(sub: Subgraph | undefined): SubgraphOrigin | unde
 
 /**
  * 定義の部分モデルを部品にした一覧 (ML-ModelControl の describe_spec_units と
- * 同じ口. 入力は全て必須の口, 出力は出力の口. 中の誤りは確認の結果で示す)
+ * 同じ口. 入力は全て必須の口, 出力は出力の口. 中のエラーは確認の結果で示す)
  */
 export function subgraphUnits(spec: Spec): UnitSpec[] {
   return Object.entries(spec.subgraphs ?? {}).map(([name, sub]) => ({
@@ -147,9 +147,9 @@ export function embedSubgraph(
   name: string,
   source: Spec,
   options: {
-    /** 写した元 (部分モデルの ui.source に書き, 写し直しに使う) */
+    /** 写した元 (部分モデルの ui.source に書き, コピーし直しに使う) */
     origin?: SubgraphOrigin
-    /** この名前の部分モデルを置き換える (元の定義からの写し直し) */
+    /** この名前の部分モデルを置き換える (元の定義からのコピーし直し) */
     replace?: string
   } = {},
 ): { spec: Spec; name: string } {
@@ -214,7 +214,7 @@ function withoutLayout(sub: Subgraph | undefined): unknown {
   return { ...rest, inputs: strip(sub.inputs), nodes: strip(sub.nodes) }
 }
 
-/** 前の部分モデルの位置 (同じ名前の入力, ノード, 出力) を写し直した部分モデルに移す */
+/** 前の部分モデルの位置 (同じ名前の入力, ノード, 出力) をコピーし直した部分モデルに移す */
 function carryLayout(before: Subgraph | undefined, after: Subgraph): Subgraph {
   if (!before) return after
   const keep = <T extends { ui?: Ui }>(
@@ -279,7 +279,7 @@ export function refreshSubgraph(
 }
 
 /**
- * 部分モデルを 1 つの定義として編集するための定義 (版と, 中で使う部分モデルを
+ * 部分モデルを 1 つの定義として編集するための定義 (バージョンと, 中で使う部分モデルを
  * 引くための subgraphs を付けたもの)
  */
 export function subgraphView(document: Spec, name: string): Spec {
@@ -458,7 +458,7 @@ export function incomingValues(
  * 使うようにした定義と, 新しい部分モデルの名前
  *
  * 同じ部分モデルを使う他のノードは変わらない. 写したものは元の定義からの
- * 写し直しの対象にしない (別のものとして直していくため). inside は, ノードが
+ * コピーし直しの対象にしない (別のものとして直していくため). inside は, ノードが
  * 部分モデルの中にある場合のその部分モデルの名前
  */
 export function forkSubgraph(
@@ -567,7 +567,7 @@ export function withoutSubgraph(subgraphs: Spec['subgraphs'], name: string): Spe
   return Object.keys(rest).length > 0 ? rest : undefined
 }
 
-/** 編集した部分モデルの定義を, 元の定義の subgraphs に書き戻した定義 */
+/** 編集した部分モデルの定義を, 元の定義の subgraphs に反映した定義 */
 export function writeSubgraph(document: Spec, name: string, view: Spec): Spec {
   const { format_version: _version, subgraphs: _subgraphs, ...body } = view
   void _version

@@ -18,7 +18,7 @@ export function SubgraphDialog({
 }: {
   /** 今開いている定義の保存した名前 (自分自身は写せないので一覧から除く) */
   current: string | null
-  /** 選んだ定義を写す (写せない場合は誤りを投げる) */
+  /** 選んだ定義を写す (写せない場合はエラーを投げる) */
   onImport: (name: string, spec: Spec, origin: SubgraphOrigin) => void
   onClose: () => void
 }) {
@@ -29,7 +29,7 @@ export function SubgraphDialog({
     queryFn: api.listExamples,
     staleTime: Infinity,
   })
-  // 定義を読み込み, 誤りがあるかを確かめる (形の推定はしない)
+  // 定義を読み込み, エラーがあるかを確かめる (形の推定はしない)
   const load = useMutation({
     mutationFn: async ({ source, name }: { source: 'model' | 'example'; name: string }) => {
       const model = source === 'model' ? await api.getModel(name) : await api.getExample(name)
@@ -47,7 +47,7 @@ export function SubgraphDialog({
       { source, name },
       {
         onSuccess: ({ model, errors }) => {
-          // 誤りのある定義は, 写すと使うノードも誤りになるので確かめる
+          // エラーのある定義は, 写すと使うノードもエラーになるので確かめる
           if (
             errors.length > 0 &&
             !window.confirm(

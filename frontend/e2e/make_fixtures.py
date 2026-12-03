@@ -1,6 +1,6 @@
 """
-画面の通しのテスト用に, 書き出したデータセット, 学習のプロジェクトと,
-ML-Pathfinder の置き場の問題の設定を作るスクリプト (ML-EDA と ML-Quest で
+画面の E2E テスト用に, 書き出したデータセット, 学習のプロジェクトと,
+ML-Pathfinder の保存場所の問題の設定を作るスクリプト (ML-EDA と ML-Quest で
 作る. 追加の依存 project が要る)
 """
 
@@ -63,7 +63,7 @@ def make_dataset(path: Path) -> None:
 
 def make_masks(path: Path) -> None:
     """
-    灰色の画像と 3 つの値の領域の, ファイルの組のデータセット (版 3) の
+    灰色の画像と 3 つの値の領域の, ファイルの組のデータセット (バージョン 3) の
     説明を書く関数 (model_inputs は説明だけを読むので分割のファイルは
     書かない)
 
@@ -100,7 +100,7 @@ def make_masks(path: Path) -> None:
 def make_clouds(path: Path) -> None:
     """
     128 点の観測の点群から 64 点の点群を当てる, ファイルの組のデータセット
-    (版 2) の説明を書く関数 (model_inputs は説明だけを読むので分割の
+    (バージョン 2) の説明を書く関数 (model_inputs は説明だけを読むので分割の
     ファイルは書かない)
 
     Parameters
@@ -150,7 +150,7 @@ def make_project(path: Path) -> None:
 
 def rank_problem() -> dict:
     """
-    見本の課題から, 並べる受け持ちを一から学習する問題の設定 (受け持ちに
+    見本の課題から, 並べる役割を一から学習する問題の設定 (役割に
     合う雛形は two_tower_retrieval) を作る関数
 
     Parameters
@@ -162,7 +162,7 @@ def rank_problem() -> dict:
     problem: dict
         問題の設定 (反応の表の列は member, item_id, ts)
     """
-    # 見本の受け持ちを作り直す
+    # 見本の役割を作り直す
     problem = ml_quest.example_problem(next(iter(ml_quest.EXAMPLES)))
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
@@ -187,7 +187,7 @@ def rank_problem() -> dict:
 
 def anomaly_problem(name: str, score: str) -> dict:
     """
-    見本の課題から, 異常の検知の受け持ちを一から学ぶ問題の設定を作る関数
+    見本の課題から, 異常の検知の役割を一から学ぶ問題の設定を作る関数
 
     Parameters
     ----------
@@ -203,7 +203,7 @@ def anomaly_problem(name: str, score: str) -> dict:
         問題の設定 (度合いに使う列は temp, vibration, current. 異常の正解の
         列は is_anomaly, 行の id の列は reading_id)
     """
-    # 見本の受け持ちの作り直し (ML-Quest のテストの受け持ちの入れ替えと同じ)
+    # 見本の役割の作り直し (ML-Quest のテストの役割の入れ替えと同じ)
     problem = ml_quest.example_problem(
         find_example("scratch", "predict", "classification")
     )
@@ -232,7 +232,7 @@ def anomaly_problem(name: str, score: str) -> dict:
 
 def make_readings(path: Path) -> None:
     """
-    センサの 3 列と, 異常の行にだけ印のある正解の列の表を, 異常の検知の表
+    センサの 3 列と, 異常の行にだけ目印のある正解の列の表を, 異常の検知の表
     (task: anomaly) として書き出す関数
 
     Parameters
@@ -281,7 +281,7 @@ def uplift_problem() -> dict:
         列は coupon, 結果の列は purchased, 行の id の列は customer_id,
         効果の見積もりに使う列は age と visits)
     """
-    # 見本の受け持ちの作り直し (ML-Quest のテストの受け持ちの入れ替えと同じ)
+    # 見本の役割の作り直し (ML-Quest のテストの役割の入れ替えと同じ)
     problem = ml_quest.example_problem(
         find_example("scratch", "predict", "classification")
     )
@@ -364,7 +364,7 @@ def price_problem() -> dict:
         の列は product_id, 行の id の列は record_id, 売れ行きの予測に使う
         列は size と weekday)
     """
-    # 見本の受け持ちの作り直し (ML-Quest のテストの受け持ちの入れ替えと同じ)
+    # 見本の役割の作り直し (ML-Quest のテストの役割の入れ替えと同じ)
     problem = ml_quest.example_problem(
         find_example("scratch", "predict", "classification")
     )
@@ -452,7 +452,7 @@ def demand_problem() -> dict:
         答えは 0.1 と 0.9 で, 品切れの損 3 と売れ残りの損 1 の水準 τ 0.75
         と 0.5 を足した 4 つを学ぶ)
     """
-    # 見本の受け持ちの作り直し (ML-Quest のテストの受け持ちの入れ替えと同じ)
+    # 見本の役割の作り直し (ML-Quest のテストの役割の入れ替えと同じ)
     problem = ml_quest.example_problem(
         find_example("scratch", "predict", "classification")
     )
@@ -538,19 +538,19 @@ def make_store(
     price_project: Path, demand_project: Path
 ) -> None:
     """
-    ML-Pathfinder の置き場に, プロジェクトを書き出した問題の設定と, まだ
+    ML-Pathfinder の保存場所に, プロジェクトを書き出した問題の設定と, まだ
     書き出していない問題の設定を保存する関数
 
     Parameters
     ----------
     path: Path
-        ML-Pathfinder の置き場
+        ML-Pathfinder の保存場所
     project: Path
         書き出したプロジェクトのディレクトリ
     dataset: Path
         記録に書くデータセットのディレクトリ
     rank_project: Path
-        雛形のある問題の設定のプロジェクトのディレクトリ (並べるの骨組みを
+        雛形のある問題の設定のプロジェクトのディレクトリ (ランキングの骨組みを
         書き出し, 反応の表を置く)
     anomaly_project: Path
         異常の検知の問題の設定のプロジェクトのディレクトリ (自己符号化器の
@@ -562,12 +562,12 @@ def make_store(
         効果の見積もりの問題の設定のプロジェクトのディレクトリ (効果の
         見積もりの骨組みを書き出し, 記録の場所に介入の記録の表を書き出す)
     price_project: Path
-        値段を変える判断の問題の設定のプロジェクトのディレクトリ (値段を
+        価格の最適化の問題の設定のプロジェクトのディレクトリ (値段を
         変える判断の骨組みを書き出し, 記録の場所に値段を変えた記録の表を
         書き出す)
     demand_project: Path
-        時間をまたぐ量の判断の問題の設定のプロジェクトのディレクトリ (時間を
-        またぐ量の判断の骨組みを書き出し, 記録の場所に需要の記録の表を
+        需要の予測と発注の問題の設定のプロジェクトのディレクトリ (需要の
+        予測と発注の骨組みを書き出し, 記録の場所に需要の記録の表を
         書き出す)
 
     Returns
@@ -585,14 +585,14 @@ def make_store(
     draft = {**problem, "name": "e2e の下書き"}
     ml_quest.save_problem(draft, path / "problems" / "draft")
 
-    # 書き出してあり, モデルの定義の置き場の記録だけが無いもの
+    # 書き出してあり, モデルの定義の保存場所の記録だけが無いもの
     no_spec = ml_quest.record_project(
         {**problem, "name": "e2e の定義の記録なし"}, project
     )
     no_spec["project"]["model_spec"] = None
     ml_quest.save_problem(no_spec, path / "problems" / "no_spec")
 
-    # 受け持ちに合う雛形があり, 保存先にまだ定義が無いもの (別のプロジェクト.
+    # 役割に合う雛形があり, 保存先にまだ定義が無いもの (別のプロジェクト.
     # 他のテストが書く定義と重ならないように). 反応の表は利用者 6 人と品物
     # 4 つの 40 行で, 新しい 4 行だけに出る利用者 m9 と品物 i9 は, 骨組みの
     # 割合 (検証用とテスト用が 1 割ずつ) では学習用にいない
@@ -629,14 +629,14 @@ def make_store(
     make_coupons(Path(recorded["project"]["dataset"]))
     ml_quest.save_problem(recorded, path / "problems" / "uplift")
 
-    # 値段を変える判断の問題の設定 (他のテストが書く定義と重ならないように
+    # 価格の最適化の問題の設定 (他のテストが書く定義と重ならないように
     # 別のプロジェクト)
     ml_quest.make_project(price_problem(), price_project)
     recorded = ml_quest.record_project(price_problem(), price_project)
     make_sales(Path(recorded["project"]["dataset"]))
     ml_quest.save_problem(recorded, path / "problems" / "price")
 
-    # 時間をまたぐ量の判断の問題の設定 (他のテストが書く定義と重ならない
+    # 需要の予測と発注の問題の設定 (他のテストが書く定義と重ならない
     # ように別のプロジェクト)
     ml_quest.make_project(demand_problem(), demand_project)
     recorded = ml_quest.record_project(demand_problem(), demand_project)
@@ -646,7 +646,7 @@ def make_store(
 
 def make_experiment(project: Path) -> None:
     """
-    プロジェクトの実験の置き場に, 定義の写しを持つ ML-Found の形の実験を
+    プロジェクトの実験の保存場所に, 定義のコピーを持つ ML-Found の形の実験を
     作る関数
 
     Parameters
@@ -658,7 +658,7 @@ def make_experiment(project: Path) -> None:
     ----------
     None
     """
-    # 実験の置き場は config の experiment.output_dir (無ければ outputs)
+    # 実験の保存場所は config の experiment.output_dir (無ければ outputs)
     config = yaml.safe_load(
         (project / "configs" / "default" / "train.yaml").read_text()
     )

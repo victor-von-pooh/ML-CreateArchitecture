@@ -57,11 +57,11 @@ class StubQuest:
         return problem
 
     def column_model_example(self, problem: Any, kind: Any) -> None:
-        # 列の予測の雛形は, この作り物では決めない
+        # 列の予測の雛形は, このダミーでは決めない
         return None
 
     def column_model_applies(self, problem: Any) -> bool:
-        # 列の予測の雛形は, この作り物では当たらない
+        # 列の予測の雛形は, このダミーでは当たらない
         return False
 
     def handoff(self, problem: dict[str, Any]) -> dict[str, Any]:
@@ -101,7 +101,7 @@ class StubQuest:
         self, problem: dict[str, Any], spec: Any, widths: Any = None
     ) -> list[dict[str, Any]]:
         """
-        約束の無い骨組みの確かめ (合わない所無し) を返す関数
+        約束の無い骨組みの確認 (合わない所無し) を返す関数
 
         Parameters
         ----------
@@ -241,9 +241,9 @@ def test_mark_directory(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    保存の後に印のファイルがあり, データセットを書き出し直すと今の sha256
-    と印が違うことと, 定義を他で書き換えた後の印と前の版の定義 (印が無い)
-    を印が無い物として扱うことを確かめる関数
+    保存の後に目印のファイルがあり, データセットを書き出し直すと今の sha256
+    と目印が違うことと, 定義を他で書き換えた後の目印と前のバージョンの定義
+    (目印が無い) を目印が無いものとして扱うことを確かめる関数
 
     Parameters
     ----------
@@ -272,25 +272,25 @@ def test_mark_directory(
     assert record["spec_sha256"] == sha256_of(spec_path)
     assert not list(spec_path.parent.glob("*.tmp"))
 
-    # 定義の中には印を入れない
+    # 定義の中には目印を入れない
     assert "dataset" not in yaml.safe_load(spec_path.read_text())
     stamp = read_mark(spec_path)
     assert stamp is not None and stamp["sha256"] == record["dataset"]["sha256"]
 
-    # データセットを書き出し直すと, 今の sha256 と印が違う
+    # データセットを書き出し直すと, 今の sha256 と目印が違う
     (dataset / "dataset.yaml").write_text("format_version: 3\nname: new\n")
     now, reason = dataset_sha256(str(dataset), project)
     assert reason is None and now != stamp["sha256"]
 
-    # 定義を他で書き換えると, 古い印は印が無い物として扱う
+    # 定義を他で書き換えると, 古い目印は目印が無いものとして扱う
     spec_path.write_text(spec_path.read_text() + "\n# 編集\n")
     assert read_mark(spec_path) is None
 
-    # 前の版の定義 (印のファイルが無い) も印が無い物
+    # 前のバージョンの定義 (目印のファイルが無い) も目印が無いもの
     mark.unlink()
     assert read_mark(spec_path) is None
 
-    # 名前で選んだ保存先も隣に印を残す
+    # 名前で選んだ保存先も隣に目印を残す
     saved = save(client, problem, "cnn")
     named = Path(saved["path"])
     assert named == project / "models" / "cnn.yaml"
@@ -331,7 +331,7 @@ def test_mark_unreadable(
 ) -> None:
     """
     データセットが無い, 読めない (dataset.yaml が無いディレクトリ, 末尾が
-    区切りのファイル, リンクの後の ..) ときは印を残さず, 前の印を消し,
+    区切りのファイル, リンクの後の ..) ときは目印を残さず, 前の目印を消し,
     保存は落ちないことを確かめる関数
 
     Parameters
@@ -347,7 +347,7 @@ def test_mark_unreadable(
     ----------
     None
     """
-    # 印のあるデータセットを, 読めない場所に替えて保存し直す
+    # 目印のあるデータセットを, 読めない場所に替えて保存し直す
     dataset = tmp_path / "outputs" / "dataset"
     dataset.mkdir(parents=True)
     (dataset / "dataset.yaml").write_text("format_version: 3\n")
@@ -371,7 +371,7 @@ def test_mark_unreadable(
         assert read_mark(spec_path) is None
         # 定義は書けている
         assert spec_path.is_file()
-        # 次の繰り返しのために印を戻す
+        # 次の繰り返しのために目印を戻す
         record["data"]["project_dataset"] = str(dataset)
         save(client, problem)
         assert mark.is_file()
@@ -410,8 +410,8 @@ def test_mark_project_dir(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    学習のプロジェクトのディレクトリから決めた保存先では印を書かず, 前の
-    印を消すことと, 印を書けなくても保存は落ちないことを確かめる関数
+    学習のプロジェクトのディレクトリから決めた保存先では目印を書かず, 前の
+    目印を消すことと, 目印を書けなくても保存は落ちないことを確かめる関数
 
     Parameters
     ----------
@@ -434,13 +434,13 @@ def test_mark_project_dir(
     mark = mark_path(spec_path)
     assert mark.is_file()
 
-    # プロジェクトのディレクトリを選ぶと印は書かず, 前の印は消す
+    # プロジェクトのディレクトリを選ぶと目印は書かず, 前の目印は消す
     (project / "outputs" / "dataset").mkdir(parents=True)
     saved = save(client, project, "model")
     assert Path(saved["path"]) == spec_path
     assert not mark.exists()
 
-    # 印の場所がディレクトリで書けなくても, 保存は 200 で知らせを返す
+    # 目印の場所がディレクトリで書けなくても, 保存は 200 で知らせを返す
     mark.mkdir()
     saved = save(client, problem)
     assert spec_path.is_file()
@@ -449,8 +449,8 @@ def test_mark_project_dir(
 
 def test_mark_read_errors(tmp_path: Path) -> None:
     """
-    印の JSON が壊れている, 64 KiB を超える, 形が違う, 版が真偽値, 深すぎる,
-    印がリンクの場合に, 印が無い物として読むことを確かめる関数
+    目印の JSON が壊れている, 64 KiB を超える, 形が違う, バージョンが真偽値,
+    深すぎる, 目印がリンクの場合に, 目印が無いものとして読むことを確かめる関数
 
     Parameters
     ----------
@@ -472,7 +472,7 @@ def test_mark_read_errors(tmp_path: Path) -> None:
     mark.write_text(json.dumps(good))
     assert read_mark(spec) is not None
 
-    # 読めない中身は印が無い物
+    # 読めない中身は目印が無いもの
     bad: list[Any] = [
         "{broken", "[" * 100000, " " * 70000 + json.dumps(good), "[]",
         json.dumps({**good, "format_version": True}),
@@ -485,7 +485,7 @@ def test_mark_read_errors(tmp_path: Path) -> None:
         mark.write_text(text)
         assert read_mark(spec) is None, text[:30]
 
-    # 印がディレクトリか, 無いとき
+    # 目印がディレクトリか, 無いとき
     mark.unlink()
     mark.mkdir()
     assert read_mark(spec) is None
@@ -536,7 +536,7 @@ def test_mark_save_failures(
 ) -> None:
     """
     保存の経路で, 一時ファイルが残らないことと, FIFO のデータセットで止まら
-    ず印を書かないことと, 記録が無いとき前の印を消すことを確かめる関数
+    ず目印を書かないことと, 記録が無いとき前の目印を消すことを確かめる関数
 
     Parameters
     ----------
@@ -575,7 +575,7 @@ def test_mark_save_failures(
     monkeypatch.undo()
     monkeypatch.setitem(sys.modules, "ml_quest", StubQuest(record))
 
-    # FIFO のデータセットは止まらず, 印を書かない
+    # FIFO のデータセットは止まらず, 目印を書かない
     if hasattr(os, "mkfifo"):
         fifo = tmp_path / "fifo.csv"
         os.mkfifo(fifo)
@@ -583,7 +583,7 @@ def test_mark_save_failures(
         save(client, problem)
         assert not mark.exists()
 
-    # 記録が無いとき, 前の印を消す
+    # 記録が無いとき, 前の目印を消す
     record["data"]["project_dataset"] = str(dataset)
     save(client, problem)
     assert mark.is_file()

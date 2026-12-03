@@ -50,7 +50,7 @@ def test_project_save_contract_s_learner(
     """
     S-learner の問題の設定では, データセットの入力に約束の入力の offset
     (処置の列の 1) が付き, それを足した幅で書き換えた雛形 tabular_uplift_s
-    が骨組みの約束の確かめを通り, 足さない幅の定義は断ることを確かめる
+    が骨組みの約束の確認を通り, 足さない幅の定義は断ることを確かめる
     関数 (ML-EDA と ML-Quest が無ければ飛ばす)
 
     Parameters
@@ -82,7 +82,7 @@ def test_project_save_contract_s_learner(
     columns = info["inputs"][0]["shape"][-1]
     assert info["uplift"]["columns"] == columns == 5
 
-    # 足した幅 (学習に使う列の数 + 1) で書き換えた雛形は確かめを通る
+    # 足した幅 (学習に使う列の数 + 1) で書き換えた雛形は確認を通る
     template = client.get("/api/examples/tabular_uplift_s").json()["spec"]
     adapt = {"spec": template, "name": "tabular_uplift_s"}
     response = client.post(

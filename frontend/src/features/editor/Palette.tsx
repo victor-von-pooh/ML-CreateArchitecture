@@ -22,13 +22,13 @@ export function Palette({
   notice?: { text: string; title?: string } | null
   /** 部品を置く (focus はキーボードで置いた場合) */
   onAdd: (unit: UnitSpec, focus?: boolean) => void
-  /** 保存した定義を部分モデルとして写す対話を開く */
+  /** 保存した定義を部分モデルとして写すダイアログを開く */
   onImport?: () => void
   /** 部分モデルを定義から消す */
   onRemove?: (unit: UnitSpec) => void
-  /** 写した元の定義から写し直せる部分モデルの部品の名前 */
+  /** 写した元の定義からコピーし直せる部分モデルの部品の名前 */
   refreshable?: Set<string>
-  /** 部分モデルを写した元の定義の今の中身で写し直す */
+  /** 部分モデルを写した元の定義の今の中身でコピーし直す */
   onRefresh?: (unit: UnitSpec) => void
 }) {
   const searchId = useId()

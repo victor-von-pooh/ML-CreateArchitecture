@@ -83,14 +83,14 @@ function OpenDialog({
   onDeleted,
   openError,
 }: {
-  /** 開けなかった誤り (読めない YAML など. ダイアログの中に出す) */
+  /** 開けなかったエラー (読めない YAML など. ダイアログの中に出す) */
   openError: unknown
   onOpen: (source: 'model' | 'example', name: string) => void
-  /** 実験の定義の写しを開く (path はプロジェクト, run は実験, root は置き場) */
+  /** 実験の定義のコピーを開く (path はプロジェクト, run は実験, root は保存場所) */
   onOpenExperiment: (path: string, run: string, root: string) => void
   /** 開いている間 */
   opening: boolean
-  /** 実験の写しを開けなかった誤り (実験の欄の中に出す) */
+  /** 実験のコピーを開けなかったエラー (実験の欄の中に出す) */
   experimentError: unknown
   onClose: () => void
   /** 保存した定義を消した後 (今開いている定義なら, 保存していない扱いにする) */
@@ -223,7 +223,7 @@ export function Toolbar({
   editing: string | null
   fileName: string
   dirty: boolean
-  /** 置き場には保存していないが, 今の定義を学習のプロジェクトに書いた状態 */
+  /** 保存場所には保存していないが, 今の定義を学習のプロジェクトに書いた状態 */
   inProject: boolean
   check: CheckResult | undefined
   checking: boolean
@@ -255,11 +255,11 @@ export function Toolbar({
   onDataset: (info: DatasetInputs, template: DatasetTemplate) => string[]
   /** 定義をプロジェクトに書いた (書いたファイルの場所と, 書いた定義) */
   onProjectSaved: (path: string, spec: Spec) => void
-  /** 画面の定義が殻で選んだ問題と別の問題で作った物のときの, 両方の名前 (そうでなければ null) */
+  /** 画面の定義が ML-Studio で選んだ問題と別の問題で作った物のときの, 両方の名前 (そうでなければ null) */
   foreign: { from: string; to: string } | null
   /** 別の問題の物と知って保存すると決めた (画面の定義を選んだ問題の物にする) */
   onForeignAccept: () => void
-  /** 問題の設定の受け持ちに合う雛形の定義を開く */
+  /** 問題の設定の役割に合う雛形の定義を開く */
   onTemplate: (spec: Spec) => void
   /** URL で頼まれた枠 (無ければ null). 作り直されても, 閉じるまでこの枠を開いておく */
   requestedDialog?: UrlDialog | null
@@ -272,7 +272,7 @@ export function Toolbar({
   const queryClient = useQueryClient()
   const nameId = useId()
   const { theme, toggle } = useTheme()
-  // 殻の下では, アプリの名前と明暗の切り替えを殻の上の帯が持つ
+  // ML-Studio に載せたときは, アプリの名前とライトモードとダークモードの切り替えを ML-Studio の上部のバーが持つ
   const { embedded } = useStage()
   const [name, setName] = useState(initialName ?? fileName)
   // URL で頼まれた枠 (`?dialog=project`) は開いた状態で始める. 作り直されても開いたまま
@@ -336,7 +336,7 @@ export function Toolbar({
     }: {
       source: 'model' | 'example' | 'experiment'
       target: string
-      /** 実験の写しのプロジェクトと置き場 */
+      /** 実験のコピーのプロジェクトと保存場所 */
       project?: string
       root?: string
     }) =>
@@ -369,7 +369,7 @@ export function Toolbar({
     ? 'パラメータ数が上限を超えるので, 形は推定していません'
     : check?.issues.find((issue) => issue.code === 'input_too_large')?.message
 
-  // 誤りは, 定義の誤りと形の推定で失敗したノードの数
+  // エラーは, 定義のエラーと形の推定で失敗したノードの数
   const errors =
     (check?.issues ?? []).filter((issue) => issue.severity === 'error').length +
     failedNodes(check, spec).length
@@ -422,9 +422,9 @@ export function Toolbar({
 
   return (
     <header className="flex flex-wrap items-center gap-2 border-b border-line bg-surface px-3 py-2">
-      {/* 画面の見出しは段階の名前 (殻の下でも 1 つの画面に h1 が 1 つ). 単独では
-          アプリの名前も帯に出す. 狭い画面では隠し, 上の操作を 1 行に収める
-          (見出しは読み上げに残す. 殻の下は段階の並びに名前が出て, 帯が狭いので
+      {/* 画面の見出しは段階の名前 (ML-Studio に載せたときも 1 つの画面に h1 が 1 つ). 単独では
+          アプリの名前もバーに出す. 狭い画面では隠し, 上の操作を 1 行に収める
+          (見出しは読み上げに残す. ML-Studio に載せたときは段階の並びに名前が出て, バーが狭いので
           広い画面だけ見せる) */}
       {!embedded && (
         <span className="text-sm font-semibold text-ink-3 max-2xl:hidden">
@@ -585,7 +585,7 @@ export function Toolbar({
       </span>
       <div className="ml-auto flex items-center gap-3 text-xs" aria-live="polite">
         {checking && <span className="text-ink-3">確認しています…</span>}
-        {/* 大きすぎて形を推定していない場合は, 誤りが無くても知らせる */}
+        {/* 大きすぎて形を推定していない場合は, エラーが無くても知らせる */}
         {!checking && notInferred && (
           <span className="flex items-center gap-1 text-warning-text" title={notInferred}>
             <AlertTriangle className="size-3.5" aria-hidden />
@@ -603,7 +603,7 @@ export function Toolbar({
             {formatCount(check?.params)}
           </span>
         </span>
-        {/* 部品がまだ無い (新規の直後) は, 誤りの数ではなく始め方を出す */}
+        {/* 部品がまだ無い (新規の直後) は, エラーの数ではなく始め方を出す */}
         {Object.keys(spec.nodes).length === 0 ? (
           <span className="text-ink-3">部品なし</span>
         ) : (
@@ -646,7 +646,7 @@ export function Toolbar({
             }
           }}
           opening={open.isPending}
-          // 開けなかった誤りは, 開こうとした欄の中に出す
+          // 開けなかったエラーは, 開こうとした欄の中に出す
           experimentError={open.variables?.source === 'experiment' ? open.error : null}
           onClose={() => setDialog(null)}
           openError={open.variables?.source === 'experiment' ? null : open.error}

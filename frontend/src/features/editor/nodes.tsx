@@ -37,7 +37,7 @@ function portTitle(label: string, description: string): string {
   return description ? `${label}: ${description}` : label
 }
 
-/** ノードの枠 (選択と誤りで色を変える) */
+/** ノードの枠 (選択とエラーで色を変える) */
 function frame(selected: boolean, errors: number): string {
   return clsx(
     'rounded-lg border bg-surface text-ink shadow-sm',

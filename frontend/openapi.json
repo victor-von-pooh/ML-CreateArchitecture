@@ -70,7 +70,7 @@
     "/api/check": {
       "post": {
         "summary": "Check Spec",
-        "description": "モデルの定義を確かめ, 誤りがなければ形を推定する関数\n\nParameters\n----------\nbody: SpecBody\n    モデルの定義と, 形の推定もするか\n\nReturns\n----------\nresult: CheckResult\n    誤りと注意, ノードごとの形とパラメータ数, YAML",
+        "description": "モデルの定義を確かめ, エラーがなければ形を推定する関数\n\nParameters\n----------\nbody: SpecBody\n    モデルの定義と, 形の推定もするか\n\nReturns\n----------\nresult: CheckResult\n    エラーと注意, ノードごとの形とパラメータ数, YAML",
         "operationId": "check_spec",
         "requestBody": {
           "content": {
@@ -195,7 +195,7 @@
     "/api/weights": {
       "post": {
         "summary": "Read Weights",
-        "description": "定義を組み立てて外部の重みを読み, ノードごとの報告を返す関数\n\nファイルとネットワークを使い重みも作るので, 編集のたびの確認では\n呼ばず, 画面のボタンを押したときだけ呼ぶ\n\nParameters\n----------\nbody: WeightsBody\n    モデルの定義\nrequest: Request\n    リクエスト (相対のパスの元にする定義の置き場を取り出す)\n\nReturns\n----------\nresult: WeightsResult\n    読めたか, ノードごとの報告, 読めない場合の誤りの文",
+        "description": "定義を組み立てて外部の重みを読み, ノードごとの報告を返す関数\n\nファイルとネットワークを使い重みも作るので, 編集のたびの確認では\n呼ばず, 画面のボタンを押したときだけ呼ぶ\n\nParameters\n----------\nbody: WeightsBody\n    モデルの定義\nrequest: Request\n    リクエスト (相対のパスの元にする定義の保存場所を取り出す)\n\nReturns\n----------\nresult: WeightsResult\n    読めたか, ノードごとの報告, 読めない場合のエラーメッセージ",
         "operationId": "read_weights",
         "requestBody": {
           "content": {
@@ -358,7 +358,7 @@
       },
       "put": {
         "summary": "Save Model",
-        "description": "定義を保存する関数 (誤りがあっても途中の状態として保存できる)\n\nParameters\n----------\nname: str\n    定義の名前\nbody: SpecBody\n    モデルの定義\nrequest: Request\n    リクエスト\n\nReturns\n----------\nsummary: ModelSummary\n    保存した定義の名前と更新時刻",
+        "description": "定義を保存する関数 (エラーがあっても途中の状態として保存できる)\n\nParameters\n----------\nname: str\n    定義の名前\nbody: SpecBody\n    モデルの定義\nrequest: Request\n    リクエスト\n\nReturns\n----------\nsummary: ModelSummary\n    保存した定義の名前と更新時刻",
         "operationId": "save_model",
         "parameters": [
           {
@@ -439,7 +439,7 @@
     "/api/dataset/inputs": {
       "post": {
         "summary": "Read Dataset Inputs",
-        "description": "データセットから, モデルの入力と出す値の数を読む関数\n\n問題の設定を渡し, それが表の生成なら, 入力の最後の次元と出す値の数を\n符号化した行の幅 (ML-Quest の table_encoding) にする (学習のスクリプト\nが学ぶ行の幅. 列の数とは違う). 並べるなら, 場所は反応の表のファイルで,\n入力 user と item の大きさを学習用の利用者と品物の数 (ML-Quest の\nrank_encoding) にする. まとめるなら, 場所は群を作る表のファイルで,\n入力 x の幅を符号化した行の幅 (ML-EDA の describe_groups) にする.\n異常の検知のデータセットでは, 学習に使う列の数\n(ML-EDA の outputs) と, 問題の設定の度合いの決め方も返す. 効果を\n見積もるのデータセットでは, 学習に使う列の数 (ML-EDA の入力 x の幅) と,\n処置の列と行の id の列 (データセットの説明を先, 無ければ問題の設定の\n答え) も返す. 値段を変える判断のデータセットでは, 特徴の列と値段の列の\n数 (ML-EDA の入力 x の幅) と, 値段, 売れた数, 原価, 商品の id と行の id\nの列 (データセットの説明を先, 説明に無ければ問題の設定の答え) も返す.\n需要の記録のデータセットでは, 学習に使う列の数 (ML-EDA の入力 x の\n幅), 数えない列 (データセットの説明を先, 説明に無ければ問題の設定の\n答え) と, 時間をまたぐ量の判断の問題の設定なら学ぶ分位点の水準 (記録の\nプロジェクトの学習の設定を先, 無ければ問題の設定の受け渡し) も返し,\n出す値の数を水準の数にする (水準が分からなければ無し)\n\nParameters\n----------\nbody: DatasetBody\n    データセットのディレクトリ (並べるなら反応の表, まとめるなら群を\n    作る表のファイル) と, 問題の設定のファイル (任意)\n\nReturns\n----------\nresult: DatasetInputs\n    入力 (形はバッチの次元を例の大きさにしたものと, データセットの\n    形), タスク, 目的の列, クラス, 正解の種類, 出す値の数, 表の生成の\n    符号化した行の幅, 並べるの学習用の利用者と品物の数, まとめるの\n    符号化した行の幅, 異常の検知の\n    学習に使う列の数と度合いの決め方, 効果を見積もるの学習に使う列の数と\n    数えない列, 値段を変える判断の特徴の列と値段の列の数と列の名前,\n    需要の学習に使う列の数, 数えない列と学ぶ分位点の水準\n\nRaises\n----------\nHTTPException\n    ML-EDA か ML-Quest が要るのに無い場合と, 表を読む部品\n    (parquet の pyarrow) が無い場合は 501, ディレクトリ, 説明か\n    問題の設定が無い場合は 404, 読めない場合 (知らない版, 知らない項目の\n    組など) と, 表の生成の幅か並べるの数を求められない場合と, 表の生成\n    で入力が表の行 (バッチと列の 2 次元の 1 つ) でない場合と, 異常の\n    検知の問題の設定でデータセットが異常の検知の表でない場合と, 効果を\n    見積もるの問題の設定でデータセットが介入の記録の表でない場合と, 値段\n    を変える判断の問題の設定でデータセットが値段を変えた記録の表でない\n    場合と, 時間をまたぐ量の判断の問題の設定でデータセットが需要の記録の\n    表でない場合と, まとめるで群を作る列に答えていないか幅を\n    求められない場合は 422.\n    並べるで反応の表が無い場合と, まとめるで群を作る表が無い場合は\n    404",
+        "description": "データセットから, モデルの入力と出す値の数を読む関数\n\n問題の設定を渡し, それが表の生成なら, 入力の最後の次元と出す値の数を\n符号化した行の幅 (ML-Quest の table_encoding) にする (学習のスクリプト\nが学ぶ行の幅. 列の数とは違う). 並べるなら, 場所は反応の表のファイルで,\n入力 user と item の大きさを学習用の利用者と品物の数 (ML-Quest の\nrank_encoding) にする. まとめるなら, 場所は群を作る表のファイルで,\n入力 x の幅を符号化した行の幅 (ML-EDA の describe_groups) にする.\n異常の検知のデータセットでは, 学習に使う列の数\n(ML-EDA の outputs) と, 問題の設定の度合いの決め方も返す. 効果を\n効果の見積もりのデータセットでは, 学習に使う列の数 (ML-EDA の入力 x の幅)\nと, 処置の列と行の id の列 (データセットの説明を先, 無ければ問題の設定の\n答え) も返す. 価格の最適化のデータセットでは, 特徴の列と値段の列の数\n(ML-EDA の入力 x の幅) と, 値段, 売れた数, 原価, 商品の id と行の id の列\n(データセットの説明を先, 説明に無ければ問題の設定の答え) も返す. 需要の\n記録のデータセットでは, 学習に使う列の数 (ML-EDA の入力 x の幅), 数えない列\n(データセットの説明を先, 説明に無ければ問題の設定の答え) と, 需要の予測と\n発注の問題の設定なら学ぶ分位点の水準 (記録のプロジェクトの学習の設定を先,\n無ければ問題の設定の受け渡し) も返し, 出す値の数を水準の数にする (水準が\n分からなければ無し)\n\nParameters\n----------\nbody: DatasetBody\n    データセットのディレクトリ (並べるなら反応の表, まとめるなら群を\n    作る表のファイル) と, 問題の設定のファイル (任意)\n\nReturns\n----------\nresult: DatasetInputs\n    入力 (形はバッチの次元を例の大きさにしたものと, データセットの\n    形), タスク, 目的の列, クラス, 正解の種類, 出す値の数, 表の生成の\n    符号化した行の幅, ランキングの学習用の利用者と品物の数,\n    クラスタリングの符号化した行の幅, 異常の検知の学習に使う列の数と\n    度合いの決め方, 効果の見積もりの学習に使う列の数と数えない列, 価格の\n    最適化の特徴の列と値段の列の数と列の名前, 需要の学習に使う列の数,\n    数えない列と学ぶ分位点の水準\n\nRaises\n----------\nHTTPException\n    ML-EDA か ML-Quest が要るのに無い場合と, 表を読む部品\n    (parquet の pyarrow) が無い場合は 501, ディレクトリ, 説明か\n    問題の設定が無い場合は 404, 読めない場合 (知らないバージョン,\n    知らない項目の組など) と, 表の生成の幅かランキングの数を\n    求められない場合と, 表の生成で入力が表の行 (バッチと列の 2 次元の 1 つ)\n    でない場合と, 異常の検知の問題の設定でデータセットが異常の検知の\n    表でない場合と, 効果を効果の見積もりの問題の設定でデータセットが介入の\n    記録の表でない場合と, 値段を変える判断の問題の設定でデータセットが\n    値段を変えた記録の表でない場合と, 需要の予測と発注の問題の設定で\n    データセットが需要の記録の表でない場合と, まとめるで群を作る列に\n    答えていないか幅を求められない場合は 422. 並べるで反応の表が無い場合と,\n    まとめるで群を作る表が無い場合は 404",
         "operationId": "read_dataset_inputs",
         "requestBody": {
           "content": {
@@ -478,7 +478,7 @@
     "/api/problems": {
       "get": {
         "summary": "List Problems",
-        "description": "ML-Pathfinder の置き場にある問題の設定の一覧を返す関数\n\nParameters\n----------\nrequest: Request\n    リクエスト (request.app は問題の設定の置き場を持つ)\n\nReturns\n----------\nresult: ProblemList\n    置き場の problems, 問題の設定 (更新の新しい順), 置き場を読めない\n    場合の理由\n\nRaises\n----------\nHTTPException\n    ML-Quest が無い場合は 501",
+        "description": "ML-Pathfinder の保存場所にある問題の設定の一覧を返す関数\n\nParameters\n----------\nrequest: Request\n    リクエスト (request.app は問題の設定の保存場所を持つ)\n\nReturns\n----------\nresult: ProblemList\n    保存場所の problems, 問題の設定 (更新の新しい順), 保存場所を読めない\n    場合の理由\n\nRaises\n----------\nHTTPException\n    ML-Quest が無い場合は 501",
         "operationId": "list_problems",
         "responses": {
           "200": {
@@ -497,7 +497,7 @@
     "/api/progress": {
       "get": {
         "summary": "Get Progress",
-        "description": "殻の段階の並びに出す, モデルの作成・選定の段階の進みを問題の単位で\n返す関数\n\n記録の場所の定義だけを数え (models/ の下の別の名前の定義は数えない),\n読むだけでファイルは動かさない. 動いている処理は無いので running は\n返さない\n\nParameters\n----------\nrequest: Request\n    リクエスト\nproblem: str\n    問題の識別子 (置き場の直下のディレクトリの名前)\n\nReturns\n----------\nprogress: dict[str, Any]\n    state (skip, blocked, stale, done, none), summary (短い文), back\n    (blocked と stale では戻る段階の鍵 problem か data. 他は None),\n    next (none と stale では次の操作の label, detail, path. 他は None)\n\nRaises\n----------\nHTTPException\n    問題が無いか識別子の形が違えば 404, 壊れた問題のファイルと読めない\n    場所は 422",
+        "description": "ML-Studio の段階の並びに出す, モデルの作成・選定の段階の進みを問題の単位で\n返す関数\n\n記録の場所の定義だけを数え (models/ の下の別の名前の定義は数えない),\n読むだけでファイルは動かさない. 動いている処理は無いので running は\n返さない\n\nParameters\n----------\nrequest: Request\n    リクエスト\nproblem: str\n    問題の識別子 (保存場所の直下のディレクトリの名前)\n\nReturns\n----------\nprogress: dict[str, Any]\n    state (skip, blocked, stale, done, none), summary (短い文), back\n    (blocked と stale では戻る段階の鍵 problem か data. 他は None),\n    next (none と stale では次の操作の label, detail, path. 他は None)\n\nRaises\n----------\nHTTPException\n    問題が無いか識別子の形が違えば 404, 壊れた問題のファイルと読めない\n    場所は 422",
         "operationId": "get_progress",
         "parameters": [
           {
@@ -578,7 +578,7 @@
     "/api/project/model": {
       "put": {
         "summary": "Save Project Model",
-        "description": "定義をプロジェクトの保存先に書く関数\n\nParameters\n----------\nbody: ProjectSaveBody\n    保存先を決める場所, models/ の下の名前, 定義, 上書きするか\n\nReturns\n----------\nsaved: ProjectSaved\n    書いたファイル, 更新時刻と, 骨組みの約束の確かめの知らせ\n\n問題の記録から決めた保存先では, 定義の隣の models/<名前>.dataset.json\nにデータセットの印 (dataset.yaml か, ファイル 1 つのデータセットの\nファイルの sha256 と, 書いた定義の sha256) を残す\n\nRaises\n----------\nHTTPException\n    確かめた保存先 (target) と違う場合と, 既にあり上書きしない場合は\n    409, 定義を読めない場合は 422, 骨組みの約束に合わない所があり\n    accept_contract でない場合は 409 (detail に画面の文 message, 直す\n    場所 findings, 知らせ notes と比べた数 widths), 書けない場合は 500\n    (他は保存先を決めるときと同じ)",
+        "description": "定義をプロジェクトの保存先に書く関数\n\nParameters\n----------\nbody: ProjectSaveBody\n    保存先を決める場所, models/ の下の名前, 定義, 上書きするか\n\nReturns\n----------\nsaved: ProjectSaved\n    書いたファイル, 更新時刻と, 骨組みの約束の確認の知らせ\n\n問題の記録から決めた保存先では, 定義の隣の models/<名前>.dataset.json\nにデータセットの目印 (dataset.yaml か, ファイル 1 つのデータセットの\nファイルの sha256 と, 書いた定義の sha256) を残す\n\nRaises\n----------\nHTTPException\n    確かめた保存先 (target) と違う場合と, 既にあり上書きしない場合は\n    409, 定義を読めない場合は 422, 骨組みの約束に合わない所があり\n    accept_contract でない場合は 409 (detail に画面の文 message, 直す\n    場所 findings, 知らせ notes と比べた数 widths), 書けない場合は 500\n    (他は保存先を決めるときと同じ)",
         "operationId": "save_project_model",
         "requestBody": {
           "content": {
@@ -617,7 +617,7 @@
     "/api/project/experiments": {
       "post": {
         "summary": "List Experiments",
-        "description": "プロジェクトの実験と, 定義の写しを開けるかの一覧を返す関数\n\nParameters\n----------\nbody: PathBody\n    プロジェクトのディレクトリか問題の設定のファイル\n\nReturns\n----------\nfound: ExperimentList\n    実験の置き場と, 新しい順の実験",
+        "description": "プロジェクトの実験と, 定義のコピーを開けるかの一覧を返す関数\n\nParameters\n----------\nbody: PathBody\n    プロジェクトのディレクトリか問題の設定のファイル\n\nReturns\n----------\nfound: ExperimentList\n    実験の保存場所と, 新しい順の実験",
         "operationId": "list_experiments",
         "requestBody": {
           "content": {
@@ -656,7 +656,7 @@
     "/api/project/model/read": {
       "post": {
         "summary": "Read Project Model",
-        "description": "プロジェクトの保存先の定義を読む関数 (殻で選んだ問題の定義を開くため)\n\nParameters\n----------\nbody: PathBody\n    プロジェクトのディレクトリか問題の設定のファイル\n\nReturns\n----------\nfound: ProjectModel\n    既定の保存先と, あればその定義 (版を今の版に直したもの)\n\nRaises\n----------\nHTTPException\n    保存先を決められない場合は保存先を決めるときと同じ, 保存先を\n    開けないか定義として読めない場合は 422",
+        "description": "プロジェクトの保存先の定義を読む関数 (ML-Studio で選んだ問題の定義を\n開くため)\n\nParameters\n----------\nbody: PathBody\n    プロジェクトのディレクトリか問題の設定のファイル\n\nReturns\n----------\nfound: ProjectModel\n    既定の保存先と, あればその定義 (バージョンを今のバージョンに直したもの)\n\nRaises\n----------\nHTTPException\n    保存先を決められない場合は保存先を決めるときと同じ, 保存先を\n    開けないか定義として読めない場合は 422",
         "operationId": "read_project_model",
         "requestBody": {
           "content": {
@@ -695,7 +695,7 @@
     "/api/project/experiment-spec": {
       "post": {
         "summary": "Open Experiment Spec",
-        "description": "実験の定義の写しを読む関数\n\nParameters\n----------\nbody: ExperimentBody\n    プロジェクトの場所, 実験と置き場\n\nReturns\n----------\nopened: ExperimentSpec\n    定義と保存する名前の候補\n\nRaises\n----------\nHTTPException\n    実験が無い場合は 404, 置き場が重なる場合は 409, 写しを開けないか\n    定義として読めない場合は 422",
+        "description": "実験の定義のコピーを読む関数\n\nParameters\n----------\nbody: ExperimentBody\n    プロジェクトの場所, 実験と保存場所\n\nReturns\n----------\nopened: ExperimentSpec\n    定義と保存する名前の候補\n\nRaises\n----------\nHTTPException\n    実験が無い場合は 404, 保存場所が重なる場合は 409, コピーを開けないか\n    定義として読めない場合は 422",
         "operationId": "open_experiment_spec",
         "requestBody": {
           "content": {

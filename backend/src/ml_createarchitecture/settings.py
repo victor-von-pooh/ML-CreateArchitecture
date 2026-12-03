@@ -1,13 +1,13 @@
 import os
 from pathlib import Path
 
-# アプリのデータの置き場を変える環境変数
+# アプリのデータの保存場所を変える環境変数
 HOME_ENV = "ML_CREATEARCHITECTURE_HOME"
 
 # 起動のときに読み込む自作の部品のモジュール (カンマ区切り) の環境変数
 MODULES_ENV = "ML_CREATEARCHITECTURE_MODULES"
 
-# ML-Pathfinder の置き場を変える環境変数 (ML-Pathfinder と同じ名前)
+# ML-Pathfinder の保存場所を変える環境変数 (ML-Pathfinder と同じ名前)
 PATHFINDER_HOME_ENV = "ML_PATHFINDER_HOME"
 
 
@@ -69,7 +69,7 @@ def get_problems_dir() -> Path:
     Returns
     ----------
     problems_dir: Path
-        ML-Pathfinder の置き場の problems (無いこともある)
+        ML-Pathfinder の保存場所の problems (無いこともある)
     """
     # ML-Pathfinder と同じ決め方 (環境変数か, ホームの下)
     value = os.environ.get(PATHFINDER_HOME_ENV)

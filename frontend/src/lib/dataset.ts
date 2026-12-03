@@ -27,7 +27,7 @@ export interface TableWidth {
   problem?: string | null
 }
 
-/** まとめるの符号化した行の幅と内訳 (ML-EDA の describe_groups. ML-Fathom の群の要約と同じ数え方) */
+/** クラスタリングの符号化した行の幅と内訳 (ML-EDA の describe_groups. ML-Fathom の群の要約と同じ数え方) */
 export interface GroupWidth {
   /** 符号化した行の幅 (入力 x の幅) */
   width: number
@@ -43,7 +43,7 @@ export interface GroupWidth {
   problem?: string | null
 }
 
-/** 並べるの学習用の利用者とアイテムの数と決め方 (ML-Quest の rank_encoding) */
+/** ランキングの学習用の利用者とアイテムの数と決め方 (ML-Quest の rank_encoding) */
 export interface RankSize {
   /** 学習用の利用者の数 (入力 user の大きさ) */
   users: number
@@ -73,7 +73,7 @@ export interface AnomalyWidth {
   problem?: string | null
 }
 
-/** 効果を見積もるの入力 x の幅 (処置の列を除いた学習に使う列の数) と数えない列 */
+/** 効果の見積もりの入力 x の幅 (処置の列を除いた学習に使う列の数) と数えない列 */
 export interface UpliftWidth {
   /** 学習に使う列の数 (処置の列, 結果の列と行の id の列は数えない) */
   columns: number | null
@@ -87,7 +87,7 @@ export interface UpliftWidth {
   problem?: string | null
 }
 
-/** 値段を変える判断の入力 x の幅 (商品の特徴の列と値段の列の数) と列の名前 */
+/** 価格の最適化の入力 x の幅 (商品の特徴の列と値段の列の数) と列の名前 */
 export interface PriceWidth {
   /** 特徴の列と値段の列の数 (売れた数, 原価, 商品の id と行の id の列は数えない) */
   columns: number | null
@@ -105,7 +105,7 @@ export interface PriceWidth {
   problem?: string | null
 }
 
-/** 時間をまたぐ量の判断の入力 x の幅 (学習に使う列の数), 数えない列と学ぶ分位点の水準 */
+/** 需要の予測と発注の入力 x の幅 (学習に使う列の数), 数えない列と学ぶ分位点の水準 */
 export interface DemandWidth {
   /** 学習に使う列の数 (日ごとの売れた数, 商品の id, 日付, 在庫の数と行の id の列は数えない) */
   columns: number | null
@@ -141,15 +141,15 @@ export interface DatasetInfo {
   outputs?: number | null
   /** 表の生成の問題の設定で, 入力と出力の幅にした符号化した行の幅 (他は無い) */
   table?: TableWidth | null
-  /** 並べるの問題の設定で, 入力 user と item の大きさにした学習用の利用者とアイテムの数 (他は無い) */
+  /** ランキングの問題の設定で, 入力 user と item の大きさにした学習用の利用者とアイテムの数 (他は無い) */
   rank?: RankSize | null
-  /** まとめるの問題の設定で, 入力 x の幅にした符号化した行の幅 (他は無い) */
+  /** クラスタリングの問題の設定で, 入力 x の幅にした符号化した行の幅 (他は無い) */
   group?: GroupWidth | null
   /** 異常の検知のデータセットで, 入力と出力の幅にした学習に使う列の数と度合いの決め方 (他は無い) */
   anomaly?: AnomalyWidth | null
-  /** 効果を見積もるのデータセットで, 入力 x の幅にした学習に使う列の数と数えない列 (他は無い) */
+  /** 効果の見積もりのデータセットで, 入力 x の幅にした学習に使う列の数と数えない列 (他は無い) */
   uplift?: UpliftWidth | null
-  /** 値段を変える判断のデータセットで, 入力 x の幅にした特徴の列と値段の列の数と列の名前 (他は無い) */
+  /** 価格の最適化のデータセットで, 入力 x の幅にした特徴の列と値段の列の数と列の名前 (他は無い) */
   price?: PriceWidth | null
   /** 需要の記録のデータセットで, 入力 x の幅にした学習に使う列の数, 数えない列と学ぶ水準 (他は無い) */
   demand?: DemandWidth | null
@@ -221,7 +221,7 @@ const OUTPUT_RULES: Record<string, string> = {
   policy_value: '出力 logits は行動の数 (データセットから決めない) で, value は 1 つの値',
 }
 
-/** まとめるの出力の大きさを変えない知らせ */
+/** クラスタリングの出力の大きさを変えない知らせ */
 const GROUP_OUTPUT_NOTE =
   '出力 embedding は埋め込みの幅 (定義で決める) で, similarity は行どうしの似ている度合いの表なので, 出力の大きさは変えていません'
 
@@ -633,7 +633,7 @@ export function upliftWidthNote(uplift: UpliftWidth, offset = 0): string {
 }
 
 /**
- * 値段を変える判断で, 入力の幅をどう決めたかの文 (列は, 初めての人にも分かるよう役を言葉で添える.
+ * 価格の最適化で, 入力の幅をどう決めたかの文 (列は, 初めての人にも分かるよう役を言葉で添える.
  * 無い原価と商品の id の列は出さない. 名前の分からない列は役だけ)
  */
 export function priceWidthNote(price: PriceWidth): string {
@@ -659,7 +659,7 @@ export function priceWidthNote(price: PriceWidth): string {
 }
 
 /**
- * 時間をまたぐ量の判断で, 入力の幅をどう決めたかの文 (列は, 初めての人にも分かるよう役を言葉で
+ * 需要の予測と発注で, 入力の幅をどう決めたかの文 (列は, 初めての人にも分かるよう役を言葉で
  * 添える. 無い在庫の数の列は出さない. 名前の分からない列は役だけ)
  */
 export function demandWidthNote(demand: DemandWidth): string {
@@ -691,11 +691,11 @@ function levelsOrigin(demand: DemandWidth): string {
   return demand.problem ? `問題 ${demand.problem} の水準` : '問題の水準'
 }
 
-/** 時間をまたぐ量の判断の出力のつなぎ元からさかのぼる, 形を変えない部品 (雛形 tabular_demand の softplus と累積和) */
+/** 需要の予測と発注の出力のつなぎ元からさかのぼる, 形を変えない部品 (雛形 tabular_demand の softplus と累積和) */
 const KEEP_SHAPE_UNITS = new Set(['nn.Softplus', 'op.CumSum'])
 
 /**
- * 時間をまたぐ量の判断の出力 quantiles の値の数 (学ぶ分位点の水準の数) を, 出力のつなぎ元から
+ * 需要の予測と発注の出力 quantiles の値の数 (学ぶ分位点の水準の数) を, 出力のつなぎ元から
  * 形を変えない部品をさかのぼった最初の out_features に入れる. 水準が分からなければ変えずに知らせる
  */
 function fitDemandOutputs(
@@ -776,19 +776,19 @@ export function anomalyDistanceNote(anomaly: AnomalyWidth): string {
  * つなぎ, 出力が 1 つでつなぎ元が out_features か out_channels を持てばそれ
  * にする. つなぎ元が op.Reshape なら最初の次元とその前の out_features にする.
  * 表の生成の問題の設定 (info.table) では, 入力の列の次元と出す値の数が
- * 符号化した行の幅なので, その決め方を初めに知らせる. 並べるの問題の設定
+ * 符号化した行の幅なので, その決め方を初めに知らせる. ランキングの問題の設定
  * (info.rank) では, 入力 user と item の大きさが学習用の利用者とアイテムの数
  * なので, その決め方と除いた行の知らせを初めに知らせる (出力は全ての組の
- * 点数の表なので大きさを変えない). まとめるの問題の設定 (info.group) では,
+ * 点数の表なので大きさを変えない). クラスタリングの問題の設定 (info.group) では,
  * 入力 x の幅が符号化した行の幅なので, その決め方を初めに知らせる (出力は埋め込みと
  * 類似度の表なので大きさを変えない). 異常の検知のデータセット (info.anomaly)
  * では, 入力と出力の幅が学習に使う列の数なので, その決め方を初めに知らせる.
  * 問題の設定の度合いの決め方が距離に基づく度合いなら, モデルの定義が要らない
- * ことを知らせて何も変えない. 効果を見積もるのデータセット (info.uplift) では,
+ * ことを知らせて何も変えない. 効果の見積もりのデータセット (info.uplift) では,
  * 入力の幅が処置の列を除いた学習に使う列の数 (S-learner は骨組みが処置の列を足すので + 1) なので,
  * その決め方を初めに知らせ,
  * 出力が 2 つ以上 (T-learner の treated と control) なら, それぞれのつなぎ元の
- * out_features を出す値の数にする. 値段を変える判断のデータセット (info.price) では,
+ * out_features を出す値の数にする. 価格の最適化のデータセット (info.price) では,
  * 入力の幅が特徴の列と値段の列の数なので, その決め方を初めに知らせ, 出力の値の数は
  * 変えない (売れた数の予測は常に 1 つの値で, 雛形 tabular_price の 1 のまま使うため).
  * 需要の記録のデータセット (info.demand) では, 入力の幅が学習に使う列の数なので, その決め方と
@@ -941,7 +941,7 @@ export function applyDatasetInputs(
   }
   next = { ...next, nodes }
 
-  // 時間をまたぐ量の判断の出力の値の数 (学ぶ分位点の水準の数. ML-EDA の outputs の 1 は水準
+  // 需要の予測と発注の出力の値の数 (学ぶ分位点の水準の数. ML-EDA の outputs の 1 は水準
   // 1 つあたりなので使わない. 部品の無い定義は, 水準が分かれば下の全結合の head の値の数にする)
   if (info.demand && (Object.keys(next.outputs).length > 0 || !info.demand.levels?.length)) {
     const fitted = fitDemandOutputs(next, units, info.demand)
@@ -990,14 +990,14 @@ export function applyDatasetInputs(
     notes.push(`出力の大きさ ${outputs} は最後の部品の引数に入れてください`)
     return { spec: next, notes }
   }
-  // 値段を変える判断の売れた数の予測の値の数 (常に 1 つなので変えない)
+  // 価格の最適化の売れた数の予測の値の数 (常に 1 つなので変えない)
   if (info.price) {
     notes.push(
       '出力の値の数は変えていません (販売数の予測は 1 行に 1 つの値なので, 雛形の 1 のまま使います)',
     )
     return { spec: next, notes }
   }
-  // 効果を見積もるの 2 つ以上の出力のつなぎ元の out_features (出す値の数)
+  // 効果の見積もりの 2 つ以上の出力のつなぎ元の out_features (出す値の数)
   if (info.uplift && outputNames.length > 1) {
     const nodes = { ...next.nodes }
     for (const output of outputNames) {

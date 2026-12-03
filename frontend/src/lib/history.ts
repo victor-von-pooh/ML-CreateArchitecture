@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 
-// 同じ印の続けて起きた変更 (ノードのドラッグなど) を 1 回分にまとめる間隔
+// 同じ目印の続けて起きた変更 (ノードのドラッグなど) を 1 回分にまとめる間隔
 // (ミリ秒)
 const MERGE_MS = 2000
 
@@ -83,7 +83,7 @@ export function useHistory<T>(initial: () => T): HistoryState<T> {
     present: initial(),
     future: [],
   }))
-  // 最後に履歴に残した変更の印と時刻 (同じ印の続けての変更をまとめるため)
+  // 最後に履歴に残した変更の目印と時刻 (同じ目印の続けての変更をまとめるため)
   const last = useRef<{ merge: string | undefined; time: number }>({
     merge: undefined,
     time: 0,

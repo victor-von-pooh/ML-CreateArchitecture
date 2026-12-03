@@ -6,7 +6,7 @@ import type { Spec } from './graph'
 
 // 保存していない定義の下書きを置くブラウザの保存場所の名前 (画面ごとの下書きの辞書)
 const DRAFT_KEY = 'ml-createarchitecture:drafts'
-// 画面 (タブ) ごとの印を置く場所 (読み込み直しても同じタブなら同じ印)
+// 画面 (タブ) ごとの目印を置く場所 (読み込み直しても同じタブなら同じ目印)
 const TAB_KEY = 'ml-createarchitecture:tab'
 // 下書きを戻せる期間 (それより古いものは出さずに消す)
 const DRAFT_DAYS = 14
@@ -18,13 +18,13 @@ export interface Draft {
   /** 保存する名前の欄に打った, まだ保存していない名前 (打っていなければ無し) */
   saveName?: string
   ownFile: string | null
-  /** 殻で別の問題に替えたときに残した下書きの, 元の問題の識別子 (その問題に戻ったときだけ聞く) */
+  /** ML-Studio で別の問題に替えたときに残した下書きの, 元の問題の識別子 (その問題に戻ったときだけ聞く) */
   project?: string
   time: string
   tab: string
 }
 
-/** この画面 (タブ) の印 */
+/** この画面 (タブ) の目印 */
 export function tabId(): string {
   try {
     let id = window.sessionStorage.getItem(TAB_KEY)
@@ -85,12 +85,12 @@ export function readDraft(): Draft | null {
   return others[0] ?? null
 }
 
-/** 殻で替える前の問題の下書きを書く場所の印 (問題ごとに 1 つ) */
+/** ML-Studio で替える前の問題の下書きを書く場所の目印 (問題ごとに 1 つ) */
 function projectTab(project: string): string {
   return `${tabId()}:project:${project}`
 }
 
-/** 殻で別の問題に替えるときに, 替える前の問題の保存していない定義を, その問題の下書きとして残す */
+/** ML-Studio で別の問題に替えるときに, 替える前の問題の保存していない定義を, その問題の下書きとして残す */
 export function writeProjectDraft(project: string, draft: Omit<Draft, 'tab' | 'project'>): void {
   writeDraft({ ...draft, project }, projectTab(project))
 }
@@ -100,7 +100,7 @@ export function clearProjectDraft(project: string): void {
   clearDraft(projectTab(project))
 }
 
-/** 殻で戻ってきた問題の下書き (無ければ null) */
+/** ML-Studio で戻ってきた問題の下書き (無ければ null) */
 export function readProjectDraft(project: string): Draft | null {
   return readDrafts()[projectTab(project)] ?? null
 }
@@ -109,7 +109,7 @@ export function readProjectDraft(project: string): Draft | null {
  * この画面の下書きを書く (書けない場合は古い下書きを残さないように消す)
  *
  * @param draft - 書く下書き
- * @param tab - 書く場所の印 (既定はこの画面の印)
+ * @param tab - 書く場所の目印 (既定はこの画面の目印)
  */
 export function writeDraft(draft: Omit<Draft, 'tab'>, tab = tabId()): void {
   try {
@@ -138,8 +138,8 @@ export function clearDraft(tab = tabId()): void {
  * 保存していない変更を, 少し待ってから下書きに書く. 部品が外されるときと `flushKey` が
  * 替わるときは待たずに書く
  *
- * 殻の中で段階を移ると部品が外され, ページを閉じないので `beforeunload` の確かめが出ない.
- * 殻でプロジェクトを替えたときも, そのまま段階を移ることがある. 待つ間の変更を黙って
+ * ML-Studio の画面の中で段階を移ると部品が外され, ページを閉じないので `beforeunload` の確認が出ない.
+ * ML-Studio でプロジェクトを替えたときも, そのまま段階を移ることがある. 待つ間の変更を黙って
  * 捨てないように, そのときに書きかけを書く. 前の下書きを戻すかを聞いている間 (`asking` が
  * null でない) は待って書かず, 外されるときと `flushKey` が替わるときだけ書く (聞いている
  * 下書きがこの画面のものなら, 上書きせずに別の画面の下書きとして書く)
@@ -147,7 +147,7 @@ export function clearDraft(tab = tabId()): void {
  * @param dirty - 保存していない変更があるか
  * @param next - 書く下書き (dirty が false の場合は使わない)
  * @param asking - 戻すかを聞いている下書き (聞いていなければ null)
- * @param flushKey - 替わったときに待たずに書く値 (殻で選んだ問題の設定)
+ * @param flushKey - 替わったときに待たずに書く値 (ML-Studio で選んだ問題の設定)
  * @param delay - 待つ時間 (ミリ秒)
  */
 export function useDraftWriter(
@@ -161,7 +161,7 @@ export function useDraftWriter(
   const pending = useRef<Omit<Draft, 'tab' | 'time'> | null>(null)
   const askingRef = useRef<Draft | null>(asking)
   const { spec, fileName, saveName, ownFile } = next
-  // 聞いている下書きがこの画面のものの間に書く, 別の画面の下書きの印 (書いていなければ null)
+  // 聞いている下書きがこの画面のものの間に書く, 別の画面の下書きの目印 (書いていなければ null)
   const aside = useRef<string | null>(null)
   // まだ書いていない下書きを待たずに書く
   const flush = useRef(() => {
@@ -176,10 +176,10 @@ export function useDraftWriter(
       tab = aside.current
     }
     writeDraft({ ...item, time: new Date().toISOString() }, tab)
-    // この画面の印で書いた場合は, 聞いている間に別に書いた下書きは要らない
+    // この画面の目印で書いた場合は, 聞いている間に別に書いた下書きは要らない
     if (!besideShown) dropAside()
   })
-  // 聞き終えて今の変更をこの画面の印で扱うようになったら, 別に書いた下書きを消す
+  // 聞き終えて今の変更をこの画面の目印で扱うようになったら, 別に書いた下書きを消す
   const dropAside = () => {
     if (aside.current === null) return
     clearDraft(aside.current)

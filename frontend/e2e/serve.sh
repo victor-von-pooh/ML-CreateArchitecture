@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 画面の通しのテスト (Playwright) 用に, 作業用の置き場でアプリを起動する.
+# 画面の E2E テスト (Playwright) 用に, 作業用の保存場所でアプリを起動する.
 # 画面は pnpm build で作っておく
 set -euo pipefail
 
@@ -15,17 +15,17 @@ rm -rf "$WORK"
 mkdir -p "$WORK/home/models"
 cd ../../backend
 
-# 外部の重みの読み込みを確かめる小さな重みのファイル (定義の置き場に置く)
+# 外部の重みの読み込みを確かめる小さな重みのファイル (定義の保存場所に置く)
 uv run python -c "
 import sys, torch
 torch.save({'model.fc.weight': torch.ones(4, 16),
             'model.head.weight': torch.zeros(3, 4)}, sys.argv[1])
 " "$WORK/home/models/e2e_base.pt"
 # データセットから入力と出力を作る, プロジェクトに保存するための, 書き出した
-# データセット, 学習のプロジェクトと ML-Pathfinder の置き場
+# データセット, 学習のプロジェクトと ML-Pathfinder の保存場所
 uv run python "$FIXTURES" "$WORK"
 # 自作の部品は, 起動の設定 (ML_CREATEARCHITECTURE_MODULES) に書いた見本の
-# モジュールだけを読み込む. 問題の設定の一覧は作業用の ML-Pathfinder の置き場
+# モジュールだけを読み込む. 問題の設定の一覧は作業用の ML-Pathfinder の保存場所
 ML_PATHFINDER_HOME="$WORK/pathfinder" \
   ML_CREATEARCHITECTURE_HOME="$WORK/home" ML_CREATEARCHITECTURE_TOKEN=e2e-token \
   ML_CREATEARCHITECTURE_MODULES=e2e_lab_units PYTHONPATH="$MODULES" \

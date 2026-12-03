@@ -12,7 +12,7 @@ export function backStage(back: string | null | undefined): StageKey | null {
 }
 
 /**
- * 殻で選んだ問題の進み (`GET /api/progress`) を読む. 問題を選んでいないときは読まない.
+ * ML-Studio で選んだ問題の進み (`GET /api/progress`) を読む. 問題を選んでいないときは読まない.
  * 読めない (404, 422 など) ときは再読み込みをせず, 読み直しが失敗したときも古い値は使わず,
  * 呼び出し側は何も出さない (undefined)
  */
@@ -28,7 +28,7 @@ export function useProgress(project: string | null) {
 }
 
 /**
- * 段階の物が変わったときの知らせ. 部品の進みの読みを古くしてから (単独でも), 殻に知らせる
+ * 段階の物が変わったときの知らせ. 部品の進みの読みを古くしてから (単独でも), ML-Studio の画面に知らせる
  */
 export function useProgressChange(
   queryClient: QueryClient,

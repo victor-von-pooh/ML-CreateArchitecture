@@ -97,8 +97,8 @@ function Editor() {
     () => (editingName ? subgraphView(whole, editingName) : whole),
     [whole, editingName],
   )
-  // 履歴に残す全ての変更で, 版 2 の項目 (凍結, 共有など) を使った定義は
-  // 版を 2 に, 版 3 の項目 (引数に書いた部品) を使った定義は版を 3 に
+  // 履歴に残す全ての変更で, バージョン 2 の項目 (凍結, 共有など) を使った定義は
+  // バージョンを 2 に, バージョン 3 の項目 (引数に書いた部品) を使った定義はバージョンを 3 に
   // (部分モデルを写す, 写して分けるなどの変更も)
   const historySet = history.set
   const setHistory = useCallback(
@@ -109,8 +109,8 @@ function Editor() {
       ),
     [historySet],
   )
-  // 部分モデルを編集している間の変更は, 定義の中の部分モデルに書き戻す
-  // (版 2 と版 3 の項目を使った定義は, その版に)
+  // 部分モデルを編集している間の変更は, 定義の中の部分モデルに反映する
+  // (バージョン 2 とバージョン 3 の項目を使った定義は, そのバージョンに)
   const setSpec = useCallback(
     (next: Spec | ((current: Spec) => Spec), merge?: string) => {
       if (!editingName) {
@@ -174,7 +174,7 @@ function Editor() {
   // 定義が落ち着いたら確認と形の推定 (前の結果は次が届くまで表示)
   // 部分モデルを編集している間は, その部分モデルを 1 つの定義として確かめる
   // (自分自身を除き, 中で使う部分モデルだけを持たせる)
-  // 部分モデルを編集している間は, 本体も確かめて, 本体の誤り (口の名前を
+  // 部分モデルを編集している間は, 本体も確かめて, 本体のエラー (口の名前を
   // 変えた場合など) を知らせ, 本体で使う所に入る形を部分モデルの入力の形に
   // する (本体の部分モデルを開いた場合)
   const debouncedWhole = useDebounced(whole, 500)
@@ -209,7 +209,7 @@ function Editor() {
   })
 
   // 前の確認の結果を出している間 (placeholderData) は, 何も作っていない定義の確認の結果
-  // (部品が無いなど) を除く. 最初の部品を置いた直後に, 前の白紙の結果が誤りとして出ないため
+  // (部品が無いなど) を除く. 最初の部品を置いた直後に, 前の白紙の結果がエラーとして出ないため
   const checkData = useMemo(
     () =>
       check.isPlaceholderData && check.data
@@ -252,7 +252,7 @@ function Editor() {
   // 保存した知らせ (少しの間だけ上の操作に出す)
   const [savedNotice, setSavedNotice] = useState('')
   const [savedTitle, setSavedTitle] = useState('')
-  // URL で頼まれた枠 (`?dialog=project`. 殻の進みの次の操作). 上の操作が作り直されても
+  // URL で頼まれた枠 (`?dialog=project`. ML-Studio の進みの次の操作). 上の操作が作り直されても
   // 開いておくため, ここで一度だけ読んで持ち, 閉じたら外す
   const [requestedDialog, setRequestedDialog] = useState(readUrlDialog)
   // 頼んだ枠が, 進捗の次の操作から自動で頼んだものか (下の autoDialog)
@@ -261,7 +261,7 @@ function Editor() {
   useEffect(() => {
     // 読んだ後は引数を URL から外す (再読み込みで開き直さないため)
     clearUrlDialog()
-    // 同じ段階の中の行き先へ移る (殻が部品を作り直さずに知らせる) ときも開く. 定義はそのまま
+    // 同じ段階の中の行き先へ移る (ML-Studio が部品を作り直さずに知らせる) ときも開く. 定義はそのまま
     const onPopState = () => {
       const value = readUrlDialog()
       if (value === null) return
@@ -293,10 +293,10 @@ function Editor() {
   }
   // 問題に記録したデータセットの入力の形と今の定義の入力が違うときの知らせ
   const mismatch = useDatasetMismatch(project, whole)
-  // 最後にプロジェクトに書いた定義と, 書いたときの殻の問題の設定 (書いていなければ null).
-  // 置き場の定義とは別のファイルなので保存していない変更の印は変えないが, 書いたものと
+  // 最後にプロジェクトに書いた定義と, 書いたときの ML-Studio の問題の設定 (書いていなければ null).
+  // 保存場所の定義とは別のファイルなので保存していない変更の目印は変えないが, 書いたものと
   // 同じ定義 (保存する名前は除いて比べる) は下書きに残さない (段階を移って戻ったときに,
-  // 書いたものと同じ定義を戻すかを聞かないため). 殻で問題の設定を替えた後は書いていない
+  // 書いたものと同じ定義を戻すかを聞かないため). ML-Studio で問題の設定を替えた後は書いていない
   // ものとして扱う (替えた先のプロジェクトには書いていないため)
   const [projectSaved, setProjectSaved] = useState<{
     spec: Spec
@@ -314,7 +314,7 @@ function Editor() {
   // 保存していない変更は, 少し待ってからブラウザに下書きとして残す (閉じたり
   // 読み込み直したりしても失わないように. 保存, 新規, 開く, 捨てるで消し, プロジェクトに
   // 書いた定義と同じ間は残さない).
-  // 部品が外されるときと殻で選んだ問題の設定が替わるときは待たずに書く
+  // 部品が外されるときと ML-Studio で選んだ問題の設定が替わるときは待たずに書く
   useDraftWriter(
     unwritten,
     {
@@ -327,7 +327,7 @@ function Editor() {
     project,
   )
 
-  // 殻で選んだ問題が替わったら, 替える前の問題の保存していない定義をその問題の下書きに残し,
+  // ML-Studio で選んだ問題が替わったら, 替える前の問題の保存していない定義をその問題の下書きに残し,
   // 替えた先の問題に記録した定義 (無ければ白紙) を開く. 最初に開いたときも, 書きかけも下書きも
   // 無ければ記録した定義を開く. 問題を選んでいない間は触らない
   const queryClient = useQueryClient()
@@ -358,7 +358,7 @@ function Editor() {
     // 画面の定義が替えた先の問題のものなら, 開き直さない (前に始めた読み込みも止める)
     if (!mounting && owner === after) return
     // 書きかけがある間は置き換えず, 記録した定義を開いていないと知らせる
-    // (最初に開いたときの書きかけや下書きは, 下書きの帯で聞くので知らせない)
+    // (最初に開いたときの書きかけや下書きは, 下書きのバーで聞くので知らせない)
     if (mounting ? dirty || draft !== null : before === null && dirty) {
       if (!mounting) setNotice({ text: NOT_OPENED })
       // 問題を選ぶ前の書きかけは, 選んだ問題の物として扱う (その問題に保存できるように)
@@ -416,7 +416,7 @@ function Editor() {
     setProjectSaved(null)
     setTypedName(null)
     // 保存する名前の欄は, 名前を打っているときだけ作り直す (開く定義の名前が替わるときは
-    // key の fileName で作り直すので, 開いている「データセットと学習のプロジェクト」の対話の枠は
+    // key の fileName で作り直すので, 開いている「データセットと学習のプロジェクト」のダイアログは
     // 閉じる. 名前が同じなら閉じない)
     if (typedName !== null) setNameEpoch((count) => count + 1)
     setOwnFile(null)
@@ -567,7 +567,7 @@ function Editor() {
   // 写したノード (部品, 引数, 呼び出しの設定, 説明)
   const [clipboard, setClipboard] = useState<NodeDef | null>(null)
 
-  // ノードの写しを置いて選ぶ (置き場所は, 見えている範囲の真ん中か元のノードの右下)
+  // ノードのコピーを置いて選ぶ (置き場所は, 見えている範囲の真ん中か元のノードの右下)
   const paste = (source: NodeDef, position: { x: number; y: number }) => {
     if (editingName && makesCycle(spec.subgraphs, editingName, source.unit)) {
       notify(`${source.unit} は sub.${editingName} の中に置けません (互いに使い合うため)`)
@@ -589,7 +589,7 @@ function Editor() {
   // いる場合だけ (それ以外はブラウザの標準の操作)
   const onClipboardKey = useEffectEvent((key: string): boolean => {
     const node = current !== null ? spec.nodes[current] : undefined
-    // 文字を選んでいる場合の Ctrl+C は, その文字の写し (ブラウザの標準)
+    // 文字を選んでいる場合の Ctrl+C は, その文字のコピー (ブラウザの標準)
     const text = !(window.getSelection()?.isCollapsed ?? true)
     if (key === 'c' && node && !text) setClipboard(node)
     else if (key === 'v' && clipboard)
@@ -645,7 +645,7 @@ function Editor() {
     ),
   )
 
-  // 元の定義を写した部分モデル (写し直せるもの) の部品の名前
+  // 元の定義を写した部分モデル (コピーし直せるもの) の部品の名前
   const refreshable = new Set(
     Object.entries(whole.subgraphs ?? {})
       .filter(([, sub]) => subgraphOrigin(sub))
@@ -740,7 +740,7 @@ function Editor() {
   // ダイアログの中では定義を戻さない
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      // 部品の外 (殻の上の帯など) で押したキーは扱わない
+      // 部品の外 (ML-Studio の上部のバーなど) で押したキーは扱わない
       if (outsideStage(event.target)) return
       const target = event.target as HTMLElement | null
       // Ctrl+S (Mac は Cmd+S) は文字の欄の中でも保存 (ブラウザのページの保存の
@@ -822,7 +822,7 @@ function Editor() {
       if (key === 'z' && !event.shiftKey) undoSpec()
       else if ((key === 'z' && event.shiftKey) || key === 'y') redoSpec()
       else if (event.shiftKey || !['c', 'v', 'd'].includes(key)) return
-      // 押し続けた場合の繰り返しでは, 写しを増やさない
+      // 押し続けた場合の繰り返しでは, コピーを増やさない
       else if (event.repeat) return
       else if (!onClipboardKey(key)) return
       event.preventDefault()
@@ -832,7 +832,7 @@ function Editor() {
   }, [undoSpec, redoSpec])
 
   // 読み込み中と読めないときも段階の名前の見出しを置く (画面に h1 が無い間を作らない).
-  // 読めない誤りは画面を開いたときの読み込みの誤りなので読み上げない
+  // 読めないエラーは画面を開いたときの読み込みのエラーなので読み上げない
   if (units.isPending || units.error) {
     return (
       <div className="p-6">
@@ -883,7 +883,7 @@ function Editor() {
             setProjectSaved(null)
             setTypedName(null)
             setNameEpoch((count) => count + 1)
-            // 前の定義の部分モデルの知らせは消す. 実験の写しは, 保存の仕方を知らせる
+            // 前の定義の部分モデルの知らせは消す. 実験のコピーは, 保存の仕方を知らせる
             setNotice(
               source === 'experiment'
                 ? {
