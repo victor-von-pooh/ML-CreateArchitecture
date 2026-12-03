@@ -87,7 +87,7 @@ export function flowEdges(
     sourceHandle: `out:${wire.sourcePort}`,
     target: wire.target,
     targetHandle: `in:${wire.targetPort}`,
-    // 読み上げの名前 (どこの口からどこの口へ)
+    // 読み上げの名前 (どこのポートからどこのポートへ)
     ariaLabel: `${wire.source}${wire.sourcePort === 'out' ? '' : ` の ${wire.sourcePort}`} から ${
       wire.target.startsWith('output:')
         ? `出力 ${wire.target.slice(7)}`

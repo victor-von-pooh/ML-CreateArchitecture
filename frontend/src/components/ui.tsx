@@ -1,5 +1,5 @@
 /**
- * モデルの作成・選定の段階に固有の部品. 共通の部品 (ML-Studio の正のコピーの common.tsx)
+ * モデルの作成・選定の段階に固有の部品. 共通の部品 (ML-Studio の common.tsx (正) のコピー)
  * もここから書き出す (部品の import の先を ui のままにできるため)
  */
 import { useId } from 'react'

@@ -157,7 +157,7 @@ function Editor() {
     () => new Map((units.data ?? []).map((unit) => [unit.name, unit])),
     [units.data],
   )
-  // (使えない部品と登録されていない部品は, 定義から口を推し量って線を描く)
+  // (使えない部品と登録されていない部品は, 定義からポートを推し量って線を描く)
   const unitsFor = useCallback(
     (target: Spec) => {
       const local = subgraphUnits(target)
@@ -174,7 +174,7 @@ function Editor() {
   // 定義が落ち着いたら確認と形の推定 (前の結果は次が届くまで表示)
   // 部分モデルを編集している間は, その部分モデルを 1 つの定義として確かめる
   // (自分自身を除き, 中で使う部分モデルだけを持たせる)
-  // 部分モデルを編集している間は, 本体も確かめて, 本体のエラー (口の名前を
+  // 部分モデルを編集している間は, 本体も確かめて, 本体のエラー (ポートの名前を
   // 変えた場合など) を知らせ, 本体で使う所に入る形を部分モデルの入力の形に
   // する (本体の部分モデルを開いた場合)
   const debouncedWhole = useDebounced(whole, 500)
@@ -624,7 +624,7 @@ function Editor() {
     // キーボードで続けて操作できるように, 詳細の最初の欄に移る (畳んでいれば開く)
     if (!focus) return
     setPanels((current) => ({ ...current, right: true }))
-    // 名前の欄ではなく, 引数の最初の欄 (無ければ入力のつなぎ先) に移る
+    // 名前の欄ではなく, 引数の最初の欄 (無ければ入力元) に移る
     window.requestAnimationFrame(() => {
       const panel = 'aside[aria-label="詳細"]'
       ;(
@@ -651,7 +651,7 @@ function Editor() {
       .filter(([, sub]) => subgraphOrigin(sub))
       .map(([name]) => `${SUBGRAPH_PREFIX}${name}`),
   )
-  // 部分モデルを, 写した元の定義の今の中身で置き換える (名前はそのまま)
+  // 部分モデルを, コピーした元の定義の今の中身で置き換える (名前はそのまま)
   const refresh = async (name: string) => {
     const origin = subgraphOrigin(whole.subgraphs?.[name])
     if (!origin) return

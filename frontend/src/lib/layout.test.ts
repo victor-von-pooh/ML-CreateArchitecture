@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Spec, UnitSpec } from './graph'
 import { arrangeSpec, freeSpot, layoutPositions, placeMissing } from './layout'
 
-/** テスト用の部品 (入力の口と, 1 つの出力の口) */
+/** テスト用の部品 (入力ポートと, 1 つの出力ポート) */
 function unit(name: string, inputs: string[], variadic = false): UnitSpec {
   return {
     name,

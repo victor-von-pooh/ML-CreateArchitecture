@@ -21,7 +21,7 @@ type Update<T> = T | ((current: T) => T)
 export interface HistoryState<T> {
   value: T
   /**
-   * 変更 (履歴に残す). merge に同じ印を付けた続けての変更 (ドラッグなど)
+   * 変更 (履歴に残す). merge に同じ目印を付けた続けての変更 (ドラッグなど)
    * は 1 回分にまとめる. 中身の同じ変更は残さない
    */
   set: (next: Update<T>, merge?: string) => void

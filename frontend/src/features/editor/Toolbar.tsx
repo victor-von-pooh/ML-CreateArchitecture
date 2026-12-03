@@ -215,7 +215,7 @@ export function Toolbar({
   savedTitle?: string
   /** 画面で編集している定義 (部分モデルを編集している間はその部分モデル) */
   spec: Spec
-  /** 部品の一覧 (出力のつなぎ先の口の数を見るため) */
+  /** 部品の一覧 (出力ポートの数を見るため) */
   units: Map<string, UnitSpec>
   /** 保存と書き出しをする定義全体 */
   whole: Spec
@@ -280,7 +280,7 @@ export function Toolbar({
     requestedDialog ?? null,
   )
   // 描いた後に頼まれた枠 (同じ段階の中の行き先へ移る popstate) も開く. 頼みの変化を描く間に
-  // 写し, 開いた枠と頼みの知らせが同じ描画でそろうようにする
+  // コピーし, 開いた枠と頼みの知らせが同じ描画でそろうようにする
   const [seenRequest, setSeenRequest] = useState(requestedDialog)
   if (requestedDialog !== seenRequest) {
     setSeenRequest(requestedDialog)
@@ -404,8 +404,8 @@ export function Toolbar({
     let index = 1
     while (used.has(`out${index}`)) index += 1
     const output = `out${index}`
-    // どこにもつながっていないノードが 1 つだけで, 出力の口が 1 つなら
-    // それにつなぐ (出力の口が複数の部品は口を選ぶ必要がある)
+    // どこにもつながっていないノードが 1 つだけで, 出力ポートが 1 つなら
+    // それにつなぐ (出力ポートが複数の部品はポートを選ぶ必要がある)
     const dangling = danglingNodes(spec).filter(
       (name) => (units.get(spec.nodes[name]?.unit ?? '')?.outputs.length ?? 0) === 1,
     )

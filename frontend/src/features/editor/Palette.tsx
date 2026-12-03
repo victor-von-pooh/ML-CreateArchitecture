@@ -26,9 +26,9 @@ export function Palette({
   onImport?: () => void
   /** 部分モデルを定義から消す */
   onRemove?: (unit: UnitSpec) => void
-  /** 写した元の定義からコピーし直せる部分モデルの部品の名前 */
+  /** コピーした元の定義からコピーし直せる部分モデルの部品の名前 */
   refreshable?: Set<string>
-  /** 部分モデルを写した元の定義の今の中身でコピーし直す */
+  /** 部分モデルをコピーした元の定義の今の中身でコピーし直す */
   onRefresh?: (unit: UnitSpec) => void
 }) {
   const searchId = useId()

@@ -40,7 +40,7 @@ describe('subgraphs', () => {
     expect(unit?.inputs.map((port) => port.name)).toEqual(['x', 'mask'])
     expect(unit?.outputs.map((port) => port.name)).toEqual(['y', 'skip'])
 
-    // 部分モデルのノードの線は口の名前で引ける
+    // 部分モデルのノードの線はポートの名前で引ける
     const used: Spec = {
       ...spec,
       nodes: { b: { unit: 'sub.my_block', inputs: { x: 'x', mask: 'x' } } },
@@ -179,7 +179,7 @@ describe('subgraphs', () => {
     expect(target.inputs.x?.shape).toEqual([2, 6])
     expect(target.inputs.mask?.shape).toEqual([2, 8])
     expect(target.inputs.x?.fill).toBe('zeros')
-    // 口の形が分からないノードは使わず, 次に使うノードを見る
+    // ポートの形が分からないノードは使わず, 次に使うノードを見る
     const two: Spec = {
       ...used,
       nodes: {

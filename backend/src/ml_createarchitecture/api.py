@@ -42,7 +42,7 @@ class Issue(BaseModel):
 
 
 class NodeResult(BaseModel):
-    # 計算の結果 (ok, error, skipped), 出力の口ごとの形, パラメータ数, エラー
+    # 計算の結果 (ok, error, skipped), 出力ポートごとの形, パラメータ数, エラー
     status: str
     outputs: dict[str, Any] = {}
     params: int = 0
@@ -164,7 +164,7 @@ def list_units() -> list[dict[str, Any]]:
     Returns
     ----------
     units: list[dict[str, Any]]
-        ML-ModelControl の部品ごとの名前, 説明, 引数, 口
+        ML-ModelControl の部品ごとの名前, 説明, 引数, ポート
     """
     units: list[dict[str, Any]] = describe_units()
 

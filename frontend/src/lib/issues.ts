@@ -3,7 +3,7 @@
 import type { Issue } from '../api/client'
 
 /**
- * エラーの場所を画面向けにする (引数とつなぎ先は名前だけにし, 定義全体の項目の
+ * エラーの場所を画面向けにする (引数と入力元は名前だけにし, 定義全体の項目の
  * 場所は文に含まれるので出さない)
  */
 export function friendlyLocation(issue: Issue): string | null {

@@ -54,7 +54,7 @@ test('部品を置いて選択の欄でつなぎ, 保存して開き直す', asy
   await page.getByLabel('out_features').fill('4')
   await page.getByLabel('out_features').press('Enter')
 
-  // 入力の口と出力を, 線を引かずに選択の欄でつなぐ
+  // 入力ポートと出力を, 線を引かずに選択の欄でつなぐ
   await page.getByLabel(/^input/).selectOption('x')
   await page.getByRole('button', { name: '出力' }).click()
   await page.getByLabel(/入力元/).selectOption('linear1')
@@ -84,7 +84,7 @@ test('線を選んで Delete で外すと, エラーが出る', async ({ page })
   await page.getByRole('button', { name: /^e2e_model \d/ }).click()
   await expect(page.locator('.react-flow__edge')).toHaveCount(2)
 
-  // 入力から全結合への線を外すと, 必須の口が未接続のエラー
+  // 入力から全結合への線を外すと, 必須のポートが未接続のエラー
   // 開いた直後は表示の範囲を合わせる動きで線が動くので, 選べるまで押し直す
   const edge = page.locator('.react-flow__edge').first()
   await expect(async () => {
@@ -216,7 +216,7 @@ test('整列で, つながりの順に左から右へ並べ直し, 元に戻せ�
   // ずれる)
   const before = async (a: string, b: string) => (await box(a)).x < (await box(b)).x
 
-  // 並べ直すと, 入力, つなぎ先の順に右へ
+  // 並べ直すと, 入力, その先のノードの順に右へ
   await page.getByRole('button', { name: '整列' }).click()
   await page.waitForTimeout(400)
   expect(await before('x', 'fc1')).toBe(true)
@@ -246,7 +246,7 @@ test('ノードを引数ごと複製し, 写して貼れる', async ({ page }) =
   await expect(page.getByLabel('名前', { exact: true })).toHaveValue('linear2')
   await expect(page.getByLabel('in_features')).toHaveValue('16')
 
-  // Ctrl+C で写し, 何も選ばずに Ctrl+V で貼る. Ctrl+D でも複製
+  // Ctrl+C でコピーし, 何も選ばずに Ctrl+V で貼る. Ctrl+D でも複製
   await page.locator('[data-id="linear1"]').click()
   await page.keyboard.press('ControlOrMeta+c')
   await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } })
@@ -322,7 +322,7 @@ test('保存した定義を開くの一覧から消せる', async ({ page }) => 
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('button', { name: /^e2e_model \d/ })).toBeVisible()
 
-  // 確認を断ると残り, 受けると一覧から外れる
+  // 確認を断ると残り, 受け入れると一覧から外れる
   page.once('dialog', (confirm) => void confirm.dismiss())
   await dialog.getByRole('button', { name: 'e2e_model を消す' }).click()
   await expect(dialog.getByRole('button', { name: /^e2e_model \d/ })).toBeVisible()
@@ -456,7 +456,7 @@ test('保存した定義を部分モデルとして写し, 部品として置い
 })
 
 test('エラーのある定義を部分モデルにする前に確かめる', async ({ page }) => {
-  // 必須の引数とつなぎ先の無い層だけの定義を保存
+  // 必須の引数と入力元の無い層だけの定義を保存
   await page.goto('/')
   await page.getByPlaceholder('部品を探す').fill('nn.Linear')
   await page
@@ -487,7 +487,7 @@ const AVOIDED = ['誤り', '削除', '追加', 'キャンセル']
 test('ML-ModelControl が返すエラーと知らせの文は, ML-Studio の用語の表の語で出る', async ({
   page,
 }) => {
-  // エラーのある定義 (必須の引数とつなぎ先の無い層) を開き, 確認のエラーを詳細に出す
+  // エラーのある定義 (必須の引数と入力元の無い層) を開き, 確認のエラーを詳細に出す
   await page.goto('/')
   await page.getByRole('button', { name: '開く' }).click()
   await page.getByRole('button', { name: /^e2e_broken \d/ }).click()
@@ -733,7 +733,7 @@ test('部品のノードの出力ポートから線を引け, Delete で消す�
   await page.getByPlaceholder('部品を探す').press('Enter')
   await expect(page.locator('.react-flow__edge')).toHaveCount(1)
 
-  // relu1 の出力の口から relu2 の入力の口へドラッグ
+  // relu1 の出力ポートから relu2 の入力ポートへドラッグ
   const from = page.locator('[data-id="relu1"] [data-handleid="out:out"]')
   const to = page.locator('[data-id="relu2"] [data-handleid="in:input"]')
   await from.dragTo(to)
@@ -752,7 +752,7 @@ test('注意のあるノードを全体の情報に出し, 別名で部品を探
   await page.goto('/')
   // 出力につながない層は注意 (選ばなくても全体の情報に出る)
   await page.locator('[data-id="x"]').click()
-  // (別名 residual で op.Add. つなぎ先が 1 つだけの注意も出る)
+  // (別名 residual で op.Add. 入力元が 1 つだけの注意も出る)
   await page.getByPlaceholder('部品を探す').fill('residual')
   // 定義の確認の応答に add1 の項目が出たときの応答を受け取る
   const checked = page.waitForResponse(async (response) => {
@@ -1016,12 +1016,12 @@ test('再パラメータ化のノードは, ポートの説明を詳細の入力
   const node = page.locator('[data-id="z"]')
   await expect(node).toContainText('[8, 8]', { timeout: 20_000 })
 
-  // ノードの口の行は, マウスを重ねると口の説明を出す
+  // ノードのポートの行は, マウスを重ねるとポートの説明を出す
   await expect(node.getByTitle('mu: 平均')).toHaveCount(1)
   await expect(node.getByTitle(/^logvar: 対数分散/)).toHaveCount(1)
 
-  // 詳細の入力のつなぎ先は, 口の説明を欄の下に出し, 欄の説明として読み上げる
-  // (ノードの真ん中は口の点の近くなので, 名前の所を押して選ぶ)
+  // 詳細の入力元は, ポートの説明を欄の下に出し, 欄の説明として読み上げる
+  // (ノードの真ん中はポートの点の近くなので, 名前の所を押して選ぶ)
   await node.getByText('z', { exact: true }).click()
   const details = page.getByRole('complementary', { name: '詳細' })
   await expect(details.getByRole('combobox', { name: /^mu/ })).toHaveAccessibleDescription('平均')

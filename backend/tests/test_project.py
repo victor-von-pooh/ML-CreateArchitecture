@@ -556,7 +556,7 @@ def test_project_named_target(client: TestClient, tmp_path: Path) -> None:
 def test_project_named_sibling(client: TestClient, tmp_path: Path) -> None:
     """
     同じ名前の .yml か, 大文字と小文字だけ違うファイルがあればそこに書き,
-    既定の保存先と同じ名前に印を付けることを確かめる関数
+    既定の保存先と同じ名前に目印を付けることを確かめる関数
 
     Parameters
     ----------

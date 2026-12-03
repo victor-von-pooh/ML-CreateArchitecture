@@ -1247,7 +1247,7 @@ describe('進捗の次の操作がダイアログのときに自動で開く', (
       ),
     )
     expect(await within(dialog).findByText('/work/aaaaaaaaaaaa/models/model.yaml')).toBeVisible()
-    // 保存先の確認は 1 回だけ (「保存先を確認する」を押さずに済む)
+    // 保存先の確認は 1 回だけ (「保存先を確認する」を自動で済む)
     expect(
       fetchMock.mock.calls.filter(([input]) => String(input) === '/api/model/project/target'),
     ).toHaveLength(1)

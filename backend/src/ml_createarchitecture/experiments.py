@@ -2,7 +2,7 @@
 学習の実験に残ったモデルの定義のコピーを開く API
 
 ML-Found は実験のディレクトリ (<output_dir>/<名前>/<日付>/<時刻>/) に, 学習
-に使った定義を model_spec.yaml として写し, 中身の sha256 を source.yaml の
+に使った定義を model_spec.yaml としてコピーし, 中身の sha256 を source.yaml の
 model_spec に書く. 候補を比べて選んだ定義を, 名前を付けてプロジェクトの
 models/ に保存し直すために, そのコピーを画面に開く. 読むのはプロジェクトの
 中の実験の保存場所だけで, リンクはたどらない
@@ -588,7 +588,7 @@ def suggested_name(spec_path: Optional[str], run: str) -> str:
     Parameters
     ----------
     spec_path: Optional[str]
-        写した元の定義の場所
+        コピーした元の定義の場所
     run: str
         実験 (<名前>/<日付>/<時刻>)
 

@@ -139,7 +139,7 @@ export function Canvas({
     }
   }
 
-  // 線を引いたら, つなぎ先を定義に追加
+  // 線を引いたら, 入力元を定義に追加
   const onConnect = (connection: Connection) => {
     if (!connection.sourceHandle || !connection.targetHandle) return
     onChange(
@@ -159,7 +159,7 @@ export function Canvas({
 
   return (
     <ReactFlow
-      // 部品の一覧からのドラッグを受け, 落とした位置に置く
+      // 部品の一覧からのドラッグを受け付け, 落とした位置に置く
       onDragOver={(event) => {
         if (event.dataTransfer.types.includes(UNIT_DRAG_TYPE)) {
           event.preventDefault()

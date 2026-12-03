@@ -159,7 +159,7 @@ def test_output_dir_from_config(client: TestClient, tmp_path: Path) -> None:
 
 
 def test_unusable_copies(client: TestClient, tmp_path: Path) -> None:
-    # 記録の無い写し, 中身が記録と違う写し, リンクのコピーは開けない
+    # 記録の無いコピー, 中身が記録と違うコピー, リンクのコピーは開けない
     project = make_project(tmp_path / "proj")
     root = project / "outputs"
     make_run(root, "a/d/1", status="missing")

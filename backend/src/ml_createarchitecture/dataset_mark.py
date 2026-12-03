@@ -449,7 +449,7 @@ def read_mark(spec_path: Path) -> Optional[dict[str, Any]]:
     Returns
     ----------
     dataset: Optional[dict[str, Any]]
-        目印のデータセット (path, sha256). 目印が無いものの場合は None
+        データセットの目印 (path と sha256). 目印が無い場合は None
     """
     # 小さいファイルだけを待たずに読む
     fd, _ = open_regular(mark_path(spec_path))

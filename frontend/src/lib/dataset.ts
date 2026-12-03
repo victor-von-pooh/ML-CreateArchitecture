@@ -447,7 +447,7 @@ function hasParam(units: Map<string, UnitSpec>, unit: string, name: string): boo
   return units.get(unit)?.params.some((param) => param.name === name) ?? false
 }
 
-/** 入力か, それを使うつなぎ先があるか */
+/** 入力か, それを使う入力元があるか */
 function isUsed(spec: Spec, units: Map<string, UnitSpec>, name: string): boolean {
   return specWires(spec, units).some((wire) => wire.source === name)
 }
@@ -765,7 +765,7 @@ export function anomalyDistanceNote(anomaly: AnomalyWidth): string {
  * データセットの入力と出す値の数を定義に入れる
  *
  * 入力: 名前, 形, 型をデータセットに合わせる (1 つずつで名前が違えば名前を
- * 変えてつなぎ先も書き換える. 同じ名前は値の作り方と位置を残す. データセット
+ * 変えて入力元も書き換える. 同じ名前は値の作り方と位置を残す. データセット
  * に無い入力は, つないでいなければ消し, つないでいれば残す. 残す入力の最初
  * の次元は, 定義の入力の最初の次元が全て同じならバッチとみなし, データ
  * セットの入力の最初の次元 (例の大きさ) にそろえる. データセットで
@@ -836,7 +836,7 @@ export function applyDatasetInputs(
                 ? [demandWidthNote(info.demand), ...(info.demand.notes ?? [])]
                 : []
   let next = spec
-  // ノードと同じ名前の入力は作らない (つなぎ先が入力を指すように変わるため)
+  // ノードと同じ名前の入力は作らない (入力元が入力を指すように変わるため)
   const clashes = info.inputs.filter((item) => item.name in spec.nodes)
   if (clashes.length > 0) {
     const listed = clashes.map((item) => item.name).join(', ')
@@ -858,7 +858,7 @@ export function applyDatasetInputs(
     }
   }
 
-  // 1 つずつで名前が違えば, 名前を変える (つなぎ先も書き換える)
+  // 1 つずつで名前が違えば, 名前を変える (入力元も書き換える)
   const current = Object.keys(next.inputs)
   const only = info.inputs.length === 1 ? info.inputs[0]! : null
   if (!template && only && current.length === 1 && current[0] !== only.name) {
