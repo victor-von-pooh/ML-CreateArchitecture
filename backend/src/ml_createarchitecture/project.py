@@ -1355,8 +1355,8 @@ def demand_answers(problem: Any) -> Optional[dict[str, Any]]:
         product, date, units, stock, id (列の答え. 答えていなければ None),
         levels (受け渡しの demand.levels. 受け渡しにできなければ None) と
         error (受け渡しにできない理由. できれば None). 予測するで正解の
-        種類が先の期間の需要, 作り方が既製のモデルをそのままでない受け
-        持ちでなければ None. 要らなくなった問いの古い答えは除外
+        種類が先の期間の需要, 作り方が既製のモデルをそのままでない役割
+        でなければ None. 要らなくなった問いの古い答えは除外
     """
     # 役割の見分け方は ML-Quest の需要の予測と発注の役割と同じ
     quest = load_library("ml_quest", "active_value")
@@ -1408,8 +1408,8 @@ def config_levels(config: dict[str, Any]) -> Optional[list[float]]:
         水準の並び (無いか, 空か, 0 より大きく 1 より小さい数を小さい順に
         重ねずに並べ, 0.5 を含む並びでなければ None)
     """
-    # 骨組みの学習のスクリプトが止める値は使わない (ML-Quest の時間をまたぐ
-    # 量の判断の骨組みの config の確認と同じ条件)
+    # 骨組みの学習のスクリプトが止める値は使わない (ML-Quest の需要の予測と
+    # 発注の骨組みの config の確認と同じ条件)
     value = section(config, "demand").get("levels")
     if not isinstance(value, list) or not value or not all(
         isinstance(level, (int, float)) and not isinstance(level, bool)
@@ -1641,7 +1641,7 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
         知らない項目の組など) と, 表の生成の幅かランキングの数を
         求められない場合と, 表の生成で入力が表の行 (バッチと列の 2 次元の 1 つ)
         でない場合と, 異常の検知の問題の設定でデータセットが異常の検知の
-        表でない場合と, 効果を効果の見積もりの問題の設定でデータセットが介入の
+        表でない場合と, 効果の見積もりの問題の設定でデータセットが介入の
         記録の表でない場合と, 値段を変える判断の問題の設定でデータセットが
         値段を変えた記録の表でない場合と, 需要の予測と発注の問題の設定で
         データセットが需要の記録の表でない場合と, まとめるで群を作る列に

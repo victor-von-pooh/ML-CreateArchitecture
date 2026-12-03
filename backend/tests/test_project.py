@@ -3644,8 +3644,8 @@ def write_demand_dataset(
 
 def test_dataset_inputs_demand(client: TestClient, tmp_path: Path) -> None:
     """
-    需要の記録の表では, 入力 x の幅を学習に使う列の数にし, 時間をまたぐ量の
-    判断の問題の設定なら出す値の数を学ぶ分位点の水準の数にし, 数えない列を
+    需要の記録の表では, 入力 x の幅を学習に使う列の数にし, 需要の予測と
+    発注の問題の設定なら出す値の数を学ぶ分位点の水準の数にし, 数えない列を
     返すことを確かめる関数 (ML-EDA と ML-Quest が無ければ飛ばす)
 
     Parameters
