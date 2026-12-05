@@ -1064,6 +1064,34 @@ describe('StageApp', () => {
       expect(within(saving).getByRole('button', { name: '学習・評価の段階へ' })).toBeInTheDocument()
     })
 
+    it('データセットと形が合わない所では, 作り直す案内と失敗を伝えるボタンを出す', async () => {
+      const onProgressChange = vi.fn()
+      const { saving } = await saveToProject(
+        { onStageChange: vi.fn(), nextStage: 'train', onProgressChange },
+        (accept) =>
+          accept
+            ? null
+            : Response.json(
+                {
+                  detail: {
+                    message: '形が合いません',
+                    kind: 'dataset',
+                    findings: [{ level: 'error', id: 'inputs.x', message: '形が違います.' }],
+                  },
+                },
+                { status: 409 },
+              ),
+      )
+      expect(
+        await within(saving).findByRole('heading', { name: 'データセットと形が合わない所' }),
+      ).toBeInTheDocument()
+      expect(within(saving).getByText(/「入力と出力を作る」で作り直してから/)).toBeInTheDocument()
+      expect(within(saving).queryByRole('button', { name: '直さずに保存' })).toBeNull()
+      fireEvent.click(within(saving).getByRole('button', { name: '失敗すると分かったうえで保存' }))
+      await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
+      expect(onProgressChange).toHaveBeenCalledTimes(1)
+    })
+
     it('409 で保存先を確かめ直した経路では, 進みを知らせず, ボタンも出さない', async () => {
       const onProgressChange = vi.fn()
       let first = true

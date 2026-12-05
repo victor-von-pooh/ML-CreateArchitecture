@@ -13,6 +13,7 @@ import importlib
 import logging
 import os
 import re
+import threading
 from collections.abc import Mapping
 from pathlib import Path
 from types import MappingProxyType, ModuleType
@@ -84,6 +85,13 @@ RESERVED_DIRS = {
 # をバッチの次元を除いた積で比べる. 他の骨組みは出力をそのまま使うので,
 # (件数, 数) の 2 次元で比べる)
 RESHAPED_SKELETONS = frozenset({"uplift", "price", "demand"})
+# 列の予測の骨組みで, 出力の大きさをデータセットの出す値の数と比べる
+# タスクと, その数の説明 (回帰と時系列の予測は 1)
+COLUMN_TASKS = MappingProxyType({
+    "classification": "クラスの数",
+    "regression": "",
+    "forecasting": "",
+})
 
 # 書けるモデルの定義の拡張子
 SPEC_SUFFIXES = (".yaml", ".yml")
@@ -475,8 +483,9 @@ class ProjectSaveBody(BaseModel):
     )
     accept_contract: bool = Field(
         default=False,
-        description="骨組みの約束に合わない所があっても書くか (偽なら, 合わ"
-        "ない所を detail の findings に付けて 409)"
+        description="骨組みの約束に合わない所か, データセットと形が合わない"
+        "所があっても書くか (偽なら, 合わない所を detail の findings に"
+        "付けて 409)"
     )
 
 
@@ -2900,6 +2909,129 @@ def list_problems(request: Request) -> ProblemList:
     return result
 
 
+# 進みで, 保存した定義の形がデータセットと合わないかを求めた結果を使い
+# 回す入れ物. 定義と問題の設定のファイル (場所, ino, 大きさ, 更新の時刻,
+# 状態の変わった時刻) とデータセット (場所, sha256) が同じ間は, 前の結果を
+# 返す (ML-Studio が何度も読み直す GET で, 形の推定を毎回しないため).
+# 確かめられなかった結果と, 読む間に変わったファイルの結果は覚えない
+class ShapeCache:
+    # 覚える結果の上限 (超えたら全て捨てる)
+    LIMIT = 64
+
+    def __init__(self) -> None:
+        # 鍵から結果と, 複数のリクエストで共有するためのロック
+        self.results: dict[tuple[Any, ...], bool] = {}
+        self.lock = threading.Lock()
+
+    @staticmethod
+    def file_key(path: Path) -> tuple[Any, ...]:
+        """
+        ファイルの使い回しの鍵を作る関数
+
+        Parameters
+        ----------
+        path: Path
+            ファイル
+
+        Returns
+        ----------
+        key: tuple[Any, ...]
+            場所, ino, 大きさ, 更新の時刻, 状態の変わった時刻
+
+        Raises
+        ----------
+        OSError
+            調べられない場合
+        """
+        # 時刻の刻みが粗くても, 同じ大きさの書き換えを見逃さないため ctime も
+        info = path.stat()
+        key = (str(path), info.st_ino, info.st_size, info.st_mtime_ns,
+               info.st_ctime_ns)
+
+        return key
+
+    def mismatched(
+        self, problem: Any, problem_path: Path, spec: Path, dataset: Path,
+        sha256: Optional[str]
+    ) -> bool:
+        """
+        保存した定義の入力か出力の形が, データセットと合わないかを返す関数
+
+        Parameters
+        ----------
+        problem: Any
+            問題の設定
+        problem_path: Path
+            問題の設定のファイル
+        spec: Path
+            保存した定義のファイル
+        dataset: Path
+            記録のデータセット (絶対のパス)
+        sha256: Optional[str]
+            データセットの sha256
+
+        Returns
+        ----------
+        mismatched: bool
+            合わない所があれば True (確かめられない場合は False)
+        """
+        # 列の予測でない問題は定義を読まずに確認無し. 調べられないファイル
+        # も確認無し (済みかどうかは他の決まりで)
+        try:
+            if not is_column(problem):
+                return False
+            key = (self.file_key(spec), self.file_key(problem_path),
+                   str(dataset), sha256)
+        except (HTTPException, OSError):
+            return False
+        with self.lock:
+            cached = self.results.get(key)
+        if cached is not None:
+            return cached
+
+        # 定義は実験のコピーと同じ読み方 (大きさの上限, YAML の別名と深い
+        # 入れ子の拒否, バージョンの移行). 循環する読み込みを避けて関数の中で
+        from ml_createarchitecture.experiments import (
+            MAX_SPEC_BYTES,
+            parse_copy,
+            read_plain,
+        )
+
+        # 確かめられないもの (ライブラリが無い, 読めない定義など) は合う
+        # ものとして扱い, 覚えない (確認を助けるもののため)
+        try:
+            content = read_plain(spec, MAX_SPEC_BYTES)
+            if content is None:
+                return False
+            found, notes = column_findings(
+                problem, str(problem_path), str(dataset), parse_copy(content)
+            )
+        except (HTTPException, *READ_ERRORS) as error:
+            LOGGER.warning("定義の形を確かめられません", exc_info=error)
+            return False
+        mismatched = bool(found)
+        if notes and not found:
+            return mismatched
+
+        # 読む間に変わったファイルの結果は覚えない
+        try:
+            after = (self.file_key(spec), self.file_key(problem_path),
+                     str(dataset), sha256)
+        except OSError:
+            return mismatched
+        if after == key:
+            with self.lock:
+                if len(self.results) >= self.LIMIT:
+                    self.results.clear()
+                self.results[key] = mismatched
+
+        return mismatched
+
+
+# 進みが求める, 保存した定義の形の確認の結果の使い回し
+PROGRESS_SHAPES = ShapeCache()
+
+
 def progress_problem(
     request: Request, problem_id: str
 ) -> tuple[Any, Path]:
@@ -3064,6 +3196,12 @@ NEXT_COMPOSE = MappingProxyType({
     "プロジェクト」の中にあるボタンを押します",
     "path": None,
 })
+NEXT_RESHAPE = MappingProxyType({
+    "label": "入力と出力を作る",
+    "detail": "保存した定義の形がデータセットと合いません. 作り直した後, "
+    "「この場所に保存」で保存し直します",
+    "path": "/?dialog=project",
+})
 NEXT_REBUILD = MappingProxyType({
     "label": "入力と出力を作る",
     "detail": "データセットが変わりました. 作り直した後, 「この場所に保存」"
@@ -3072,7 +3210,9 @@ NEXT_REBUILD = MappingProxyType({
 })
 
 
-def progress_of(problem: Any) -> dict[str, Any]:
+def progress_of(
+    problem: Any, problem_path: Optional[Path] = None
+) -> dict[str, Any]:
     """
     問題の設定と記録の場所の様子から, モデルの作成・選定の段階の進みを
     決める関数
@@ -3081,6 +3221,9 @@ def progress_of(problem: Any) -> dict[str, Any]:
     ----------
     problem: Any
         問題の設定
+    problem_path: Optional[Path] = None
+        問題の設定のファイル (渡すと, 保存した定義の形をデータセットと
+        比べる)
 
     Returns
     ----------
@@ -3184,22 +3327,37 @@ def progress_of(problem: Any) -> dict[str, Any]:
         return progress
 
     # 目印にあるデータセットと今のデータセット (目印が無いか別の場所は
-    # 新しさ不明)
+    # 新しさ不明). 形がデータセットと合わない定義は済みにしない (学習が
+    # 必ず失敗するため)
     done = progress_state("done", "モデルの定義を保存しています")
     if not data_needed:
         return done
     mark = read_mark(spec)
-    if mark is None or not same_dataset(mark["path"], value, root):
-        progress = progress_state(
-            "done", "モデルの定義を保存しています (どのデータセットに"
-            "合わせたかは分かりません)"
-        )
-        return progress
-    if mark["sha256"] != sha256:
+    known = mark is not None and same_dataset(mark["path"], value, root)
+    if mark is not None and known and mark["sha256"] != sha256:
         progress = progress_state(
             "stale", "モデルの定義を保存した後にデータセットが変わりました"
             " (入力と出力を作り直して保存してください)", "data",
             NEXT_REBUILD
+        )
+        return progress
+
+    # 形がデータセットと合わない定義は済みでなく none (学習が必ず失敗
+    # するため)
+    if problem_path is not None and PROGRESS_SHAPES.mismatched(
+        problem, problem_path, spec, root / Path(str(value)).expanduser(),
+        sha256
+    ):
+        progress = progress_state(
+            "none", "保存したモデルの定義の入力か出力の形が, データセットと"
+            "合いません (入力と出力を作り直して保存してください)", None,
+            NEXT_RESHAPE
+        )
+        return progress
+    if not known:
+        progress = progress_state(
+            "done", "モデルの定義を保存しています (どのデータセットに"
+            "合わせたかは分かりません)"
         )
         return progress
 
@@ -3237,9 +3395,9 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
         場所は 422
     """
     # 読めない場所は 422 (例外の文は出さない). 形のエラーは 500
-    found, _ = progress_problem(request, problem)
+    found, path = progress_problem(request, problem)
     try:
-        progress = progress_of(found)
+        progress = progress_of(found, path)
     except (OSError, RuntimeError) as error:
         LOGGER.warning("記録の場所を調べられません", exc_info=error)
         raise HTTPException(
@@ -3800,6 +3958,256 @@ def size_findings(
     return found
 
 
+def shape_text(dims: list[Optional[int]]) -> str:
+    """
+    データセットの入力の形を, 画面の文にする関数
+
+    Parameters
+    ----------
+    dims: list[Optional[int]]
+        形 (決まらない次元は None)
+
+    Returns
+    ----------
+    text: str
+        決まらない次元を, 先頭なら「バッチ」, 他は「不定」と書いた形
+    """
+    # 画面の上部のバーの知らせと同じ書き方
+    words = [
+        str(dim) if dim is not None else "バッチ" if at == 0 else "不定"
+        for at, dim in enumerate(dims)
+    ]
+    text = f"[{', '.join(words)}]"
+
+    return text
+
+
+def input_findings(
+    info: DatasetInputs, spec: dict[str, Any]
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """
+    定義の入力の形を, データセットの入力の形と比べる関数
+
+    先頭の次元 (バッチ) と, データセットで決まらない次元は比べない
+
+    Parameters
+    ----------
+    info: DatasetInputs
+        データセットから読んだ入力 (read_dataset_inputs)
+    spec: dict[str, Any]
+        保存する定義
+
+    Returns
+    ----------
+    found: list[dict[str, Any]]
+        合わない所 (level, id, message. id は inputs.<名前>)
+    notes: list[str]
+        形を書いていないので確かめなかった入力の知らせ
+    """
+    # データセットの入力ごとの比べと, データセットに無い定義の入力. 形を
+    # 書いていない入力は知らせだけ (ML-ModelControl では形を省けるため)
+    listed = spec.get("inputs")
+    inputs = listed if isinstance(listed, dict) else {}
+    found = []
+    notes = []
+    for item in info.inputs:
+        dims: list[Optional[int]] = (
+            [*item.dataset_shape]
+            if len(item.dataset_shape) == len(item.shape)
+            else [*item.shape]
+        )
+        if item.name not in inputs:
+            found.append({
+                "level": "error", "id": f"inputs.{item.name}",
+                "message": (f"データセットの入力 {item.name} "
+                            f"{shape_text(dims)} が定義にありません.")
+            })
+            continue
+        entry = inputs[item.name]
+        shape = entry.get("shape") if isinstance(entry, dict) else None
+        if not isinstance(shape, list):
+            notes.append(f"入力 {item.name} は形を書いていないので, 形は"
+                         "確認していません.")
+            continue
+        same = len(shape) == len(dims) and all(
+            at == 0 or dim is None or dim == shape[at]
+            for at, dim in enumerate(dims)
+        )
+        if not same:
+            found.append({
+                "level": "error", "id": f"inputs.{item.name}",
+                "message": (f"入力 {item.name} の形をデータセットの形 "
+                            f"{shape_text(dims)} にしてください (今は "
+                            f"{shape_text(shape)}).")
+            })
+    names = {item.name for item in info.inputs}
+    found += [
+        {"level": "error", "id": f"inputs.{name}",
+         "message": f"入力 {name} はデータセットにありません."}
+        for name in inputs if name not in names
+    ]
+
+    return found, notes
+
+
+def dataset_output_findings(
+    info: DatasetInputs, spec: dict[str, Any]
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """
+    定義の出力の形を, データセットの出す値の数と比べる関数
+
+    分類, 回帰, 時系列の予測で, 出力が 1 つの定義だけを比べる. 学習
+    スクリプトの雛形は出力を (件数, 数) の形で読むので, 2 次元で最後の次元の
+    大きさが数と合うことを求める. 回帰と時系列の予測の雛形は最後の次元を
+    squeeze して読むので, (件数,) の形も合うとみなす
+
+    Parameters
+    ----------
+    info: DatasetInputs
+        データセットから読んだ入力と出す値の数 (read_dataset_inputs)
+    spec: dict[str, Any]
+        保存する定義
+
+    Returns
+    ----------
+    found: list[dict[str, Any]]
+        合わない所 (level, id, message. id は outputs.<名前>)
+    notes: list[str]
+        形を推定できず確かめなかった出力の知らせ
+    """
+    # 正解がファイルの組 (領域など) と, 数の決まらないデータセットは確認
+    # 無し
+    listed = spec.get("outputs")
+    outputs = listed if isinstance(listed, dict) else {}
+    size = info.outputs
+    if (info.task not in COLUMN_TASKS or info.target_kind is not None
+            or size is None or len(outputs) != 1):
+        return [], []
+    name = next(iter(outputs))
+
+    # 形の推定で求めた出力の形と数の比べ
+    result = inferred_shapes(spec)
+    value = result["outputs"].get(name)
+    if value is None or (isinstance(value, dict) and "error" in value):
+        why = unsized_reason(result, outputs[name], name)
+        return [], [f"出力 {name} の形を推定できないので, 大きさは確認"
+                    f"していません: {why}"]
+    why_not = shape_reason(value)
+    if why_not is not None:
+        return [], [f"出力 {name} の大きさは確認していません: {why_not}"]
+    shape = value["shape"]
+    label = COLUMN_TASKS[str(info.task)]
+    expected = f"{label} ({size})" if label else f" {size}"
+    single = label == "" and size == 1
+    if (len(shape) == 2 and shape[-1] == size) or (single and len(shape) == 1):
+        return [], []
+    if len(shape) == 2:
+        message = (f"出力 {name} の最後の次元を{expected} にしてください "
+                   f"(今は {shape[-1]}).")
+    elif single:
+        message = (f"出力 {name} を (件数, 1) か (件数,) の形にしてください "
+                   f"(今は {shape_text(shape)}).")
+    else:
+        message = (f"出力 {name} を (件数, {expected.strip()}) の形に"
+                   "してください "
+                   f"(今は {shape_text(shape)}).")
+    found = [{"level": "error", "id": f"outputs.{name}", "message": message}]
+
+    return found, []
+
+
+def is_column(problem: Any) -> bool:
+    """
+    問題の設定の骨組みが, 入力の形をデータセットで決める列の予測かを返す
+    関数
+
+    Parameters
+    ----------
+    problem: Any
+        問題の設定 (read_problem)
+
+    Returns
+    ----------
+    column: bool
+        ML-Quest の skeleton_type が column なら True (骨組みの型を返さない
+        古い ML-Quest と, 型を決められない問題は False)
+
+    Raises
+    ----------
+    HTTPException
+        ML-Quest が無い場合は 501
+    """
+    # 骨組みの型を返さない ML-Quest では確認無し
+    quest = load_library("ml_quest", "load_problem")
+    skeleton_type = getattr(quest, "skeleton_type", None)
+    if skeleton_type is None:
+        return False
+    try:
+        column = bool(skeleton_type(problem) == "column")
+    except READ_ERRORS as error:
+        LOGGER.warning("骨組みの型を決められません", exc_info=error)
+        column = False
+
+    return column
+
+
+def column_findings(
+    problem: Any, problem_path: str, dataset: Optional[str],
+    spec: dict[str, Any]
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """
+    入力の形をデータセットで決める骨組み (列の予測) で, 定義の入力と出力の
+    形が記録のデータセットと合うかを確かめる関数
+
+    この骨組みは約束を持たず, データセットの入力をそのままモデルに渡す.
+    このため, 形が違えば学習は必ず失敗する
+
+    Parameters
+    ----------
+    problem: Any
+        問題の設定 (read_problem)
+    problem_path: str
+        問題の設定のファイル
+    dataset: Optional[str]
+        記録のデータセットの場所 (無ければ None)
+    spec: dict[str, Any]
+        保存する定義
+
+    Returns
+    ----------
+    found: list[dict[str, Any]]
+        合わない所 (level, id, message. id は直す場所)
+    notes: list[str]
+        確認の知らせ (データセットを読めない理由など)
+
+    Raises
+    ----------
+    HTTPException
+        ML-Quest が無い場合は 501
+    """
+    # 列の予測の骨組みだけ (他の骨組みは約束で確かめるか, 定義が要らない)
+    if not is_column(problem):
+        return [], []
+    if dataset is None:
+        return [], ["問題の設定にデータセットの場所が記録されていないため, "
+                    "入力と出力の形は確認していません"]
+
+    # データセットを読めなくても保存は継続 (確認を助けるもののため)
+    try:
+        info = read_dataset_inputs(DatasetBody(
+            path=dataset, problem=problem_path
+        ))
+    except Exception as error:
+        reason = (error.detail if isinstance(error, HTTPException)
+                  else error)
+        return [], [f"記録されているデータセット {dataset} を読めないため, "
+                    f"入力と出力の形は確認していません: {reason}"]
+    found, unshaped = input_findings(info, spec)
+    sized, notes = dataset_output_findings(info, spec)
+
+    return [*found, *sized], [*unshaped, *notes]
+
+
 @router.put("/project/model")
 def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
     """
@@ -3823,8 +4231,10 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
     ----------
     HTTPException
         確かめた保存先 (target) と違う場合と, 既にあり上書きしない場合は
-        409, 定義を読めない場合は 422, 骨組みの約束に合わない所があり
-        accept_contract でない場合は 409 (detail に画面の文 message, 直す
+        409, 定義を読めない場合は 422, 骨組みの約束に合わない所か, 列の
+        予測でデータセットと形が合わない所があり, accept_contract でない
+        場合は 409 (detail に画面の文 message, 種類 kind (contract か
+        dataset), 直す
         場所 findings, 知らせ notes と比べた数 widths), 書けない場合は 500
         (他は保存先を決めるときと同じ)
     """
@@ -3852,13 +4262,31 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
         ([], [], {}) if body.accept_contract
         else contract_findings(target, body.spec)
     )
+    message = (
+        "モデルの入力と出力に, 学習スクリプトの雛形が読む形と"
+        f"合わない所が {len(found)} 件あります. 直してから保存するか,"
+        " 直さずに保存するかを選んでください"
+    )
+    kind = "contract"
+
+    # 入力の形をデータセットで決める骨組みは, データセットの形と比べる
+    # (約束が無く, 学習を始めてから初めて食い違いに気付くため)
+    if not found and not body.accept_contract and (
+        target.problem_path is not None
+    ):
+        found, more = column_findings(
+            read_problem(Path(target.problem_path)), target.problem_path,
+            target.dataset, body.spec
+        )
+        notes = [*notes, *more]
+        kind = "dataset"
+        message = (
+            "モデルの入力と出力に, データセットと形が合わない所が "
+            f"{len(found)} 件あります. このまま学習すると失敗します"
+        )
     if found:
         raise HTTPException(409, {
-            "message": (
-                "モデルの入力と出力に, 学習スクリプトの雛形が読む形と"
-                f"合わない所が {len(found)} 件あります. 直してから保存するか,"
-                " 直さずに保存するかを選んでください"
-            ),
+            "message": message, "kind": kind,
             "findings": found, "notes": notes, "widths": widths,
         })
 

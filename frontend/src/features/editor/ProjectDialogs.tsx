@@ -641,14 +641,16 @@ type SaveRequest = {
 }
 
 /**
- * 骨組みの学習のスクリプトが読む入力と出力に合わない所 (直す場所と文) と, 直さずに保存するボタン
+ * 骨組みの学習のスクリプトが読む入力と出力に合わない所 (直す場所と文) と, 直さずに保存するボタン.
+ * 列の予測でデータセットと形が合わない所 (dataset) では, 学習が失敗するので, 作り直す案内を先に出し,
+ * ボタンの文で失敗することを伝える
  */
 function ContractFindings({
   contract,
   pending,
   onAccept,
 }: {
-  contract: { message: string; findings: ContractFinding[]; notes: string[] }
+  contract: { message: string; findings: ContractFinding[]; notes: string[]; dataset: boolean }
   pending: boolean
   onAccept: () => void
 }) {
@@ -659,9 +661,15 @@ function ContractFindings({
       className="space-y-2 rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-xs text-warning-text"
     >
       <h4 id={titleId} className="font-semibold">
-        学習スクリプトの雛形に合わない所
+        {contract.dataset ? 'データセットと形が合わない所' : '学習スクリプトの雛形に合わない所'}
       </h4>
       <ErrorBox error={`保存しませんでした: ${contract.message}`} />
+      {contract.dataset && (
+        <p>
+          上の「データセットから入力と出力を作る」の「入力と出力を作る」で作り直してから,
+          もう一度保存してください.
+        </p>
+      )}
       <ul className="list-disc space-y-1 pl-5">
         {contract.findings.map((item) => (
           <li key={`${item.id}:${item.message}`}>
@@ -673,7 +681,7 @@ function ContractFindings({
         <p key={index}>{note}</p>
       ))}
       <Button disabled={pending} onClick={onAccept}>
-        直さずに保存
+        {contract.dataset ? '失敗すると分かったうえで保存' : '直さずに保存'}
       </Button>
     </section>
   )
@@ -736,6 +744,7 @@ function ProjectSaveSection({
     message: string
     findings: ContractFinding[]
     notes: string[]
+    dataset: boolean
   } | null>(null)
   // 保存が 409 で確かめ直した理由 (次に確かめるまで出す)
   const [conflict, setConflict] = useState<string | null>(null)

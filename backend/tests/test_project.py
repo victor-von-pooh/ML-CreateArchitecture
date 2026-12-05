@@ -22,7 +22,11 @@ from samples import (
 from ml_createarchitecture import project as project_module
 from ml_createarchitecture.app import create_app
 from ml_createarchitecture.project import (
+    DatasetInput,
+    DatasetInputs,
+    dataset_output_findings,
     ignores_case,
+    input_findings,
     make_parents,
     output_pairs,
     positive_int,
@@ -4580,3 +4584,305 @@ def test_output_pairs() -> None:
     ]
     assert output_pairs(free, {"a": "a", "b": "b"}) == []
     assert output_pairs(None, {"a": "a"}) == []
+
+
+def churn_project(quest: Any, eda: Any, root: Path, home: Path) -> Path:
+    """
+    解約の引き止めの見本 (表の分類) の問題の設定と, 記録の場所に書き
+    出したデータセットを作る関数
+
+    Parameters
+    ----------
+    quest: Any
+        ML-Quest のモジュール
+    eda: Any
+        ML-EDA のモジュール
+    root: Path
+        プロジェクトと元の表を置く場所
+    home: Path
+        ML-Pathfinder の保存場所
+
+    Returns
+    ----------
+    saved: Path
+        保存した problem.yaml (識別子は 0123456789ab)
+    """
+    # 学習に使う列は 2 つ, クラスは yes と no の 2 つ
+    problem = quest.example_problem(CLASSIFICATION_SAMPLE)
+    project = root / "proj"
+    quest.make_project(problem, project)
+    recorded = quest.record_project(problem, project)
+    saved = save_problem(quest, home, "0123456789ab", recorded)
+    frame = pd.DataFrame({
+        "months": np.arange(20), "fee": np.arange(20) * 2.0,
+        "churned": ["yes", "no"] * 10
+    })
+    source = root / "churn.csv"
+    frame.to_csv(source, index=False)
+    recipe = {
+        "target": "churned", "task": "classification", "steps": [],
+        "split": {"method": "stratified", "valid": 0.2, "test": 0.2}
+    }
+    eda.export_dataset(
+        eda.load_data(source), recipe, recorded["project"]["dataset"]
+    )
+
+    return saved
+
+
+def churn_spec(client: TestClient, features: int, classes: int) -> Any:
+    """
+    雛形 mlp の入力の幅と出力の数を書き換えた定義を作る関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    features: int
+        入力 x の幅
+    classes: int
+        出力 logits の数
+
+    Returns
+    ----------
+    spec: Any
+        書き換えた定義
+    """
+    spec = client.get("/api/examples/mlp").json()["spec"]
+    spec["inputs"]["x"]["shape"] = [8, features]
+    spec["nodes"]["fc1"]["params"]["in_features"] = features
+    spec["nodes"]["head"]["params"]["out_features"] = classes
+
+    return spec
+
+
+def test_project_save_column_shape(
+    client: TestClient, tmp_path: Path, pathfinder_home: Path
+) -> None:
+    """
+    入力の形をデータセットで決める列の予測の問題では, 入力の幅かクラスの
+    数がデータセットと違う定義を直す場所付きの 409 で断り, 合う定義と
+    直さずに書く指定は書くことを確かめる関数 (ML-EDA と ML-Quest が無ければ
+    飛ばす)
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    pathfinder_home: Path
+        ML-Pathfinder の保存場所
+
+    Returns
+    ----------
+    None
+    """
+    # 雛形のまま (入力 16, 出力 3) は, 入力と出力の両方の直す場所
+    quest = pytest.importorskip("ml_quest")
+    eda = pytest.importorskip("ml_eda")
+    saved = churn_project(quest, eda, tmp_path, pathfinder_home)
+    spec_path = Path(client.post(
+        "/api/project/target", json={"path": str(saved)}
+    ).json()["path"])
+    template = client.get("/api/examples/mlp").json()["spec"]
+    response = client.put(
+        "/api/project/model", json={"path": str(saved), "spec": template}
+    )
+    assert response.status_code == 409, response.text
+    detail = response.json()["detail"]
+    assert "データセットと形が合わない所が 2 件" in detail["message"]
+    assert "学習すると失敗します" in detail["message"]
+    assert [item["id"] for item in detail["findings"]] == [
+        "inputs.x", "outputs.logits"
+    ]
+    assert "[バッチ, 2]" in detail["findings"][0]["message"]
+    assert "[8, 16]" in detail["findings"][0]["message"]
+    assert detail["kind"] == "dataset"
+    assert detail["findings"][1]["message"] == (
+        "出力 logits の最後の次元をクラスの数 (2) にしてください (今は 3)."
+    )
+    assert not spec_path.exists()
+
+    # 出力の数だけが違う定義と, データセットに無い入力の名前
+    response = client.put("/api/project/model", json={
+        "path": str(saved), "spec": churn_spec(client, 2, 3)
+    })
+    assert [item["id"] for item in response.json()["detail"]["findings"]] == [
+        "outputs.logits"
+    ]
+    renamed = churn_spec(client, 2, 2)
+    renamed["inputs"]["features"] = renamed["inputs"].pop("x")
+    renamed["nodes"]["fc1"]["inputs"] = "features"
+    response = client.put(
+        "/api/project/model", json={"path": str(saved), "spec": renamed}
+    )
+    ids = [item["id"] for item in response.json()["detail"]["findings"]]
+    assert ids == ["inputs.x", "inputs.features"]
+
+    # 合う定義は書き, 直さずに書く指定は合わなくても書く
+    response = client.put("/api/project/model", json={
+        "path": str(saved), "spec": churn_spec(client, 2, 2)
+    })
+    assert response.status_code == 200, response.text
+    assert response.json()["notes"] == []
+    response = client.put("/api/project/model", json={
+        "path": str(saved), "spec": template, "overwrite": True,
+        "accept_contract": True
+    })
+    assert response.status_code == 200, response.text
+    assert yaml.safe_load(spec_path.read_text())["inputs"]["x"]["shape"] == [
+        8, 16
+    ]
+
+
+def test_progress_column_shape(
+    client: TestClient, tmp_path: Path, pathfinder_home: Path,
+    monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    形がデータセットと合わない定義を直さずに保存した問題の進みは, 済みに
+    せず none と作り直す操作を返し, 合う定義に直すと done になることを
+    確かめる関数 (ML-EDA と ML-Quest が無ければ飛ばす)
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    pathfinder_home: Path
+        ML-Pathfinder の保存場所
+    monkeypatch: pytest.MonkeyPatch
+        比べた回数を数える差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # 比べた回数 (同じファイルの間は使い回すことの確認)
+    calls = []
+    original = project_module.column_findings
+
+    def counting(*args: Any) -> Any:
+        calls.append(args[1])
+        return original(*args)
+
+    monkeypatch.setattr(project_module, "column_findings", counting)
+    monkeypatch.setattr(
+        project_module, "PROGRESS_SHAPES", project_module.ShapeCache()
+    )
+
+    # 雛形のまま直さずに保存した定義は none
+    quest = pytest.importorskip("ml_quest")
+    eda = pytest.importorskip("ml_eda")
+    saved = churn_project(quest, eda, tmp_path, pathfinder_home)
+    template = client.get("/api/examples/mlp").json()["spec"]
+    response = client.put("/api/project/model", json={
+        "path": str(saved), "spec": template, "accept_contract": True
+    })
+    assert response.status_code == 200, response.text
+    params = {"problem": "0123456789ab"}
+    progress = client.get("/api/progress", params=params).json()
+    assert progress["state"] == "none", progress
+    assert "合いません" in progress["summary"]
+    assert progress["next"]["label"] == "入力と出力を作る"
+    assert progress["next"]["path"] == "/?dialog=project"
+    assert client.get("/api/progress", params=params).json() == progress
+    assert len(calls) == 1
+
+    # 合う定義に書き直すと done
+    response = client.put("/api/project/model", json={
+        "path": str(saved), "spec": churn_spec(client, 2, 2),
+        "overwrite": True
+    })
+    assert response.status_code == 200, response.text
+    progress = client.get("/api/progress", params=params).json()
+    assert progress["state"] == "done", progress
+
+
+def column_info(task: str, outputs: int) -> DatasetInputs:
+    """
+    入力 x [None, 3] のデータセットから読んだ入力と出す値の数を作る関数
+
+    Parameters
+    ----------
+    task: str
+        タスク
+    outputs: int
+        出す値の数
+
+    Returns
+    ----------
+    info: DatasetInputs
+        読んだ入力と出す値の数
+    """
+    info = DatasetInputs(
+        path="/d", task=task, outputs=outputs,
+        inputs=[DatasetInput(name="x", shape=[4, 3], dtype="float32",
+                             dataset_shape=[None, 3])]
+    )
+
+    return info
+
+
+def test_input_findings_without_shape() -> None:
+    """
+    形を書いていない入力は比べずに知らせ, 名前の無い入力だけを定義に無い
+    とすることを確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    # 形を省いた入力と null の入力は知らせだけ
+    info = column_info("classification", 2)
+    for entry in ({}, None):
+        found, notes = input_findings(info, {"inputs": {"x": entry}})
+        assert found == []
+        assert notes == ["入力 x は形を書いていないので, 形は確認していません."]
+
+    # 名前が無ければ定義に無い所
+    found, notes = input_findings(info, {"inputs": {}})
+    assert [item["message"] for item in found] == [
+        "データセットの入力 x [バッチ, 3] が定義にありません."
+    ]
+    assert notes == []
+
+
+def test_regression_output_without_last_dim() -> None:
+    """
+    回帰と時系列の予測では (件数,) の出力も合うとみなし, 分類では断ることを
+    確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    # 出力 1 の全結合の後に, 最後の次元を除く平らにする部品
+    flat = copy.deepcopy(SPEC)
+    flat["nodes"]["fc"]["params"]["out_features"] = 1
+    flat["nodes"]["flat"] = {
+        "unit": "nn.Flatten", "params": {"start_dim": 0}, "inputs": "fc"
+    }
+    flat["outputs"] = {"y": "flat"}
+    for task in ("regression", "forecasting"):
+        assert dataset_output_findings(column_info(task, 1), flat) == ([], [])
+    found, _ = dataset_output_findings(column_info("classification", 1), flat)
+    assert [item["message"] for item in found] == [
+        "出力 y を (件数, クラスの数 (1)) の形にしてください (今は [4])."
+    ]
+
+    # 回帰で 2 次元の数が違う出力
+    found, _ = dataset_output_findings(column_info("regression", 1), SPEC)
+    assert [item["message"] for item in found] == [
+        "出力 y の最後の次元を 1 にしてください (今は 2)."
+    ]
