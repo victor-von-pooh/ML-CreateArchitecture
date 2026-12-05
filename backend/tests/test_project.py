@@ -4730,7 +4730,8 @@ def test_project_save_column_shape(
 
 
 def test_progress_column_shape(
-    client: TestClient, tmp_path: Path, pathfinder_home: Path
+    client: TestClient, tmp_path: Path, pathfinder_home: Path,
+    monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
     形がデータセットと合わない定義を直さずに保存した問題の進みは, 済みに
@@ -4745,11 +4746,26 @@ def test_progress_column_shape(
         pytest が用意する一時ディレクトリ
     pathfinder_home: Path
         ML-Pathfinder の保存場所
+    monkeypatch: pytest.MonkeyPatch
+        比べた回数を数える差し替え
 
     Returns
     ----------
     None
     """
+    # 比べた回数 (同じファイルの間は使い回すことの確認)
+    calls = []
+    original = project_module.column_findings
+
+    def counting(*args: Any) -> Any:
+        calls.append(args[1])
+        return original(*args)
+
+    monkeypatch.setattr(project_module, "column_findings", counting)
+    monkeypatch.setattr(
+        project_module, "PROGRESS_SHAPES", project_module.ShapeCache()
+    )
+
     # 雛形のまま直さずに保存した定義は none
     quest = pytest.importorskip("ml_quest")
     eda = pytest.importorskip("ml_eda")
@@ -4765,6 +4781,8 @@ def test_progress_column_shape(
     assert "合いません" in progress["summary"]
     assert progress["next"]["label"] == "入力と出力を作る"
     assert progress["next"]["path"] == "/?dialog=project"
+    assert client.get("/api/progress", params=params).json() == progress
+    assert len(calls) == 1
 
     # 合う定義に書き直すと done
     response = client.put("/api/project/model", json={

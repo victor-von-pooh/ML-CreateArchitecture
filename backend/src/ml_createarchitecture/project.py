@@ -2909,16 +2909,12 @@ def list_problems(request: Request) -> ProblemList:
     return result
 
 
+# 進みで, 保存した定義の形がデータセットと合わないかを求めた結果を使い
+# 回す入れ物. 定義と問題の設定のファイル (場所, ino, 大きさ, 更新の時刻,
+# 状態の変わった時刻) とデータセット (場所, sha256) が同じ間は, 前の結果を
+# 返す (ML-Studio が何度も読み直す GET で, 形の推定を毎回しないため).
+# 確かめられなかった結果と, 読む間に変わったファイルの結果は覚えない
 class ShapeCache:
-    """
-    進みで, 保存した定義の形がデータセットと合わないかを求めた結果を使い
-    回す仕組み
-
-    定義のファイル (場所, 大きさ, 更新の時刻), 問題の設定のファイル (場所,
-    更新の時刻) とデータセット (場所, sha256) が同じ間は, 前の結果を返す.
-    ML-Studio が何度も読み直す GET で, 形の推定を毎回しないため
-    """
-
     # 覚える結果の上限 (超えたら全て捨てる)
     LIMIT = 64
 
@@ -2926,6 +2922,33 @@ class ShapeCache:
         # 鍵から結果と, 複数のリクエストで共有するためのロック
         self.results: dict[tuple[Any, ...], bool] = {}
         self.lock = threading.Lock()
+
+    @staticmethod
+    def file_key(path: Path) -> tuple[Any, ...]:
+        """
+        ファイルの使い回しの鍵を作る関数
+
+        Parameters
+        ----------
+        path: Path
+            ファイル
+
+        Returns
+        ----------
+        key: tuple[Any, ...]
+            場所, ino, 大きさ, 更新の時刻, 状態の変わった時刻
+
+        Raises
+        ----------
+        OSError
+            調べられない場合
+        """
+        # 時刻の刻みが粗くても, 同じ大きさの書き換えを見逃さないため ctime も
+        info = path.stat()
+        key = (str(path), info.st_ino, info.st_size, info.st_mtime_ns,
+               info.st_ctime_ns)
+
+        return key
 
     def mismatched(
         self, problem: Any, problem_path: Path, spec: Path, dataset: Path,
@@ -2952,35 +2975,55 @@ class ShapeCache:
         mismatched: bool
             合わない所があれば True (確かめられない場合は False)
         """
-        # 読めないファイルは確かめない (済みかどうかは他の決まりで)
+        # 列の予測でない問題は定義を読まずに確認無し. 調べられないファイル
+        # も確認無し (済みかどうかは他の決まりで)
         try:
-            spec_stat = spec.stat()
-            problem_stat = problem_path.stat()
-        except OSError:
+            if not is_column(problem):
+                return False
+            key = (self.file_key(spec), self.file_key(problem_path),
+                   str(dataset), sha256)
+        except (HTTPException, OSError):
             return False
-        key = (str(spec), spec_stat.st_size, spec_stat.st_mtime_ns,
-               str(problem_path), problem_stat.st_mtime_ns, str(dataset),
-               sha256)
         with self.lock:
-            if key in self.results:
-                return self.results[key]
+            cached = self.results.get(key)
+        if cached is not None:
+            return cached
+
+        # 定義は実験のコピーと同じ読み方 (大きさの上限, YAML の別名と深い
+        # 入れ子の拒否, バージョンの移行). 循環する読み込みを避けて関数の中で
+        from ml_createarchitecture.experiments import (
+            MAX_SPEC_BYTES,
+            parse_copy,
+            read_plain,
+        )
 
         # 確かめられないもの (ライブラリが無い, 読めない定義など) は合う
-        # ものとして扱う (確認を助けるもののため)
+        # ものとして扱い, 覚えない (確認を助けるもののため)
         try:
-            loaded = yaml.safe_load(spec.read_text(encoding="utf-8"))
-            found, _ = column_findings(
-                problem, str(problem_path), str(dataset),
-                loaded if isinstance(loaded, dict) else {}
+            content = read_plain(spec, MAX_SPEC_BYTES)
+            if content is None:
+                return False
+            found, notes = column_findings(
+                problem, str(problem_path), str(dataset), parse_copy(content)
             )
         except (HTTPException, *READ_ERRORS) as error:
             LOGGER.warning("定義の形を確かめられません", exc_info=error)
-            found = []
+            return False
         mismatched = bool(found)
-        with self.lock:
-            if len(self.results) >= self.LIMIT:
-                self.results.clear()
-            self.results[key] = mismatched
+        if notes and not found:
+            return mismatched
+
+        # 読む間に変わったファイルの結果は覚えない
+        try:
+            after = (self.file_key(spec), self.file_key(problem_path),
+                     str(dataset), sha256)
+        except OSError:
+            return mismatched
+        if after == key:
+            with self.lock:
+                if len(self.results) >= self.LIMIT:
+                    self.results.clear()
+                self.results[key] = mismatched
 
         return mismatched
 
@@ -3299,8 +3342,8 @@ def progress_of(
         )
         return progress
 
-    # 形がデータセットと合わない定義は済みにしない (学習が必ず失敗する
-    # ため)
+    # 形がデータセットと合わない定義は済みでなく none (学習が必ず失敗
+    # するため)
     if problem_path is not None and PROGRESS_SHAPES.mismatched(
         problem, problem_path, spec, root / Path(str(value)).expanduser(),
         sha256
@@ -3987,7 +4030,7 @@ def input_findings(
                 "level": "error", "id": f"inputs.{item.name}",
                 "message": (f"入力 {item.name} の形をデータセットの形 "
                             f"{shape_text(dims)} にしてください (今は "
-                            f"{shape})")
+                            f"{shape_text(shape)})")
             })
     names = {item.name for item in info.inputs}
     found += [
@@ -4058,6 +4101,41 @@ def dataset_output_findings(
     return found, []
 
 
+def is_column(problem: Any) -> bool:
+    """
+    問題の設定の骨組みが, 入力の形をデータセットで決める列の予測かを返す
+    関数
+
+    Parameters
+    ----------
+    problem: Any
+        問題の設定 (read_problem)
+
+    Returns
+    ----------
+    column: bool
+        ML-Quest の skeleton_type が column なら True (骨組みの型を返さない
+        古い ML-Quest と, 型を決められない問題は False)
+
+    Raises
+    ----------
+    HTTPException
+        ML-Quest が無い場合は 501
+    """
+    # 骨組みの型を返さない ML-Quest では確認無し
+    quest = load_library("ml_quest", "load_problem")
+    skeleton_type = getattr(quest, "skeleton_type", None)
+    if skeleton_type is None:
+        return False
+    try:
+        column = bool(skeleton_type(problem) == "column")
+    except READ_ERRORS as error:
+        LOGGER.warning("骨組みの型を決められません", exc_info=error)
+        column = False
+
+    return column
+
+
 def column_findings(
     problem: Any, problem_path: str, dataset: Optional[str],
     spec: dict[str, Any]
@@ -4092,24 +4170,14 @@ def column_findings(
     HTTPException
         ML-Quest が無い場合は 501
     """
-    # 列の予測の骨組みだけ (他の骨組みは約束で確かめるか, 定義が要らない).
-    # 骨組みの型を返さない ML-Quest では確かめない
-    quest = load_library("ml_quest", "load_problem")
-    skeleton_type = getattr(quest, "skeleton_type", None)
-    if skeleton_type is None:
-        return [], []
-    try:
-        kind = skeleton_type(problem)
-    except READ_ERRORS as error:
-        LOGGER.warning("骨組みの型を決められません", exc_info=error)
-        return [], []
-    if kind != "column":
+    # 列の予測の骨組みだけ (他の骨組みは約束で確かめるか, 定義が要らない)
+    if not is_column(problem):
         return [], []
     if dataset is None:
         return [], ["問題の設定にデータセットの場所が記録されていないため, "
                     "入力と出力の形は確認していません"]
 
-    # データセットを読めなくても保存は止めない (確認を助けるもののため)
+    # データセットを読めなくても保存は継続 (確認を助けるもののため)
     try:
         info = read_dataset_inputs(DatasetBody(
             path=dataset, problem=problem_path
