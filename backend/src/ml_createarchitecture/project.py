@@ -3984,7 +3984,7 @@ def shape_text(dims: list[Optional[int]]) -> str:
 
 def input_findings(
     info: DatasetInputs, spec: dict[str, Any]
-) -> list[dict[str, Any]]:
+) -> tuple[list[dict[str, Any]], list[str]]:
     """
     定義の入力の形を, データセットの入力の形と比べる関数
 
@@ -4001,25 +4001,33 @@ def input_findings(
     ----------
     found: list[dict[str, Any]]
         合わない所 (level, id, message. id は inputs.<名前>)
+    notes: list[str]
+        形を書いていないので確かめなかった入力の知らせ
     """
-    # データセットの入力ごとの比べと, データセットに無い定義の入力
+    # データセットの入力ごとの比べと, データセットに無い定義の入力. 形を
+    # 書いていない入力は知らせだけ (ML-ModelControl では形を省けるため)
     listed = spec.get("inputs")
     inputs = listed if isinstance(listed, dict) else {}
     found = []
+    notes = []
     for item in info.inputs:
         dims: list[Optional[int]] = (
             [*item.dataset_shape]
             if len(item.dataset_shape) == len(item.shape)
             else [*item.shape]
         )
-        entry = inputs.get(item.name)
-        shape = entry.get("shape") if isinstance(entry, dict) else None
-        if not isinstance(shape, list):
+        if item.name not in inputs:
             found.append({
                 "level": "error", "id": f"inputs.{item.name}",
                 "message": (f"データセットの入力 {item.name} "
-                            f"{shape_text(dims)} が定義にありません")
+                            f"{shape_text(dims)} が定義にありません.")
             })
+            continue
+        entry = inputs[item.name]
+        shape = entry.get("shape") if isinstance(entry, dict) else None
+        if not isinstance(shape, list):
+            notes.append(f"入力 {item.name} は形を書いていないので, 形は"
+                         "確認していません.")
             continue
         same = len(shape) == len(dims) and all(
             at == 0 or dim is None or dim == shape[at]
@@ -4030,16 +4038,16 @@ def input_findings(
                 "level": "error", "id": f"inputs.{item.name}",
                 "message": (f"入力 {item.name} の形をデータセットの形 "
                             f"{shape_text(dims)} にしてください (今は "
-                            f"{shape_text(shape)})")
+                            f"{shape_text(shape)}).")
             })
     names = {item.name for item in info.inputs}
     found += [
         {"level": "error", "id": f"inputs.{name}",
-         "message": f"入力 {name} はデータセットにありません"}
+         "message": f"入力 {name} はデータセットにありません."}
         for name in inputs if name not in names
     ]
 
-    return found
+    return found, notes
 
 
 def dataset_output_findings(
@@ -4050,7 +4058,8 @@ def dataset_output_findings(
 
     分類, 回帰, 時系列の予測で, 出力が 1 つの定義だけを比べる. 学習
     スクリプトの雛形は出力を (件数, 数) の形で読むので, 2 次元で最後の次元の
-    大きさが数と合うことを求める
+    大きさが数と合うことを求める. 回帰と時系列の予測の雛形は最後の次元を
+    squeeze して読むので, (件数,) の形も合うとみなす
 
     Parameters
     ----------
@@ -4087,15 +4096,21 @@ def dataset_output_findings(
     if why_not is not None:
         return [], [f"出力 {name} の大きさは確認していません: {why_not}"]
     shape = value["shape"]
-    expected = f"{COLUMN_TASKS[str(info.task)]} {size}".strip()
-    if len(shape) == 2 and shape[-1] == size:
+    label = COLUMN_TASKS[str(info.task)]
+    expected = f"{label} ({size})" if label else f" {size}"
+    single = label == "" and size == 1
+    if (len(shape) == 2 and shape[-1] == size) or (single and len(shape) == 1):
         return [], []
     if len(shape) == 2:
-        message = (f"出力 {name} の最後の次元の大きさを {expected} に"
-                   f"してください (今は {shape[-1]})")
+        message = (f"出力 {name} の最後の次元を{expected} にしてください "
+                   f"(今は {shape[-1]}).")
+    elif single:
+        message = (f"出力 {name} を (件数, 1) か (件数,) の形にしてください "
+                   f"(今は {shape_text(shape)}).")
     else:
-        message = (f"出力 {name} を (件数, {expected}) の 2 次元の形に"
-                   f"してください (今は形 {shape})")
+        message = (f"出力 {name} を (件数, {expected.strip()}) の形に"
+                   "してください "
+                   f"(今は {shape_text(shape)}).")
     found = [{"level": "error", "id": f"outputs.{name}", "message": message}]
 
     return found, []
@@ -4187,10 +4202,10 @@ def column_findings(
                   else error)
         return [], [f"記録されているデータセット {dataset} を読めないため, "
                     f"入力と出力の形は確認していません: {reason}"]
-    found = input_findings(info, spec)
+    found, unshaped = input_findings(info, spec)
     sized, notes = dataset_output_findings(info, spec)
 
-    return [*found, *sized], notes
+    return [*found, *sized], [*unshaped, *notes]
 
 
 @router.put("/project/model")
@@ -4218,7 +4233,8 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
         確かめた保存先 (target) と違う場合と, 既にあり上書きしない場合は
         409, 定義を読めない場合は 422, 骨組みの約束に合わない所か, 列の
         予測でデータセットと形が合わない所があり, accept_contract でない
-        場合は 409 (detail に画面の文 message, 直す
+        場合は 409 (detail に画面の文 message, 種類 kind (contract か
+        dataset), 直す
         場所 findings, 知らせ notes と比べた数 widths), 書けない場合は 500
         (他は保存先を決めるときと同じ)
     """
@@ -4251,6 +4267,7 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
         f"合わない所が {len(found)} 件あります. 直してから保存するか,"
         " 直さずに保存するかを選んでください"
     )
+    kind = "contract"
 
     # 入力の形をデータセットで決める骨組みは, データセットの形と比べる
     # (約束が無く, 学習を始めてから初めて食い違いに気付くため)
@@ -4262,14 +4279,14 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
             target.dataset, body.spec
         )
         notes = [*notes, *more]
+        kind = "dataset"
         message = (
             "モデルの入力と出力に, データセットと形が合わない所が "
-            f"{len(found)} 件あります. このままでは学習が失敗します. "
-            "「入力と出力を作る」で作り直してから保存してください"
+            f"{len(found)} 件あります. このまま学習すると失敗します"
         )
     if found:
         raise HTTPException(409, {
-            "message": message,
+            "message": message, "kind": kind,
             "findings": found, "notes": notes, "widths": widths,
         })
 

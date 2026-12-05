@@ -63,14 +63,21 @@ export class ApiError extends Error {
 /** 骨組みの約束に合わない所の 1 件 (ML-Quest の check_model_contract. id は直す場所) */
 export type ContractFinding = { level: string; id: string; message: string }
 
-/** 保存の 409 の detail が骨組みの約束に合わない所なら, 文, 直す場所, 知らせを返す */
+/**
+ * 保存の 409 の detail が骨組みの約束に合わない所なら, 文, 直す場所, 知らせを返す.
+ * dataset は, 列の予測でデータセットと形が合わない所 (kind が dataset) なら真
+ */
 export function contractDetail(
   error: unknown,
-): { message: string; findings: ContractFinding[]; notes: string[] } | null {
+): { message: string; findings: ContractFinding[]; notes: string[]; dataset: boolean } | null {
   if (!(error instanceof ApiError) || error.status !== 409) return null
   const detail = error.detail
   if (!detail || typeof detail !== 'object' || !('findings' in detail)) return null
-  const { findings, notes } = detail as { findings: unknown; notes?: unknown }
+  const { findings, notes, kind } = detail as {
+    findings: unknown
+    notes?: unknown
+    kind?: unknown
+  }
   if (!Array.isArray(findings)) return null
   return {
     message: error.message,
@@ -83,6 +90,7 @@ export function contractDetail(
       }
     }),
     notes: Array.isArray(notes) ? notes.map(String) : [],
+    dataset: kind === 'dataset',
   }
 }
 

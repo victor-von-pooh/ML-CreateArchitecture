@@ -22,7 +22,11 @@ from samples import (
 from ml_createarchitecture import project as project_module
 from ml_createarchitecture.app import create_app
 from ml_createarchitecture.project import (
+    DatasetInput,
+    DatasetInputs,
+    dataset_output_findings,
     ignores_case,
+    input_findings,
     make_parents,
     output_pairs,
     positive_int,
@@ -4688,13 +4692,16 @@ def test_project_save_column_shape(
     assert response.status_code == 409, response.text
     detail = response.json()["detail"]
     assert "データセットと形が合わない所が 2 件" in detail["message"]
-    assert "「入力と出力を作る」" in detail["message"]
+    assert "学習すると失敗します" in detail["message"]
     assert [item["id"] for item in detail["findings"]] == [
         "inputs.x", "outputs.logits"
     ]
     assert "[バッチ, 2]" in detail["findings"][0]["message"]
     assert "[8, 16]" in detail["findings"][0]["message"]
-    assert "クラスの数 2" in detail["findings"][1]["message"]
+    assert detail["kind"] == "dataset"
+    assert detail["findings"][1]["message"] == (
+        "出力 logits の最後の次元をクラスの数 (2) にしてください (今は 3)."
+    )
     assert not spec_path.exists()
 
     # 出力の数だけが違う定義と, データセットに無い入力の名前
@@ -4792,3 +4799,90 @@ def test_progress_column_shape(
     assert response.status_code == 200, response.text
     progress = client.get("/api/progress", params=params).json()
     assert progress["state"] == "done", progress
+
+
+def column_info(task: str, outputs: int) -> DatasetInputs:
+    """
+    入力 x [None, 3] のデータセットから読んだ入力と出す値の数を作る関数
+
+    Parameters
+    ----------
+    task: str
+        タスク
+    outputs: int
+        出す値の数
+
+    Returns
+    ----------
+    info: DatasetInputs
+        読んだ入力と出す値の数
+    """
+    info = DatasetInputs(
+        path="/d", task=task, outputs=outputs,
+        inputs=[DatasetInput(name="x", shape=[4, 3], dtype="float32",
+                             dataset_shape=[None, 3])]
+    )
+
+    return info
+
+
+def test_input_findings_without_shape() -> None:
+    """
+    形を書いていない入力は比べずに知らせ, 名前の無い入力だけを定義に無い
+    とすることを確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    # 形を省いた入力と null の入力は知らせだけ
+    info = column_info("classification", 2)
+    for entry in ({}, None):
+        found, notes = input_findings(info, {"inputs": {"x": entry}})
+        assert found == []
+        assert notes == ["入力 x は形を書いていないので, 形は確認していません."]
+
+    # 名前が無ければ定義に無い所
+    found, notes = input_findings(info, {"inputs": {}})
+    assert [item["message"] for item in found] == [
+        "データセットの入力 x [バッチ, 3] が定義にありません."
+    ]
+    assert notes == []
+
+
+def test_regression_output_without_last_dim() -> None:
+    """
+    回帰と時系列の予測では (件数,) の出力も合うとみなし, 分類では断ることを
+    確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    # 出力 1 の全結合の後に, 最後の次元を除く平らにする部品
+    flat = copy.deepcopy(SPEC)
+    flat["nodes"]["fc"]["params"]["out_features"] = 1
+    flat["nodes"]["flat"] = {
+        "unit": "nn.Flatten", "params": {"start_dim": 0}, "inputs": "fc"
+    }
+    flat["outputs"] = {"y": "flat"}
+    for task in ("regression", "forecasting"):
+        assert dataset_output_findings(column_info(task, 1), flat) == ([], [])
+    found, _ = dataset_output_findings(column_info("classification", 1), flat)
+    assert [item["message"] for item in found] == [
+        "出力 y を (件数, クラスの数 (1)) の形にしてください (今は [4])."
+    ]
+
+    # 回帰で 2 次元の数が違う出力
+    found, _ = dataset_output_findings(column_info("regression", 1), SPEC)
+    assert [item["message"] for item in found] == [
+        "出力 y の最後の次元を 1 にしてください (今は 2)."
+    ]

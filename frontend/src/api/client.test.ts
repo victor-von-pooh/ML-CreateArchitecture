@@ -66,7 +66,15 @@ describe('readError と contractDetail', () => {
         { level: 'error', id: '5', message: '' },
       ],
       notes: ['確かめていません'],
+      dataset: false,
     })
+  })
+
+  it('データセットと形が合わない所の detail は dataset を真にする', async () => {
+    mockFetch(409, {
+      detail: { message: '形が合いません', kind: 'dataset', findings: [], notes: [] },
+    })
+    expect(contractDetail(await caught())?.dataset).toBe(true)
   })
 
   it('入力の検証のエラーは欄ごとに 1 行で, 409 でなければ約束の detail としない', async () => {
