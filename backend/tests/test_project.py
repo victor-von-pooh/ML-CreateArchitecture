@@ -4580,3 +4580,197 @@ def test_output_pairs() -> None:
     ]
     assert output_pairs(free, {"a": "a", "b": "b"}) == []
     assert output_pairs(None, {"a": "a"}) == []
+
+
+def churn_project(quest: Any, eda: Any, root: Path, home: Path) -> Path:
+    """
+    解約の引き止めの見本 (表の分類) の問題の設定と, 記録の場所に書き
+    出したデータセットを作る関数
+
+    Parameters
+    ----------
+    quest: Any
+        ML-Quest のモジュール
+    eda: Any
+        ML-EDA のモジュール
+    root: Path
+        プロジェクトと元の表を置く場所
+    home: Path
+        ML-Pathfinder の保存場所
+
+    Returns
+    ----------
+    saved: Path
+        保存した problem.yaml (識別子は 0123456789ab)
+    """
+    # 学習に使う列は 2 つ, クラスは yes と no の 2 つ
+    problem = quest.example_problem(CLASSIFICATION_SAMPLE)
+    project = root / "proj"
+    quest.make_project(problem, project)
+    recorded = quest.record_project(problem, project)
+    saved = save_problem(quest, home, "0123456789ab", recorded)
+    frame = pd.DataFrame({
+        "months": np.arange(20), "fee": np.arange(20) * 2.0,
+        "churned": ["yes", "no"] * 10
+    })
+    source = root / "churn.csv"
+    frame.to_csv(source, index=False)
+    recipe = {
+        "target": "churned", "task": "classification", "steps": [],
+        "split": {"method": "stratified", "valid": 0.2, "test": 0.2}
+    }
+    eda.export_dataset(
+        eda.load_data(source), recipe, recorded["project"]["dataset"]
+    )
+
+    return saved
+
+
+def churn_spec(client: TestClient, features: int, classes: int) -> Any:
+    """
+    雛形 mlp の入力の幅と出力の数を書き換えた定義を作る関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    features: int
+        入力 x の幅
+    classes: int
+        出力 logits の数
+
+    Returns
+    ----------
+    spec: Any
+        書き換えた定義
+    """
+    spec = client.get("/api/examples/mlp").json()["spec"]
+    spec["inputs"]["x"]["shape"] = [8, features]
+    spec["nodes"]["fc1"]["params"]["in_features"] = features
+    spec["nodes"]["head"]["params"]["out_features"] = classes
+
+    return spec
+
+
+def test_project_save_column_shape(
+    client: TestClient, tmp_path: Path, pathfinder_home: Path
+) -> None:
+    """
+    入力の形をデータセットで決める列の予測の問題では, 入力の幅かクラスの
+    数がデータセットと違う定義を直す場所付きの 409 で断り, 合う定義と
+    直さずに書く指定は書くことを確かめる関数 (ML-EDA と ML-Quest が無ければ
+    飛ばす)
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    pathfinder_home: Path
+        ML-Pathfinder の保存場所
+
+    Returns
+    ----------
+    None
+    """
+    # 雛形のまま (入力 16, 出力 3) は, 入力と出力の両方の直す場所
+    quest = pytest.importorskip("ml_quest")
+    eda = pytest.importorskip("ml_eda")
+    saved = churn_project(quest, eda, tmp_path, pathfinder_home)
+    spec_path = Path(client.post(
+        "/api/project/target", json={"path": str(saved)}
+    ).json()["path"])
+    template = client.get("/api/examples/mlp").json()["spec"]
+    response = client.put(
+        "/api/project/model", json={"path": str(saved), "spec": template}
+    )
+    assert response.status_code == 409, response.text
+    detail = response.json()["detail"]
+    assert "データセットと形が合わない所が 2 件" in detail["message"]
+    assert "「入力と出力を作る」" in detail["message"]
+    assert [item["id"] for item in detail["findings"]] == [
+        "inputs.x", "outputs.logits"
+    ]
+    assert "[バッチ, 2]" in detail["findings"][0]["message"]
+    assert "[8, 16]" in detail["findings"][0]["message"]
+    assert "クラスの数 2" in detail["findings"][1]["message"]
+    assert not spec_path.exists()
+
+    # 出力の数だけが違う定義と, データセットに無い入力の名前
+    response = client.put("/api/project/model", json={
+        "path": str(saved), "spec": churn_spec(client, 2, 3)
+    })
+    assert [item["id"] for item in response.json()["detail"]["findings"]] == [
+        "outputs.logits"
+    ]
+    renamed = churn_spec(client, 2, 2)
+    renamed["inputs"]["features"] = renamed["inputs"].pop("x")
+    renamed["nodes"]["fc1"]["inputs"] = "features"
+    response = client.put(
+        "/api/project/model", json={"path": str(saved), "spec": renamed}
+    )
+    ids = [item["id"] for item in response.json()["detail"]["findings"]]
+    assert ids == ["inputs.x", "inputs.features"]
+
+    # 合う定義は書き, 直さずに書く指定は合わなくても書く
+    response = client.put("/api/project/model", json={
+        "path": str(saved), "spec": churn_spec(client, 2, 2)
+    })
+    assert response.status_code == 200, response.text
+    assert response.json()["notes"] == []
+    response = client.put("/api/project/model", json={
+        "path": str(saved), "spec": template, "overwrite": True,
+        "accept_contract": True
+    })
+    assert response.status_code == 200, response.text
+    assert yaml.safe_load(spec_path.read_text())["inputs"]["x"]["shape"] == [
+        8, 16
+    ]
+
+
+def test_progress_column_shape(
+    client: TestClient, tmp_path: Path, pathfinder_home: Path
+) -> None:
+    """
+    形がデータセットと合わない定義を直さずに保存した問題の進みは, 済みに
+    せず none と作り直す操作を返し, 合う定義に直すと done になることを
+    確かめる関数 (ML-EDA と ML-Quest が無ければ飛ばす)
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    pathfinder_home: Path
+        ML-Pathfinder の保存場所
+
+    Returns
+    ----------
+    None
+    """
+    # 雛形のまま直さずに保存した定義は none
+    quest = pytest.importorskip("ml_quest")
+    eda = pytest.importorskip("ml_eda")
+    saved = churn_project(quest, eda, tmp_path, pathfinder_home)
+    template = client.get("/api/examples/mlp").json()["spec"]
+    response = client.put("/api/project/model", json={
+        "path": str(saved), "spec": template, "accept_contract": True
+    })
+    assert response.status_code == 200, response.text
+    params = {"problem": "0123456789ab"}
+    progress = client.get("/api/progress", params=params).json()
+    assert progress["state"] == "none", progress
+    assert "合いません" in progress["summary"]
+    assert progress["next"]["label"] == "入力と出力を作る"
+    assert progress["next"]["path"] == "/?dialog=project"
+
+    # 合う定義に書き直すと done
+    response = client.put("/api/project/model", json={
+        "path": str(saved), "spec": churn_spec(client, 2, 2),
+        "overwrite": True
+    })
+    assert response.status_code == 200, response.text
+    progress = client.get("/api/progress", params=params).json()
+    assert progress["state"] == "done", progress

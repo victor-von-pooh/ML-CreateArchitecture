@@ -590,8 +590,9 @@ export interface paths {
          *     ----------
          *     HTTPException
          *         確かめた保存先 (target) と違う場合と, 既にあり上書きしない場合は
-         *         409, 定義を読めない場合は 422, 骨組みの約束に合わない所があり
-         *         accept_contract でない場合は 409 (detail に画面の文 message, 直す
+         *         409, 定義を読めない場合は 422, 骨組みの約束に合わない所か, 列の
+         *         予測でデータセットと形が合わない所があり, accept_contract でない
+         *         場合は 409 (detail に画面の文 message, 直す
          *         場所 findings, 知らせ notes と比べた数 widths), 書けない場合は 500
          *         (他は保存先を決めるときと同じ)
          */
@@ -1405,7 +1406,7 @@ export interface components {
             target?: string | null;
             /**
              * Accept Contract
-             * @description 骨組みの約束に合わない所があっても書くか (偽なら, 合わない所を detail の findings に付けて 409)
+             * @description 骨組みの約束に合わない所か, データセットと形が合わない所があっても書くか (偽なら, 合わない所を detail の findings に付けて 409)
              * @default false
              */
             accept_contract: boolean;
