@@ -40,13 +40,15 @@ import { applyDatasetInputs, datasetSummary, sameDefinition } from './lib/datase
 import { useDebounced } from './lib/debounce'
 import {
   clearDraft,
-  clearProjectDraft,
+  clearScopeDrafts,
+  draftKey,
+  inScope,
   readDraft,
-  readProjectDraft,
-  tabId,
+  scopeFields,
   useDraftWriter,
-  writeProjectDraft,
+  writeDraft,
   type Draft,
+  type DraftScope,
 } from './lib/draft'
 import { useHistory } from './lib/history'
 import { useDatasetMismatch } from './lib/datasetMismatch'
@@ -138,10 +140,9 @@ function Editor() {
   // 保存した (か開いた) 時点の定義. 今の定義と比べて, 保存していない変更を判定
   const [saved, setSaved] = useState(() => JSON.stringify(emptySpec()))
   // 前に開いていた画面の, 保存していない定義の下書き (戻すか捨てるかを聞く)
-  const { project, onStageChange } = useStage()
-  const [draft, setDraft] = useState<Draft | null>(
-    () => readDraft() ?? (project === null ? null : readProjectDraft(project)),
-  )
+  // (聞く対象は開いた問題の下書きだけ. 段に分けた問題では選んだ段の下書きだけ)
+  const { project, part, onStageChange } = useStage()
+  const [draft, setDraft] = useState<Draft | null>(() => readDraft({ project, part }))
   // 保存する名前の欄に打った, まだ保存していない名前 (下書きに残す. 開く,
   // 新規, 保存で消す) と, 名前の欄を作り直した回数 (開く, 新規, 下書きを
   // 戻すたびに作り直す)
@@ -293,11 +294,25 @@ function Editor() {
   }
   // 問題に記録したデータセットの入力の形と今の定義の入力が違うときの知らせ
   const mismatch = useDatasetMismatch(project, whole)
-  // 最後にプロジェクトに書いた定義と, 書いたときの ML-Studio の問題の設定 (書いていなければ null).
+  // 画面の定義がどの問題のものか (最後に画面へ開いた問題. 問題を選んでいない間の定義は null).
+  // 素早く替えたときに, 画面に開いていない問題の下書きへ別の問題の定義を書かないため
+  const onScreen = useRef<string | null | undefined>(undefined)
+  const [screenOwner, setScreenOwner] = useState<string | null | undefined>(undefined)
+  const setOwner = (owner: string | null) => {
+    onScreen.current = owner
+    setScreenOwner(owner)
+  }
+  // 画面の定義が属する問題 (下書きを置く問題. 画面に開く前は ML-Studio で選んだ問題)
+  const ownerScope = (owner: string | null | undefined): DraftScope => ({
+    project: owner === undefined ? project : owner,
+    part,
+  })
+  const screenScope = ownerScope(screenOwner)
+  // 最後にプロジェクトに書いた定義と, 書いたときの画面の定義が属する問題 (書いていなければ null).
   // 保存場所の定義とは別のファイルなので保存していない変更の目印は変えないが, 書いたものと
   // 同じ定義 (保存する名前は除いて比べる) は下書きに残さない (段階を移って戻ったときに,
   // 書いたものと同じ定義を戻すかを聞かないため). ML-Studio で問題の設定を替えた後は書いていない
-  // ものとして扱う (替えた先のプロジェクトには書いていないため)
+  // ものとして扱う (別の問題のプロジェクトには書いていないため)
   const [projectSaved, setProjectSaved] = useState<{
     spec: Spec
     project: string | null
@@ -306,10 +321,10 @@ function Editor() {
     () =>
       dirty &&
       (projectSaved === null ||
-        projectSaved.project !== project ||
+        projectSaved.project !== screenScope.project ||
         JSON.stringify({ ...whole, name: projectSaved.spec.name }) !==
           JSON.stringify(projectSaved.spec)),
-    [dirty, whole, projectSaved, project],
+    [dirty, whole, projectSaved, screenScope.project],
   )
   // 保存していない変更は, 少し待ってからブラウザに下書きとして残す (閉じたり
   // 読み込み直したりしても失わないように. 保存, 新規, 開く, 捨てるで消し, プロジェクトに
@@ -322,6 +337,7 @@ function Editor() {
       fileName,
       ...(typedName && typedName !== fileName ? { saveName: typedName } : {}),
       ownFile,
+      ...scopeFields(screenScope),
     },
     draft,
     project,
@@ -333,23 +349,11 @@ function Editor() {
   const queryClient = useQueryClient()
   const lastProject = useRef<string | null | undefined>(undefined)
   const switchSeq = useRef(0)
-  // 画面の定義がどの問題のものか (最後に画面へ開いた問題. 問題を選んでいない間の定義は null).
-  // 素早く替えたときに, 画面に開いていない問題の下書きへ別の問題の定義を書かないため
-  const onScreen = useRef<string | null | undefined>(undefined)
-  const [screenOwner, setScreenOwner] = useState<string | null | undefined>(undefined)
-  const setOwner = (owner: string | null) => {
-    onScreen.current = owner
-    setScreenOwner(owner)
-  }
   // 問題の名前 (一覧を読んでいなければ識別子)
   const problemName = (id: string) =>
     queryClient
       .getQueryData<ProblemList>(['problems'])
       ?.problems.find((item) => problemIdOf(item.path) === id)?.name ?? id
-  const draftNow = useRef(draft)
-  useEffect(() => {
-    draftNow.current = draft
-  }, [draft])
   const switchProject = useEffectEvent(async (before: string | null | undefined, after: string) => {
     const seq = ++switchSeq.current
     const mounting = before === undefined
@@ -357,23 +361,29 @@ function Editor() {
     const owner = onScreen.current
     // 画面の定義が替えた先の問題のものなら, 開き直さない (前に始めた読み込みも止める)
     if (!mounting && owner === after) return
-    // 書きかけがある間は置き換えず, 記録した定義を開いていないと知らせる
-    // (最初に開いたときの書きかけや下書きは, 下書きのバーで聞くので知らせない)
-    if (mounting ? dirty || draft !== null : before === null && dirty) {
+    // 書きかけがある間は置き換えず, 記録した定義を開いていないことの知らせ. 最初に開いたときは,
+    // 下書きがあっても記録した定義を開く (下書きは帯で聞き, 押したときだけの置き換え)
+    if (mounting ? dirty : before === null && dirty) {
       if (!mounting) setNotice({ text: NOT_OPENED })
       // 問題を選ぶ前の書きかけは, 選んだ問題の物として扱う (その問題に保存できるように)
       if (!mounting) setOwner(after)
       return
     }
     // 画面の定義が属する問題の下書きに残す (前の切り替えがまだ画面に開いていなければ, 前の問題のもの)
-    if (typeof owner === 'string' && unwritten && draft === null) {
-      writeProjectDraft(owner, {
-        spec: whole,
-        fileName,
-        ...(typedName && typedName !== fileName ? { saveName: typedName } : {}),
-        ownFile,
-        time: new Date().toISOString(),
-      })
+    // (聞いている下書きがその問題の画面の下書きなら, 上書きは無し)
+    const ownerKey = typeof owner === 'string' ? draftKey({ project: owner, part }) : null
+    if (ownerKey !== null && unwritten && draft?.tab !== ownerKey) {
+      writeDraft(
+        {
+          spec: whole,
+          fileName,
+          ...(typedName && typedName !== fileName ? { saveName: typedName } : {}),
+          ownFile,
+          ...scopeFields({ project: owner as string, part }),
+          time: new Date().toISOString(),
+        },
+        ownerKey,
+      )
     }
     const base = JSON.stringify(latest.current)
     let recorded: { path: string; spec: Spec } | null = null
@@ -409,10 +419,8 @@ function Editor() {
     setOwner(after)
     const loaded = recorded?.spec ?? emptySpec()
     const placed = withStateVersion(placeMissing(loaded, unitsFor(loaded)))
-    if (draftNow.current === null) {
-      clearDraft()
-      setDraft(readProjectDraft(after))
-    }
+    // 聞く対象は替えた先の問題の下書きだけ (最初に開いたときは, 開いた問題の下書きを聞き済み)
+    if (!mounting) setDraft(readDraft({ project: after, part }))
     setProjectSaved(null)
     setTypedName(null)
     // 保存する名前の欄は, 名前を打っているときだけ作り直す (開く定義の名前が替わるときは
@@ -454,6 +462,14 @@ function Editor() {
     if (before === project || project === null) return
     void switchProject(before, project)
   }, [project])
+
+  // 保存の後に, 画面の定義が属する問題の下書きを全ての画面の分まで消し, 聞いている
+  // その問題の下書きの帯も閉じる処理 (保存した定義より古い下書きを次に聞かないため)
+  const dropSavedDrafts = () => {
+    const scope = ownerScope(onScreen.current)
+    clearScopeDrafts(scope)
+    if (draft !== null && inScope(draft, scope)) setDraft(null)
+  }
 
   // 新しく置くものは, キャンバスに見えている範囲の真ん中の近くで, 他の
   // ノードと重ならない所
@@ -878,7 +894,7 @@ function Editor() {
           checking={check.isFetching || debounced !== target}
           onChange={setSpec}
           onLoad={(name, loaded, source) => {
-            clearDraft()
+            clearDraft(draftKey(screenScope))
             setDraft(null)
             setProjectSaved(null)
             setTypedName(null)
@@ -911,13 +927,9 @@ function Editor() {
             setSaved('')
           }}
           onSaved={(name, savedSpec) => {
-            clearDraft()
-            const owner = onScreen.current
-            if (typeof owner === 'string') clearProjectDraft(owner)
-            if (draft?.project !== undefined && draft.project === owner) setDraft(null)
+            dropSavedDrafts()
             // 保存の間に打ち直した名前は残す
             setTypedName((typed) => (typed === name ? null : typed))
-            if (draft?.tab === tabId()) setDraft(null)
             const errorCount = (check.data?.issues ?? []).filter(
               (issue) => issue.severity === 'error',
             ).length
@@ -979,12 +991,9 @@ function Editor() {
             if (project !== null) setOwner(project)
           }}
           onProjectSaved={(path, savedSpec) => {
-            // 書いた定義と同じ間は下書きに残さず, この画面の下書きも消す (戻すかを聞いて
-            // いる前の下書きは, 書いた定義と別のものなので残す)
-            setProjectSaved({ spec: savedSpec, project })
-            const owner = onScreen.current
-            if (typeof owner === 'string') clearProjectDraft(owner)
-            if (draft?.project !== undefined && draft.project === owner) setDraft(null)
+            // 書いた定義と同じ間は下書きに残さない. 画面の定義が属する問題の下書きは削除
+            setProjectSaved({ spec: savedSpec, project: ownerScope(onScreen.current).project })
+            dropSavedDrafts()
             setSavedNotice(`${short(path)} に保存しました`)
             setSavedTitle(path)
             window.setTimeout(() => {
@@ -1069,7 +1078,7 @@ function Editor() {
                   return
                 }
                 // 戻した下書きは, この画面のものとして書き直す
-                if (draft.tab !== tabId()) clearDraft(draft.tab)
+                if (draft.tab !== draftKey(screenScope)) clearDraft(draft.tab)
                 history.reset(placed)
                 window.requestAnimationFrame(
                   () => void flow.fitView({ duration: 200, maxZoom: 1, padding: 0.1 }),
@@ -1093,7 +1102,11 @@ function Editor() {
               type="button"
               disabled={saving}
               onClick={() => {
-                clearDraft(draft.tab)
+                // 同じ問題のそれより古い下書きも削除 (次に開いたときに出てこないように)
+                clearScopeDrafts(
+                  { project: draft.project ?? null, part: draft.part ?? null },
+                  draft.time,
+                )
                 setDraft(null)
               }}
               className="rounded px-2 py-0.5 text-ink-2 hover:bg-surface-2"

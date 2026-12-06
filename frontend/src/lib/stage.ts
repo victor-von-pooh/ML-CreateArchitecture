@@ -44,6 +44,8 @@ export interface StageValue {
   nextStage?: StageKey | null
   /** 段階の物が変わったときに呼ぶ (単独では何もしない) */
   onProgressChange: () => void
+  /** ML-Studio で選んだ段の名前 (段に分けた問題のときだけ. 単独と段に分けていない問題では null) */
+  part: string | null
 }
 
 export const StageContext = createContext<StageValue>({
@@ -51,6 +53,7 @@ export const StageContext = createContext<StageValue>({
   onProjectChange: () => {},
   embedded: false,
   onProgressChange: () => {},
+  part: null,
 })
 
 /** ルートの部品が受け取った, ML-Studio とのやり取りを使う */
