@@ -76,8 +76,9 @@ export function StageApp({
       onStageChange,
       nextStage,
       onProgressChange: onProgressChange ?? noop,
+      part,
     }),
-    [project, onProjectChange, embedded, onStageChange, nextStage, onProgressChange],
+    [project, onProjectChange, embedded, onStageChange, nextStage, onProgressChange, part],
   )
   return (
     <ThemeProvider readOnly={embedded}>

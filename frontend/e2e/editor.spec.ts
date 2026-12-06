@@ -17,6 +17,7 @@ const saved = [
   'e2e_download',
   'e2e_state',
   'e2e_unit',
+  'e2e_reopen',
 ].map((name) => fileURLToPath(new URL(`.work/home/models/${name}.yaml`, import.meta.url)))
 
 // 保存する前の形から始める (直列のテストの再試行は最初のテストからやり直す
@@ -861,6 +862,61 @@ test('保存していない定義は, 読み込み直した後に下書きから
   await page.reload()
   await expect(page.locator('[data-id="x"]')).toBeVisible()
   await expect(page.getByRole('region', { name: '保存していない定義の下書き' })).toHaveCount(0)
+})
+
+test('別の問題の下書きは聞かず, 保存するとこの画面の下書きを消す', async ({ page }) => {
+  page.on('dialog', (dialog) => void dialog.accept())
+  await page.goto('/')
+  // ML-Studio で選んだ問題の下書き (別の画面で書いたもの) を置く
+  await page.evaluate(() => {
+    const tab = 'other-tab:project:aaaaaaaaaaaa'
+    window.localStorage.setItem(
+      'ml-createarchitecture:drafts',
+      JSON.stringify({
+        [tab]: {
+          spec: { format_version: 1, name: 'other', inputs: { x: { shape: [4, 16] } }, nodes: {} },
+          fileName: 'e2e_other_problem',
+          ownFile: null,
+          project: 'aaaaaaaaaaaa',
+          time: new Date().toISOString(),
+          tab,
+        },
+      }),
+    )
+  })
+  await page.reload()
+  await expect(page.locator('[data-id="x"]')).toBeVisible()
+  const banner = page.getByRole('region', { name: '保存していない定義の下書き' })
+  await expect(banner).toHaveCount(0)
+
+  // この画面の書きかけは聞く
+  await page.locator('[data-id="x"]').click()
+  await page.getByPlaceholder('部品を探す').fill('nn.ReLU')
+  await page.getByPlaceholder('部品を探す').press('Enter')
+  await page.waitForTimeout(1500)
+  await page.reload()
+  await expect(banner).toContainText('model')
+  await expect(banner).not.toContainText('e2e_other_problem')
+  await banner.getByRole('button', { name: '下書きを開く' }).click()
+  await expect(page.locator('[data-id="relu1"]')).toBeVisible()
+
+  // 保存すると帯を閉じ, 読み込み直しても聞かない. 別の問題の下書きは残す
+  await page.getByLabel('保存する名前').fill('e2e_reopen')
+  await page.getByRole('button', { name: '保存 *' }).click()
+  await expect(page.getByRole('button', { name: '保存', exact: true })).toBeVisible()
+  await page.waitForTimeout(1500)
+  await page.reload()
+  await expect(page.locator('[data-id="x"]')).toBeVisible()
+  await expect(banner).toHaveCount(0)
+  const left = await page.evaluate(() =>
+    Object.values(
+      JSON.parse(window.localStorage.getItem('ml-createarchitecture:drafts') ?? '{}') as Record<
+        string,
+        { fileName: string }
+      >,
+    ).map((draft) => draft.fileName),
+  )
+  expect(left).toEqual(['e2e_other_problem'])
 })
 
 test('新規にすると, 打った保存する名前は下書きにも欄にも残らない', async ({ page }) => {
