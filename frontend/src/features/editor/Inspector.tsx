@@ -102,16 +102,21 @@ export function Inspector({
     return (
       <div className="space-y-3 p-3 text-xs">
         <p className="text-ink-3">
-          ノードを選ぶと, 引数と推定した出力の形を確認して編集できます. 左の一覧から部品を足し,
-          ポートからポートへドラッグするか, ノードの「入力元」から選んでつなぎます.
-          線とノードは選んで Delete で消せます.
+          ノードを選ぶと、引数と出力の形を確認して編集できます。部品は左の一覧から足します。ポートの間をドラッグするか、「入力元」を選んでつなぎます。線とノードは選んで
+          Delete で消せます。
         </p>
-        <p className="text-ink-3">
-          ポート (ノードの左右の点) は左が入力ポート, 右が出力ポート. 名前の後の{' '}
-          <span className="font-mono">?</span> は省略できるポート,{' '}
-          <span className="font-mono">…</span> は複数つなげるポート. 引数の{' '}
-          <span className="text-critical-text">*</span> は必須.
-        </p>
+        <ul className="list-disc space-y-0.5 pl-4 text-ink-3">
+          <li>ポートはノードの左右の点です。左が入力、右が出力です。</li>
+          <li>
+            名前の後の <span className="font-mono">?</span> は、省略できるポートです。
+          </li>
+          <li>
+            名前の後の <span className="font-mono">…</span> は、複数つなげるポートです。
+          </li>
+          <li>
+            引数の <span className="text-critical-text">*</span> は、必須の引数です。
+          </li>
+        </ul>
         <dl className="grid grid-cols-2 gap-1">
           <dt className="text-ink-3">パラメータ数</dt>
           <dd className="font-mono">{formatCount(check?.params)}</dd>
@@ -119,18 +124,23 @@ export function Inspector({
           <dd className="font-mono">{formatCount(check?.trainable)}</dd>
         </dl>
         {check?.estimated_only && (
-          <p className="text-warning-text">パラメータ数が上限を超えるので, 形は推定していません.</p>
+          <p className="text-warning-text">
+            パラメータ数が上限を超えるので、形は推定していません。
+          </p>
         )}
         {/* 何も作っていない間は, 部品や出力が無いことをエラーにせず, 始め方を案内する */}
         {isUnstarted(spec) && (
-          <p className="flex gap-1.5 rounded-md border border-line bg-surface-2 px-2 py-1.5 text-ink-2">
+          <div className="flex gap-1.5 rounded-md border border-line bg-surface-2 px-2 py-1.5 text-ink-2">
             <Info className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden />
-            <span>
-              まだ部品がありません. 上の「データセットと学習のプロジェクト」(フォルダのアイコン)
-              でデータセットから入力と出力を作るか, 左の一覧から部品を置いて始められます.
-              「開く」の同梱の例から始めることもできます.
-            </span>
-          </p>
+            <div>
+              まだ部品がありません。次のどれかで始められます。
+              <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                <li>上の「データセットと学習のプロジェクト」で入力と出力を作る。</li>
+                <li>左の一覧から部品を置く。</li>
+                <li>「開く」の同梱の例を開く。</li>
+              </ul>
+            </div>
+          </div>
         )}
         <IssueList
           issues={shownIssues(

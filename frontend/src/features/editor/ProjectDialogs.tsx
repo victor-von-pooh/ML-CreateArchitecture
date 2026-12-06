@@ -293,8 +293,7 @@ function StoredProblems({
       </summary>
       <section aria-labelledby={titleId} className="mt-2 space-y-2">
         <p className="text-[13px] text-ink-3">
-          問題の設定の段階で学習のプロジェクトを書き出した問題を選ぶと、
-          記録のデータセットと保存先を下の欄に入れます。役割に合う雛形があれば、新しく始めるときに開きます。
+          問題の設定の段階で、学習のプロジェクトを書き出した問題を選べます。選ぶと、記録のデータセットと保存先を下の欄に入れます。役割に合う雛形は、新しく始めるときに開きます。
         </p>
         {problems.isPending && <Spinner />}
         {problems.error && <ErrorBox error={problems.error} />}
@@ -633,9 +632,8 @@ function DatasetSection({
       </div>
       <More>
         <p id={hintId}>
-          データの分析の段階で書き出したフォルダ（dataset.yaml があるもの）の絶対パスです。
-          ランキングの問題では、学習のスクリプトが読む反応の表のファイルです。入力の名前、形、型と、
-          出力の大きさを定義に入れます。元に戻すで戻せます。
+          データの分析の段階で書き出したフォルダ（dataset.yaml
+          があるもの）の絶対パスです。ランキングの問題では、学習のスクリプトが読む反応の表のファイルです。入力の名前、形、型と、出力の大きさを定義に入れます。元に戻すで戻せます。
         </p>
         {problem && (
           <div className="space-y-1">
@@ -662,8 +660,8 @@ function DatasetSection({
               </li>
               <li>
                 価格の最適化:
-                入力の最後に入る値段の列を示します。入力に入れない列（販売数、原価、商品の
-                id、行を見分ける id）も示します。
+                入力の最後に入る値段の列を示します。入力に入れない列（販売数、原価、商品のid、行を見分ける
+                id）も示します。
               </li>
               <li>
                 需要の予測と発注:
@@ -733,8 +731,7 @@ export function TemplateNote({
       </p>
       {template.opened && folded && (
         <p className="text-[13px] text-ink-2">
-          この雛形がおすすめの形なので、部品の一覧は畳みました。部品を足すときは、
-          キャンバスの左上の「部品の一覧を開く」で開きます。
+          この雛形がおすすめの形なので、部品の一覧は畳みました。部品を足すときは、キャンバスの左上の「部品の一覧を開く」で開きます。
         </p>
       )}
       {!template.opened && (
@@ -1111,8 +1108,8 @@ function ProjectSaveSection({
           <p className="text-xs text-ink-3">{targetSource(checked)}</p>
           {checked.source === 'name' && checked.default && (
             <p className="rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-xs text-warning-text">
-              既定の保存先（記録か config の model.spec）と同じファイルです。
-              保存すると既定の定義を上書きします。
+              既定の保存先（記録か config の
+              model.spec）と同じファイルです。保存すると既定の定義を上書きします。
             </p>
           )}
           {conflict && (
@@ -1177,16 +1174,15 @@ function ProjectSaveSection({
       <More>
         <p id={pathHintId}>
           問題の設定の段階で書き出した学習のプロジェクトのフォルダか、問題のファイル（problem.yaml
-          など）の絶対パスです。定義全体を、学習のスクリプトが読む場所に書きます。下の名前を書いた場合は、
-          この学習のプロジェクトの models/&lt;名前&gt;.yaml に書きます。
+          など）の絶対パスです。定義全体を、学習のスクリプトが読む場所に書きます。下の名前を書いた場合は、この学習のプロジェクトの
+          models/&lt;名前&gt;.yaml に書きます。
         </p>
         <p id={nameHintId}>
-          モデルの候補を並べる場合に、学習のプロジェクトの models/&lt;名前&gt;.yaml に書きます。
-          名前は英数字、_、- で、64 文字までです。先頭に -
+          モデルの候補を並べる場合に、学習のプロジェクトの models/&lt;名前&gt;.yaml
+          に書きます。名前は英数字、_、- で、64 文字までです。先頭に -
           は使えません。拡張子は書きません。同じ名前の .yml
           があればそこに書きます。空なら上の既定の保存先に書きます。config の model.spec
-          は変えません。
-          学習・評価の段階で、学習を起動するときに「モデルの定義の候補」から選びます。
+          は変えません。学習・評価の段階で、学習を起動するときに「モデルの定義の候補」から選びます。
         </p>
       </More>
     </section>

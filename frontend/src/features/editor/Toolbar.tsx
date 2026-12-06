@@ -692,9 +692,7 @@ export function Toolbar({
               <>
                 {failedNodes(check, spec).length > 0 && (
                   <p className="mb-2 rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-xs text-warning-text">
-                    定義の入力の形では、形の推定に失敗したノードか出力があります。
-                    このコードは、そのままでは動かない可能性が高いです。
-                    理由は、何も選んでいないときの詳細の一覧で確認してください。
+                    定義の入力の形では、形の推定に失敗したノードか出力があります。このコードは、そのままでは動かない可能性が高いです。理由は、何も選んでいないときの詳細の一覧で確認してください。
                   </p>
                 )}
                 <TextView
