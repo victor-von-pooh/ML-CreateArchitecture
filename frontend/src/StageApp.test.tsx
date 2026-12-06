@@ -1122,6 +1122,28 @@ describe('StageApp', () => {
       expect(onStageChange).toHaveBeenCalledWith('train')
     })
 
+    it('緑のボタンは次に押す手順の 1 つだけで, 保存の後は次の段階へのボタンになる', async () => {
+      // 緑 (主なボタン) の文を並べる
+      const greens = (root: HTMLElement) =>
+        Array.from(root.querySelectorAll('button.bg-primary-bg')).map((item) => item.textContent)
+      stubApi('/api/model', 'tabular_mlp')
+      renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn(), nextStage: 'train' })
+      const dialog = await openProjectDialog()
+      await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
+      // 雛形は開いたので済み, 次は入力と出力を作る
+      const template = within(dialog).getByRole('region', { name: '役割に合う雛形' })
+      expect(within(template).getByText('済み')).toBeInTheDocument()
+      const data = within(dialog).getByRole('region', { name: 'データセットから入力と出力を作る' })
+      expect(within(data).getByText('次')).toBeInTheDocument()
+      expect(greens(dialog)).toEqual(['入力と出力を作る'])
+      const saving = within(dialog).getByRole('region', { name: '学習のプロジェクトに保存' })
+      expect(within(saving).getByText('未着手')).toBeInTheDocument()
+      fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
+      await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
+      expect(within(saving).getByText('済み')).toBeInTheDocument()
+      expect(greens(dialog)).toEqual(['学習・評価の段階へ'])
+    })
+
     it('nextStage が null ならボタンを出さず, 要る段階が無い文を出す', async () => {
       const { saving } = await saveToProject({ onStageChange: vi.fn(), nextStage: null })
       await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
@@ -1204,6 +1226,9 @@ describe('StageApp', () => {
         await within(saving).findByRole('heading', { name: 'データセットと形が合わない所' }),
       ).toBeInTheDocument()
       expect(within(saving).getByText(/「入力と出力を作る」で作り直してから/)).toBeInTheDocument()
+      // 要点は状態のラベルと 1 文. バックエンドの理由は「詳しく」に畳む
+      expect(within(saving).getByText('学習は失敗')).toBeInTheDocument()
+      expect(within(saving).getByText('形が合いません').closest('details')).not.toBeNull()
       expect(within(saving).queryByRole('button', { name: '直さずに保存' })).toBeNull()
       fireEvent.click(within(saving).getByRole('button', { name: '失敗すると分かったうえで保存' }))
       await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')

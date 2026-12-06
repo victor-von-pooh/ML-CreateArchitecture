@@ -4,11 +4,11 @@ import { PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from '
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 
 import { ApiError, useApi, type ProblemList } from './api/client'
-import { Button, ErrorBox, PageHeader, Spinner } from './components/ui'
+import { Badge, Button, ErrorBox, PageHeader, Spinner } from './components/ui'
 import { Canvas } from './features/editor/Canvas'
 import { Inspector } from './features/editor/Inspector'
 import { Palette } from './features/editor/Palette'
-import { Toolbar } from './features/editor/Toolbar'
+import { Toolbar, type SavedNotice } from './features/editor/Toolbar'
 import { SubgraphDialog } from './features/editor/SubgraphDialog'
 import {
   addNode,
@@ -54,7 +54,14 @@ import { useHistory } from './lib/history'
 import { useDatasetMismatch } from './lib/datasetMismatch'
 import { withoutUnstarted } from './lib/issues'
 import { backStage, useProgress } from './lib/progress'
-import { outsideStage, problemIdOf, STAGE_NAME, STAGE_NAMES, useStage } from './lib/stage'
+import {
+  outsideStage,
+  problemIdOf,
+  STAGE_NAME,
+  STAGE_NAMES,
+  STAGE_SUMMARY,
+  useStage,
+} from './lib/stage'
 import { withStateVersion } from './lib/state'
 import { clearUrlDialog, pathDialog, readUrlDialog } from './lib/urlDialog'
 import { arrangeSpec, freeSpot, placeMissing, unitSize } from './lib/layout'
@@ -251,8 +258,7 @@ function Editor() {
     return { left: wide, right: wide }
   })
   // 保存した知らせ (少しの間だけ上の操作に出す)
-  const [savedNotice, setSavedNotice] = useState('')
-  const [savedTitle, setSavedTitle] = useState('')
+  const [savedNotice, setSavedNotice] = useState<SavedNotice | null>(null)
   // URL で頼まれた枠 (`?dialog=project`. ML-Studio の進みの次の操作). 上の操作が作り直されても
   // 開いておくため, ここで一度だけ読んで持ち, 閉じたら外す
   const [requestedDialog, setRequestedDialog] = useState(readUrlDialog)
@@ -852,7 +858,7 @@ function Editor() {
   if (units.isPending || units.error) {
     return (
       <div className="p-6">
-        <PageHeader title={STAGE_NAME} />
+        <PageHeader title={STAGE_NAME} subtitle={STAGE_SUMMARY} />
         {units.error ? (
           <ErrorBox error={units.error} live={false} />
         ) : (
@@ -882,7 +888,6 @@ function Editor() {
           onNameChange={setTypedName}
           onSavingChange={setSaving}
           savedNotice={savedNotice}
-          savedTitle={savedTitle}
           spec={spec}
           units={unitMap}
           whole={whole}
@@ -935,10 +940,13 @@ function Editor() {
             ).length
             setSavedNotice(
               errorCount > 0
-                ? `${name} に保存しました (エラー ${errorCount} 件のまま)`
-                : `${name} に保存しました`,
+                ? {
+                    text: `${name} に保存しました。エラーが ${errorCount} 件残っています。`,
+                    warn: true,
+                  }
+                : { text: `${name} に保存しました。` },
             )
-            window.setTimeout(() => setSavedNotice(''), 3000)
+            window.setTimeout(() => setSavedNotice(null), 3000)
             setOwnFile(name)
             // 保存した定義の名前を今の定義にも反映 (保存の間の編集は残す)
             history.replace((current) => ({ ...current, name: savedSpec.name }))
@@ -967,7 +975,7 @@ function Editor() {
                 '入力と出力を作る間に定義が変わったので, 何も変えていません. もう一度「入力と出力を作る」を押してください',
               ]
               notify(lines[0]!)
-              return lines
+              return { lines, applied: false }
             }
             const adapted = template.applied
               ? { ...template.applied, spec: { ...template.applied.spec, name: current.name } }
@@ -980,7 +988,7 @@ function Editor() {
             )
             const lines = [datasetSummary(info), ...applied.notes, ...template.notes]
             notify(lines.join('. '))
-            return lines
+            return { lines, applied: true }
           }}
           foreign={
             typeof screenOwner === 'string' && project !== null && screenOwner !== project
@@ -994,12 +1002,8 @@ function Editor() {
             // 書いた定義と同じ間は下書きに残さない. 画面の定義が属する問題の下書きは削除
             setProjectSaved({ spec: savedSpec, project: ownerScope(onScreen.current).project })
             dropSavedDrafts()
-            setSavedNotice(`${short(path)} に保存しました`)
-            setSavedTitle(path)
-            window.setTimeout(() => {
-              setSavedNotice('')
-              setSavedTitle('')
-            }, 3000)
+            setSavedNotice({ text: `${short(path)} に保存しました。`, title: path })
+            window.setTimeout(() => setSavedNotice(null), 3000)
           }}
           onTemplate={(loaded) => {
             // 保存する名前はそのまま (開いているデータセットとプロジェクトの
@@ -1044,9 +1048,10 @@ function Editor() {
         {mismatch && (
           <p
             role="status"
-            className="border-b border-line bg-surface-2 px-3 py-1.5 text-xs text-warning-text"
+            className="flex flex-wrap items-center gap-2 border-b border-line bg-surface-2 px-3 py-1.5 text-[13px]"
           >
-            {mismatch}
+            <Badge tone="warn">形の食い違い</Badge>
+            <span>{mismatch}</span>
           </p>
         )}
         {draft && (
