@@ -508,6 +508,7 @@ function DatasetSection({
   number,
   primary,
   onDone,
+  done,
   disabled,
   suggested,
   problem,
@@ -519,6 +520,8 @@ function DatasetSection({
   primary: boolean
   /** 入力と出力を定義に入れた */
   onDone: () => void
+  /** 入力と出力を作った手順か (手順の状態と緑のボタンをダイアログの 1 か所で決めるため, 親が持つ) */
+  done: boolean
   /** 入れる先の本体の定義 (雛形のままかを照らす) */
   spec: Spec
   /** 選べない理由 (部分モデルを編集している間. 選べる場合は null) */
@@ -555,13 +558,7 @@ function DatasetSection({
   const titleId = useId()
   const disabledId = useId()
   const hintId = useId()
-  const state: StepState = disabled
-    ? 'blocked'
-    : result?.applied
-      ? 'done'
-      : primary
-        ? 'next'
-        : 'todo'
+  const state: StepState = disabled ? 'blocked' : done ? 'done' : primary ? 'next' : 'todo'
   // 定義に入れるのは mutate に渡した onSuccess (読んでいる間にダイアログを
   // 閉じた場合は入れない)
   const read = useMutation({
@@ -1299,6 +1296,7 @@ export function ProjectDialog({
           number={numbers.dataset}
           primary={next === 'dataset'}
           onDone={() => setDatasetDone(true)}
+          done={datasetDone}
           spec={spec}
           disabled={
             editing === null
@@ -1329,6 +1327,8 @@ export function ProjectDialog({
             if (id !== null && id !== project && target.problem_path !== problemPath) {
               onProjectChange(id)
             }
+            // 別の問題に替えたら, 入力と出力はその問題のデータセットで作り直す
+            if ((target.problem_path ?? null) !== problemPath) setDatasetDone(false)
             setChecked(text)
             setProblemPath(target.problem_path ?? null)
             setSuggested({ path: target.dataset ?? null, chosen })

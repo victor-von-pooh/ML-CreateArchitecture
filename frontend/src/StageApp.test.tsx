@@ -1144,6 +1144,38 @@ describe('StageApp', () => {
       expect(greens(dialog)).toEqual(['学習・評価の段階へ'])
     })
 
+    it('入力と出力を作った後に雛形を開くと, 入力と出力の手順を「次」に戻し, ボタンも緑にする', async () => {
+      const greens = (root: HTMLElement) =>
+        Array.from(root.querySelectorAll('button.bg-primary-bg')).map((item) => item.textContent)
+      // 記録した定義を開くので, 雛形は開かずに勧める
+      recordedModels = { aaaaaaaaaaaa: RECORDED }
+      stubApi('/api/model', 'tabular_mlp', 404, {
+        path: '/work/aaaaaaaaaaaa/outputs/dataset',
+        inputs: [{ name: 'x', shape: [4, 16], dtype: 'float32', dataset_shape: [null, 16] }],
+      })
+      vi.spyOn(window, 'confirm').mockReturnValue(true)
+      renderStage({ project: 'aaaaaaaaaaaa' })
+      await screen.findByText(/この問題に記録した定義を開きました/)
+      const dialog = await openProjectDialog()
+      const template = await within(dialog).findByRole('region', { name: '役割に合う雛形' })
+      expect(within(template).getByText('任意')).toBeInTheDocument()
+      const data = within(dialog).getByRole('region', { name: 'データセットから入力と出力を作る' })
+      await waitFor(() =>
+        expect(within(data).getByRole('textbox', { name: 'データセットのフォルダ' })).toHaveValue(
+          '/work/aaaaaaaaaaaa/outputs/dataset',
+        ),
+      )
+      fireEvent.click(within(data).getByRole('button', { name: '入力と出力を作る' }))
+      await within(data).findByText('済み')
+      expect(greens(dialog)).toEqual(['この場所に保存'])
+      // 雛形で定義を置き換えたので, 入力と出力はもう一度作る
+      fireEvent.click(within(template).getByRole('button', { name: '雛形 tabular_mlp を開く' }))
+      await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
+      expect(within(data).getByText('次')).toBeInTheDocument()
+      expect(within(data).queryByText('済み')).toBeNull()
+      expect(greens(dialog)).toEqual(['入力と出力を作る'])
+    })
+
     it('nextStage が null ならボタンを出さず, 要る段階が無い文を出す', async () => {
       const { saving } = await saveToProject({ onStageChange: vi.fn(), nextStage: null })
       await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
