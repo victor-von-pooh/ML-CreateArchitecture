@@ -908,7 +908,7 @@ function Editor() {
             setNotice(
               source === 'experiment'
                 ? {
-                    text: `実験の定義のコピーを開きました. 「データセットと学習のプロジェクト」の「学習のプロジェクトに保存」で models/ の下の名前 (例: ${name}) を付けて保存できます`,
+                    text: `実験の定義のコピーを開きました。「データセットと学習のプロジェクト」の「学習のプロジェクトに保存」で、models/ の下の名前（例: ${name}）を付けて保存できます。`,
                   }
                 : null,
             )
@@ -972,7 +972,7 @@ function Editor() {
             // 定義から作った結果で戻さないため)
             if (!sameDefinition(template.base, current)) {
               const lines = [
-                '入力と出力を作る間に定義が変わったので, 何も変えていません. もう一度「入力と出力を作る」を押してください',
+                '入力と出力を作る間に定義が変わったので、何も変えていません。もう一度「入力と出力を作る」を押してください。',
               ]
               notify(lines[0]!)
               return { lines, applied: false }

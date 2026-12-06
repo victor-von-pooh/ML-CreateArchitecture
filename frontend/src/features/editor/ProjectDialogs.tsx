@@ -79,7 +79,9 @@ async function adaptToDataset(api: Api, spec: Spec, info: DatasetInputs): Promis
     return {
       base: spec,
       applied: null,
-      notes: [`雛形のままかを確認できなかったので, 雛形でない定義の決め方で入れました (${reason})`],
+      notes: [
+        `雛形のままかを確認できなかったので、雛形でない定義の決め方で入れました（${reason}）。`,
+      ],
     }
   }
 }
@@ -213,14 +215,14 @@ function useStageProblem(): StageProblem | null {
   const base = { project, entry: null, reason: null, pending: false }
   if (problems.isPending) return { ...base, pending: true }
   if (problems.error) {
-    return { ...base, reason: `問題の一覧を読めません: ${problems.error.message}` }
+    return { ...base, reason: `問題の一覧を読めません。${problems.error.message}` }
   }
   const list = problems.data
   const entry = list.problems.find((item) => problemIdOf(item.path) === project) ?? null
   if (!entry) {
     return {
       ...base,
-      reason: list.error ?? `問題の保存場所 (${list.root}) に問題 ${project} はありません`,
+      reason: list.error ?? `問題の保存場所（${list.root}）に問題 ${project} はありません。`,
     }
   }
   if (!entry.usable) return { ...base, entry, reason: entry.reason ?? '使えません' }
@@ -248,12 +250,12 @@ function StageProblemNote({ stage }: { stage: StageProblem }) {
       {stage.reason ? (
         <p role="alert" className="flex flex-wrap items-center gap-2 text-[13px]">
           <Badge tone="warn">使えません</Badge>
-          <span>{stage.reason}. 下の一覧か欄で場所を選べます</span>
+          <span>{stage.reason.replace(/[。.]$/, '')}。下の一覧か欄で場所を選べます。</span>
         </p>
       ) : (
         stage.entry && (
           <p className="text-[13px] text-ink-3">
-            この問題の記録のデータセットと保存先を, 下の欄の既定にします
+            この問題の記録のデータセットと保存先を、下の欄の既定にします。
           </p>
         )
       )}
@@ -291,20 +293,19 @@ function StoredProblems({
       </summary>
       <section aria-labelledby={titleId} className="mt-2 space-y-2">
         <p className="text-[13px] text-ink-3">
-          問題の設定の段階で学習のプロジェクトを書き出した問題を選ぶと,
-          その記録のデータセットと保存先を下の欄に入れます. 役割に合う雛形があれば,
-          新しく始める場合はその雛形を開きます
+          問題の設定の段階で学習のプロジェクトを書き出した問題を選ぶと、
+          記録のデータセットと保存先を下の欄に入れます。役割に合う雛形があれば、新しく始めるときに開きます。
         </p>
         {problems.isPending && <Spinner />}
         {problems.error && <ErrorBox error={problems.error} />}
         {list?.error && <ErrorBox error={list.error} live={false} />}
         {list && list.problems.length === 0 && !list.error && (
           <p className="text-xs text-ink-3">
-            問題の保存場所 (
+            問題の保存場所（
             <span className="font-mono break-all" title={list.root}>
               {short(list.root)}
             </span>
-            ) に問題がありません. 下の欄に場所を書いて選べます
+            ）に問題がありません。下の欄に場所を書いて選べます。
           </p>
         )}
         {list && list.problems.length > 0 && (
@@ -347,7 +348,7 @@ function StoredProblems({
                     )}
                     {item.usable && !item.dataset && (
                       <span className="block text-xs text-ink-2">
-                        データセットの記録がありません (保存先だけ入れます)
+                        データセットの記録がありません（保存先だけ入れます）。
                       </span>
                     )}
                   </span>
@@ -429,7 +430,7 @@ export function ExperimentCopies({
       >
         <PathField
           label="学習のプロジェクトか問題"
-          hint="実験 (学習のプロジェクトで学習を動かした記録) に残った, 学習に使った定義のコピーを開きます. 開いた後に「データセットと学習のプロジェクト」の「学習のプロジェクトに保存」で, models/ の下の名前を付けて保存できます"
+          hint="実験（学習のプロジェクトで学習を動かした記録）に残った、学習に使った定義のコピーを開きます。開いた後に「データセットと学習のプロジェクト」の「学習のプロジェクトに保存」で、models/ の下の名前を付けて保存できます。"
           value={path}
           onChange={(value) => {
             setTouched(true)
@@ -443,7 +444,7 @@ export function ExperimentCopies({
       </form>
       {search.error && <ErrorBox error={search.error} />}
       {found !== null && !list && path.trim() && (
-        <p className="text-xs text-warning-text">場所を書き換えました. 探し直してください</p>
+        <p className="text-xs text-warning-text">場所を書き換えました。探し直してください。</p>
       )}
       {list?.notes?.map((note) => (
         <p key={note} className="text-xs text-warning-text">
@@ -453,8 +454,8 @@ export function ExperimentCopies({
       {list && list.experiments.length === 0 && (
         <p className="text-xs text-ink-3" title={list.roots.join(', ') || undefined}>
           {list.roots.length > 0
-            ? `実験の保存場所 (${list.roots.map((root) => short(root)).join(', ')}) に実験がありません`
-            : '実験の保存場所がありません'}
+            ? `実験の保存場所（${list.roots.map((root) => short(root)).join('、')}）に実験がありません。`
+            : '実験の保存場所がありません。'}
         </p>
       )}
       {list && list.experiments.length > 0 && (
@@ -632,26 +633,45 @@ function DatasetSection({
       </div>
       <More>
         <p id={hintId}>
-          データの分析の段階で書き出したフォルダ (dataset.yaml があるもの) の絶対パス.
-          ランキングの問題では, 学習のスクリプトが読む反応の表のファイル. 入力の名前, 形, 型と,
-          出力の大きさを定義に入れます (元に戻すで戻せます)
+          データの分析の段階で書き出したフォルダ（dataset.yaml があるもの）の絶対パスです。
+          ランキングの問題では、学習のスクリプトが読む反応の表のファイルです。入力の名前、形、型と、
+          出力の大きさを定義に入れます。元に戻すで戻せます。
         </p>
         {problem && (
-          <p>
-            問題 <span className="font-mono break-all">{problem}</span> も渡します.
-            問題の種類ごとに, 次のように決めます. 表の生成では,
-            入力と出力の幅をエンコード後の列数にします (数値の項目は 1 列ずつ,
-            カテゴリの項目は取りうる値の数の合計). ランキングでは, 入力 user と item の大きさを,
-            時刻の順に分けた学習用の反応に出る利用者とアイテムの数にします. 異常の検知で,
-            異常スコアの決め方が距離に基づく方法なら, モデルの定義が必要ないので何も変えません.
-            効果の見積もりでは, 入力に入れない列の名前を示します. 処置 (行動したかどうか) の列と,
-            行を見分ける id の列です. データセットに書いていなければ, 名前は問題から読みます.
-            価格の最適化では, 入力の最後に入る値段 (商品の売り値) の列を示します. 入力に入れない列
-            (販売数 (予測する値), 原価 (仕入れか製造にかかる費用), 商品の id (値段を選ぶ単位),
-            行を見分ける id) も示します. 列の名前は, データセットに書いていなければ問題から読みます.
-            需要の予測と発注では, 出力の値の数を, 学習する分位点の水準の数にします
-            (学習のプロジェクトの学習の設定にあればその水準, 無ければ問題の水準)
-          </p>
+          <div className="space-y-1">
+            <p>
+              問題 <span className="font-mono break-all">{problem}</span>{' '}
+              も渡します。問題の種類ごとに、次のように決めます。
+            </p>
+            <ul className="list-disc space-y-1 pl-5">
+              <li>
+                表の生成: 入力と出力の幅を、エンコード後の列数にします。数値の項目は 1
+                列ずつ、カテゴリの項目は取りうる値の数を数えます。
+              </li>
+              <li>
+                ランキング: 入力 user と item
+                の大きさを、学習用の反応に出る利用者とアイテムの数にします。学習用の反応は、時刻の順に分けたものです。
+              </li>
+              <li>
+                異常の検知:
+                異常スコアを距離で決める場合は、モデルの定義が要らないので何も変えません。
+              </li>
+              <li>
+                効果の見積もり: 入力に入れない列（処置の列と、行を見分ける id
+                の列）の名前を示します。
+              </li>
+              <li>
+                価格の最適化:
+                入力の最後に入る値段の列を示します。入力に入れない列（販売数、原価、商品の
+                id、行を見分ける id）も示します。
+              </li>
+              <li>
+                需要の予測と発注:
+                出力の値の数を、学習する分位点の水準の数にします。水準は学習の設定にあればそれを、無ければ問題の水準を使います。
+              </li>
+            </ul>
+            <p>列の名前は、データセットに書いていなければ問題から読みます。</p>
+          </div>
         )}
       </More>
     </section>
@@ -708,13 +728,13 @@ export function TemplateNote({
       />
       <p role="status" className="text-[13px]">
         {template.opened
-          ? `${from}の役割に合う雛形 ${template.example} を開きました. 入力と出力はデータセットから作れます`
-          : `${from}の役割に合う雛形 ${template.example} があります${template.reason ? ` (${template.reason})` : ''}`}
+          ? `${from}の役割に合う雛形 ${template.example} を開きました。入力と出力はデータセットから作れます。`
+          : `${from}の役割に合う雛形 ${template.example} があります。${template.reason ? `${template.reason}。` : ''}`}
       </p>
       {template.opened && folded && (
         <p className="text-[13px] text-ink-2">
-          この雛形がおすすめの形なので, 部品の一覧は畳みました. 部品を足すときは,
-          キャンバスの左上の「部品の一覧を開く」で開きます
+          この雛形がおすすめの形なので、部品の一覧は畳みました。部品を足すときは、
+          キャンバスの左上の「部品の一覧を開く」で開きます。
         </p>
       )}
       {!template.opened && (
@@ -730,12 +750,12 @@ export function TemplateNote({
 /** 保存先の決め方の説明 */
 function targetSource(target: ProjectTarget): string {
   if (target.source === 'name') {
-    return 'models/ の下の名前で決めた保存先 (config の model.spec は変えません. 学習・評価の段階で学習を起動するときに「モデルの定義の候補」から選べます)'
+    return 'models/ の下の名前で決めた保存先です。config の model.spec は変えません。学習・評価の段階で、学習を起動するときに「モデルの定義の候補」から選べます。'
   }
   if (target.source === 'problem') {
-    return `問題${target.problem ? ` ${target.problem}` : ''} の記録の保存先`
+    return `問題${target.problem ? ` ${target.problem}` : ''} の記録の保存先です。`
   }
-  return '学習のプロジェクトの既定の保存先 (configs/default/train.yaml の model.spec の既定)'
+  return '学習のプロジェクトの既定の保存先です（configs/default/train.yaml の model.spec）。'
 }
 
 /** プロジェクトに保存する要求 (saved は送る定義, accept は骨組みの約束に合わなくても書くか) */
@@ -784,7 +804,7 @@ function ContractFindings({
       <p role="alert">
         {contract.dataset
           ? '保存しませんでした。「入力と出力を作る」で作り直してから保存してください。'
-          : `保存しませんでした: ${contract.message}`}
+          : `保存しませんでした。${contract.message}`}
       </p>
       <ul className="list-disc space-y-1 pl-5">
         {contract.findings.map((item) => (
@@ -1003,17 +1023,17 @@ function ProjectSaveSection({
     if (!checked) return
     if (foreign) {
       const effect = checked.exists
-        ? `${foreign.to} に記録した定義を上書きします`
-        : `${foreign.to} の記録として保存します`
+        ? `${foreign.to} に記録した定義を上書きします。`
+        : `${foreign.to} の記録として保存します。`
       if (
         !window.confirm(
-          `画面の定義は問題「${foreign.from}」で作ったものです. 問題「${foreign.to}」に保存しますか (${effect})`,
+          `画面の定義は問題「${foreign.from}」で作ったものです。問題「${foreign.to}」に保存しますか。${effect}`,
         )
       ) {
         return
       }
     }
-    if (checked.exists && !window.confirm(`${checked.path} は既にあります. 上書きしますか`)) {
+    if (checked.exists && !window.confirm(`${checked.path} は既にあります。上書きしますか。`)) {
       return
     }
     if (foreign) onForeignAccept()
@@ -1067,7 +1087,7 @@ function ProjectSaveSection({
           hintId={nameHintId}
           value={name}
           onChange={setName}
-          placeholder="空なら既定の保存先 (例: mlp)"
+          placeholder="空なら既定の保存先（例: mlp）"
         />
         <Button
           type="submit"
@@ -1080,7 +1100,7 @@ function ProjectSaveSection({
       {resolve.error && <ErrorBox error={resolve.error} />}
       {target !== null && !checked && path.trim() && (
         <p className="text-xs text-warning-text">
-          場所か名前を書き換えました. 保存先を確認し直してください
+          場所か名前を書き換えました。保存先を確認し直してください。
         </p>
       )}
       {checked && (
@@ -1091,23 +1111,23 @@ function ProjectSaveSection({
           <p className="text-xs text-ink-3">{targetSource(checked)}</p>
           {checked.source === 'name' && checked.default && (
             <p className="rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-xs text-warning-text">
-              既定の保存先 (記録か config の model.spec) と同じファイルです.
-              保存すると既定の定義を上書きします
+              既定の保存先（記録か config の model.spec）と同じファイルです。
+              保存すると既定の定義を上書きします。
             </p>
           )}
           {conflict && (
             <ErrorBox
-              error={`保存しませんでした: ${conflict}. 保存先を確認し直したので, 見直してからもう一度保存してください`}
+              error={`保存しませんでした。${conflict.replace(/[。.]$/, '')}。保存先を確認し直したので、見直してからもう一度保存してください。`}
             />
           )}
           {checked.exists &&
             (written?.path === checked.path ? (
               <p className="text-xs text-ink-3">
-                今保存したファイルがあります (もう一度保存すると, 確認してから上書きします)
+                今保存したファイルがあります。もう一度保存すると、確認してから上書きします。
               </p>
             ) : (
               <p className="rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-xs text-warning-text">
-                既にファイルがあります. 保存すると上書きします
+                既にファイルがあります。保存すると上書きします。
               </p>
             ))}
           <Button
@@ -1123,7 +1143,7 @@ function ProjectSaveSection({
         <ContractFindings contract={shownContract} pending={save.isPending} onAccept={acceptSave} />
       )}
       {staleContract && (
-        <ErrorBox error="保存しませんでした: 学習スクリプトの雛形に合わない所がありました. その後に定義を書き換えたので, もう一度保存してください" />
+        <ErrorBox error="保存しませんでした。学習スクリプトの雛形に合わない所がありました。その後に定義を書き換えたので、もう一度保存してください。" />
       )}
       {save.error && !(save.error instanceof ApiError && save.error.status === 409) && (
         <ErrorBox error={save.error} />
@@ -1135,7 +1155,7 @@ function ProjectSaveSection({
         title={written?.path}
         className="text-sm focus:outline-none"
       >
-        {written ? `${short(written.path)} に保存しました` : ''}
+        {written ? `${short(written.path)} に保存しました。` : ''}
       </p>
       {written && written.notes.length > 0 && (
         <ul className="list-disc space-y-1 pl-5 text-xs text-ink-3">
@@ -1156,15 +1176,17 @@ function ProjectSaveSection({
       )}
       <More>
         <p id={pathHintId}>
-          問題の設定の段階で書き出した学習のプロジェクトのフォルダか, 問題のファイル (problem.yaml
-          など) の絶対パス. 定義全体を, 学習のスクリプトが読む場所 (下の名前を書いた場合は,
-          この学習のプロジェクトの models/&lt;名前&gt;.yaml) に書きます
+          問題の設定の段階で書き出した学習のプロジェクトのフォルダか、問題のファイル（problem.yaml
+          など）の絶対パスです。定義全体を、学習のスクリプトが読む場所に書きます。下の名前を書いた場合は、
+          この学習のプロジェクトの models/&lt;名前&gt;.yaml に書きます。
         </p>
         <p id={nameHintId}>
-          モデルの候補を並べる場合に, 学習のプロジェクトの models/&lt;名前&gt;.yaml に書きます
-          (英数字, _, -. 先頭に - は使えません. 64 文字までです. 拡張子は書きません. 同じ名前の .yml
-          があればそこに書きます). 空なら上の既定の保存先. config の model.spec は変えません.
-          学習・評価の段階で学習を起動するときに「モデルの定義の候補」から選びます
+          モデルの候補を並べる場合に、学習のプロジェクトの models/&lt;名前&gt;.yaml に書きます。
+          名前は英数字、_、- で、64 文字までです。先頭に -
+          は使えません。拡張子は書きません。同じ名前の .yml
+          があればそこに書きます。空なら上の既定の保存先に書きます。config の model.spec
+          は変えません。
+          学習・評価の段階で、学習を起動するときに「モデルの定義の候補」から選びます。
         </p>
       </More>
     </section>
@@ -1301,7 +1323,7 @@ export function ProjectDialog({
           disabled={
             editing === null
               ? null
-              : `部分モデル sub.${editing} を編集している間は選べません (データセットの入力は本体の入力なので, 本体に戻ってから選んでください)`
+              : `部分モデル sub.${editing} を編集している間は選べません。データセットの入力は本体の入力なので、本体に戻ってから選んでください。`
           }
           suggested={suggested}
           problem={problemPath}

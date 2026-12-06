@@ -61,7 +61,7 @@ describe('TemplateNote', () => {
       />,
     )
     expect(screen.getByRole('status')).toHaveTextContent(
-      '問題の役割に合う雛形 unet_segmentation があります (今の定義があるので開いていません)',
+      '問題の役割に合う雛形 unet_segmentation があります。今の定義があるので開いていません。',
     )
     fireEvent.click(screen.getByRole('button', { name: '雛形 unet_segmentation を開く' }))
     expect(onOpen).toHaveBeenCalledTimes(1)

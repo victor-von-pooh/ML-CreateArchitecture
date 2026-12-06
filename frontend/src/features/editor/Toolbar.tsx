@@ -71,7 +71,7 @@ function TextView({ text, fileName }: { text: string; fileName?: string }) {
           {copied === 'done'
             ? 'コピー済み'
             : copied === 'failed'
-              ? 'コピーできません (下の文字を選んでコピーしてください)'
+              ? 'コピーできません。下の文字を選んでコピーしてください。'
               : 'コピー'}
         </Button>
         {fileName && text && (
@@ -131,7 +131,7 @@ function OpenDialog({
       ) : models.error ? (
         <ErrorBox error={models.error} />
       ) : models.data.length === 0 ? (
-        <p className="mb-3 text-sm text-ink-3">保存した定義はまだありません.</p>
+        <p className="mb-3 text-sm text-ink-3">保存した定義はまだありません。</p>
       ) : (
         <ul className="mb-4 divide-y divide-line">
           {models.data.map((model) => (
@@ -149,7 +149,7 @@ function OpenDialog({
                 icon={Trash2}
                 disabled={remove.isPending}
                 onClick={() => {
-                  if (window.confirm(`保存した定義 ${model.name} を消しますか (元に戻せません)`)) {
+                  if (window.confirm(`保存した定義 ${model.name} を消しますか。元に戻せません。`)) {
                     remove.mutate(model.name)
                   }
                 }}
@@ -329,7 +329,7 @@ export function Toolbar({
         .finally(() => setAsking(false))
       if (
         models.some((model) => model.name === target.name) &&
-        !window.confirm(`保存した定義 ${target.name} があります. 上書きしますか`)
+        !window.confirm(`保存した定義 ${target.name} があります。上書きしますか。`)
       ) {
         return
       }
@@ -381,7 +381,7 @@ export function Toolbar({
 
   // 形を推定しなかった理由 (パラメータ数の上限か, 入力の例が大きすぎる場合)
   const notInferred = check?.estimated_only
-    ? 'パラメータ数が上限を超えるので, 形は推定していません'
+    ? 'パラメータ数が上限を超えるので、形は推定していません。'
     : check?.issues.find((issue) => issue.code === 'input_too_large')?.message
 
   // エラーは, 定義のエラーと形の推定で失敗したノードの数
@@ -457,7 +457,7 @@ export function Toolbar({
           icon={FileText}
           disabled={save.isPending}
           onClick={() => {
-            if (!dirty || window.confirm('保存していない変更を捨てて, 新しい定義を作りますか')) {
+            if (!dirty || window.confirm('保存していない変更を捨てて、新しい定義を作りますか。')) {
               onLoad('model', emptySpec(), 'new')
             }
           }}
@@ -492,7 +492,7 @@ export function Toolbar({
           className="h-8 w-40 rounded-md border border-line bg-bg px-2 font-mono text-xs max-xl:w-28 aria-[invalid=true]:border-critical"
         />
         {!validName && (
-          <FieldError id={`${nameId}-error`}>名前は英数字, _, - (64 文字まで)</FieldError>
+          <FieldError id={`${nameId}-error`}>名前は英数字、_、- で、64 文字までです。</FieldError>
         )}
         <Button
           icon={Save}
@@ -503,9 +503,9 @@ export function Toolbar({
           title={
             validName
               ? inProject
-                ? '* はアプリの保存場所 (モデルの定義の保存先) にまだ保存していない目印です. 今の定義は学習のプロジェクトには保存済みです'
+                ? '* は、アプリの保存場所（モデルの定義の保存先）にまだ保存していない目印です。今の定義は学習のプロジェクトには保存済みです。'
                 : undefined
-              : '名前は英数字, _, - にしてください'
+              : '名前は英数字、_、- にしてください。'
           }
         >
           保存{dirty ? ' *' : ''}
@@ -603,7 +603,7 @@ export function Toolbar({
           <span className="max-[1800px]:sr-only">データセットと学習のプロジェクト</span>
         </Button>
         <span id={`${nameId}-project-hint`} className="sr-only">
-          データセットから入力と出力を作り, 学習のプロジェクトに保存する
+          データセットから入力と出力を作り、学習のプロジェクトに保存します。
         </span>
         <div className="ml-auto flex items-center gap-3 text-xs" aria-live="polite">
           {checking && <span className="text-ink-3">確認しています…</span>}
@@ -652,12 +652,15 @@ export function Toolbar({
               if (deleted === ownFile) onDeletedOwn()
             }}
             onOpen={(source, target) => {
-              if (!dirty || window.confirm('保存していない変更を捨てて, 定義を開きますか')) {
+              if (!dirty || window.confirm('保存していない変更を捨てて、定義を開きますか。')) {
                 open.mutate({ source, target })
               }
             }}
             onOpenExperiment={(project, run, root) => {
-              if (!dirty || window.confirm('保存していない変更を捨てて, 実験の定義を開きますか')) {
+              if (
+                !dirty ||
+                window.confirm('保存していない変更を捨てて、実験の定義を開きますか。')
+              ) {
                 open.mutate({ source: 'experiment', target: run, project, root })
               }
             }}
@@ -674,7 +677,7 @@ export function Toolbar({
             onClose={() => setDialog(null)}
           >
             <TextView
-              text={yamlText || '定義を読めないので表示できません'}
+              text={yamlText || '定義を読めないので表示できません。'}
               fileName={yamlText ? `${editing ? editing : name || 'model'}.yaml` : undefined}
             />
           </Dialog>
@@ -689,9 +692,9 @@ export function Toolbar({
               <>
                 {failedNodes(check, spec).length > 0 && (
                   <p className="mb-2 rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-xs text-warning-text">
-                    定義の入力の形では形の推定に失敗したノードか出力があるので,
-                    このコードはそのままでは動かない可能性が高いです
-                    (何も選んでいないときの詳細の一覧で理由を確認してください).
+                    定義の入力の形では、形の推定に失敗したノードか出力があります。
+                    このコードは、そのままでは動かない可能性が高いです。
+                    理由は、何も選んでいないときの詳細の一覧で確認してください。
                   </p>
                 )}
                 <TextView
