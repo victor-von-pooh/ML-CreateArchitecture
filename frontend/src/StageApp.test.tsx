@@ -9,6 +9,7 @@ import type {
   ProjectTarget,
   StageProgress,
 } from './api/client'
+import { draftKey } from './lib/draft'
 import { ThemeProvider } from './lib/theme'
 import { useTheme } from './lib/themeContext'
 import { StageApp, type StageAppProps } from './StageApp'
@@ -475,7 +476,7 @@ describe('素早い切り替えと編集', () => {
   })
 })
 
-/** 問題の下書きをブラウザに置く (別の画面で書いたものとして) */
+/** 別の画面で書いたものとしてブラウザに置く, 問題の下書き */
 function putDraft(project: string | null, nodes: object, part?: string) {
   const tab = `other-tab${project === null ? '' : `:project:${project}`}`
   const drafts = JSON.parse(
@@ -538,6 +539,45 @@ describe('段階を開き直したとき', () => {
     expect(await screen.findByRole('region', BAND)).toBeInTheDocument()
   })
 
+  it('この画面の下書きを帯で聞いている間に編集して問題を替えると, 下書きを上書きせず別に残す', async () => {
+    // この画面の目印に置いた, 問題 A の下書き
+    const own = draftKey({ project: 'aaaaaaaaaaaa', part: null })
+    window.localStorage.setItem(
+      'ml-createarchitecture:drafts',
+      JSON.stringify({
+        [own]: {
+          spec: {
+            format_version: 1,
+            name: 'draft',
+            inputs: { x: { shape: [4, 16] } },
+            nodes: DRAFT_NODES,
+            outputs: {},
+          },
+          fileName: 'draft',
+          ownFile: null,
+          project: 'aaaaaaaaaaaa',
+          time: new Date(Date.now() - 60_000).toISOString(),
+          tab: own,
+        },
+      }),
+    )
+    stubApi('/api/model')
+    const view = renderStage({ project: 'aaaaaaaaaaaa' })
+    expect(await screen.findByRole('region', BAND)).toBeInTheDocument()
+    // 帯で聞いている間の編集
+    fireEvent.click(await screen.findByRole('button', { name: '入力' }))
+    switchProject(view, 'bbbbbbbbbbbb')
+    await waitFor(() => expect(screen.queryByText('input1')).toBeNull())
+    const drafts = JSON.parse(
+      window.localStorage.getItem('ml-createarchitecture:drafts') ?? '{}',
+    ) as Record<string, { project?: string; spec: { inputs: object; nodes: object } }>
+    // 前の下書きはそのまま. 聞いている間の編集は同じ問題の別の目印に残る
+    expect(Object.keys(drafts[own]!.spec.nodes)).toEqual(['drafted'])
+    const aside = Object.entries(drafts).filter(([key]) => key !== own)
+    expect(aside.map(([, item]) => item.project)).toEqual(['aaaaaaaaaaaa'])
+    expect(Object.keys(aside[0]![1].spec.inputs).sort()).toEqual(['input1', 'x'])
+  })
+
   it('帯で聞いている間に保存すると帯を閉じ, 編集して開き直しても前の下書きを聞かない', async () => {
     putDraft('aaaaaaaaaaaa', DRAFT_NODES)
     stubApi('/api/model', 'tabular_mlp')
@@ -550,10 +590,10 @@ describe('段階を開き直したとき', () => {
     await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
     fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
     expect(screen.queryByRole('region', BAND)).toBeNull()
-    // 保存した後に入力を足してから段階を移る
+    // 保存した後に入力を足してからの, 段階の移動
     fireEvent.click(screen.getByRole('button', { name: '入力' }))
     first.unmount()
-    // 残るのは保存した後の変更の下書きだけ (別の目印の下書きを作らない)
+    // 残る下書きは保存した後の変更の分だけ (別の目印の下書きは無し)
     expect(Object.keys(onlyDraft().spec.inputs).sort()).toEqual(['input1', 'x'])
     renderStage({ project: 'aaaaaaaaaaaa' })
     const band = await screen.findByRole('region', BAND)
@@ -994,7 +1034,7 @@ describe('StageApp', () => {
     ).toBeInTheDocument()
   })
 
-  it('学習のプロジェクトに保存してから殻で問題の設定を替えても, 書いた問題の下書きは残さない', async () => {
+  it('学習のプロジェクトに保存してから ML-Studio で問題の設定を替えても, 書いた問題の下書きは残さない', async () => {
     stubApi('/api/model', 'tabular_mlp')
     const first = renderStage({ project: 'aaaaaaaaaaaa' })
     const dialog = await openProjectDialog()
@@ -1003,7 +1043,7 @@ describe('StageApp', () => {
     fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
     await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
     fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
-    // 画面の定義は書いた問題のものなので, 替えても下書きに書かない
+    // 画面の定義は書いた問題のもの. 替えても下書きには書かないことの確認
     switchProject(first, 'bbbbbbbbbbbb')
     await waitFor(() => expect(screen.queryByText('head')).toBeNull())
     expect(

@@ -168,7 +168,7 @@ describe('問題ごとの下書き', () => {
     put({ project: 'aaaaaaaaaaaa', part: '段 2' }, 'second', now)
     expect(readDraft({ project: 'aaaaaaaaaaaa', part: '段 2' })?.fileName).toBe('second')
     expect(readDraft({ project: 'aaaaaaaaaaaa', part: '段 1' })?.fileName).toBe('first')
-    // 段を選ばない問題の下書きとは混ざらない
+    // 段を選ばない問題の下書きとは混ざらないことの確認
     expect(readDraft(A)).toBeNull()
   })
 

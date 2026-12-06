@@ -113,7 +113,7 @@ export function readDraft(scope: DraftScope): Draft | null {
   const own = draftKey(scope)
   const found = Object.values(readDrafts())
     .filter((draft) => inScope(draft, scope))
-    // 同じ時刻ならこの画面の下書きを先に
+    // 同じ時刻ならこの画面の下書きが先
     .sort((a, b) => b.time.localeCompare(a.time) || Number(b.tab === own) - Number(a.tab === own))
   return found[0] ?? null
 }
@@ -206,7 +206,7 @@ export function useDraftWriter(
   const aside = useRef<string | null>(null)
   // 今の変更を書いた, この画面の目印 (書いていないか, 変更が無くなったら null)
   const written = useRef<string | null>(null)
-  // 今の変更を書いた目印を覚える (変更がある間に問題が替わったら, 前の問題の下書きを消す)
+  // 今の変更を書いた目印の記録 (変更がある間に問題が替わったら, 前の問題の下書きを削除)
   const remember = (key: string) => {
     if (written.current !== null && written.current !== key) clearDraft(written.current)
     written.current = key
@@ -235,10 +235,16 @@ export function useDraftWriter(
     // この画面の目印で書いた場合は, 聞いている間に別に書いた下書きは要らない
     dropAside()
   })
+  // 最後に扱った, この画面の目印 (問題が替わったかを見るため)
+  const lastOwn = useRef<string | null>(null)
   useEffect(() => {
     askingRef.current = asking
     const scope = { project, part }
     const own = draftKey(scope)
+    // 問題が替わったら, 前の問題に別に書いた下書きは前の問題の物として残す (次にその問題を
+    // 開いたときに聞くため)
+    if (lastOwn.current !== null && lastOwn.current !== own) aside.current = null
+    lastOwn.current = own
     // 変更を元に戻して保存した時点と同じになった場合は, 下書きも消す (前の
     // 画面の下書きを戻すかを聞いている間は消さない)
     if (!dirty) {

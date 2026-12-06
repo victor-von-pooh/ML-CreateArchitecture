@@ -867,7 +867,7 @@ test('保存していない定義は, 読み込み直した後に下書きから
 test('別の問題の下書きは聞かず, 保存するとこの画面の下書きを消す', async ({ page }) => {
   page.on('dialog', (dialog) => void dialog.accept())
   await page.goto('/')
-  // ML-Studio で選んだ問題の下書き (別の画面で書いたもの) を置く
+  // ML-Studio で選んだ問題の下書き (別の画面で書いたもの) の用意
   await page.evaluate(() => {
     const tab = 'other-tab:project:aaaaaaaaaaaa'
     window.localStorage.setItem(
@@ -889,7 +889,7 @@ test('別の問題の下書きは聞かず, 保存するとこの画面の下書
   const banner = page.getByRole('region', { name: '保存していない定義の下書き' })
   await expect(banner).toHaveCount(0)
 
-  // この画面の書きかけは聞く
+  // この画面の書きかけは帯に出す確認
   await page.locator('[data-id="x"]').click()
   await page.getByPlaceholder('部品を探す').fill('nn.ReLU')
   await page.getByPlaceholder('部品を探す').press('Enter')
@@ -900,7 +900,7 @@ test('別の問題の下書きは聞かず, 保存するとこの画面の下書
   await banner.getByRole('button', { name: '下書きを開く' }).click()
   await expect(page.locator('[data-id="relu1"]')).toBeVisible()
 
-  // 保存すると帯を閉じ, 読み込み直しても聞かない. 別の問題の下書きは残す
+  // 保存で帯を閉じ, 読み込み直しても聞かないことと, 別の問題の下書きが残ることの確認
   await page.getByLabel('保存する名前').fill('e2e_reopen')
   await page.getByRole('button', { name: '保存 *' }).click()
   await expect(page.getByRole('button', { name: '保存', exact: true })).toBeVisible()

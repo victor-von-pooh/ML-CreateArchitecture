@@ -140,7 +140,7 @@ function Editor() {
   // 保存した (か開いた) 時点の定義. 今の定義と比べて, 保存していない変更を判定
   const [saved, setSaved] = useState(() => JSON.stringify(emptySpec()))
   // 前に開いていた画面の, 保存していない定義の下書き (戻すか捨てるかを聞く)
-  // (開いた問題の下書きだけを聞く. 段に分けた問題では選んだ段の下書きだけ)
+  // (聞く対象は開いた問題の下書きだけ. 段に分けた問題では選んだ段の下書きだけ)
   const { project, part, onStageChange } = useStage()
   const [draft, setDraft] = useState<Draft | null>(() => readDraft({ project, part }))
   // 保存する名前の欄に打った, まだ保存していない名前 (下書きに残す. 開く,
@@ -361,8 +361,8 @@ function Editor() {
     const owner = onScreen.current
     // 画面の定義が替えた先の問題のものなら, 開き直さない (前に始めた読み込みも止める)
     if (!mounting && owner === after) return
-    // 書きかけがある間は置き換えず, 記録した定義を開いていないと知らせる. 最初に開いたときは,
-    // 下書きがあっても記録した定義を開く (下書きはバーで聞き, 押したときだけ置き換える)
+    // 書きかけがある間は置き換えず, 記録した定義を開いていないことの知らせ. 最初に開いたときは,
+    // 下書きがあっても記録した定義を開く (下書きは帯で聞き, 押したときだけの置き換え)
     if (mounting ? dirty : before === null && dirty) {
       if (!mounting) setNotice({ text: NOT_OPENED })
       // 問題を選ぶ前の書きかけは, 選んだ問題の物として扱う (その問題に保存できるように)
@@ -370,7 +370,7 @@ function Editor() {
       return
     }
     // 画面の定義が属する問題の下書きに残す (前の切り替えがまだ画面に開いていなければ, 前の問題のもの)
-    // (聞いている下書きがその問題の画面の下書きなら, 上書きしない)
+    // (聞いている下書きがその問題の画面の下書きなら, 上書きは無し)
     const ownerKey = typeof owner === 'string' ? draftKey({ project: owner, part }) : null
     if (ownerKey !== null && unwritten && draft?.tab !== ownerKey) {
       writeDraft(
@@ -419,7 +419,7 @@ function Editor() {
     setOwner(after)
     const loaded = recorded?.spec ?? emptySpec()
     const placed = withStateVersion(placeMissing(loaded, unitsFor(loaded)))
-    // 替えた先の問題の下書きだけを聞く (最初に開いたときは, 開いた問題の下書きを既に聞いている)
+    // 聞く対象は替えた先の問題の下書きだけ (最初に開いたときは, 開いた問題の下書きを聞き済み)
     if (!mounting) setDraft(readDraft({ project: after, part }))
     setProjectSaved(null)
     setTypedName(null)
@@ -463,8 +463,8 @@ function Editor() {
     void switchProject(before, project)
   }, [project])
 
-  // 保存したら, 画面の定義が属する問題の下書きを全ての画面の分まで消し, 聞いている
-  // その問題の下書きの知らせも閉じる (保存した定義より古い下書きを次に聞かないため)
+  // 保存の後に, 画面の定義が属する問題の下書きを全ての画面の分まで消し, 聞いている
+  // その問題の下書きの帯も閉じる処理 (保存した定義より古い下書きを次に聞かないため)
   const dropSavedDrafts = () => {
     const scope = ownerScope(onScreen.current)
     clearScopeDrafts(scope)
@@ -991,7 +991,7 @@ function Editor() {
             if (project !== null) setOwner(project)
           }}
           onProjectSaved={(path, savedSpec) => {
-            // 書いた定義と同じ間は下書きに残さない. 画面の定義が属する問題の下書きは消す
+            // 書いた定義と同じ間は下書きに残さない. 画面の定義が属する問題の下書きは削除
             setProjectSaved({ spec: savedSpec, project: ownerScope(onScreen.current).project })
             dropSavedDrafts()
             setSavedNotice(`${short(path)} に保存しました`)
@@ -1102,7 +1102,7 @@ function Editor() {
               type="button"
               disabled={saving}
               onClick={() => {
-                // 同じ問題のそれより古い下書きも消す (次に開いたときに出てこないように)
+                // 同じ問題のそれより古い下書きも削除 (次に開いたときに出てこないように)
                 clearScopeDrafts(
                   { project: draft.project ?? null, part: draft.part ?? null },
                   draft.time,
