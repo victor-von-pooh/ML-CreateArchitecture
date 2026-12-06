@@ -15,6 +15,7 @@ from ml_modelcontrol import register_units_from
 
 from ml_createarchitecture.api import router
 from ml_createarchitecture.experiments import router as experiments_router
+from ml_createarchitecture.parts import PartMiddleware
 from ml_createarchitecture.project import router as project_router
 from ml_createarchitecture.settings import (
     get_custom_modules,
@@ -416,6 +417,10 @@ def create_api(
     # API の登録
     for part in ROUTERS:
         app.include_router(part)
+
+    # 画面が送る段の名前 (段に分けた問題. ヘッダー x-ml-part) を, リクエストの
+    # 間の値にする
+    app.add_middleware(PartMiddleware)
 
     return app
 

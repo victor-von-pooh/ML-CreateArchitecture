@@ -129,73 +129,84 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T
 }
 
+/** 段に分けた問題で選んだ段の名前を送るヘッダー (URL エンコードした名前) */
+export const PART_HEADER = 'x-ml-part'
+
 /**
  * API の頭 (単独では `/api`, ML-Studio に載せたときは `/api/model`) の下に送る呼び出しの一式を作る
  *
  * @param base - API の頭 (末尾の `/` は無し)
+ * @param part - ML-Studio で選んだ段の名前 (段に分けた問題のときだけ. 全ての呼び出しのヘッダーで送る)
  */
-export function createApi(base: string) {
+export function createApi(base: string, part: string | null = null) {
+  // 段を選んでいれば全ての呼び出しに段の名前を足す (サーバーが選んだ段の問題として読む)
+  const call = <T>(path: string, init?: RequestInit): Promise<T> =>
+    part === null
+      ? request<T>(path, init)
+      : request<T>(path, {
+          ...init,
+          headers: { ...init?.headers, [PART_HEADER]: encodeURIComponent(part) },
+        })
   return {
-    listUnits: () => request<UnitSpec[]>(`${base}/units`),
-    info: () => request<Info>(`${base}/info`),
+    listUnits: () => call<UnitSpec[]>(`${base}/units`),
+    info: () => call<Info>(`${base}/info`),
     /** 起動の設定で読み込んだ自作の部品のモジュール */
-    listModules: () => request<ModulesInfo>(`${base}/modules`),
+    listModules: () => call<ModulesInfo>(`${base}/modules`),
     /** 確認と形の推定 (infer が false なら確認だけ) */
     check: (spec: Spec, infer = true) =>
-      request<CheckResult>(`${base}/check`, {
+      call<CheckResult>(`${base}/check`, {
         method: 'POST',
         body: JSON.stringify({ spec, infer }),
       }),
     exportPython: (spec: Spec, className: string) =>
-      request<ExportResult>(`${base}/export`, {
+      call<ExportResult>(`${base}/export`, {
         method: 'POST',
         body: JSON.stringify({ spec, class_name: className }),
       }),
     /** 学習済みの重みのライセンス (重みを読まない場合は null) */
     pretrained: (unit: string, params: Record<string, unknown>) =>
-      request<PretrainedInfo | null>(`${base}/pretrained`, {
+      call<PretrainedInfo | null>(`${base}/pretrained`, {
         method: 'POST',
         body: JSON.stringify({ unit, params }),
       }),
     /** 定義全体を組み立てて外部の重みを読み, ノードごとの報告を返す */
     weights: (spec: Spec) =>
-      request<WeightsResult>(`${base}/weights`, {
+      call<WeightsResult>(`${base}/weights`, {
         method: 'POST',
         body: JSON.stringify({ spec }),
       }),
-    listModels: () => request<ModelSummary[]>(`${base}/models`),
-    listExamples: () => request<ExampleSummary[]>(`${base}/examples`),
-    getExample: (name: string) =>
-      request<ModelFile>(`${base}/examples/${encodeURIComponent(name)}`),
-    getModel: (name: string) => request<ModelFile>(`${base}/models/${encodeURIComponent(name)}`),
+    listModels: () => call<ModelSummary[]>(`${base}/models`),
+    listExamples: () => call<ExampleSummary[]>(`${base}/examples`),
+    getExample: (name: string) => call<ModelFile>(`${base}/examples/${encodeURIComponent(name)}`),
+    getModel: (name: string) => call<ModelFile>(`${base}/models/${encodeURIComponent(name)}`),
     deleteModel: (name: string) =>
-      request<void>(`${base}/models/${encodeURIComponent(name)}`, { method: 'DELETE' }),
+      call<void>(`${base}/models/${encodeURIComponent(name)}`, { method: 'DELETE' }),
     /** データセットのディレクトリから, 入力と出す値の数を読む (ML-EDA) */
     datasetInputs: (path: string, problem: string | null = null) =>
-      request<DatasetInputs>(`${base}/dataset/inputs`, {
+      call<DatasetInputs>(`${base}/dataset/inputs`, {
         method: 'POST',
         body: JSON.stringify({ path, problem }),
       }),
     /** 定義が書き換えられる雛形のままなら, 雛形と引数の今の値と場所 (雛形でなければ null) */
     matchTemplate: (spec: Spec) =>
-      request<TemplateMatch | null>(`${base}/templates/match`, {
+      call<TemplateMatch | null>(`${base}/templates/match`, {
         method: 'POST',
         body: JSON.stringify({ spec }),
       }),
     /** 雛形のままの定義の引数を ML-ModelControl の adapt_example で書き換える (書かない引数は今の値) */
     adaptTemplate: (spec: Spec, name: string, values: Record<string, number>) =>
-      request<TemplateAdapted>(`${base}/templates/adapt`, {
+      call<TemplateAdapted>(`${base}/templates/adapt`, {
         method: 'POST',
         body: JSON.stringify({ spec, name, values }),
       }),
     /** ML-Pathfinder の保存場所の問題の設定 (更新の新しい順. 使えないものは理由付き) */
-    listProblems: () => request<ProblemList>(`${base}/problems`),
+    listProblems: () => call<ProblemList>(`${base}/problems`),
     /** ML-Studio で選んだ問題の, この段階の進み (識別子は問題の保存場所のディレクトリの名前) */
     getProgress: (problem: string) =>
-      request<StageProgress>(`${base}/progress?problem=${encodeURIComponent(problem)}`),
+      call<StageProgress>(`${base}/progress?problem=${encodeURIComponent(problem)}`),
     /** プロジェクトのディレクトリか問題の設定から, 定義の保存先を求める (name は models/ の下の名前. 空なら既定) */
     projectTarget: (path: string, name: string) =>
-      request<ProjectTarget>(`${base}/project/target`, {
+      call<ProjectTarget>(`${base}/project/target`, {
         method: 'POST',
         body: JSON.stringify({ path, name }),
       }),
@@ -212,7 +223,7 @@ export function createApi(base: string) {
       overwrite: boolean,
       acceptContract = false,
     ) =>
-      request<ProjectSaved>(`${base}/project/model`, {
+      call<ProjectSaved>(`${base}/project/model`, {
         method: 'PUT',
         body: JSON.stringify({
           path,
@@ -225,24 +236,24 @@ export function createApi(base: string) {
       }),
     /** プロジェクトか問題の保存先の定義を読む (ML-Studio で選んだ問題の定義を開くため. 無ければ exists が偽) */
     readProjectModel: (path: string) =>
-      request<ProjectModel>(`${base}/project/model/read`, {
+      call<ProjectModel>(`${base}/project/model/read`, {
         method: 'POST',
         body: JSON.stringify({ path }),
       }),
     /** プロジェクトの実験と, 学習に使った定義のコピーを開けるかの一覧 */
     listExperiments: (path: string) =>
-      request<ExperimentList>(`${base}/project/experiments`, {
+      call<ExperimentList>(`${base}/project/experiments`, {
         method: 'POST',
         body: JSON.stringify({ path }),
       }),
     /** 実験の定義のコピーを読む (run と root は一覧の run と保存場所) */
     openExperimentSpec: (path: string, run: string, root: string) =>
-      request<ExperimentSpec>(`${base}/project/experiment-spec`, {
+      call<ExperimentSpec>(`${base}/project/experiment-spec`, {
         method: 'POST',
         body: JSON.stringify({ path, run, root }),
       }),
     saveModel: (name: string, spec: Spec) =>
-      request<ModelSummary>(`${base}/models/${encodeURIComponent(name)}`, {
+      call<ModelSummary>(`${base}/models/${encodeURIComponent(name)}`, {
         method: 'PUT',
         body: JSON.stringify({ spec }),
       }),

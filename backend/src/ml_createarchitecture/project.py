@@ -30,6 +30,7 @@ from ml_createarchitecture.dataset_mark import (
     remove_mark,
     write_mark,
 )
+from ml_createarchitecture.parts import CURRENT_PART, part_names, scoped
 from ml_createarchitecture.store import (
     NAME_PATTERN,
     ModelError,
@@ -704,6 +705,8 @@ def read_problem(problem_path: Path) -> Any:
         raise HTTPException(
             422, f"問題を読めません: {error}"
         ) from error
+    # 段に分けた問題は, リクエストで選んだ段だけを持つ問題の設定に
+    problem = scoped(quest, problem, CURRENT_PART.get())
 
     return problem
 
@@ -2132,17 +2135,22 @@ def read_cached_problem(
     key = problem_cache_key(path)
     hit = PROBLEM_CACHE.get(key) if key is not None else None
     if hit is None:
-        hit = [quest.load_problem(path), None]
+        hit = [quest.load_problem(path), {}]
         if key is not None and problem_cache_key(path) == key:
             if len(PROBLEM_CACHE) >= PROBLEM_CACHE_LIMIT:
                 PROBLEM_CACHE.clear()
             PROBLEM_CACHE[key] = hit
-    if with_stages and hit[1] is None:
-        hit[1] = quest.handoff(hit[0])
+    # 段に分けた問題は, リクエストで選んだ段だけを持つ問題の設定にし,
+    # handoff は段ごとに覚える
+    part = CURRENT_PART.get()
+    problem = scoped(quest, hit[0], part) if part_names(hit[0]) else hit[0]
+    handoffs = hit[1]
+    if with_stages and part not in handoffs:
+        handoffs[part] = quest.handoff(problem)
 
     # 覚えた物は書き換えさせない (呼び出し側の書き換えが他の要求に
     # 残らないようコピーを返す)
-    return copy.deepcopy(hit[0]), copy.deepcopy(hit[1])
+    return copy.deepcopy(problem), copy.deepcopy(handoffs.get(part))
 
 
 def missing_record(problem_path: Path) -> str:
@@ -3365,7 +3373,9 @@ def progress_of(
 
 
 @router.get("/progress")
-def get_progress(request: Request, problem: str) -> dict[str, Any]:
+def get_progress(
+    request: Request, problem: str, part: Optional[str] = None
+) -> dict[str, Any]:
     """
     ML-Studio の段階の並びに出す, モデルの作成・選定の段階の進みを問題の単位で
     返す関数
@@ -3380,6 +3390,8 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
         リクエスト
     problem: str
         問題の識別子 (保存場所の直下のディレクトリの名前)
+    part: Optional[str] = None
+        段に分けた問題で見る段の名前
 
     Returns
     ----------
@@ -3395,6 +3407,9 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
         場所は 422
     """
     # 読めない場所は 422 (例外の文は出さない). 形のエラーは 500
+    # 段に分けた問題では, ML-Studio が引数で渡した段で決める
+    if part is not None:
+        CURRENT_PART.set(part)
     found, path = progress_problem(request, problem)
     try:
         progress = progress_of(found, path)
