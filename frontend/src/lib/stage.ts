@@ -15,6 +15,9 @@ export const STAGE_NAMES: Record<StageKey, string> = {
 /** この段階の名前 (画面の見出し h1 にする) */
 export const STAGE_NAME = STAGE_NAMES.model
 
+/** 見出しの下の 1 行の説明 (この段階ですること) */
+export const STAGE_SUMMARY = '部品を並べてつなぎ、学習するモデルを組み立てる。'
+
 /**
  * 保存した後の, 次にすることの文
  *

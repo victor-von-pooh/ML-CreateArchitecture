@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { ClipboardList, FlaskConical, LayoutTemplate } from 'lucide-react'
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import {
   ApiError,
@@ -15,7 +15,7 @@ import {
   type ProblemList,
   type ProjectTarget,
 } from '../../api/client'
-import { Button, Dialog, ErrorBox, Spinner } from '../../components/ui'
+import { Badge, Button, Dialog, ErrorBox, Spinner, type BadgeTone } from '../../components/ui'
 import { useProgressChange } from '../../lib/progress'
 import { templateValues, type TemplateApplied } from '../../lib/dataset'
 import type { Spec } from '../../lib/graph'
@@ -51,6 +51,9 @@ function remember(key: string, value: string): void {
  */
 export type DatasetTemplate = { base: Spec; applied: TemplateApplied | null; notes: string[] }
 
+/** データセットから読んだ結果を定義に入れた結果: 知らせる文と, 定義に入れたか */
+export type DatasetApplied = { lines: string[]; applied: boolean }
+
 /**
  * 定義が書き換えられる雛形のままなら, データセットから決めた引数で ML-ModelControl の
  * adapt_example に書き換えさせる (雛形でないか, 距離に基づく度合いで定義が要らなければ applied は
@@ -81,16 +84,21 @@ async function adaptToDataset(api: Api, spec: Spec, info: DatasetInputs): Promis
   }
 }
 
-/** 場所を書く欄 (Enter で決める) */
+/**
+ * 場所を書く欄 (Enter で決める). 説明は hint なら欄の下に出し, hintId なら「詳しく」に畳んだ
+ * 説明の要素を指す (どちらも欄の説明として読み上げる)
+ */
 function PathField({
   label,
   hint,
+  hintId,
   value,
   onChange,
   placeholder,
 }: {
   label: string
-  hint: string
+  hint?: string
+  hintId?: string
   value: string
   onChange: (value: string) => void
   placeholder: string
@@ -98,22 +106,80 @@ function PathField({
   const id = useId()
   return (
     <div className="space-y-1">
-      <label htmlFor={id} className="block text-xs font-semibold text-ink-2">
+      <label htmlFor={id} className="block text-[13px] font-semibold text-ink-2">
         {label}
       </label>
       <input
         id={id}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        aria-describedby={`${id}-hint`}
+        aria-describedby={hint ? `${id}-hint` : hintId}
         placeholder={placeholder}
         spellCheck={false}
         className="h-8 w-full rounded-md border border-line bg-bg px-2 font-mono text-xs"
       />
-      <p id={`${id}-hint`} className="text-[11px] text-ink-3">
-        {hint}
-      </p>
+      {hint && (
+        <p id={`${id}-hint`} className="text-[11px] text-ink-3">
+          {hint}
+        </p>
+      )}
     </div>
+  )
+}
+
+/** 手順の状態 (済み, 次に押す, まだ, 選べる, 選べない) */
+type StepState = 'done' | 'next' | 'todo' | 'optional' | 'blocked'
+
+// 手順の状態のラベルの色と語 (状態の名前は名詞の形)
+const STEP_LABELS: Record<StepState, { tone: BadgeTone; text: string }> = {
+  done: { tone: 'done', text: '済み' },
+  next: { tone: 'running', text: '次' },
+  todo: { tone: 'todo', text: '未着手' },
+  optional: { tone: 'todo', text: '任意' },
+  blocked: { tone: 'warn', text: '選べません' },
+}
+
+/**
+ * 手順の見出し. 番号 (読み上げない), 見出し (h3. 欄の名前), 状態のラベルを横に並べる
+ */
+function StepHeading({
+  id,
+  number,
+  title,
+  state,
+}: {
+  id: string
+  /** 手順の番号 (無ければ出さない) */
+  number?: number
+  title: ReactNode
+  state: StepState
+}) {
+  const label = STEP_LABELS[state]
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {number !== undefined && (
+        <span
+          aria-hidden
+          className="flex size-6 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2 text-[13px] font-semibold"
+        >
+          {number}
+        </span>
+      )}
+      <h3 id={id} className="flex items-center gap-1.5 text-[15px] font-semibold">
+        {title}
+      </h3>
+      <Badge tone={label.tone}>{label.text}</Badge>
+    </div>
+  )
+}
+
+/** 長い説明を畳む「詳しく」(閉じた details) */
+function More({ children }: { children: ReactNode }) {
+  return (
+    <details className="text-[13px] text-ink-2">
+      <summary className="cursor-pointer text-ink-2 select-none hover:text-ink">詳しく</summary>
+      <div className="mt-2 space-y-2 text-xs text-ink-3">{children}</div>
+    </details>
   )
 }
 
@@ -180,12 +246,13 @@ function StageProblemNote({ stage }: { stage: StageProblem }) {
         </p>
       )}
       {stage.reason ? (
-        <p role="alert" className="text-xs text-warning-text">
-          {stage.reason}. 下の一覧か欄で場所を選べます
+        <p role="alert" className="flex flex-wrap items-center gap-2 text-[13px]">
+          <Badge tone="warn">使えません</Badge>
+          <span>{stage.reason}. 下の一覧か欄で場所を選べます</span>
         </p>
       ) : (
         stage.entry && (
-          <p className="text-xs text-ink-3">
+          <p className="text-[13px] text-ink-3">
             この問題の記録のデータセットと保存先を, 下の欄の既定にします
           </p>
         )
@@ -200,10 +267,13 @@ function StageProblemNote({ stage }: { stage: StageProblem }) {
  */
 function StoredProblems({
   picked,
+  open,
   onPick,
 }: {
   /** 選んだ問題の設定の場所 */
   picked: string | null
+  /** 開いておくか (場所を選ぶ入り口のとき) */
+  open: boolean
   onPick: (path: string) => void
 }) {
   const short = useShortPath()
@@ -213,80 +283,84 @@ function StoredProblems({
   const titleId = useId()
   const reasonId = useId()
   return (
-    <section aria-labelledby={titleId} className="space-y-2">
-      <h3 id={titleId} className="text-sm font-semibold">
-        問題から選ぶ
-      </h3>
-      <p className="text-[11px] text-ink-3">
-        問題の設定の段階で学習のプロジェクトを書き出した問題を選ぶと,
-        その記録のデータセットと保存先を下の欄に入れます. 役割に合う雛形があれば,
-        新しく始める場合はその雛形を開きます
-      </p>
-      {problems.isPending && <Spinner />}
-      {problems.error && <ErrorBox error={problems.error} />}
-      {list?.error && <ErrorBox error={list.error} live={false} />}
-      {list && list.problems.length === 0 && !list.error && (
-        <p className="text-xs text-ink-3">
-          問題の保存場所 (
-          <span className="font-mono break-all" title={list.root}>
-            {short(list.root)}
-          </span>
-          ) に問題がありません. 下の欄に場所を書いて選べます
+    <details open={open} className="group">
+      <summary className="cursor-pointer select-none">
+        <h3 id={titleId} className="inline text-[15px] font-semibold">
+          問題から選ぶ
+        </h3>
+      </summary>
+      <section aria-labelledby={titleId} className="mt-2 space-y-2">
+        <p className="text-[13px] text-ink-3">
+          問題の設定の段階で学習のプロジェクトを書き出した問題を選ぶと,
+          その記録のデータセットと保存先を下の欄に入れます. 役割に合う雛形があれば,
+          新しく始める場合はその雛形を開きます
         </p>
-      )}
-      {list && list.problems.length > 0 && (
-        <ul
-          aria-label="問題の設定の段階で保存した問題"
-          className="max-h-48 overflow-auto rounded-lg border border-line"
-        >
-          {list.problems.map((item, index) => (
-            <li key={item.path}>
-              <button
-                type="button"
-                onClick={() => onPick(item.path)}
-                // 使えないものは理由を出して選べなくする
-                disabled={!item.usable}
-                aria-pressed={picked === item.path}
-                aria-describedby={item.reason ? `${reasonId}-${index}` : undefined}
-                className={clsx(
-                  'flex w-full items-start gap-2 px-3 py-1.5 text-left text-sm hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-70',
-                  picked === item.path && 'bg-accent-soft',
-                )}
-              >
-                <ClipboardList size={14} className="mt-0.5 shrink-0 text-accent" aria-hidden />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{item.name}</span>
-                  <span
-                    className="block truncate font-mono text-xs text-ink-3"
-                    title={item.project ?? item.path}
-                  >
-                    {short(item.project ?? item.path)}
+        {problems.isPending && <Spinner />}
+        {problems.error && <ErrorBox error={problems.error} />}
+        {list?.error && <ErrorBox error={list.error} live={false} />}
+        {list && list.problems.length === 0 && !list.error && (
+          <p className="text-xs text-ink-3">
+            問題の保存場所 (
+            <span className="font-mono break-all" title={list.root}>
+              {short(list.root)}
+            </span>
+            ) に問題がありません. 下の欄に場所を書いて選べます
+          </p>
+        )}
+        {list && list.problems.length > 0 && (
+          <ul
+            aria-label="問題の設定の段階で保存した問題"
+            className="max-h-48 overflow-auto rounded-lg border border-line"
+          >
+            {list.problems.map((item, index) => (
+              <li key={item.path}>
+                <button
+                  type="button"
+                  onClick={() => onPick(item.path)}
+                  // 使えないものは理由を出して選べなくする
+                  disabled={!item.usable}
+                  aria-pressed={picked === item.path}
+                  aria-describedby={item.reason ? `${reasonId}-${index}` : undefined}
+                  className={clsx(
+                    'flex w-full items-start gap-2 px-3 py-1.5 text-left text-sm hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-70',
+                    picked === item.path && 'bg-accent-soft',
+                  )}
+                >
+                  <ClipboardList size={14} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{item.name}</span>
+                    <span
+                      className="block truncate font-mono text-xs text-ink-3"
+                      title={item.project ?? item.path}
+                    >
+                      {short(item.project ?? item.path)}
+                    </span>
+                    {item.reason && (
+                      <span id={`${reasonId}-${index}`} className="block text-xs text-warning-text">
+                        {item.reason}
+                      </span>
+                    )}
+                    {item.usable && item.example && (
+                      <span className="block text-xs text-ink-2">
+                        雛形: <span className="font-mono">{item.example}</span>
+                      </span>
+                    )}
+                    {item.usable && !item.dataset && (
+                      <span className="block text-xs text-ink-2">
+                        データセットの記録がありません (保存先だけ入れます)
+                      </span>
+                    )}
                   </span>
-                  {item.reason && (
-                    <span id={`${reasonId}-${index}`} className="block text-xs text-warning-text">
-                      {item.reason}
-                    </span>
-                  )}
-                  {item.usable && item.example && (
-                    <span className="block text-xs text-ink-2">
-                      雛形: <span className="font-mono">{item.example}</span>
-                    </span>
-                  )}
-                  {item.usable && !item.dataset && (
-                    <span className="block text-xs text-ink-2">
-                      データセットの記録がありません (保存先だけ入れます)
-                    </span>
-                  )}
-                </span>
-                <span className="shrink-0 text-xs text-ink-3">
-                  {item.updated_at?.slice(0, 16).replace('T', ' ')}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+                  <span className="shrink-0 text-xs text-ink-3">
+                    {item.updated_at?.slice(0, 16).replace('T', ' ')}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </details>
   )
 }
 
@@ -431,11 +505,23 @@ export function ExperimentCopies({
  */
 function DatasetSection({
   spec,
+  number,
+  primary,
+  onDone,
+  done,
   disabled,
   suggested,
   problem,
   onApply,
 }: {
+  /** 手順の番号 */
+  number: number
+  /** 次に押す手順か (ボタンを緑にする) */
+  primary: boolean
+  /** 入力と出力を定義に入れた */
+  onDone: () => void
+  /** 入力と出力を作った手順か (手順の状態と緑のボタンをダイアログの 1 か所で決めるため, 親が持つ) */
+  done: boolean
   /** 入れる先の本体の定義 (雛形のままかを照らす) */
   spec: Spec
   /** 選べない理由 (部分モデルを編集している間. 選べる場合は null) */
@@ -444,8 +530,8 @@ function DatasetSection({
   suggested: Suggestion | null
   /** 最後に保存先を確かめた問題の設定のファイル (表の生成なら幅を符号化した行の幅に, 並べるなら入力の大きさを学習用の利用者とアイテムの数に, 異常の検知なら度合いの決め方を, 効果を見積もるならデータセットの説明に無い処置の列と行の id の列の名前を, 価格の最適化ならデータセットの説明に無い値段, 原価, 商品の id と行の id の列の名前を, 需要の予測と発注なら出力の値の数にする学ぶ分位点の水準を読むため. 無ければ null) */
   problem: string | null
-  /** 読んだ結果 (と雛形のままの定義を書き換えた結果) を定義に入れ, 知らせる文を返す */
-  onApply: (info: DatasetInputs, template: DatasetTemplate) => string[]
+  /** 読んだ結果 (と雛形のままの定義を書き換えた結果) を定義に入れ, 知らせる文と入れたかを返す */
+  onApply: (info: DatasetInputs, template: DatasetTemplate) => DatasetApplied
 }) {
   const api = useApi()
   const [path, setPath] = useState(() => remembered(DATASET_KEY))
@@ -468,9 +554,11 @@ function DatasetSection({
   useEffect(() => {
     if (applied) remember(DATASET_KEY, applied)
   }, [applied])
-  const [result, setResult] = useState<string[] | null>(null)
+  const [result, setResult] = useState<DatasetApplied | null>(null)
   const titleId = useId()
   const disabledId = useId()
+  const hintId = useId()
+  const state: StepState = disabled ? 'blocked' : done ? 'done' : primary ? 'next' : 'todo'
   // 定義に入れるのは mutate に渡した onSuccess (読んでいる間にダイアログを
   // 閉じた場合は入れない)
   const read = useMutation({
@@ -481,9 +569,12 @@ function DatasetSection({
   })
   return (
     <section aria-labelledby={titleId} className="space-y-3">
-      <h3 id={titleId} className="text-sm font-semibold">
-        データセットから入力と出力を作る
-      </h3>
+      <StepHeading
+        id={titleId}
+        number={number}
+        title="データセットから入力と出力を作る"
+        state={state}
+      />
       <form
         className="space-y-3"
         onSubmit={(event) => {
@@ -495,7 +586,9 @@ function DatasetSection({
               {
                 onSuccess: ({ info, template }) => {
                   remember(DATASET_KEY, info.path)
-                  setResult(onApply(info, template))
+                  const applied = onApply(info, template)
+                  setResult(applied)
+                  if (applied.applied) onDone()
                 },
               },
             )
@@ -504,7 +597,7 @@ function DatasetSection({
       >
         <PathField
           label="データセットのフォルダ"
-          hint="データの分析の段階で書き出したフォルダ (dataset.yaml があるもの) の絶対パス. ランキングの問題では, 学習のスクリプトが読む反応の表のファイル. 入力の名前, 形, 型と, 出力の大きさを定義に入れます (元に戻すで戻せます)"
+          hintId={hintId}
           value={path}
           onChange={(value) => {
             setTouched(true)
@@ -512,8 +605,39 @@ function DatasetSection({
           }}
           placeholder="/path/to/project/outputs/dataset"
         />
+        <Button
+          type="submit"
+          variant={primary ? 'primary' : 'secondary'}
+          disabled={!path.trim() || read.isPending || disabled !== null}
+          aria-describedby={disabled ? disabledId : undefined}
+        >
+          {read.isPending ? '読んでいます…' : '入力と出力を作る'}
+        </Button>
+        {disabled && (
+          <p id={disabledId} className="text-xs text-warning-text">
+            {disabled}
+          </p>
+        )}
+      </form>
+      {read.error && <ErrorBox error={read.error} />}
+      {/* 読み上げの欄は先に置いておき, 結果を入れる */}
+      <div role="status" className="text-[13px]">
+        {result && (
+          <ul className="list-disc space-y-1 pl-5">
+            {result.lines.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <More>
+        <p id={hintId}>
+          データの分析の段階で書き出したフォルダ (dataset.yaml があるもの) の絶対パス.
+          ランキングの問題では, 学習のスクリプトが読む反応の表のファイル. 入力の名前, 形, 型と,
+          出力の大きさを定義に入れます (元に戻すで戻せます)
+        </p>
         {problem && (
-          <p className="text-[11px] text-ink-3">
+          <p>
             問題 <span className="font-mono break-all">{problem}</span> も渡します.
             問題の種類ごとに, 次のように決めます. 表の生成では,
             入力と出力の幅をエンコード後の列数にします (数値の項目は 1 列ずつ,
@@ -529,31 +653,7 @@ function DatasetSection({
             (学習のプロジェクトの学習の設定にあればその水準, 無ければ問題の水準)
           </p>
         )}
-        <Button
-          type="submit"
-          variant="primary"
-          disabled={!path.trim() || read.isPending || disabled !== null}
-          aria-describedby={disabled ? disabledId : undefined}
-        >
-          {read.isPending ? '読んでいます…' : '入力と出力を作る'}
-        </Button>
-        {disabled && (
-          <p id={disabledId} className="text-xs text-warning-text">
-            {disabled}
-          </p>
-        )}
-      </form>
-      {read.error && <ErrorBox error={read.error} />}
-      {/* 読み上げの欄は先に置いておき, 結果を入れる */}
-      <div role="status" className="text-sm">
-        {result && (
-          <ul className="list-disc space-y-1 pl-5">
-            {result.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        )}
-      </div>
+      </More>
     </section>
   )
 }
@@ -571,12 +671,18 @@ export type Template = {
  */
 export function TemplateNote({
   template,
+  number,
+  primary = false,
   folded = false,
   opening,
   error,
   onOpen,
 }: {
   template: Template
+  /** 手順の番号 (無ければ出さない) */
+  number?: number
+  /** 次に押す手順か (ボタンを緑にする) */
+  primary?: boolean
   /** 雛形を開くと部品の一覧を畳むか (ML-Studio で問題を選んでいるとき) */
   folded?: boolean
   /** 雛形を読んでいる間 (押し直しを止める) */
@@ -588,27 +694,31 @@ export function TemplateNote({
   const titleId = useId()
   const from = template.problem ? `問題 ${template.problem} ` : '問題'
   return (
-    <section
-      aria-labelledby={titleId}
-      className="space-y-2 rounded-lg border border-line bg-surface-2 px-3 py-2"
-    >
-      <h3 id={titleId} className="flex items-center gap-1.5 text-sm font-semibold">
-        <LayoutTemplate size={14} className="text-accent" aria-hidden />
-        役割に合う雛形
-      </h3>
-      <p role="status" className="text-xs">
+    <section aria-labelledby={titleId} className="space-y-2">
+      <StepHeading
+        id={titleId}
+        number={number}
+        title={
+          <>
+            <LayoutTemplate size={14} className="text-accent" aria-hidden />
+            役割に合う雛形
+          </>
+        }
+        state={template.opened ? 'done' : primary ? 'next' : 'optional'}
+      />
+      <p role="status" className="text-[13px]">
         {template.opened
           ? `${from}の役割に合う雛形 ${template.example} を開きました. 入力と出力はデータセットから作れます`
           : `${from}の役割に合う雛形 ${template.example} があります${template.reason ? ` (${template.reason})` : ''}`}
       </p>
       {template.opened && folded && (
-        <p className="text-xs text-ink-2">
+        <p className="text-[13px] text-ink-2">
           この雛形がおすすめの形なので, 部品の一覧は畳みました. 部品を足すときは,
           キャンバスの左上の「部品の一覧を開く」で開きます
         </p>
       )}
       {!template.opened && (
-        <Button disabled={opening} onClick={onOpen}>
+        <Button variant={primary ? 'primary' : 'secondary'} disabled={opening} onClick={onOpen}>
           {opening ? '開いています…' : `雛形 ${template.example} を開く`}
         </Button>
       )}
@@ -658,18 +768,24 @@ function ContractFindings({
   return (
     <section
       aria-labelledby={titleId}
-      className="space-y-2 rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-xs text-warning-text"
+      className="space-y-2 rounded-lg border border-line bg-surface-2 px-3 py-2 text-[13px]"
     >
-      <h4 id={titleId} className="font-semibold">
-        {contract.dataset ? 'データセットと形が合わない所' : '学習スクリプトの雛形に合わない所'}
-      </h4>
-      <ErrorBox error={`保存しませんでした: ${contract.message}`} />
-      {contract.dataset && (
-        <p>
-          上の「データセットから入力と出力を作る」の「入力と出力を作る」で作り直してから,
-          もう一度保存してください.
-        </p>
-      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <h4 id={titleId} className="font-semibold">
+          {contract.dataset ? 'データセットと形が合わない所' : '学習スクリプトの雛形に合わない所'}
+        </h4>
+        {contract.dataset ? (
+          <Badge tone="fail">学習は失敗</Badge>
+        ) : (
+          <Badge tone="warn">保存せず</Badge>
+        )}
+      </div>
+      {/* 要点はラベルと 1 文. 列の予測のデータセットとの食い違いは, 作り直す案内を 1 文にする */}
+      <p role="alert">
+        {contract.dataset
+          ? '保存しませんでした。「入力と出力を作る」で作り直してから保存してください。'
+          : `保存しませんでした: ${contract.message}`}
+      </p>
       <ul className="list-disc space-y-1 pl-5">
         {contract.findings.map((item) => (
           <li key={`${item.id}:${item.message}`}>
@@ -677,12 +793,17 @@ function ContractFindings({
           </li>
         ))}
       </ul>
-      {contract.notes.map((note, index) => (
-        <p key={index}>{note}</p>
-      ))}
       <Button disabled={pending} onClick={onAccept}>
         {contract.dataset ? '失敗すると分かったうえで保存' : '直さずに保存'}
       </Button>
+      {(contract.dataset || contract.notes.length > 0) && (
+        <More>
+          {contract.dataset && <p>{contract.message}</p>}
+          {contract.notes.map((note, index) => (
+            <p key={index}>{note}</p>
+          ))}
+        </More>
+      )}
     </section>
   )
 }
@@ -693,6 +814,9 @@ function ContractFindings({
  * models/ の下の名前を書くと models/<名前>.yaml に書く (空なら既定の保存先). 既にある場合は上書きしてよいかを確かめる
  */
 function ProjectSaveSection({
+  number,
+  primary,
+  onWrittenChange,
   spec,
   choice,
   onSaved,
@@ -702,6 +826,12 @@ function ProjectSaveSection({
   foreign,
   onForeignAccept,
 }: {
+  /** 手順の番号 */
+  number: number
+  /** 次に押す手順か (保存先の確認か保存のボタンを緑にする) */
+  primary: boolean
+  /** 書いた知らせを出しているかが変わった (書いた後は次の段階へのボタンを緑にする) */
+  onWrittenChange: (written: boolean) => void
   /** 画面の定義が ML-Studio で選んだ問題と別の問題で作った物のときの, 両方の名前 */
   foreign: { from: string; to: string } | null
   /** 別の問題の物と知って保存すると決めた */
@@ -850,6 +980,12 @@ function ProjectSaveSection({
   useEffect(() => {
     onSavingChange(save.isPending)
   }, [save.isPending, onSavingChange])
+  const isWritten = written !== null
+  useEffect(() => {
+    onWrittenChange(isWritten)
+  }, [isWritten, onWrittenChange])
+  const pathHintId = useId()
+  const nameHintId = useId()
   // 断られた保存は, 同じ定義と同じ保存先の間だけ出す (定義を直したら消す)
   const specText = useMemo(() => JSON.stringify(spec), [spec])
   const shownContract =
@@ -904,9 +1040,12 @@ function ProjectSaveSection({
   }
   return (
     <section aria-labelledby={titleId} className="space-y-3">
-      <h3 id={titleId} className="text-sm font-semibold">
-        学習のプロジェクトに保存
-      </h3>
+      <StepHeading
+        id={titleId}
+        number={number}
+        title="学習のプロジェクトに保存"
+        state={written ? 'done' : primary ? 'next' : 'todo'}
+      />
       <form
         className="space-y-3"
         onSubmit={(event) => {
@@ -918,19 +1057,23 @@ function ProjectSaveSection({
       >
         <PathField
           label="学習のプロジェクトか問題"
-          hint="問題の設定の段階で書き出した学習のプロジェクトのフォルダか, 問題のファイル (problem.yaml など) の絶対パス. 定義全体を, 学習のスクリプトが読む場所 (下の名前を書いた場合は, この学習のプロジェクトの models/<名前>.yaml) に書きます"
+          hintId={pathHintId}
           value={path}
           onChange={setPath}
           placeholder="/path/to/project"
         />
         <PathField
           label="models/ の下の名前"
-          hint="モデルの候補を並べる場合に, 学習のプロジェクトの models/<名前>.yaml に書きます (英数字, _, -. 先頭に - は使えません. 64 文字までです. 拡張子は書きません. 同じ名前の .yml があればそこに書きます). 空なら上の既定の保存先. config の model.spec は変えません. 学習・評価の段階で学習を起動するときに「モデルの定義の候補」から選びます"
+          hintId={nameHintId}
           value={name}
           onChange={setName}
           placeholder="空なら既定の保存先 (例: mlp)"
         />
-        <Button type="submit" disabled={!path.trim() || resolve.isPending}>
+        <Button
+          type="submit"
+          variant={primary && !checked ? 'primary' : 'secondary'}
+          disabled={!path.trim() || resolve.isPending}
+        >
           {resolve.isPending ? '確認しています…' : '保存先を確認する'}
         </Button>
       </form>
@@ -967,7 +1110,11 @@ function ProjectSaveSection({
                 既にファイルがあります. 保存すると上書きします
               </p>
             ))}
-          <Button variant="primary" disabled={save.isPending} onClick={requestSave}>
+          <Button
+            variant={primary ? 'primary' : 'secondary'}
+            disabled={save.isPending}
+            onClick={requestSave}
+          >
             {save.isPending ? '保存しています…' : 'この場所に保存'}
           </Button>
         </div>
@@ -998,7 +1145,7 @@ function ProjectSaveSection({
         </ul>
       )}
       {written && (
-        <div className="text-sm">
+        <div className="text-[13px]">
           <p>{nextStepText(stageValue)}</p>
           {onStageChange && nextStage && (
             <Button variant="primary" className="mt-2" onClick={() => onStageChange(nextStage)}>
@@ -1007,6 +1154,19 @@ function ProjectSaveSection({
           )}
         </div>
       )}
+      <More>
+        <p id={pathHintId}>
+          問題の設定の段階で書き出した学習のプロジェクトのフォルダか, 問題のファイル (problem.yaml
+          など) の絶対パス. 定義全体を, 学習のスクリプトが読む場所 (下の名前を書いた場合は,
+          この学習のプロジェクトの models/&lt;名前&gt;.yaml) に書きます
+        </p>
+        <p id={nameHintId}>
+          モデルの候補を並べる場合に, 学習のプロジェクトの models/&lt;名前&gt;.yaml に書きます
+          (英数字, _, -. 先頭に - は使えません. 64 文字までです. 拡張子は書きません. 同じ名前の .yml
+          があればそこに書きます). 空なら上の既定の保存先. config の model.spec は変えません.
+          学習・評価の段階で学習を起動するときに「モデルの定義の候補」から選びます
+        </p>
+      </More>
     </section>
   )
 }
@@ -1041,8 +1201,8 @@ export function ProjectDialog({
   fresh: boolean
   /** 保存していない変更があるか (雛形を開く前に確かめる) */
   dirty: boolean
-  /** データセットから読んだ結果 (と雛形のままの定義を書き換えた結果) を本体の定義に入れ, 知らせる文を返す */
-  onApply: (info: DatasetInputs, template: DatasetTemplate) => string[]
+  /** データセットから読んだ結果 (と雛形のままの定義を書き換えた結果) を本体の定義に入れ, 知らせる文と入れたかを返す */
+  onApply: (info: DatasetInputs, template: DatasetTemplate) => DatasetApplied
   /** プロジェクトに書いた (書いたファイルの場所と, 書いた定義) */
   onSaved: (path: string, spec: Spec) => void
   /** 問題の設定の雛形の定義を開く (開いた知らせはこのダイアログに出す) */
@@ -1075,6 +1235,9 @@ export function ProjectDialog({
   // 最後に送った雛形の読み込みの番号 (読み込みの間に別の問題の設定を確かめた
   // 場合に, 前の雛形を開かないため)
   const latestTemplate = useRef(0)
+  // このダイアログで入力と出力を作ったか, 保存の結果を出しているか (手順のラベルと緑のボタン)
+  const [datasetDone, setDatasetDone] = useState(false)
+  const [written, setWritten] = useState(false)
   const load = useMutation({
     mutationFn: ({ example }: { example: string; problem: string | null; id: number }) =>
       api.getExample(example),
@@ -1082,6 +1245,8 @@ export function ProjectDialog({
       if (id !== latestTemplate.current) return
       onTemplate(model.spec as unknown as Spec)
       setTemplate({ example, problem, opened: true, reason: null })
+      // 雛形で定義を置き換えたので, 入力と出力は作り直す
+      setDatasetDone(false)
     },
   })
   // 学習のプロジェクトに保存している途中か
@@ -1090,15 +1255,32 @@ export function ProjectDialog({
     latestTemplate.current += 1
     load.mutate({ example, problem, id: latestTemplate.current })
   }
+  // 次に押す手順 (緑のボタンは 1 つ). 書いた後は次の段階へのボタン. 雛形は開かなかった
+  // 理由の無いもの (読めずに開けなかったもの) だけを次にする (理由があれば開くかを選ぶ手順)
+  const next: 'template' | 'dataset' | 'save' | 'stage' = written
+    ? 'stage'
+    : template && !template.opened && template.reason === null
+      ? 'template'
+      : !datasetDone && editing === null
+        ? 'dataset'
+        : 'save'
+  const numbers = template ? { dataset: 2, save: 3 } : { dataset: 1, save: 2 }
   return (
     // 保存の途中は閉じない (書いた結果を見せるため)
     <Dialog title="データセットと学習のプロジェクト" onClose={onClose} busy={saving}>
       <div className="space-y-6">
         {stage && <StageProblemNote stage={stage} />}
-        <StoredProblems picked={checked} onPick={(path) => setChoice({ path })} />
+        {/* 単独の起動と, 選んだ問題が使えない場合は, 場所を選ぶ入り口なので開いておく */}
+        <StoredProblems
+          picked={checked}
+          open={stage === null || stage.reason !== null}
+          onPick={(path) => setChoice({ path })}
+        />
         {template && (
           <TemplateNote
             template={template}
+            number={1}
+            primary={next === 'template'}
             folded={project !== null}
             opening={load.isPending}
             error={load.error}
@@ -1111,6 +1293,10 @@ export function ProjectDialog({
         )}
         <hr className="border-line" />
         <DatasetSection
+          number={numbers.dataset}
+          primary={next === 'dataset'}
+          onDone={() => setDatasetDone(true)}
+          done={datasetDone}
           spec={spec}
           disabled={
             editing === null
@@ -1123,6 +1309,9 @@ export function ProjectDialog({
         />
         <hr className="border-line" />
         <ProjectSaveSection
+          number={numbers.save}
+          primary={next === 'save'}
+          onWrittenChange={setWritten}
           spec={spec}
           choice={choice}
           onSaved={onSaved}
@@ -1138,6 +1327,8 @@ export function ProjectDialog({
             if (id !== null && id !== project && target.problem_path !== problemPath) {
               onProjectChange(id)
             }
+            // 別の問題に替えたら, 入力と出力はその問題のデータセットで作り直す
+            if ((target.problem_path ?? null) !== problemPath) setDatasetDone(false)
             setChecked(text)
             setProblemPath(target.problem_path ?? null)
             setSuggested({ path: target.dataset ?? null, chosen })

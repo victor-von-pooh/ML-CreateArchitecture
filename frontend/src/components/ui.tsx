@@ -5,6 +5,7 @@
 import { useId } from 'react'
 
 export {
+  Badge,
   Button,
   Card,
   Dialog,
@@ -15,6 +16,7 @@ export {
   Spinner,
   StatTile,
   Tabs,
+  type BadgeTone,
 } from './common'
 
 /** 同梱の例を選ぶボタン (開くと部分モデルにするの一覧で使う). 雛形の説明は

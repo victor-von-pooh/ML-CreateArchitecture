@@ -36,7 +36,7 @@ export function datasetMismatch(spec: Spec, raw: DatasetInputs): string | null {
       dims.every((dim, at) => at === 0 || dim === null || dim === shape[at])
     if (!same) {
       const now = shape ? `${item.name} [${shape.join(', ')}]` : `${item.name} 無し`
-      return `データセットの入力の形 ${item.name} ${shapeLabel(dims)} と今の定義の入力 ${now} が違います. 「データセットと学習のプロジェクト」の「入力と出力を作る」で作り直してください`
+      return `データセットの入力の形 ${item.name} ${shapeLabel(dims)} と今の定義の入力 ${now} が違います。「データセットと学習のプロジェクト」の「入力と出力を作る」で作り直してください。`
     }
   }
   return null
