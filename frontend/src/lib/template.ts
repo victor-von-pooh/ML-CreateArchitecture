@@ -73,7 +73,7 @@ export function templateConfirm({
   fresh: boolean
   dirty: boolean
 }): string | null {
-  if (dirty) return '保存していない変更を捨てて, 雛形を開きますか'
-  if (!fresh) return '今の定義を雛形で置き換えますか'
+  if (dirty) return '保存していない変更を捨てて、雛形を開きますか。'
+  if (!fresh) return '今の定義を雛形で置き換えますか。'
   return null
 }

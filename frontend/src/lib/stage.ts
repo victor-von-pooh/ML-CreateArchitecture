@@ -27,10 +27,10 @@ export const STAGE_SUMMARY = '部品を並べてつなぎ、学習するモデ�
 export function nextStepText(stage: Pick<StageValue, 'onStageChange' | 'nextStage'>): string {
   // ML-Studio が nextStage を渡していない (undefined) 状態は, 後ろに要る段階が無い (null) と分ける
   if (stage.onStageChange === undefined || stage.nextStage === undefined) {
-    return `次にすること: ${STAGE_NAMES.train}の段階で, 保存した定義を使って学習します.`
+    return `次にすること: ${STAGE_NAMES.train}の段階で、保存した定義を使って学習します。`
   }
-  if (stage.nextStage === null) return '次にすること: この後に必要な段階はありません.'
-  return `次にすること: ${STAGE_NAMES[stage.nextStage]}の段階へ進みます.`
+  if (stage.nextStage === null) return '次にすること: この後に必要な段階はありません。'
+  return `次にすること: ${STAGE_NAMES[stage.nextStage]}の段階へ進みます。`
 }
 
 /** ルートの部品が受け取った, ML-Studio とのやり取り (単独では選びを持たず, 知らせはどこにも届かない) */

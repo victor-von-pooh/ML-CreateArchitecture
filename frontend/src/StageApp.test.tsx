@@ -441,7 +441,7 @@ describe('素早い切り替えと編集', () => {
     const saving = await within(dialog).findByRole('group', { name: '保存先' })
     fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
     expect(confirm).toHaveBeenCalledWith(
-      '画面の定義は問題「総菜を作る量」で作ったものです. 問題「解約の予測」に保存しますか (解約の予測 の記録として保存します)',
+      '画面の定義は問題「総菜を作る量」で作ったものです。問題「解約の予測」に保存しますか。解約の予測 の記録として保存します。',
     )
     const puts = () =>
       fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'PUT')
@@ -449,7 +449,7 @@ describe('素早い切り替えと編集', () => {
     // 決めると書き, 画面の定義は選んだ問題の物になる
     confirm.mockReturnValue(true)
     fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
-    await within(dialog).findByText('/work/bbbbbbbbbbbb/models/model.yaml に保存しました')
+    await within(dialog).findByText('/work/bbbbbbbbbbbb/models/model.yaml に保存しました。')
     expect(puts()).toHaveLength(1)
     expect(confirm).toHaveBeenCalledTimes(1 + 1)
   })
@@ -468,7 +468,7 @@ describe('素早い切り替えと編集', () => {
     const dialog = await openProjectDialog()
     const saving = await within(dialog).findByRole('group', { name: '保存先' })
     fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
-    await within(dialog).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
+    await within(dialog).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
     expect(confirm).not.toHaveBeenCalled()
     expect(
       fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === 'PUT'),
@@ -587,7 +587,7 @@ describe('段階を開き直したとき', () => {
     await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
     const saving = within(dialog).getByRole('region', { name: '学習のプロジェクトに保存' })
     fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
-    await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
+    await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
     fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
     expect(screen.queryByRole('region', BAND)).toBeNull()
     // 保存した後に入力を足してからの, 段階の移動
@@ -776,7 +776,7 @@ describe('StageApp', () => {
     const { rerender } = renderStage({ project: 'cccccccccccc' })
     const dialog = await openProjectDialog()
     expect(
-      await within(dialog).findByText(/学習のプロジェクトを書き出していません\. 下の一覧か欄/),
+      await within(dialog).findByText(/学習のプロジェクトを書き出していません。下の一覧か欄/),
     ).toBeInTheDocument()
     expect(within(dialog).getByRole('textbox', { name: '学習のプロジェクトか問題' })).toHaveValue(
       '',
@@ -792,7 +792,7 @@ describe('StageApp', () => {
       />,
     )
     expect(
-      await within(dialog).findByText(/問題の保存場所 .* に問題 dddddddddddd はありません/),
+      await within(dialog).findByText(/問題の保存場所.*に問題 dddddddddddd はありません。/),
     ).toBeInTheDocument()
   })
 
@@ -943,7 +943,7 @@ describe('StageApp', () => {
       const dialog = await openProjectDialog()
       await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
       expect(
-        within(dialog).getByText(/この雛形がおすすめの形なので, 部品の一覧は畳みました/),
+        within(dialog).getByText(/この雛形がおすすめの形なので、部品の一覧は畳みました/),
       ).toBeInTheDocument()
       fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
       const open = await screen.findByRole('button', { name: '部品の一覧を開く' })
@@ -966,7 +966,7 @@ describe('StageApp', () => {
     await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
     const saving = within(dialog).getByRole('region', { name: '学習のプロジェクトに保存' })
     fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
-    await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
+    await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
     // 保存場所には保存していないので目印 (*) は残り, 学習のプロジェクトに保存済みと出す
     expect(screen.getByRole('button', { name: '保存 *' })).toBeInTheDocument()
     expect(screen.getByText('学習のプロジェクトに保存済み')).toBeInTheDocument()
@@ -1002,11 +1002,11 @@ describe('StageApp', () => {
     expect(within(saving).getByText(/既にファイルがあります/)).toBeInTheDocument()
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
-    await within(dialog).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
+    await within(dialog).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
     expect(within(saving).queryByText(/既にファイルがあります/)).toBeNull()
     expect(
       within(saving).getByText(
-        '今保存したファイルがあります (もう一度保存すると, 確認してから上書きします)',
+        '今保存したファイルがあります。もう一度保存すると、確認してから上書きします。',
       ),
     ).toBeInTheDocument()
   })
@@ -1018,7 +1018,7 @@ describe('StageApp', () => {
     await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
     const saving = within(dialog).getByRole('region', { name: '学習のプロジェクトに保存' })
     fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
-    await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
+    await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
     fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
     expect(screen.getByText('学習のプロジェクトに保存済み')).toBeInTheDocument()
     // 保存した後に定義を変える (入力を足す)
@@ -1041,7 +1041,7 @@ describe('StageApp', () => {
     await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
     const saving = within(dialog).getByRole('region', { name: '学習のプロジェクトに保存' })
     fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
-    await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
+    await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
     fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
     // 画面の定義は書いた問題のもの. 替えても下書きには書かないことの確認
     switchProject(first, 'bbbbbbbbbbbb')
@@ -1114,7 +1114,7 @@ describe('StageApp', () => {
         nextStage: 'train',
         onProgressChange,
       })
-      await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
+      await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
       expect(within(saving).getByText(/学習・評価の段階へ進みます/)).toBeInTheDocument()
       expect(onProgressChange).toHaveBeenCalledTimes(1)
       expect(onStageChange).not.toHaveBeenCalled()
@@ -1139,7 +1139,7 @@ describe('StageApp', () => {
       const saving = within(dialog).getByRole('region', { name: '学習のプロジェクトに保存' })
       expect(within(saving).getByText('未着手')).toBeInTheDocument()
       fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
-      await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
+      await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
       expect(within(saving).getByText('済み')).toBeInTheDocument()
       expect(greens(dialog)).toEqual(['学習・評価の段階へ'])
     })
@@ -1178,16 +1178,16 @@ describe('StageApp', () => {
 
     it('nextStage が null ならボタンを出さず, 要る段階が無い文を出す', async () => {
       const { saving } = await saveToProject({ onStageChange: vi.fn(), nextStage: null })
-      await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
+      await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
       expect(within(saving).getByText(/この後に必要な段階はありません/)).toBeInTheDocument()
       expect(within(saving).queryByRole('button', { name: /の段階へ/ })).toBeNull()
     })
 
     it('nextStage が undefined でもボタンを出さない', async () => {
       const { saving } = await saveToProject({ onStageChange: vi.fn() })
-      await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
+      await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
       expect(
-        within(saving).getByText(/学習・評価の段階で, 保存した定義を使って/),
+        within(saving).getByText(/学習・評価の段階で、保存した定義を使って/),
       ).toBeInTheDocument()
       expect(within(saving).queryByText(/この後に必要な段階はありません/)).toBeNull()
       expect(within(saving).queryByRole('button', { name: /の段階へ/ })).toBeNull()
@@ -1195,9 +1195,9 @@ describe('StageApp', () => {
 
     it('単独 (onStageChange が無い) では, 学習・評価の段階を名前で書いた文だけを出す', async () => {
       const { saving } = await saveToProject({ nextStage: 'train' })
-      await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
+      await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
       expect(
-        within(saving).getByText(/学習・評価の段階で, 保存した定義を使って/),
+        within(saving).getByText(/学習・評価の段階で、保存した定義を使って/),
       ).toBeInTheDocument()
       expect(within(saving).queryByRole('button', { name: /の段階へ/ })).toBeNull()
     })
@@ -1231,7 +1231,7 @@ describe('StageApp', () => {
               ),
       )
       fireEvent.click(await screen.findByRole('button', { name: '直さずに保存' }))
-      await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
+      await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
       expect(onProgressChange).toHaveBeenCalledTimes(1)
       expect(within(saving).getByRole('button', { name: '学習・評価の段階へ' })).toBeInTheDocument()
     })
@@ -1263,7 +1263,7 @@ describe('StageApp', () => {
       expect(within(saving).getByText('形が合いません').closest('details')).not.toBeNull()
       expect(within(saving).queryByRole('button', { name: '直さずに保存' })).toBeNull()
       fireEvent.click(within(saving).getByRole('button', { name: '失敗すると分かったうえで保存' }))
-      await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
+      await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
       expect(onProgressChange).toHaveBeenCalledTimes(1)
     })
 
@@ -1404,7 +1404,7 @@ describe('StageApp', () => {
       failing = true
       const saving = within(dialog).getByRole('region', { name: '学習のプロジェクトに保存' })
       fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
-      await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
+      await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
       await waitFor(() => expect(screen.queryByText(DATA.summary)).toBeNull())
     })
 
@@ -1418,7 +1418,7 @@ describe('StageApp', () => {
       await waitFor(() => expect(count()).toBe(1))
       const saving = within(dialog).getByRole('region', { name: '学習のプロジェクトに保存' })
       fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
-      await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました')
+      await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
       await waitFor(() => expect(count()).toBe(2))
     })
   })

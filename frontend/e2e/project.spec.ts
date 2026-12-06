@@ -841,7 +841,7 @@ test('ランキングの問題の設定を選んで入力と出力を作ると, 
   await expect(data.getByLabel('データセットのフォルダ')).toHaveValue(
     /rank_project\/outputs\/interactions\.csv$/,
   )
-  await expect(data).toContainText('ランキングでは, 入力 user と item の大きさを')
+  await expect(data).toContainText('ランキング: 入力 user と item の大きさを')
   await data.getByRole('button', { name: '入力と出力を作る' }).click()
 
   // 反応の表の 7 人と 5 品のうち, 学習用にいる 6 人と 4 品にする (決め方を初めに出す)
