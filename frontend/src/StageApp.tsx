@@ -27,6 +27,11 @@ export interface StageAppProps {
   nextStage?: StageKey | null
   /** 段階の物が変わったとき (学習のプロジェクトに定義を保存した) に呼ぶ. 単独では何もしない */
   onProgressChange?: () => void
+  /**
+   * ML-Studio で選んだ段の名前 (段に分けた問題のときだけ). 全ての API の呼び出しで送り, サーバーが
+   * その段の問題として読む. ML-Studio は段を替えると部品を作り直す. 単独では渡さない
+   */
+  part?: string | null
 }
 
 /** 何もしない関数 */
@@ -59,9 +64,10 @@ export function StageApp({
   onStageChange,
   nextStage,
   onProgressChange,
+  part = null,
 }: StageAppProps) {
   const [queryClient] = useState(makeQueryClient)
-  const api = useMemo(() => createApi(apiBase), [apiBase])
+  const api = useMemo(() => createApi(apiBase, part), [apiBase, part])
   const stage = useMemo<StageValue>(
     () => ({
       project,
