@@ -3,6 +3,11 @@
 import { parseRef, renameItem, specWires, type InputDef, type Spec, type UnitSpec } from './graph'
 
 /** データセットの入力 (形はバッチの次元を例の大きさにしたもの. dataset_shape は決まらない次元が null の形) */
+
+/** 文の入力に部品の無い定義から入力と出力を作ったときの知らせ (head を置かない) */
+export const TEXT_HEAD_NOTE =
+  '入力は文の単語の番号なので, 全結合の head は置いていません. 「開く」の同梱の例から lstm_classifier を開き, もう一度入力と出力を作ってください'
+
 export interface DatasetInput {
   name: string
   shape: number[]
@@ -962,6 +967,11 @@ export function applyDatasetInputs(
   const first = info.inputs[0]!
   const outputNames = Object.keys(next.outputs)
   if (Object.keys(next.nodes).length === 0 && outputNames.length === 0) {
+    // 文の入力 (単語の番号) は全結合では読めず学習で止まるので, head を置かずに雛形へ案内する
+    if (typeof first.vocabulary === 'number') {
+      notes.push(TEXT_HEAD_NOTE)
+      return { spec: next, notes }
+    }
     // 部品の無い定義は, 2 次元の入力に全結合の head を置いて出力 out につなぐ
     if (first.shape.length === 2 && units.get(HEAD_UNIT)?.available && !('head' in next.inputs)) {
       const at = next.inputs[first.name]?.ui

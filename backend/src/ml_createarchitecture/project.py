@@ -1982,7 +1982,7 @@ def known_example(value: Any) -> Optional[str]:
 
 def input_kind(dataset: Path) -> Optional[str]:
     """
-    書き出したデータセットの入力が画像か表かを返す関数
+    書き出したデータセットの入力が画像, 文, 表のどれかを返す関数
 
     Parameters
     ----------
@@ -1992,8 +1992,9 @@ def input_kind(dataset: Path) -> Optional[str]:
     Returns
     ----------
     kind: Optional[str]
-        image (4 次元の入力 1 つ) か table (2 次元の入力 1 つ). 読めない,
-        入力が 1 つでない, 語彙の大きさを持つ (文), 他の形の場合は None
+        image (4 次元の入力 1 つ), text (語彙の大きさを持つ 2 次元の入力
+        1 つ) か table (他の 2 次元の入力 1 つ). 読めない, 入力が 1 つで
+        ない, 他の形の場合は None
     """
     # 説明だけを読む ML-EDA の入力の求め方 (無い, 読めない場合は雛形無し)
     kind = None
@@ -2008,10 +2009,14 @@ def input_kind(dataset: Path) -> Optional[str]:
     if not isinstance(inputs, list) or len(inputs) != 1:
         return kind
     item = inputs[0]
-    if not isinstance(item, dict) or item.get("vocabulary") is not None:
+    if not isinstance(item, dict):
         return kind
     shape = item.get("shape")
     size = len(shape) if isinstance(shape, list) else 0
+    if item.get("vocabulary") is not None:
+        # 単語の番号の列 (語彙の大きさを持つ 2 次元の入力) は文
+        kind = "text" if size == 2 else None
+        return kind
     kind = "image" if size == 4 else "table" if size == 2 else None
 
     return kind
@@ -3733,6 +3738,39 @@ def inferred_shapes(spec: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
+def computed_error(result: dict[str, Any], ref: Any, name: str) -> bool:
+    """
+    出力か, 定義のノードの計算がエラーになったかを返す関数
+
+    推定の上限で求めなかった場合と, 定義の形のエラーは含まない (学習で
+    必ず止まるとは言えないため)
+
+    Parameters
+    ----------
+    result: dict[str, Any]
+        形の推定の結果 (inferred_shapes)
+    ref: Any
+        出力の出どころ (定義の outputs の値)
+    name: str
+        出力の名前
+
+    Returns
+    ----------
+    failed: bool
+        出力の値かノードの結果にエラーがあれば True
+    """
+    # 出力そのものと, ノードの結果のエラー (出どころより前のノードで止まると
+    # 出どころには結果が無いので, どのノードでも)
+    value = result["outputs"].get(name)
+    nodes = result["nodes"].values()
+    failed = bool(
+        (isinstance(value, dict) and value.get("error"))
+        or any(isinstance(node, dict) and node.get("error") for node in nodes)
+    )
+
+    return failed
+
+
 def unsized_reason(result: dict[str, Any], ref: Any, name: str) -> str:
     """
     出力の形を推定できなかった理由を, 出力の出どころのノードの結果と推定
@@ -4100,11 +4138,16 @@ def dataset_output_findings(
         return [], []
     name = next(iter(outputs))
 
-    # 形の推定で求めた出力の形と数の比べ
+    # 形の推定で求めた出力の形と数の比べ. 出力かノードの計算がエラーなら,
+    # 学習も同じエラーで止まるので合わない所にする
     result = inferred_shapes(spec)
     value = result["outputs"].get(name)
     if value is None or (isinstance(value, dict) and "error" in value):
         why = unsized_reason(result, outputs[name], name)
+        if computed_error(result, outputs[name], name):
+            return [{"level": "error", "id": f"outputs.{name}",
+                     "message": f"出力 {name} を求める計算がエラーになり"
+                     f"ます: {why}"}], []
         return [], [f"出力 {name} の形を推定できないので, 大きさは確認"
                     f"していません: {why}"]
     why_not = shape_reason(value)
@@ -4219,6 +4262,15 @@ def column_findings(
                     f"入力と出力の形は確認していません: {reason}"]
     found, unshaped = input_findings(info, spec)
     sized, notes = dataset_output_findings(info, spec)
+
+    # 出力の無い定義は, 学習のスクリプトが読む予測が無く必ず止まる
+    listed = spec.get("outputs")
+    if not listed:
+        sized = [*sized, {
+            "level": "error", "id": "outputs",
+            "message": "定義に出力がありません. 部品を置いて出力につないで"
+            "ください (学習のスクリプトはモデルの出力を予測として読みます)."
+        }]
 
     return [*found, *sized], [*unshaped, *notes]
 

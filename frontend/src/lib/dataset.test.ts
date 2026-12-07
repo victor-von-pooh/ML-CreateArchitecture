@@ -5,6 +5,7 @@ import {
   datasetSummary,
   sameDefinition,
   templateValues,
+  TEXT_HEAD_NOTE,
   type DatasetInfo,
   type TemplateMatch,
   type TemplatePlace,
@@ -144,6 +145,18 @@ describe('applyDatasetInputs', () => {
     expect(notes.at(-1)).toBe(
       'このまま保存して学習できます. 層を足すときは左の一覧から部品を置いて features と head の間につなぎます',
     )
+  })
+
+  it('文の入力には head を置かず, 文の雛形へ案内する', () => {
+    const text: DatasetInfo = {
+      ...table,
+      inputs: [{ name: 'tokens', shape: [4, 32], dtype: 'int64', vocabulary: 500 }],
+    }
+    const { spec, notes } = applyDatasetInputs(emptySpec(), text, units)
+    expect(spec.nodes).toEqual({})
+    expect(spec.outputs).toEqual({})
+    expect(notes.at(-1)).toBe(TEXT_HEAD_NOTE)
+    expect(notes.join('\n')).not.toContain('このまま保存して学習できます')
   })
 
   it('head を置かない (部品のある) 定義には, 次にすることの文を出さない', () => {
