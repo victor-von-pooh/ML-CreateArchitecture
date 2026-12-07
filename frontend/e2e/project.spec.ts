@@ -175,7 +175,7 @@ test('同梱の U-Net の例を, ファイルの組のデータセットのチ�
     '雛形の引数 channels (チャンネル数) を 3 から 1 にしました (入力 image の形の 2 番目, enc1a の in_channels)',
   )
   await expect(result).toContainText(
-    '雛形の引数 classes (クラス数 (背景を含む)) を 2 から 3 にしました (head の out_channels)',
+    '雛形の引数 classes (クラス数) を 2 から 3 にしました (head の out_channels)',
   )
   await dialog.getByRole('button', { name: '閉じる' }).click()
   await expect(page.locator('[data-id="head"]')).toContainText('[4, 3, 32, 32]', {
