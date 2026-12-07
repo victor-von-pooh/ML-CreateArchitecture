@@ -1870,9 +1870,13 @@ def test_column_example(
             quest.example_problem(name), stages()
         ) is None, name
 
-    # 文の入力, 入力が 2 つ, 読めない, データセットが無い場合も雛形無し
+    # 文の入力は ML-Quest の文の雛形 (lstm_classifier) を引く
     inputs[:] = [{"name": "tokens", "shape": [None, 5], "vocabulary": 9}]
-    assert recommended_example(classification, stages()) is None
+    assert recommended_example(classification, stages()) == (
+        quest.column_model_example(classification, "text")
+    )
+
+    # 入力が 2 つ, 読めない, データセットが無い場合は雛形無し
     inputs[:] = [{"name": "a", "shape": [None, 5]},
                  {"name": "b", "shape": [None, 5]}]
     assert recommended_example(classification, stages()) is None
@@ -4725,6 +4729,26 @@ def test_project_save_column_shape(
     )
     ids = [item["id"] for item in response.json()["detail"]["findings"]]
     assert ids == ["inputs.x", "inputs.features"]
+
+    # 計算がエラーになる定義 (入力の幅と合わない全結合) と, 部品も出力も
+    # 無い定義は, 学習で必ず止まるので断る
+    broken = churn_spec(client, 2, 2)
+    broken["nodes"]["fc1"]["params"]["in_features"] = 5
+    response = client.put(
+        "/api/project/model", json={"path": str(saved), "spec": broken}
+    )
+    assert response.status_code == 409, response.text
+    found = response.json()["detail"]["findings"]
+    assert [item["id"] for item in found] == ["outputs.logits"]
+    assert "出力 logits を求める計算がエラーになります" in found[0]["message"]
+    empty = {**churn_spec(client, 2, 2), "nodes": {}, "outputs": {}}
+    response = client.put(
+        "/api/project/model", json={"path": str(saved), "spec": empty}
+    )
+    assert response.status_code == 409, response.text
+    found = response.json()["detail"]["findings"]
+    assert [item["id"] for item in found] == ["outputs"]
+    assert "定義に出力がありません" in found[0]["message"]
 
     # 合う定義は書き, 直さずに書く指定は合わなくても書く
     response = client.put("/api/project/model", json={
