@@ -1857,9 +1857,15 @@ def test_column_example(
     assert recommended_example(regression, stages()) is None
     inputs[:] = [{"name": "x", "shape": [None, 5]}]
 
-    # 予測の期間がある予測 (総菜を作る量), 一から学習しない, 列でない正解は
-    # 雛形無し
-    for name in (FORECAST_SAMPLE, READY_SAMPLE, EFFECT_SAMPLE):
+    # 時系列の予測 (総菜を作る量) は表なら mlp, 画像なら雛形無し
+    forecast = quest.example_problem(FORECAST_SAMPLE)
+    assert recommended_example(forecast, stages()) == "mlp"
+    inputs[:] = [{"name": "image", "shape": [None, 1, 28, 28]}]
+    assert recommended_example(forecast, stages()) is None
+    inputs[:] = [{"name": "x", "shape": [None, 5]}]
+
+    # 一から学習しない, 列でない正解は雛形無し
+    for name in (READY_SAMPLE, EFFECT_SAMPLE):
         assert recommended_example(
             quest.example_problem(name), stages()
         ) is None, name
