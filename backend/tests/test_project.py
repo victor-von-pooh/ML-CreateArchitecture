@@ -1872,9 +1872,7 @@ def test_column_example(
 
     # 文の入力は ML-Quest の文の雛形 (lstm_classifier) を引く
     inputs[:] = [{"name": "tokens", "shape": [None, 5], "vocabulary": 9}]
-    assert recommended_example(classification, stages()) == (
-        quest.column_model_example(classification, "text")
-    )
+    assert recommended_example(classification, stages()) == "lstm_classifier"
 
     # 入力が 2 つ, 読めない, データセットが無い場合は雛形無し
     inputs[:] = [{"name": "a", "shape": [None, 5]},
