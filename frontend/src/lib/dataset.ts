@@ -204,6 +204,7 @@ export interface TemplateValues {
 const OUTPUT_ARGS: Record<string, string> = {
   unet_segmentation: 'classes',
   point_cloud_predictor: 'points_out',
+  point_cloud_classifier: 'classes',
 }
 
 /** 雛形の, 学ぶ分位点の水準の数にする引数 */
@@ -242,7 +243,8 @@ const ARG_LABELS: Record<string, string> = {
   bottleneck: '縮めた幅',
   levels: '水準の数',
   channels: 'チャンネル数',
-  classes: 'クラス数 (背景を含む)',
+  classes: 'クラス数',
+  points: '点の数',
   points_in: '入力の点の数',
   points_out: '出す点の数',
 }
@@ -291,7 +293,8 @@ export function contractInputs(info: DatasetInfo): DatasetInfo {
  * 1 つずつなら名前の違う入力) のその軸の大きさ (データセットで決まらない軸と, 次元の数が
  * 雛形の入力と違う入力からは決めない). GAN の生成器の雑音の幅 (noise) はデータの幅でないので
  * 決めず, 出す 1 行の幅 (features) をデータセットの 2 次元の入力 1 つの幅にする.
- * unet_segmentation の classes と point_cloud_predictor の points_out は出す値の数,
+ * unet_segmentation と point_cloud_classifier の classes, point_cloud_predictor の points_out は
+ * 出す値の数,
  * tabular_demand の levels は学ぶ分位点の水準の数. 決めない引数は入れない (今の値のまま).
  * 入力の幅は, 骨組みの約束の入力の offset を足した幅 (contractInputs. tabular_uplift_s の
  * features は学習に使う列の数 + 処置の列の 1)

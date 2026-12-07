@@ -1982,7 +1982,7 @@ def known_example(value: Any) -> Optional[str]:
 
 def input_kind(dataset: Path) -> Optional[str]:
     """
-    書き出したデータセットの入力が画像, 文, 表のどれかを返す関数
+    書き出したデータセットの入力が画像, 文, 点群, 表のどれかを返す関数
 
     Parameters
     ----------
@@ -1993,8 +1993,9 @@ def input_kind(dataset: Path) -> Optional[str]:
     ----------
     kind: Optional[str]
         image (4 次元の入力 1 つ), text (語彙の大きさを持つ 2 次元の入力
-        1 つ) か table (他の 2 次元の入力 1 つ). 読めない, 入力が 1 つで
-        ない, 他の形の場合は None
+        1 つ), pointcloud ((バッチ, 点の数, 3) の float32 の入力 1 つ) か
+        table (他の 2 次元の入力 1 つ). 読めない, 入力が 1 つでない, 他の
+        形の場合は None
     """
     # 説明だけを読む ML-EDA の入力の求め方 (無い, 読めない場合は雛形無し)
     kind = None
@@ -2016,6 +2017,11 @@ def input_kind(dataset: Path) -> Optional[str]:
     if item.get("vocabulary") is not None:
         # 単語の番号の列 (語彙の大きさを持つ 2 次元の入力) は文
         kind = "text" if size == 2 else None
+        return kind
+    last = shape[-1] if isinstance(shape, list) and shape else None
+    if size == 3 and last == 3 and item.get("dtype") == "float32":
+        # 点ごとの座標の並び (バッチ, 点の数, 3) は点群
+        kind = "pointcloud"
         return kind
     kind = "image" if size == 4 else "table" if size == 2 else None
 
