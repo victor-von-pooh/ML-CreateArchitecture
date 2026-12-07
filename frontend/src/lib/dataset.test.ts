@@ -1288,7 +1288,7 @@ describe('applyDatasetInputs (雛形のままのファイルの組)', () => {
     expect(spec).toEqual(applyDatasetInputs(unet, masks, units).spec)
     expect(spec.inputs.image!.shape).toEqual([4, 1, 32, 32])
     expect(notes.at(-1)).toBe(
-      '雛形の引数 classes (クラス数 (背景を含む)) を 2 から 3 にしました (head の out_channels)',
+      '雛形の引数 classes (クラス数) を 2 から 3 にしました (head の out_channels)',
     )
     // タスクの無い (出す値の数の分からない) データセットはクラス数を渡さない
     const unknown = { ...masks, outputs: null }
@@ -1330,6 +1330,51 @@ describe('applyDatasetInputs (雛形のままのファイルの組)', () => {
     expect(notes.at(-1)).toBe(
       '雛形の引数 points_out (出す点の数) を 256 から 1024 にしました ' +
         '(decode2 の out_features (× 3), cloud の shape の 1 番目)',
+    )
+  })
+
+  it('雛形 point_cloud_classifier のままなら, 点の数とクラス数を渡す', () => {
+    /** 同梱の例 point_cloud_classifier の入力と最初と最後の全結合 (1024 点, 10 クラス) */
+    const classifier: Spec = {
+      ...emptySpec(),
+      inputs: { points: { shape: [4, 1024, 3] } },
+      nodes: {
+        encode1: {
+          unit: 'nn.Linear',
+          params: { in_features: 3, out_features: 64 },
+          inputs: 'points',
+        },
+        head2: {
+          unit: 'nn.Linear',
+          params: { in_features: 64, out_features: 10 },
+          inputs: 'encode1',
+        },
+      },
+      outputs: { logits: 'head2' },
+    }
+    const places: Places = {
+      points: [inputAt('points', 1)],
+      classes: [paramAt('head2', 'out_features')],
+    }
+    const furniture: DatasetInfo = {
+      path: '/data/furniture',
+      inputs: [{ name: 'points', shape: [4, 256, 3], dtype: 'float32' }],
+      task: 'classification',
+      target: 'label',
+      classes: ['chair', 'monitor', 'toilet'],
+      outputs: 3,
+    }
+    const { spec, notes, values } = viaTemplate(
+      'point_cloud_classifier',
+      classifier,
+      places,
+      furniture,
+    )
+    expect(values).toEqual({ points: 256, classes: 3 })
+    expect(spec.inputs.points!.shape).toEqual([4, 256, 3])
+    expect(spec.nodes.head2!.params).toEqual({ in_features: 64, out_features: 3 })
+    expect(notes.at(-1)).toBe(
+      '雛形の引数 classes (クラス数) を 10 から 3 にしました (head2 の out_features)',
     )
   })
 

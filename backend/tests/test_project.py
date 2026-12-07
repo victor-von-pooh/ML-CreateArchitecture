@@ -27,6 +27,7 @@ from ml_createarchitecture.project import (
     dataset_output_findings,
     ignores_case,
     input_findings,
+    input_kind,
     make_parents,
     output_pairs,
     positive_int,
@@ -1891,6 +1892,47 @@ def test_column_example(
     record = stages()
     record["model"]["example"] = "unet_segmentation"
     assert recommended_example(classification, record) == "unet_segmentation"
+
+
+def test_input_kind(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    データセットの入力の形から, 画像, 文, 点群, 表を見分けることを
+    確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        ML-EDA の入力の求め方を差し替える
+
+    Returns
+    ----------
+    None
+    """
+    # 入力の形を返すだけの ML-EDA
+    dataset = tmp_path / "dataset"
+    dataset.mkdir()
+    inputs: list[dict[str, Any]] = []
+    monkeypatch.setitem(
+        sys.modules, "ml_eda",
+        SimpleNamespace(model_inputs=lambda path: {"inputs": inputs})
+    )
+
+    # (バッチ, 点の数, 3) の float32 は点群. 他の 3 次元は見分けない
+    cases = [
+        ({"shape": [None, 1024, 3], "dtype": "float32"}, "pointcloud"),
+        ({"shape": [None, 1024, 6], "dtype": "float32"}, None),
+        ({"shape": [None, 1024, 3], "dtype": "int64"}, None),
+        ({"shape": [None, 1, 28, 28], "dtype": "float32"}, "image"),
+        ({"shape": [None, 5], "dtype": "int64", "vocabulary": 9}, "text"),
+        ({"shape": [None, 5], "dtype": "float32"}, "table"),
+    ]
+    for item, kind in cases:
+        inputs[:] = [{"name": "x", **item}]
+        assert input_kind(dataset) == kind, item
 
 
 def test_problem_column_example(
