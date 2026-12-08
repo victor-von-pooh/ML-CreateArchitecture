@@ -254,7 +254,7 @@ test('同梱の拡散の例に表のデータセットを入れると, 残す時
     '雛形の引数 features (特徴の数) を 16 から 3 にしました (入力 x の形の 2 番目、x_fc の in_features、head の out_features)',
   )
   await expect(result).toContainText(
-    'データセットが決める出力の値の数 3 は使っていません (雛形 diffusion_denoiser の出力の大きさは雛形の決まりで決まります。',
+    'データセットが決める出力の値の数 3 は使っていません。雛形 diffusion_denoiser の出力の大きさは、雛形の決まりに従います。',
   )
   await dialog.getByRole('button', { name: '閉じる' }).click()
 
@@ -640,8 +640,8 @@ test('効果の見積もりの問題の設定を新しく始めるときに選�
   await expect(result).toContainText(
     '問題 e2e のクーポンの効果 は効果の見積もりなので、入力の幅を、学習に使う列の数 2 にしました。' +
       '入力に入れない列: 処置 (行動したかどうか。クーポンを配ったかなど) の列 coupon、' +
-      '結果 (行動の後にどうなったか。買ったかなど) の列 purchased、行を見分ける id の列 customer_id ' +
-      '(効果は処置したときとしないときの結果の差として学ぶので、処置と結果は入力に入れません)。' +
+      '結果 (行動の後にどうなったか。買ったかなど) の列 purchased、行を見分ける id の列 customer_id。' +
+      '効果は処置したときとしないときの結果の差として学ぶので、処置と結果は入力に入れません。' +
       '効果の見積もりの 2 つの出力 (処置したときと、しないときの結果の予測) は、' +
       'どちらも 1 行に 1 つの値です',
   )
@@ -797,8 +797,8 @@ test('需要の予測と発注の問題の設定を新しく始めるときに�
     '雛形の引数 features (特徴の数) を 16 から 5 にしました (入力 x の形の 2 番目、demand1 の in_features)',
   )
   await expect(result).toContainText(
-    '出力 quantiles の値の数を、学ぶ分位点の水準 0.1, 0.5, 0.75, 0.9 の数 4 ' +
-      '(学習のプロジェクトの学習の設定にある水準。水準ごとに 1 つの値) にしました ' +
+    '出力 quantiles の値の数を、学ぶ分位点の水準 (0.1, 0.5, 0.75, 0.9) の数 4 ' +
+      '(学習のプロジェクトの設定にある水準。水準ごとに 1 つの値) にしました ' +
       '(雛形の引数 levels を 9 から 4 に: demand2 の out_features)',
   )
 
@@ -848,17 +848,17 @@ test('ランキングの問題の設定を選んで入力と出力を作ると, 
   const result = data.getByRole('status')
   await expect(result).toContainText('反応の表から入れました: 入力 user [4, 6]、item [4, 4]')
   await expect(result).toContainText(
-    '問題 e2e の推薦 はランキングなので、入力 user の大きさを学習用の利用者の数 6 に、' +
+    '問題 e2e の推薦 はランキングなので、入力 user の大きさを学習用のユーザーの数 6 に、' +
       'item の大きさを学習用のアイテムの数 4 にしました',
   )
   await expect(result).toContainText(
-    '(時刻の順に分けた学習用の反応は 32 行。分ける割合は学習のプロジェクトの学習の設定にある、検証用 0.1 とテスト用 0.1',
+    '(時刻の順に分けた学習用の反応は 32 行。分ける割合は学習のプロジェクトの設定にある、検証用 0.1 とテスト用 0.1',
   )
   await expect(result).toContainText(
     '定義が雛形 two_tower_retrieval のままなので、データに合わせる引数を雛形の書き換え',
   )
   await expect(result).toContainText(
-    '雛形の引数 users (利用者の数) を 12 から 6 にしました (入力 user の形の 2 番目、user_fc1 の in_features)',
+    '雛形の引数 users (ユーザーの数) を 12 から 6 にしました (入力 user の形の 2 番目、user_fc1 の in_features)',
   )
   await expect(result).toContainText(
     '雛形の引数 items (アイテムの数) を 20 から 4 にしました (入力 item の形の 2 番目、item_fc1 の in_features)',

@@ -48,9 +48,9 @@ export interface GroupWidth {
   problem?: string | null
 }
 
-/** ランキングの学習用の利用者とアイテムの数と決め方 (ML-Quest の rank_encoding) */
+/** ランキングの学習用のユーザーとアイテムの数と決め方 (ML-Quest の rank_encoding) */
 export interface RankSize {
-  /** 学習用の利用者の数 (入力 user の大きさ) */
+  /** 学習用のユーザーの数 (入力 user の大きさ) */
   users: number
   /** 学習用のアイテムの数 (入力 item の大きさ) */
   items: number
@@ -146,7 +146,7 @@ export interface DatasetInfo {
   outputs?: number | null
   /** 表の生成の問題の設定で, 入力と出力の幅にした符号化した行の幅 (他は無い) */
   table?: TableWidth | null
-  /** ランキングの問題の設定で, 入力 user と item の大きさにした学習用の利用者とアイテムの数 (他は無い) */
+  /** ランキングの問題の設定で, 入力 user と item の大きさにした学習用のユーザーとアイテムの数 (他は無い) */
   rank?: RankSize | null
   /** クラスタリングの問題の設定で, 入力 x の幅にした符号化した行の幅 (他は無い) */
   group?: GroupWidth | null
@@ -223,20 +223,20 @@ const OUTPUT_RULES: Record<string, string> = {
   diffusion_denoiser: '出力 noise は入力 x に加えたノイズなので入力 x と同じ幅',
   gan_discriminator: '出力 logit は本物らしさを表す 1 つの値',
   gan_generator: '出力 fake は生成する行なので 1 行の幅',
-  contrastive_encoder: '出力 embedding は埋め込みの幅で、similarity は行どうしの似ている度合い',
+  contrastive_encoder: '出力 embedding は埋め込みの幅で、similarity は行どうしの類似度',
   policy_value: '出力 logits は行動の数 (データセットから決めない) で、value は 1 つの値',
 }
 
 /** クラスタリングの出力の大きさを変えない知らせ */
 const GROUP_OUTPUT_NOTE =
-  '出力 embedding は埋め込みの幅 (定義で決める) で、similarity は行どうしの似ている度合いの表なので、出力の大きさは変えていません。'
+  '出力 embedding は埋め込みの幅 (定義で決める) で、similarity は行どうしの類似度の表なので、出力の大きさは変えていません。'
 
 /** 知らせに添える, 雛形の引数の意味 (ML-ModelControl の docs/DESIGN.md の 9 節の表の記号) */
 const ARG_LABELS: Record<string, string> = {
   features: '特徴の数',
   latent: '潜在の幅',
   noise: 'ノイズの幅',
-  users: '利用者の数',
+  users: 'ユーザーの数',
   items: 'アイテムの数',
   observations: '観測の数',
   actions: '行動の数',
@@ -380,7 +380,7 @@ function templateNotes(template: TemplateApplied, info: DatasetInfo): string[] {
     if (LEVELS_ARGS[template.name] === arg.name && info.demand?.levels) {
       const levels = info.demand.levels
       const reason =
-        `学ぶ分位点の水準 ${levels.join(', ')} の数 ${arg.after} (${levelsOrigin(info.demand)}。` +
+        `学ぶ分位点の水準 (${levels.join(', ')}) の数 ${arg.after} (${levelsOrigin(info.demand)}。` +
         '水準ごとに 1 つの値)'
       const output = Object.keys(template.spec.outputs).join('、')
       notes.push(
@@ -417,17 +417,17 @@ function templateNotes(template: TemplateApplied, info: DatasetInfo): string[] {
     )
   } else if (info.rank) {
     notes.push(
-      '出力 score は利用者とアイテムの全ての組の点数の表なので、出力の大きさは変えていません。',
+      '出力 score はユーザーとアイテムの全ての組の点数の表なので、出力の大きさは変えていません。',
     )
   } else if (info.group) {
     notes.push(GROUP_OUTPUT_NOTE)
   } else if (info.uplift) {
     const outputs = Object.keys(template.spec.outputs)
     notes.push(
-      `出力 ${outputs.join(' と ')} の値の数は雛形の 1 のままです ` +
+      `出力 ${outputs.join(' と ')} の値の数は雛形の 1 のままです。` +
         (outputs.length > 1
-          ? '(効果の見積もりの 2 つの出力は、どちらも 1 行に 1 つの値を出します)。'
-          : '(結果の予測は 1 行に 1 つの値を出します)。'),
+          ? '効果の見積もりの 2 つの出力は、どちらも 1 行に 1 つの値を出します。'
+          : '結果の予測は 1 行に 1 つの値を出します。'),
     )
   } else if (
     OUTPUT_RULES[template.name] &&
@@ -437,8 +437,8 @@ function templateNotes(template: TemplateApplied, info: DatasetInfo): string[] {
   ) {
     // 表の生成と異常の検知は, 出す値の数が入力の幅と同じで, 初めの知らせに決め方を出す
     notes.push(
-      `データセットが決める出力の値の数 ${info.outputs} は使っていません ` +
-        `(雛形 ${template.name} の出力の大きさは雛形の決まりで決まります。${OUTPUT_RULES[template.name]})。`,
+      `データセットが決める出力の値の数 ${info.outputs} は使っていません。` +
+        `雛形 ${template.name} の出力の大きさは、雛形の決まりに従います。${OUTPUT_RULES[template.name]}。`,
     )
   }
   return notes
@@ -559,14 +559,14 @@ export function rankSizeNote(rank: RankSize): string {
   const from = rank.problem ? `問題 ${rank.problem} はランキング` : 'ランキングの問題'
   const rates =
     typeof rank.valid === 'number' && typeof rank.test === 'number'
-      ? `学習のプロジェクトの学習の設定にある、検証用 ${rank.valid} とテスト用 ${rank.test}`
+      ? `学習のプロジェクトの設定にある、検証用 ${rank.valid} とテスト用 ${rank.test}`
       : '学習のスクリプトの既定'
   const train = rank.rows.train ?? 0
   return (
-    `${from}なので、入力 user の大きさを学習用の利用者の数 ${rank.users} に、` +
+    `${from}なので、入力 user の大きさを学習用のユーザーの数 ${rank.users} に、` +
     `item の大きさを学習用のアイテムの数 ${rank.items} にしました ` +
     `(時刻の順に分けた学習用の反応は ${train} 行。分ける割合は${rates}。` +
-    '検証用とテスト用にだけ出る利用者とアイテムは数えません)。'
+    '検証用とテスト用にだけ出るユーザーとアイテムは数えません)。'
   )
 }
 
@@ -633,8 +633,8 @@ export function upliftWidthNote(uplift: UpliftWidth, offset = 0): string {
   }
   return (
     `${from}なので、入力の幅を、学習に使う列の数 ${uplift.columns ?? '?'} にしました。` +
-    `入力に入れない列: ${skipped} ` +
-    '(効果は処置したときとしないときの結果の差として学ぶので、処置と結果は入力に入れません)。' +
+    `入力に入れない列: ${skipped}。` +
+    '効果は処置したときとしないときの結果の差として学ぶので、処置と結果は入力に入れません。' +
     '効果の見積もりの 2 つの出力 (処置したときと、しないときの結果の予測) は、' +
     'どちらも 1 行に 1 つの値です。'
   )
@@ -695,7 +695,7 @@ export function demandWidthNote(demand: DemandWidth): string {
 
 /** 学ぶ分位点の水準をどこから読んだかの文 */
 function levelsOrigin(demand: DemandWidth): string {
-  if (demand.levels_from === 'config') return '学習のプロジェクトの学習の設定にある水準'
+  if (demand.levels_from === 'config') return '学習のプロジェクトの設定にある水準'
   return demand.problem ? `問題 ${demand.problem} の水準` : '問題の水準'
 }
 
@@ -723,7 +723,7 @@ function fitDemandOutputs(
   }
   const size = levels.length
   const reason =
-    `学ぶ分位点の水準 ${levels.join(', ')} の数 ${size} (${levelsOrigin(demand)}。` +
+    `学ぶ分位点の水準 (${levels.join(', ')}) の数 ${size} (${levelsOrigin(demand)}。` +
     '水準ごとに 1 つの値)'
   const output = outputNames.length === 1 ? outputNames[0]! : null
   let name = output ? parseRef(spec.outputs[output]!).name : null
@@ -737,7 +737,7 @@ function fitDemandOutputs(
   const node = name ? spec.nodes[name] : undefined
   if (!output || !name || !node || !hasParam(units, node.unit, 'out_features')) {
     notes.push(
-      `出力の値の数 ${size} (学ぶ分位点の水準 ${levels.join(', ')} の数。${levelsOrigin(demand)}) は、` +
+      `出力の値の数 ${size} (学ぶ分位点の水準 (${levels.join(', ')}) の数。${levelsOrigin(demand)}) は、` +
         '最後の部品の引数に手で入れてください。',
     )
     return { spec, notes }
@@ -785,7 +785,7 @@ export function anomalyDistanceNote(anomaly: AnomalyWidth): string {
  * にする. つなぎ元が op.Reshape なら最初の次元とその前の out_features にする.
  * 表の生成の問題の設定 (info.table) では, 入力の列の次元と出す値の数が
  * 符号化した行の幅なので, その決め方を初めに知らせる. ランキングの問題の設定
- * (info.rank) では, 入力 user と item の大きさが学習用の利用者とアイテムの数
+ * (info.rank) では, 入力 user と item の大きさが学習用のユーザーとアイテムの数
  * なので, その決め方と除いた行の知らせを初めに知らせる (出力は全ての組の
  * 点数の表なので大きさを変えない). クラスタリングの問題の設定 (info.group) では,
  * 入力 x の幅が符号化した行の幅なので, その決め方を初めに知らせる (出力は埋め込みと
@@ -960,7 +960,7 @@ export function applyDatasetInputs(
   if (outputs === null) {
     notes.push(
       info.rank
-        ? '出力 score は利用者とアイテムの全ての組の点数の表なので、出力の大きさは変えていません。'
+        ? '出力 score はユーザーとアイテムの全ての組の点数の表なので、出力の大きさは変えていません。'
         : info.group
           ? GROUP_OUTPUT_NOTE
           : 'タスクを決めていないデータセットなので、出力の大きさは変えていません。',

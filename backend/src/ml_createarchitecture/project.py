@@ -1469,8 +1469,8 @@ def demand_levels(
     if written is not None:
         if asked is not None and len(asked) != len(written):
             notes.append(
-                f"学習の設定 ({PROJECT_CONFIG}) の分位点の水準の数 "
-                f"{len(written)} が、問題の設定の水準の数 {len(asked)} と"
+                f"学習の設定 ({PROJECT_CONFIG}) の分位点の水準の数は "
+                f"{len(written)} 個で、問題の設定の {len(asked)} 個と"
                 "違います。学習のスクリプトが読むのは学習の設定なので、"
                 "そちらの数を使いました。問題の設定に合わせる場合は、学習の"
                 "設定の demand.levels を直してください。"
@@ -1543,7 +1543,7 @@ def rank_size(problem: Any, dataset: Path) -> Optional[RankSize]:
     except READ_ERRORS as error:
         raise HTTPException(
             422,
-            "ランキングの問題で、学習用データの利用者数とアイテム数 (入力 user "
+            "ランキングの問題で、学習用データのユーザー数とアイテム数 (入力 user "
             f"と item の大きさ) を求められません: {error}"
         ) from error
     if encoding is None:
@@ -1562,11 +1562,11 @@ def rank_size(problem: Any, dataset: Path) -> Optional[RankSize]:
     except (*READ_ERRORS, ValidationError) as error:
         raise HTTPException(
             422,
-            f"学習用データの利用者数とアイテム数を読めません: {error}"
+            f"学習用データのユーザー数とアイテム数を読めません: {error}"
         ) from error
     if rank.users < 1 or rank.items < 1:
         raise HTTPException(
-            422, "学習用の反応の記録に、利用者かアイテムが 1 つもありません。"
+            422, "学習用の反応の記録に、ユーザーかアイテムが 1 つもありません。"
         )
 
     return rank

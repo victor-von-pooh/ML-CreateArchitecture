@@ -3860,8 +3860,8 @@ def test_dataset_inputs_demand_levels(
     assert body["demand"]["levels"] == [0.25, 0.5, 0.75]
     assert body["demand"]["levels_from"] == "config"
     assert body["demand"]["notes"] == [
-        "学習の設定 (configs/default/train.yaml) の分位点の水準の数 3 が、"
-        "問題の設定の水準の数 4 と違います。学習のスクリプトが読むのは"
+        "学習の設定 (configs/default/train.yaml) の分位点の水準の数は 3 個で、"
+        "問題の設定の 4 個と違います。学習のスクリプトが読むのは"
         "学習の設定なので、そちらの数を使いました。問題の設定に合わせる"
         "場合は、学習の設定の demand.levels を直してください。"
     ]

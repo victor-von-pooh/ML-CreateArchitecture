@@ -2,7 +2,7 @@ import type { CheckResult } from '../api/client'
 
 /** 文末の「。」か「.」を外す (後ろに文や括弧をつなぐときに「。。」や「。)」にしないため) */
 export function withoutEnd(text: string): string {
-  return text.replace(/[。.]$/, '')
+  return text.trimEnd().replace(/[。.]$/, '')
 }
 
 /**

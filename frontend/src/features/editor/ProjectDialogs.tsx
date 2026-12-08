@@ -81,7 +81,7 @@ async function adaptToDataset(api: Api, spec: Spec, info: DatasetInputs): Promis
       base: spec,
       applied: null,
       notes: [
-        `雛形のままかを確認できなかったので、雛形でない定義の決め方で入れました（${withoutEnd(reason)}）。`,
+        `雛形のままかを確認できなかったので、雛形でない定義の決め方で入れました (${withoutEnd(reason)})。`,
       ],
     }
   }
@@ -649,7 +649,7 @@ function DatasetSection({
               </li>
               <li>
                 ランキング: 入力 user と item
-                の大きさを、学習用の反応に出る利用者とアイテムの数にします。学習用の反応は、時刻の順に分けたものです。
+                の大きさを、学習用の反応に出るユーザーとアイテムの数にします。学習用の反応は、時刻の順に分けたものです。
               </li>
               <li>
                 異常の検知:

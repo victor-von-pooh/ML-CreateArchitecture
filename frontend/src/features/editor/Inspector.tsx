@@ -304,7 +304,7 @@ export function Inspector({
           check={(text) =>
             parseShape(text)
               ? null
-              : '0 以上の整数を並べてください。例は [4, 16] か (4, 16) で、括弧は閉じます。'
+              : '0 以上の整数を並べてください。[4, 16] や (4, 16) のように書けます。括弧を付けるときは閉じてください。'
           }
           onChange={(value) => {
             const shape = parseShape(value)

@@ -210,7 +210,7 @@ export function NodeState({
       {wholeShare ? (
         <>
           <p className="text-[11px] text-ink-3">
-            ノード全体を共有するので、学習するか、初期値、外部の重みは共有元のノード (
+            ノード全体を共有するので、学習するかどうか、初期値、外部の重みは共有元のノード (
             <span className="font-mono">{String(node.share)}</span>) に従います。
           </p>
           {/* 手で書いた定義などで状態の項目が残る場合は, 外せるように */}
