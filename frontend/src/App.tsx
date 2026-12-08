@@ -38,6 +38,7 @@ import {
 } from './lib/subgraph'
 import { applyDatasetInputs, datasetSummary, sameDefinition } from './lib/dataset'
 import { useDebounced } from './lib/debounce'
+import { withoutEnd } from './lib/format'
 import {
   clearDraft,
   clearScopeDrafts,
@@ -68,7 +69,7 @@ import { arrangeSpec, freeSpot, placeMissing, unitSize } from './lib/layout'
 import { useShortPath } from './lib/useShortPath'
 
 /** 記録した定義を開かなかった知らせ */
-const NOT_OPENED = 'この問題に記録した定義は開いていません (編集中の定義を残しました)'
+const NOT_OPENED = 'この問題に記録した定義は開いていません (編集中の定義を残しました)。'
 
 /** モデルの定義を部品の一覧, キャンバス, 詳細で編集する画面 */
 export function App() {
@@ -416,7 +417,7 @@ function Editor() {
       setNotice({
         text:
           typeof from === 'string' && from !== after
-            ? `${NOT_OPENED}. 画面の定義は問題「${problemName(from)}」で作ったものです`
+            ? `${NOT_OPENED}画面の定義は問題「${problemName(from)}」で作ったものです。`
             : NOT_OPENED,
       })
       return
@@ -437,12 +438,12 @@ function Editor() {
     setNotice(
       recorded
         ? {
-            text: `この問題に記録した定義を開きました (${short(recorded.path)})`,
+            text: `この問題に記録した定義を開きました (${short(recorded.path)})。`,
             title: recorded.path,
           }
         : failure
           ? {
-              text: `この問題に記録した定義を開けませんでした. 白紙で開きました. ${failure}. ファイルを確認してから問題を選び直してください`,
+              text: `この問題に記録した定義を開けませんでした。白紙で開きました。${withoutEnd(failure)}。ファイルを確認してから問題を選び直してください。`,
             }
           : null,
     )
@@ -592,7 +593,7 @@ function Editor() {
   // ノードのコピーを置いて選ぶ (置き場所は, 見えている範囲の真ん中か元のノードの右下)
   const paste = (source: NodeDef, position: { x: number; y: number }) => {
     if (editingName && makesCycle(spec.subgraphs, editingName, source.unit)) {
-      notify(`${source.unit} は sub.${editingName} の中に置けません (互いに使い合うため)`)
+      notify(`${source.unit} は sub.${editingName} の中に置けません (互いに使い合うため)。`)
       return
     }
     const pasted = pasteNode(spec, source, position)
@@ -627,7 +628,7 @@ function Editor() {
   // at: 部品の一覧からキャンバスに落とした位置 (その場所に置き, 線は引かない)
   const add = (unit: UnitSpec, focus = false, at?: { x: number; y: number }) => {
     if (editingName && makesCycle(spec.subgraphs, editingName, unit.name)) {
-      notify(`${unit.name} は sub.${editingName} の中に置けません (互いに使い合うため)`)
+      notify(`${unit.name} は sub.${editingName} の中に置けません (互いに使い合うため)。`)
       return
     }
     const from = current !== null ? (spec.nodes[current] ?? spec.inputs[current]) : undefined
@@ -683,16 +684,18 @@ function Editor() {
           ? await api.getModel(origin.name)
           : await api.getExample(origin.name)
       if (origin.kind === 'model' && origin.name === ownFile) {
-        notify(`${origin.name} は今開いている定義なのでコピーし直せません`)
+        notify(`${origin.name} は今開いている定義なのでコピーし直せません。`)
         return
       }
       // 読み込みの間に定義が変わっても, 今の定義に対して行う
       const outcome = refreshSubgraph(latest.current, name, model.spec as unknown as Spec, origin)
-      if (!outcome) notify(`sub.${name} はもう無いのでコピーし直しませんでした`)
-      else if (!outcome.changed) notify(`sub.${name} は ${origin.name} と同じ中身です`)
+      if (!outcome) notify(`sub.${name} はもう無いのでコピーし直しませんでした。`)
+      else if (!outcome.changed) notify(`sub.${name} は ${origin.name} と同じ中身です。`)
       else {
         setHistory(outcome.spec)
-        notify(`sub.${name} を ${origin.name} の今の中身でコピーし直しました (元に戻すで戻せます)`)
+        notify(
+          `sub.${name} を ${origin.name} の今の中身でコピーし直しました (元に戻すで戻せます)。`,
+        )
       }
     } catch (error) {
       notify(
@@ -1062,7 +1065,7 @@ function Editor() {
             <span>
               保存していない定義{' '}
               <span className="font-mono">{draft.saveName ?? draft.fileName}</span> (
-              {new Date(draft.time).toLocaleString()}) の下書きがあります
+              {new Date(draft.time).toLocaleString()}) の下書きがあります。
             </span>
             <button
               type="button"
@@ -1070,7 +1073,7 @@ function Editor() {
               onClick={() => {
                 if (
                   dirty &&
-                  !window.confirm('保存していない今の変更を捨てて, 下書きを戻しますか')
+                  !window.confirm('保存していない今の変更を捨てて、下書きを戻しますか。')
                 ) {
                   return
                 }
@@ -1151,18 +1154,18 @@ function Editor() {
                 const users = subgraphUsers(whole, name)
                 if (users.nodes.length > 0) {
                   notify(
-                    `部分モデル sub.${name} はノード ${users.nodes.join(', ')} で使っているので消せません. 先にそのノードを消してください`,
+                    `部分モデル sub.${name} はノード ${users.nodes.join('、')} で使っているので消せません。先にそのノードを消してください。`,
                   )
                   return
                 }
                 if (users.subgraphs.length > 0) {
                   notify(
-                    `部分モデル sub.${name} は部分モデル ${users.subgraphs.map((item) => `sub.${item}`).join(', ')} の中で使っているので消せません. 先にそちらを消してください`,
+                    `部分モデル sub.${name} は部分モデル ${users.subgraphs.map((item) => `sub.${item}`).join('、')} の中で使っているので消せません。先にそちらを消してください。`,
                   )
                   return
                 }
                 setHistory(removeSubgraph(whole, name))
-                notify(`部分モデル sub.${name} を消しました`)
+                notify(`部分モデル sub.${name} を消しました。`)
               }}
             />
           </aside>
@@ -1233,7 +1236,7 @@ function Editor() {
                 </nav>
                 <span
                   className="text-ink-3"
-                  title="変更はこの定義の中の部分モデルに入り, それを使う全てのノードに反映されます"
+                  title="変更はこの定義の中の部分モデルに入り、それを使う全てのノードに反映されます。"
                 >
                   を編集中 (変更は使っているノード {subgraphUsers(whole, editingName).nodes.length}{' '}
                   個すべてに反映)
@@ -1241,7 +1244,7 @@ function Editor() {
                 {usage && Object.keys(usage.shapes).length > 0 && (
                   <span
                     className="text-ink-3"
-                    title="形の推定は本体でこの部分モデルを使う最初のノードに入る形で行います (保存する入力の形は変えません)"
+                    title="形の推定は本体でこの部分モデルを使う最初のノードに入る形で行います (保存する入力の形は変えません)。"
                   >
                     形はノード {usage.node} に入る形で推定
                   </span>
@@ -1294,7 +1297,7 @@ function Editor() {
                 if (!forked) return
                 setHistory(forked.spec)
                 notify(
-                  `ノード ${node} は sub.${forked.name} (コピーしたもの) を使うようにしました. 中身を変えても他のノードは変わりません`,
+                  `ノード ${node} は sub.${forked.name} (コピーしたもの) を使うようにしました。中身を変えても他のノードは変わりません。`,
                 )
               }}
             />
@@ -1314,14 +1317,14 @@ function Editor() {
               whole.subgraphs?.[embedded.name] &&
               JSON.stringify(embedded.spec) === JSON.stringify(whole)
             ) {
-              notify(`${unit} は既にあります (同じ中身)`)
+              notify(`${unit} は既にあります (同じ中身)。`)
               return
             }
             setHistory(embedded.spec)
             notify(
               embedded.name === name
-                ? `${unit} を部品の一覧に足しました`
-                : `${unit} として足しました (同じ名前で中身の違うものがあるか, 名前に使えないため)`,
+                ? `${unit} を部品の一覧に足しました。`
+                : `${unit} として足しました (同じ名前で中身の違うものがあるか、名前に使えないため)。`,
             )
           }}
           onClose={() => setImporting(false)}

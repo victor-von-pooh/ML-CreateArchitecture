@@ -529,14 +529,14 @@ def load_library(name: str, attribute: str) -> ModuleType:
     except ImportError as error:
         raise HTTPException(
             501,
-            f"{name} がインストールされていません. {SETUP_HINT} で"
-            "インストールしてから起動し直してください"
+            f"{name} がインストールされていません。{SETUP_HINT} で"
+            "インストールしてから起動し直してください。"
         ) from error
     if not hasattr(module, attribute):
         raise HTTPException(
             501,
-            f"{name} が古いため, {attribute} がありません. {SETUP_HINT} で"
-            "インストールし直してから起動し直してください"
+            f"{name} が古いため、{attribute} がありません。{SETUP_HINT} で"
+            "インストールし直してから起動し直してください。"
         )
 
     return module
@@ -574,8 +574,8 @@ def missing_reader(error: ImportError) -> HTTPException:
     exception = HTTPException(
         501,
         f"データセットの parquet の表を読む {name} がインストールされて"
-        "いません. "
-        f"{SETUP_HINT} でインストールしてから起動し直してください"
+        "いません。"
+        f"{SETUP_HINT} でインストールしてから起動し直してください。"
     )
 
     return exception
@@ -605,7 +605,7 @@ def absolute_path(text: str) -> Path:
         raw = Path(text.strip()).expanduser()
         if not text.strip() or not raw.is_absolute():
             raise HTTPException(
-                422, "場所は絶対パス (/ か ~ で始まる) で入力してください"
+                422, "場所は絶対パス (/ か ~ で始まる) で入力してください。"
             )
         path = raw.resolve()
     except (OSError, ValueError, RuntimeError) as error:
@@ -660,7 +660,7 @@ def example_shape(shape: Any) -> list[int]:
     """
     # 決まらない次元 (バッチなど) は例の大きさ, 他は正の整数だけ
     if not isinstance(shape, list):
-        raise HTTPException(422, f"入力の形 {shape!r} を読めません")
+        raise HTTPException(422, f"入力の形 {shape!r} を読めません。")
     example: list[int] = []
     for size in shape:
         if size is None:
@@ -670,7 +670,7 @@ def example_shape(shape: Any) -> list[int]:
         ):
             example.append(size)
         else:
-            raise HTTPException(422, f"入力の形 {shape!r} を読めません")
+            raise HTTPException(422, f"入力の形 {shape!r} を読めません。")
 
     return example
 
@@ -697,7 +697,7 @@ def read_problem(problem_path: Path) -> Any:
     """
     # 読み方とバージョンの確認は ML-Quest に任せる
     if not problem_path.is_file():
-        raise HTTPException(404, f"問題 {problem_path} が見つかりません")
+        raise HTTPException(404, f"問題 {problem_path} が見つかりません。")
     quest = load_library("ml_quest", "load_problem")
     try:
         problem = quest.load_problem(problem_path)
@@ -765,7 +765,7 @@ def table_width(problem: Any, dataset: Path) -> Optional[TableWidth]:
     except READ_ERRORS as error:
         raise HTTPException(
             422,
-            "表の生成の問題で, エンコード後の列数 (入力と出力の幅) を"
+            "表の生成の問題で、エンコード後の列数 (入力と出力の幅) を"
             f"求められません: {error}"
         ) from error
     if encoding is None:
@@ -792,8 +792,8 @@ def table_width(problem: Any, dataset: Path) -> Optional[TableWidth]:
     if table.width < 1:
         raise HTTPException(
             422,
-            "表の生成の問題で, エンコード後の列数 (入力と出力の幅) が "
-            "0 です (学習に使う項目がありません)"
+            "表の生成の問題で、エンコード後の列数 (入力と出力の幅) が "
+            "0 です (学習に使う項目がありません)。"
         )
 
     return table
@@ -870,12 +870,12 @@ def group_width(problem: Any, table: Path) -> GroupWidth:
     if not isinstance(columns, list) or not columns:
         raise HTTPException(
             422,
-            "クラスタリングの問題ですが, クラスタリングに使う列 "
-            "(group.columns) に答えていません"
+            "クラスタリングの問題ですが、クラスタリングに使う列 "
+            "(group.columns) に答えていません。"
         )
     if not table.is_file():
         raise HTTPException(
-            404, f"クラスタリングする表 {table} が見つかりません"
+            404, f"クラスタリングする表 {table} が見つかりません。"
         )
 
     # 符号化の決まりは ML-EDA に任せる (群は幅を求めるためだけに 2 つ.
@@ -896,15 +896,15 @@ def group_width(problem: Any, table: Path) -> GroupWidth:
     except MemoryError as error:
         raise HTTPException(
             422,
-            "クラスタリングする表が大きすぎるため, エンコード後の列数 "
-            "(入力 x の幅) を求められません"
+            "クラスタリングする表が大きすぎるため、エンコード後の列数 "
+            "(入力 x の幅) を求められません。"
         ) from error
     except Exception as error:
         # 表の読み込みと k-means の中のエラー (READ_ERRORS の外も. 500 に
         # せずに理由を出す)
         raise HTTPException(
             422,
-            "クラスタリングの問題で, エンコード後の列数 (入力 x の幅) を"
+            "クラスタリングの問題で、エンコード後の列数 (入力 x の幅) を"
             f"求められません: {error}"
         ) from error
 
@@ -920,14 +920,14 @@ def group_width(problem: Any, table: Path) -> GroupWidth:
     except (*READ_ERRORS, ValidationError) as error:
         raise HTTPException(
             422,
-            "クラスタリングの問題で, エンコード後の列数を読めません: "
+            "クラスタリングの問題で、エンコード後の列数を読めません: "
             f"{error}"
         ) from error
     if group.width < 1:
         raise HTTPException(
             422,
-            "クラスタリングの問題で, エンコード後の列数が 0 です "
-            "(クラスタリングに使う列がありません)"
+            "クラスタリングの問題で、エンコード後の列数が 0 です "
+            "(クラスタリングに使う列がありません)。"
         )
 
     return group
@@ -1025,8 +1025,8 @@ def split_rates(problem: Any) -> tuple[dict[str, float], list[str]]:
         return rates, notes
     if config is None:
         notes.append(
-            f"学習の設定 ({PROJECT_CONFIG}) を読めないため, データを分ける"
-            "割合は既定の値にしました"
+            f"学習の設定 ({PROJECT_CONFIG}) を読めないため、データを分ける"
+            "割合は既定の値にしました。"
         )
         return rates, notes
     data = section(config, "data")
@@ -1470,24 +1470,24 @@ def demand_levels(
         if asked is not None and len(asked) != len(written):
             notes.append(
                 f"学習の設定 ({PROJECT_CONFIG}) の分位点の水準の数 "
-                f"{len(written)} が, 問題の設定の水準の数 {len(asked)} と"
-                "違います. 学習のスクリプトが読むのは学習の設定なので, "
-                "そちらの数を使いました. 問題の設定に合わせる場合は, 学習の"
-                "設定の demand.levels を直してください"
+                f"{len(written)} が、問題の設定の水準の数 {len(asked)} と"
+                "違います。学習のスクリプトが読むのは学習の設定なので、"
+                "そちらの数を使いました。問題の設定に合わせる場合は、学習の"
+                "設定の demand.levels を直してください。"
             )
         return written, "config", notes
     if found:
         notes.append(
             f"学習の設定 ({PROJECT_CONFIG}) の分位点の水準 (demand.levels) を"
-            "読めないので, 問題の設定の水準を使いました. 学習の設定を直して"
-            "ください (学習のスクリプトは, 0 より大きく 1 より小さい数を"
-            "重複なく小さい順に並べ, 0.5 を含む水準でなければ止まります)"
+            "読めないので、問題の設定の水準を使いました。学習の設定を直して"
+            "ください (学習のスクリプトは、0 より大きく 1 より小さい数を"
+            "重複なく小さい順に並べ、0.5 を含む水準でなければ止まります)。"
         )
     if asked is None:
         reason = answers.get("error")
         notes.append(
-            "問題の設定の分位点の水準を読めません"
-            + (f" ({reason})" if reason else "")
+            "問題の設定の分位点の水準を読めません。"
+            + (f"{str(reason).rstrip('。.')}。" if reason else "")
         )
         return None, None, notes
 
@@ -1533,7 +1533,7 @@ def rank_size(problem: Any, dataset: Path) -> Optional[RankSize]:
     except FileNotFoundError as error:
         table = error.filename
         message = (
-            f"反応の表 {table} が見つかりません"
+            f"反応の表 {table} が見つかりません。"
             if table
             else f"反応の表が見つかりません: {error}"
         )
@@ -1543,7 +1543,7 @@ def rank_size(problem: Any, dataset: Path) -> Optional[RankSize]:
     except READ_ERRORS as error:
         raise HTTPException(
             422,
-            "ランキングの問題で, 学習用データの利用者数とアイテム数 (入力 user "
+            "ランキングの問題で、学習用データの利用者数とアイテム数 (入力 user "
             f"と item の大きさ) を求められません: {error}"
         ) from error
     if encoding is None:
@@ -1566,7 +1566,7 @@ def rank_size(problem: Any, dataset: Path) -> Optional[RankSize]:
         ) from error
     if rank.users < 1 or rank.items < 1:
         raise HTTPException(
-            422, "学習用の反応の記録に, 利用者かアイテムが 1 つもありません"
+            422, "学習用の反応の記録に、利用者かアイテムが 1 つもありません。"
         )
 
     return rank
@@ -1677,7 +1677,7 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
     # 説明のバージョンと読み方は ML-EDA に任せる
     if not path.is_dir():
         raise HTTPException(
-            404, f"フォルダ {path} が見つかりません. 絶対パスを確認してください"
+            404, f"フォルダ {path} が見つかりません。絶対パスを確認してください。"
         )
     eda = load_library("ml_eda", "model_inputs")
     try:
@@ -1697,7 +1697,7 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
 
     # 入力の名前, 形の例, 型と, 出す値の数 (形の崩れた値は 422)
     if not isinstance(info, dict) or not isinstance(info.get("inputs"), list):
-        raise HTTPException(422, "データセットの入力を読めません")
+        raise HTTPException(422, "データセットの入力を読めません。")
     inputs = [
         DatasetInput(
             name=str(item["name"]), shape=example_shape(item.get("shape")),
@@ -1709,7 +1709,7 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
         and "name" in item
     ]
     if not inputs:
-        raise HTTPException(422, "データセットに入力がありません")
+        raise HTTPException(422, "データセットに入力がありません。")
     outputs = info.get("outputs")
     classes = info.get("classes")
     task = optional_text(info, "task")
@@ -1722,9 +1722,9 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
     if score is not None and task != "anomaly":
         raise HTTPException(
             422,
-            "異常の検知の問題ですが, このデータセットは, データの分析の"
-            "段階で異常の検知として書き出した表ではありません. 異常の検知"
-            "の表として書き出したデータセットを選んでください"
+            "異常の検知の問題ですが、このデータセットは、データの分析の"
+            "段階で異常の検知として書き出した表ではありません。異常の検知"
+            "の表として書き出したデータセットを選んでください。"
         )
     if task == "anomaly":
         anomaly = AnomalyWidth(
@@ -1742,9 +1742,9 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
     if roles is not None and task != "uplift":
         raise HTTPException(
             422,
-            "効果を見積もる問題ですが, このデータセットは, データの分析の"
-            "段階で介入の記録の表として書き出したものではありません. 介入"
-            "の記録の表として書き出したデータセットを選んでください"
+            "効果を見積もる問題ですが、このデータセットは、データの分析の"
+            "段階で介入の記録の表として書き出したものではありません。介入"
+            "の記録の表として書き出したデータセットを選んでください。"
         )
     if task == "uplift":
         last = inputs[0].dataset_shape[-1:] if len(inputs) == 1 else []
@@ -1767,10 +1767,10 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
     if answers is not None and task != "price":
         raise HTTPException(
             422,
-            "価格の最適化の問題ですが, このデータセットは, データの"
+            "価格の最適化の問題ですが、このデータセットは、データの"
             "分析の段階で値段を変えた記録の表として書き出したものではあり"
-            "ません. 値段を変えた記録の表として書き出したデータセットを"
-            "選んでください"
+            "ません。値段を変えた記録の表として書き出したデータセットを"
+            "選んでください。"
         )
     if task == "price":
         last = inputs[0].dataset_shape[-1:] if len(inputs) == 1 else []
@@ -1792,10 +1792,10 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
     if needs is not None and task != "demand":
         raise HTTPException(
             422,
-            "需要の予測と発注の問題ですが, このデータセットは, データ"
+            "需要の予測と発注の問題ですが、このデータセットは、データ"
             "の分析の段階で需要の記録の表として書き出したものではありま"
-            "せん. 需要の記録の表として書き出したデータセットを選んで"
-            "ください"
+            "せん。需要の記録の表として書き出したデータセットを選んで"
+            "ください。"
         )
     if task == "demand":
         last = inputs[0].dataset_shape[-1:] if len(inputs) == 1 else []
@@ -1822,9 +1822,9 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
         if len(inputs) != 1 or len(inputs[0].shape) != 2:
             raise HTTPException(
                 422,
-                "表の生成の問題ですが, データセットの入力が表の行 "
-                "(バッチと列の 2 次元の入力 1 つ) ではありません. 入力が"
-                "表の行だけのデータセットを選んでください"
+                "表の生成の問題ですが、データセットの入力が表の行 "
+                "(バッチと列の 2 次元の入力 1 つ) ではありません。入力が"
+                "表の行だけのデータセットを選んでください。"
             )
         inputs = [inputs[0].model_copy(update={
             "shape": [EXAMPLE_SIZE, table.width],
@@ -2192,23 +2192,23 @@ def missing_record(problem_path: Path) -> str:
     # 定義の要らない異常の検知の距離に基づく度合い (学習しない)
     if section(stages, "anomaly").get("score") == "distance":
         reason = (
-            "異常スコアを距離で求める (学習しない) ため, モデルの定義は"
-            "必要ありません"
+            "異常スコアを距離で求める (学習しない) ため、モデルの定義は"
+            "必要ありません。"
         )
         return reason
     if project_path:
         reason = (
-            f"学習のプロジェクト {project_path} は書き出してありますが, "
+            f"学習のプロジェクト {project_path} は書き出してありますが、"
             "モデルの定義の保存先 (model.project_model_spec) が記録されて"
-            "いません. 学習のプロジェクトのフォルダを選ぶと, config の "
+            "いません。学習のプロジェクトのフォルダを選ぶと、config の "
             "model.spec に保存します (無ければ学習スクリプトの雛形の"
-            f"既定の {DEFAULT_SPEC})"
+            f"既定の {DEFAULT_SPEC})。"
         )
         return reason
     reason = (
-        "学習のプロジェクトを書き出していません. 問題の設定の段階で"
-        "書き出してください (書き出した後なら ML-Quest が古いので, "
-        f"{SETUP_HINT} でインストールし直してください)"
+        "学習のプロジェクトを書き出していません。問題の設定の段階で"
+        "書き出してください (書き出した後なら ML-Quest が古いので、"
+        f"{SETUP_HINT} でインストールし直してください)。"
     )
 
     return reason
@@ -2259,24 +2259,24 @@ def from_problem(problem_path: Path) -> Optional[ProjectTarget]:
     if not project_path:
         raise HTTPException(
             422,
-            "問題の設定に, 学習のプロジェクトの場所 (project.path) が記録"
-            "されていません"
+            "問題の設定に、学習のプロジェクトの場所 (project.path) が記録"
+            "されていません。"
         )
     root = absolute_path(str(project_path))
     if not (root / PROJECT_CONFIG).is_file():
         raise HTTPException(
             422,
             f"問題の設定に記録されている学習のプロジェクト {root} に "
-            f"{PROJECT_CONFIG} がありません. 学習のプロジェクトを移動したか"
-            "削除した場合は, "
+            f"{PROJECT_CONFIG} がありません。学習のプロジェクトを移動したか"
+            "削除した場合は、"
             "問題の設定の段階で"
-            "書き出し直してください"
+            "書き出し直してください。"
         )
     if not path.is_relative_to(root):
         raise HTTPException(
             422,
             f"問題の保存先 {path} が学習のプロジェクト {root} の外に"
-            "あります"
+            "あります。"
         )
     dataset = data.get("project_dataset")
     name = problem.get("name") if isinstance(problem, dict) else None
@@ -2321,12 +2321,12 @@ def named_target(target: ProjectTarget, name: str) -> ProjectTarget:
     if not NAME_PATTERN.fullmatch(name):
         raise HTTPException(
             422,
-            f"名前 {name!r} は使えません. 英数字, _, - で 64 文字までに"
-            "してください (先頭に - は使えません. 拡張子は付けません)"
+            f"名前 {name!r} は使えません。英数字、_、- で 64 文字までに"
+            "してください (先頭に - は使えません。拡張子は付けません)。"
         )
     if target.project is None:
         raise HTTPException(
-            422, "保存先となる学習のプロジェクトの場所が分かりません"
+            422, "保存先となる学習のプロジェクトの場所が分かりません。"
         )
 
     # 同じ名前の .yaml か .yml が既にあれば, そのファイル (大文字と小文字
@@ -2344,8 +2344,8 @@ def named_target(target: ProjectTarget, name: str) -> ProjectTarget:
         if item.is_symlink():
             raise HTTPException(
                 422,
-                f"保存先 {item} はシンボリックリンクです. 名前で選んだ"
-                "保存先がリンクの場合は書き込みません"
+                f"保存先 {item} はシンボリックリンクです。名前で選んだ"
+                "保存先がリンクの場合は書き込みません。"
             )
     named = target.model_copy(update={
         "path": str(path), "source": "name", "exists": path.exists(),
@@ -2501,7 +2501,7 @@ def resolve_target(text: str, name: Optional[str] = None) -> ProjectTarget:
         return target
     if not path.is_dir():
         raise HTTPException(
-            404, f"ファイルかフォルダ {path} が見つかりません"
+            404, f"ファイルかフォルダ {path} が見つかりません。"
         )
 
     # プロジェクトのディレクトリは中の問題の設定の記録, 無ければ骨組みの既定
@@ -2513,8 +2513,8 @@ def resolve_target(text: str, name: Optional[str] = None) -> ProjectTarget:
             raise HTTPException(
                 422,
                 f"{path} は学習のプロジェクト ({PROJECT_CONFIG} がある"
-                "フォルダ) ではありません. 学習のプロジェクトのフォルダ"
-                "か問題のファイルを選んでください"
+                "フォルダ) ではありません。学習のプロジェクトのフォルダ"
+                "か問題のファイルを選んでください。"
             )
         # config の model.spec (無ければ骨組みの既定). リンクをたどった先も
         # プロジェクトの中に限る
@@ -2522,7 +2522,7 @@ def resolve_target(text: str, name: Optional[str] = None) -> ProjectTarget:
         if not spec_path.is_relative_to(path):
             raise HTTPException(
                 422, f"保存先 {spec_path} が学習のプロジェクト {path} の外に"
-                "あります"
+                "あります。"
             )
         found = ProjectTarget(
             path=str(spec_path), source="project", exists=spec_path.exists(),
@@ -2649,7 +2649,7 @@ def check_target(target: ProjectTarget) -> ProjectTarget:
     path = Path(target.path)
     if path.suffix.lower() not in SPEC_SUFFIXES:
         raise HTTPException(
-            422, f"保存先 {path} は YAML のファイル (.yaml) ではありません"
+            422, f"保存先 {path} は YAML のファイル (.yaml) ではありません。"
         )
 
     # プロジェクトの中の他の段階のファイルは書き換えない
@@ -2661,9 +2661,9 @@ def check_target(target: ProjectTarget) -> ProjectTarget:
     if path.suffix not in SPEC_SUFFIXES:
         raise HTTPException(
             422,
-            f"保存先 {path} の拡張子が小文字ではありません. 小文字の "
-            ".yaml か .yml にしてください (学習・評価の段階で, モデルの定義の"
-            "候補に出ないため. 既にあるファイルは名前を変えてください)"
+            f"保存先 {path} の拡張子が小文字ではありません。小文字の "
+            ".yaml か .yml にしてください (学習・評価の段階で、モデルの定義の"
+            "候補に出ないため。既にあるファイルは名前を変えてください)。"
         )
 
     # 途中の名前がファイルなどなら, 保存でディレクトリを作れない (壊れた
@@ -2675,11 +2675,11 @@ def check_target(target: ProjectTarget) -> ProjectTarget:
             raise HTTPException(
                 422,
                 f"保存先 {path} の途中にある {parent} がフォルダではあり"
-                "ません"
+                "ません。"
             )
     if path.exists() and not path.is_file():
         raise HTTPException(
-            422, f"保存先 {path} はファイルではありません"
+            422, f"保存先 {path} はファイルではありません。"
         )
 
     return target
@@ -2717,20 +2717,20 @@ def check_reserved(path: Path, parts: tuple[str, ...]) -> None:
         raise HTTPException(
             422,
             f"保存先 {path} は学習の設定のフォルダ ({CONFIG_DIR}/) "
-            "の中です. モデルの定義は models/ などに置いてください"
+            "の中です。モデルの定義は models/ などに置いてください。"
         )
     if len(parts) == 1 and head == PROBLEM_FILE:
         raise HTTPException(
             422,
-            f"保存先 {path} は, 学習のプロジェクトにコピーした問題の設定 "
+            f"保存先 {path} は、学習のプロジェクトにコピーした問題の設定 "
             f"({PROBLEM_FILE}) "
-            "です. モデルの定義は models/ などに置いてください"
+            "です。モデルの定義は models/ などに置いてください。"
         )
     if len(parts) > 1 and head in RESERVED_DIRS:
         raise HTTPException(
             422,
-            f"保存先 {path} は{RESERVED_DIRS[head]} ({head}/) の中です. "
-            "モデルの定義は models/ などに置いてください"
+            f"保存先 {path} は{RESERVED_DIRS[head]} ({head}/) の中です。"
+            "モデルの定義は models/ などに置いてください。"
         )
 
 
@@ -2764,11 +2764,11 @@ def make_parents(path: Path, project: Optional[str]) -> None:
     if root is None or not root.is_dir():
         raise HTTPException(
             422, f"保存先の学習のプロジェクトのフォルダ {root} が"
-            "ありません. 問題の設定の段階で書き出したフォルダを選んでください"
+            "ありません。問題の設定の段階で書き出したフォルダを選んでください。"
         )
     if not path.parent.is_relative_to(root):
         raise HTTPException(
-            422, f"保存先 {path} が学習のプロジェクト {root} の外にあります"
+            422, f"保存先 {path} が学習のプロジェクト {root} の外にあります。"
         )
 
     # プロジェクトの直下から順に, 無いものだけ作る
@@ -2783,7 +2783,7 @@ def make_parents(path: Path, project: Optional[str]) -> None:
     # 作った後のリンクの先もプロジェクトの中に限る
     if not path.parent.resolve().is_relative_to(root):
         raise HTTPException(
-            422, f"保存先 {path} が学習のプロジェクト {root} の外にあります"
+            422, f"保存先 {path} が学習のプロジェクト {root} の外にあります。"
         )
 
 
@@ -2841,7 +2841,7 @@ def problem_entry(path: Path) -> ProblemEntry:
     name = problem.get("name") if isinstance(problem, dict) else None
     created = problem.get("created_at") if isinstance(problem, dict) else None
     if not isinstance(name, str) or not created:
-        entry.reason = f"{path.name} は問題のファイルではありません"
+        entry.reason = f"{path.name} は問題のファイルではありません。"
         return entry
     entry.name = name
     entry.created_at = str(created)
@@ -3077,7 +3077,7 @@ def progress_problem(
         422
     """
     # 形の違う識別子と, ファイルでないか保存場所の外を指すものは無い物と同じ
-    missing = HTTPException(404, f"問題 {problem_id} が見つかりません")
+    missing = HTTPException(404, f"問題 {problem_id} が見つかりません。")
     if not ID_PATTERN.fullmatch(problem_id):
         raise missing
     root: Path = request.app.state.problems_dir
@@ -3091,7 +3091,7 @@ def progress_problem(
     except OSError as error:
         LOGGER.warning("問題の場所を調べられません", exc_info=error)
         raise HTTPException(
-            422, "問題の場所を調べられません (権限を確認してください)"
+            422, "問題の場所を調べられません (権限を確認してください)。"
         ) from error
     except (ValueError, RuntimeError) as error:
         raise missing from error
@@ -3104,8 +3104,8 @@ def progress_problem(
             raise
         LOGGER.warning("問題を読めません: %s", error.detail)
         raise HTTPException(
-            422, "問題の設定を読めません (ファイルが壊れているか, バージョンが"
-            "合いません)"
+            422, "問題の設定を読めません (ファイルが壊れているか、バージョンが"
+            "合いません)。"
         ) from error
 
     return problem, path
@@ -3206,25 +3206,25 @@ def progress_state(
 # は None)
 NEXT_BUILD = MappingProxyType({
     "label": "入力と出力を作る",
-    "detail": "作った後, 「この場所に保存」で学習のプロジェクトに保存します",
+    "detail": "作った後、「この場所に保存」で学習のプロジェクトに保存します。",
     "path": "/?dialog=project",
 })
 NEXT_COMPOSE = MappingProxyType({
     "label": "この場所に保存",
-    "detail": "部品を並べてモデルを組み立て, 上の「データセットと学習の"
-    "プロジェクト」の中にあるボタンを押します",
+    "detail": "部品を並べてモデルを組み立て、上の「データセットと学習の"
+    "プロジェクト」の中にあるボタンを押します。",
     "path": None,
 })
 NEXT_RESHAPE = MappingProxyType({
     "label": "入力と出力を作る",
-    "detail": "保存した定義の形がデータセットと合いません. 作り直した後, "
-    "「この場所に保存」で保存し直します",
+    "detail": "保存した定義の形がデータセットと合いません。作り直した後、"
+    "「この場所に保存」で保存し直します。",
     "path": "/?dialog=project",
 })
 NEXT_REBUILD = MappingProxyType({
     "label": "入力と出力を作る",
-    "detail": "データセットが変わりました. 作り直した後, 「この場所に保存」"
-    "で保存します",
+    "detail": "データセットが変わりました。作り直した後、「この場所に保存」"
+    "で保存します。",
     "path": "/?dialog=project",
 })
 
@@ -3262,11 +3262,11 @@ def progress_of(
     except ValueError as error:
         LOGGER.warning("段階の要否を決められません", exc_info=error)
         raise HTTPException(
-            422, "問題の設定のバージョンを読めません"
+            422, "問題の設定のバージョンを読めません。"
         ) from error
     if needs["model"]["needed"] is False:
         progress = progress_state(
-            "skip", "この問題ではモデルの定義は必要ありません"
+            "skip", "この問題ではモデルの定義は必要ありません。"
         )
         return progress
     data_needed = needs["data"]["needed"] is not False
@@ -3280,7 +3280,7 @@ def progress_of(
     if unfinished:
         progress = progress_state(
             "blocked", "問題の設定が完了していません (問題の設定の段階で"
-            "完了させてください)", "problem"
+            "完了させてください)。", "problem"
         )
         return progress
 
@@ -3291,7 +3291,7 @@ def progress_of(
     except ValueError as error:
         LOGGER.warning("受け渡しの値を作れません", exc_info=error)
         raise HTTPException(
-            422, "問題の設定から受け渡しの値を作れません"
+            422, "問題の設定から受け渡しの値を作れません。"
         ) from error
 
     # 形のエラーは握らない (500)
@@ -3303,13 +3303,13 @@ def progress_of(
     if root is None:
         progress = progress_state(
             "blocked", "学習のプロジェクトを書き出していません (問題の設定の"
-            "段階で書き出してください)", "problem"
+            "段階で書き出してください)。", "problem"
         )
         return progress
     if not (root / PROJECT_CONFIG).is_file():
         progress = progress_state(
             "blocked", f"記録されている学習のプロジェクトに {PROJECT_CONFIG}"
-            " がありません (問題の設定の段階で書き出し直してください)",
+            " がありません (問題の設定の段階で書き出し直してください)。",
             "problem"
         )
         return progress
@@ -3324,7 +3324,7 @@ def progress_of(
         if sha256 is None:
             progress = progress_state(
                 "blocked", "データセットを書き出していません (データの分析の"
-                "段階で書き出してください)", "data"
+                "段階で書き出してください)。", "data"
             )
             return progress
 
@@ -3333,14 +3333,14 @@ def progress_of(
     spec = record_place(recorded)
     if recorded and (spec is None or not spec.is_relative_to(root)):
         progress = progress_state(
-            "blocked", "記録されているモデルの定義の保存先が, 絶対パスで"
-            "ないか, 学習のプロジェクトの外にあります (問題の設定の段階で"
-            "書き出し直してください)", "problem"
+            "blocked", "記録されているモデルの定義の保存先が、絶対パスで"
+            "ないか、学習のプロジェクトの外にあります (問題の設定の段階で"
+            "書き出し直してください)。", "problem"
         )
         return progress
     if spec is None or not spec.is_file():
         progress = progress_state(
-            "none", "モデルの定義をまだ保存していません", None,
+            "none", "モデルの定義をまだ保存していません。", None,
             NEXT_BUILD if data_needed else NEXT_COMPOSE
         )
         return progress
@@ -3348,7 +3348,7 @@ def progress_of(
     # 目印にあるデータセットと今のデータセット (目印が無いか別の場所は
     # 新しさ不明). 形がデータセットと合わない定義は済みにしない (学習が
     # 必ず失敗するため)
-    done = progress_state("done", "モデルの定義を保存しています")
+    done = progress_state("done", "モデルの定義を保存しています。")
     if not data_needed:
         return done
     mark = read_mark(spec)
@@ -3356,7 +3356,7 @@ def progress_of(
     if mark is not None and known and mark["sha256"] != sha256:
         progress = progress_state(
             "stale", "モデルの定義を保存した後にデータセットが変わりました"
-            " (入力と出力を作り直して保存してください)", "data",
+            " (入力と出力を作り直して保存してください)。", "data",
             NEXT_REBUILD
         )
         return progress
@@ -3368,15 +3368,15 @@ def progress_of(
         sha256
     ):
         progress = progress_state(
-            "none", "保存したモデルの定義の入力か出力の形が, データセットと"
-            "合いません (入力と出力を作り直して保存してください)", None,
+            "none", "保存したモデルの定義の入力か出力の形が、データセットと"
+            "合いません (入力と出力を作り直して保存してください)。", None,
             NEXT_RESHAPE
         )
         return progress
     if not known:
         progress = progress_state(
             "done", "モデルの定義を保存しています (どのデータセットに"
-            "合わせたかは分かりません)"
+            "合わせたかは分かりません)。"
         )
         return progress
 
@@ -3427,8 +3427,8 @@ def get_progress(
     except (OSError, RuntimeError) as error:
         LOGGER.warning("記録の場所を調べられません", exc_info=error)
         raise HTTPException(
-            422, "記録された場所を調べられません (権限があること, リンク"
-            "が循環していないことを確認してください)"
+            422, "記録された場所を調べられません (権限があること、リンク"
+            "が循環していないことを確認してください)。"
         ) from error
 
     return progress
@@ -3520,8 +3520,8 @@ def dataset_widths(
     # 確認の助けなので, 読めない理由を問わず保存を止めない)
     note: Optional[str]
     if target.dataset is None:
-        note = ("問題の設定にデータセットの場所が記録されていないため, "
-                "データセットで決まる形の最後の次元の大きさは確認していません")
+        note = ("問題の設定にデータセットの場所が記録されていないため、"
+                "データセットで決まる形の最後の次元の大きさは確認していません。")
         return {}, note
     try:
         info = read_dataset_inputs(DatasetBody(
@@ -3531,7 +3531,7 @@ def dataset_widths(
         reason = (error.detail if isinstance(error, HTTPException)
                   else error)
         note = (f"記録されているデータセット {target.dataset} を読めない"
-                "ため, データセットで決まる形の最後の次元の大きさは確認して"
+                "ため、データセットで決まる形の最後の次元の大きさは確認して"
                 f"いません: {reason}")
         return {}, note
     widths = contract_widths(kind, info)
@@ -3667,8 +3667,8 @@ def unchecked_widths(contract: Any, widths: dict[str, int]) -> list[str]:
         items = contract.get(key) if isinstance(contract, dict) else None
         notes += [
             f"{item.get('label') or item['width']} をデータセットから求め"
-            f"られないため, {word} {item.get('name') or item.get('text')} "
-            "の形の最後の次元の大きさは確認していません"
+            f"られないため、{word} {item.get('name') or item.get('text')} "
+            "の形の最後の次元の大きさは確認していません。"
             for item in (items if isinstance(items, list) else [])
             if isinstance(item, dict) and item.get("width")
             and item.get("size") is None and item["width"] not in widths
@@ -3811,13 +3811,13 @@ def unsized_reason(result: dict[str, Any], ref: Any, name: str) -> str:
         reason = str(node["error"])
     elif result.get("estimated_only"):
         reason = (f"パラメータ数 ({result.get('params')}) が形の推定の上限"
-                  "を超えるので, 形を推定しません")
+                  "を超えるので、形を推定しません。")
     elif limits:
         reason = limits[0]
     elif errors:
         reason = errors[0]
     else:
-        reason = "形を推定できません"
+        reason = "形を推定できません。"
 
     return reason
 
@@ -3841,9 +3841,9 @@ def shape_reason(value: Any) -> Optional[str]:
     shape = value.get("shape") if isinstance(value, dict) else None
     reason = None
     if kind != "tensor" or not isinstance(shape, list):
-        reason = f"出力がテンソルではありません (種類 {kind})"
+        reason = f"出力がテンソルではありません (種類 {kind})。"
     elif not shape:
-        reason = "出力がバッチの次元が無いテンソルです (形 [])"
+        reason = "出力がバッチの次元が無いテンソルです (形 [])。"
 
     return reason
 
@@ -3951,7 +3951,7 @@ def output_size_findings(
         value = result["outputs"].get(name)
         if value is None or (isinstance(value, dict) and "error" in value):
             why = unsized_reason(result, outputs[name], name)
-            notes.append(f"出力 {name} の形を推定できないので, 大きさは確認"
+            notes.append(f"出力 {name} の形を推定できないので、大きさは確認"
                          f"していません: {why}")
             continue
         why_not = shape_reason(value)
@@ -3998,20 +3998,20 @@ def size_findings(
         actual = batch_free_size(shape)
         message = (
             f"出力 {name} のバッチの次元を除いた大きさ (残りの次元の積) "
-            f"を{expected} にしてください (今は形 {shape} で {actual})"
+            f"を{expected} にしてください (今は形 {shape} で {actual})。"
         )
     else:
         actual = shape[-1] if len(shape) == 2 else None
         message = (
             f"出力 {name} を (件数, {expected.strip()}) の 2 次元の形に"
-            "してください (学習スクリプトの雛形は出力をそのまま使います. "
-            f"今は形 {shape})"
+            "してください (学習スクリプトの雛形は出力をそのまま使います。"
+            f"今は形 {shape})。"
         )
     if actual == size:
         return []
     if len(shape) == 2:
         message = (f"出力 {name} の最後の次元の大きさを{expected} にしてください "
-                   f"(今は {shape[-1]})")
+                   f"(今は {shape[-1]})。")
     found = [{"level": "error", "id": f"outputs.{name}", "message": message}]
 
     return found
@@ -4079,14 +4079,14 @@ def input_findings(
             found.append({
                 "level": "error", "id": f"inputs.{item.name}",
                 "message": (f"データセットの入力 {item.name} "
-                            f"{shape_text(dims)} が定義にありません.")
+                            f"{shape_text(dims)} が定義にありません。")
             })
             continue
         entry = inputs[item.name]
         shape = entry.get("shape") if isinstance(entry, dict) else None
         if not isinstance(shape, list):
-            notes.append(f"入力 {item.name} は形を書いていないので, 形は"
-                         "確認していません.")
+            notes.append(f"入力 {item.name} は形を書いていないので、形は"
+                         "確認していません。")
             continue
         same = len(shape) == len(dims) and all(
             at == 0 or dim is None or dim == shape[at]
@@ -4097,12 +4097,12 @@ def input_findings(
                 "level": "error", "id": f"inputs.{item.name}",
                 "message": (f"入力 {item.name} の形をデータセットの形 "
                             f"{shape_text(dims)} にしてください (今は "
-                            f"{shape_text(shape)}).")
+                            f"{shape_text(shape)})。")
             })
     names = {item.name for item in info.inputs}
     found += [
         {"level": "error", "id": f"inputs.{name}",
-         "message": f"入力 {name} はデータセットにありません."}
+         "message": f"入力 {name} はデータセットにありません。"}
         for name in inputs if name not in names
     ]
 
@@ -4154,7 +4154,7 @@ def dataset_output_findings(
             return [{"level": "error", "id": f"outputs.{name}",
                      "message": f"出力 {name} を求める計算がエラーになり"
                      f"ます: {why}"}], []
-        return [], [f"出力 {name} の形を推定できないので, 大きさは確認"
+        return [], [f"出力 {name} の形を推定できないので、大きさは確認"
                     f"していません: {why}"]
     why_not = shape_reason(value)
     if why_not is not None:
@@ -4167,14 +4167,14 @@ def dataset_output_findings(
         return [], []
     if len(shape) == 2:
         message = (f"出力 {name} の最後の次元を{expected} にしてください "
-                   f"(今は {shape[-1]}).")
+                   f"(今は {shape[-1]})。")
     elif single:
         message = (f"出力 {name} を (件数, 1) か (件数,) の形にしてください "
-                   f"(今は {shape_text(shape)}).")
+                   f"(今は {shape_text(shape)})。")
     else:
         message = (f"出力 {name} を (件数, {expected.strip()}) の形に"
                    "してください "
-                   f"(今は {shape_text(shape)}).")
+                   f"(今は {shape_text(shape)})。")
     found = [{"level": "error", "id": f"outputs.{name}", "message": message}]
 
     return found, []
@@ -4253,8 +4253,8 @@ def column_findings(
     if not is_column(problem):
         return [], []
     if dataset is None:
-        return [], ["問題の設定にデータセットの場所が記録されていないため, "
-                    "入力と出力の形は確認していません"]
+        return [], ["問題の設定にデータセットの場所が記録されていないため、"
+                    "入力と出力の形は確認していません。"]
 
     # データセットを読めなくても保存は継続 (確認を助けるもののため)
     try:
@@ -4264,7 +4264,7 @@ def column_findings(
     except Exception as error:
         reason = (error.detail if isinstance(error, HTTPException)
                   else error)
-        return [], [f"記録されているデータセット {dataset} を読めないため, "
+        return [], [f"記録されているデータセット {dataset} を読めないため、"
                     f"入力と出力の形は確認していません: {reason}"]
     found, unshaped = input_findings(info, spec)
     sized, notes = dataset_output_findings(info, spec)
@@ -4274,8 +4274,8 @@ def column_findings(
     if not listed:
         sized = [*sized, {
             "level": "error", "id": "outputs",
-            "message": "定義に出力がありません. 部品を置いて出力につないで"
-            "ください (学習のスクリプトはモデルの出力を予測として読みます)."
+            "message": "定義に出力がありません。部品を置いて出力につないで"
+            "ください (学習のスクリプトはモデルの出力を予測として読みます)。"
         }]
 
     return [*found, *sized], [*unshaped, *notes]
@@ -4318,11 +4318,11 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
     if body.target is not None and body.target != target.path:
         raise HTTPException(
             409,
-            f"確認したときの保存先 {body.target} が {path} に変わりました. "
-            "保存先を選び直してください"
+            f"確認したときの保存先 {body.target} が {path} に変わりました。"
+            "保存先を選び直してください。"
         )
     if path.exists() and not body.overwrite:
-        raise HTTPException(409, f"{path} が既にあります")
+        raise HTTPException(409, f"{path} が既にあります。")
     try:
         text = spec_text(body.spec)
     except ModelError as error:
@@ -4336,9 +4336,9 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
         else contract_findings(target, body.spec)
     )
     message = (
-        "モデルの入力と出力に, 学習スクリプトの雛形が読む形と"
-        f"合わない所が {len(found)} 件あります. 直してから保存するか,"
-        " 直さずに保存するかを選んでください"
+        "モデルの入力と出力に、学習スクリプトの雛形が読む形と"
+        f"合わない所が {len(found)} 件あります。直してから保存するか、"
+        "直さずに保存するかを選んでください。"
     )
     kind = "contract"
 
@@ -4354,8 +4354,8 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
         notes = [*notes, *more]
         kind = "dataset"
         message = (
-            "モデルの入力と出力に, データセットと形が合わない所が "
-            f"{len(found)} 件あります. このまま学習すると失敗します"
+            "モデルの入力と出力に、データセットと形が合わない所が "
+            f"{len(found)} 件あります。このまま学習すると失敗します。"
         )
     if found:
         raise HTTPException(409, {

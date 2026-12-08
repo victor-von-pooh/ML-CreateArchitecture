@@ -192,7 +192,7 @@ export function embedSubgraph(
   // 写した部分モデルが (中の部分モデルを通って) 自分を使う場合はコピーしない
   if (reachableSubgraphs(subgraphs, directSubgraphs(own)).has(used)) {
     throw new Error(
-      `${name} の中で ${SUBGRAPH_PREFIX}${used} を使っているので, 同じ名前でコピーできません (互いに使い合うため)`,
+      `${name} の中で ${SUBGRAPH_PREFIX}${used} を使っているので、同じ名前でコピーできません (互いに使い合うため)。`,
     )
   }
   return { spec: { ...spec, subgraphs }, name: used }
@@ -543,7 +543,7 @@ export function placeholderUnits(spec: Spec, units: Map<string, UnitSpec>): Unit
         forward_params: [],
         extra_params: true,
         available: false,
-        reason: '登録されていない部品です',
+        reason: '登録されていない部品です。',
       }),
       inputs: [...inputs].map((port) => ({
         name: port,

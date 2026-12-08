@@ -146,7 +146,7 @@ def input_too_large(spec: dict[str, Any]) -> Optional[str]:
         if count > MAX_INPUT_ELEMENTS:
             message = (
                 f"入力 {name} の例の要素数 ({count}) が上限 "
-                f"({MAX_INPUT_ELEMENTS}) を超えるので, 形を推定しません"
+                f"({MAX_INPUT_ELEMENTS}) を超えるので、形を推定しません。"
             )
 
     return message
@@ -398,7 +398,7 @@ def read_pretrained(body: PretrainedBody) -> Optional[PretrainedInfo]:
         get_unit(body.unit)
     except KeyError as error:
         raise HTTPException(
-            404, f"部品 {body.unit} が見つかりません"
+            404, f"部品 {body.unit} が見つかりません。"
         ) from error
     found = pretrained_info(body.unit, body.params)
     info = None if found is None else PretrainedInfo(**found)
@@ -516,7 +516,7 @@ def too_large_to_build(spec: dict[str, Any]) -> Optional[str]:
     if estimated["estimated_only"]:
         message = (
             f"パラメータ数 ({estimated['params']}) が形の推定の上限を超える"
-            "ので, 重みを読んで組み立てません"
+            "ので、重みを読んで組み立てません。"
         )
 
     return message
@@ -554,8 +554,8 @@ def read_weights(body: WeightsBody, request: Request) -> WeightsResult:
         return result
     if not WEIGHTS_LOCK.acquire(blocking=False):
         result = WeightsResult(
-            ok=False, error="別の重みを読み込んでいます. 終わってから押して"
-            "ください"
+            ok=False, error="別の重みを読み込んでいます。終わってから押して"
+            "ください。"
         )
         return result
 
@@ -662,7 +662,7 @@ def get_example(name: str) -> ModelFile:
     try:
         spec = load_example(name)
     except KeyError as error:
-        raise HTTPException(404, f"例 {name} が見つかりません") from error
+        raise HTTPException(404, f"例 {name} が見つかりません。") from error
     model = ModelFile(name=name, spec=spec)
 
     return model

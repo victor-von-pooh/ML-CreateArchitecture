@@ -6,7 +6,7 @@ import { parseRef, renameItem, specWires, type InputDef, type Spec, type UnitSpe
 
 /** 文の入力に部品の無い定義から入力と出力を作ったときの知らせ (head を置かない) */
 export const TEXT_HEAD_NOTE =
-  '入力は文の単語の番号なので, 全結合の head は置いていません. 「開く」の同梱の例から lstm_classifier を開き, もう一度入力と出力を作ってください'
+  '入力は文の単語の番号なので、全結合の head は置いていません。「開く」の同梱の例から lstm_classifier を開き、もう一度入力と出力を作ってください。'
 
 export interface DatasetInput {
   name: string
@@ -218,18 +218,18 @@ const ROW_WIDTH_ARGS: Record<string, string> = { gan_generator: 'features' }
 
 /** データセットの出す値の数を使わない雛形と, 出力の大きさの決まり */
 const OUTPUT_RULES: Record<string, string> = {
-  vae: '出力 recon は入力と同じ幅で, mu と logvar は潜在の幅',
+  vae: '出力 recon は入力と同じ幅で、mu と logvar は潜在の幅',
   tabular_autoencoder: '出力 recon は入力を作り直すので入力と同じ幅',
   diffusion_denoiser: '出力 noise は入力 x に加えたノイズなので入力 x と同じ幅',
   gan_discriminator: '出力 logit は本物らしさを表す 1 つの値',
   gan_generator: '出力 fake は生成する行なので 1 行の幅',
-  contrastive_encoder: '出力 embedding は埋め込みの幅で, similarity は行どうしの似ている度合い',
-  policy_value: '出力 logits は行動の数 (データセットから決めない) で, value は 1 つの値',
+  contrastive_encoder: '出力 embedding は埋め込みの幅で、similarity は行どうしの似ている度合い',
+  policy_value: '出力 logits は行動の数 (データセットから決めない) で、value は 1 つの値',
 }
 
 /** クラスタリングの出力の大きさを変えない知らせ */
 const GROUP_OUTPUT_NOTE =
-  '出力 embedding は埋め込みの幅 (定義で決める) で, similarity は行どうしの似ている度合いの表なので, 出力の大きさは変えていません'
+  '出力 embedding は埋め込みの幅 (定義で決める) で、similarity は行どうしの似ている度合いの表なので、出力の大きさは変えていません。'
 
 /** 知らせに添える, 雛形の引数の意味 (ML-ModelControl の docs/DESIGN.md の 9 節の表の記号) */
 const ARG_LABELS: Record<string, string> = {
@@ -315,7 +315,7 @@ export function templateValues(
     const place = arg.places.find((found) => found.kind === 'input')
     if (NOT_DATA_ARGS[match.name]?.includes(arg.name)) {
       notes.push(
-        `雛形の引数 ${argText(arg.name)} はデータの幅でないので, データセットから決めずに今の ${arg.value} のままです`,
+        `雛形の引数 ${argText(arg.name)} はデータの幅でないので、データセットから決めずに今の ${arg.value} のままです。`,
       )
       continue
     }
@@ -325,8 +325,8 @@ export function templateValues(
       const rank = spec.inputs[place.owner]?.shape?.length
       if (item && rank !== undefined && item.shape.length !== rank) {
         notes.push(
-          `データセットの入力 ${item.name} ${shapeText(item.shape)} は雛形の入力 ${place.owner} と次元の数が違うので, ` +
-            `雛形の引数 ${argText(arg.name)} は今の ${arg.value} のままです`,
+          `データセットの入力 ${item.name} ${shapeText(item.shape)} は雛形の入力 ${place.owner} と次元の数が違うので、` +
+            `雛形の引数 ${argText(arg.name)} は今の ${arg.value} のままです。`,
         )
         continue
       }
@@ -339,7 +339,7 @@ export function templateValues(
       if (row && row.shape.length === 2 && positive(row.shape[1])) values[arg.name] = row.shape[1]
       else {
         notes.push(
-          `データセットの入力が 2 次元の 1 つでないので, 雛形の引数 ${argText(arg.name)} は今の ${arg.value} のままです`,
+          `データセットの入力が 2 次元の 1 つでないので、雛形の引数 ${argText(arg.name)} は今の ${arg.value} のままです。`,
         )
       }
     }
@@ -371,30 +371,30 @@ function placeText(place: TemplatePlace): string {
 /** 雛形を書き換えた知らせ (書き換えたことと, 渡した引数ごとの前と後の値と場所. 決まらなかった値と変えない出力の知らせ) */
 function templateNotes(template: TemplateApplied, info: DatasetInfo): string[] {
   const notes = [
-    `定義が雛形 ${template.name} のままなので, データに合わせる引数を雛形の書き換え ` +
-      '(adapt_example) で書き換えました. 関わるノードの引数と入力の形をそろえています',
+    `定義が雛形 ${template.name} のままなので、データに合わせる引数を雛形の書き換え ` +
+      '(adapt_example) で書き換えました。関わるノードの引数と入力の形をそろえています。',
   ]
   const given = new Set(template.args.map((arg) => arg.name))
   for (const arg of template.args) {
-    const places = arg.places.map((place) => placeText(place)).join(', ')
+    const places = arg.places.map((place) => placeText(place)).join('、')
     if (LEVELS_ARGS[template.name] === arg.name && info.demand?.levels) {
       const levels = info.demand.levels
       const reason =
-        `学ぶ分位点の水準 ${levels.join(', ')} の数 ${arg.after} (${levelsOrigin(info.demand)}. ` +
+        `学ぶ分位点の水準 ${levels.join(', ')} の数 ${arg.after} (${levelsOrigin(info.demand)}。` +
         '水準ごとに 1 つの値)'
-      const output = Object.keys(template.spec.outputs).join(', ')
+      const output = Object.keys(template.spec.outputs).join('、')
       notes.push(
         arg.before === arg.after
-          ? `出力 ${output} の値の数は, ${reason} のままです (雛形の引数 ${arg.name}: ${places})`
-          : `出力 ${output} の値の数を, ${reason} にしました ` +
-              `(雛形の引数 ${arg.name} を ${arg.before} から ${arg.after} に: ${places})`,
+          ? `出力 ${output} の値の数は、${reason} のままです (雛形の引数 ${arg.name}: ${places})。`
+          : `出力 ${output} の値の数を、${reason} にしました ` +
+              `(雛形の引数 ${arg.name} を ${arg.before} から ${arg.after} に: ${places})。`,
       )
       continue
     }
     notes.push(
       arg.before === arg.after
-        ? `雛形の引数 ${argText(arg.name)} は ${arg.after} のままです (${places})`
-        : `雛形の引数 ${argText(arg.name)} を ${arg.before} から ${arg.after} にしました (${places})`,
+        ? `雛形の引数 ${argText(arg.name)} は ${arg.after} のままです (${places})。`
+        : `雛形の引数 ${argText(arg.name)} を ${arg.before} から ${arg.after} にしました (${places})。`,
     )
   }
   notes.push(...(template.notes ?? []))
@@ -402,22 +402,22 @@ function templateNotes(template: TemplateApplied, info: DatasetInfo): string[] {
   const levelsArg = LEVELS_ARGS[template.name]
   if (levelsArg && !given.has(levelsArg)) {
     notes.push(
-      '学ぶ分位点の水準の数は問題が決めるので, 出力の値の数は変えていません. ' +
-        '需要の予測と発注の問題を選び, 保存先を確認してから入れ直すと, 水準の数にします',
+      '学ぶ分位点の水準の数は問題が決めるので、出力の値の数は変えていません。' +
+        '需要の予測と発注の問題を選び、保存先を確認してから入れ直すと、水準の数にします。',
     )
   }
   const outputArg = OUTPUT_ARGS[template.name]
   if (outputArg && !given.has(outputArg)) {
-    notes.push('タスクを決めていないデータセットなので, 出力の大きさは変えていません')
+    notes.push('タスクを決めていないデータセットなので、出力の大きさは変えていません。')
   }
   // 雛形の決まりのまま変えない出力
   if (info.price) {
     notes.push(
-      '出力の値の数は変えていません (販売数の予測は 1 行に 1 つの値なので, 雛形の 1 のまま使います)',
+      '出力の値の数は変えていません (販売数の予測は 1 行に 1 つの値なので、雛形の 1 のまま使います)。',
     )
   } else if (info.rank) {
     notes.push(
-      '出力 score は利用者とアイテムの全ての組の点数の表なので, 出力の大きさは変えていません',
+      '出力 score は利用者とアイテムの全ての組の点数の表なので、出力の大きさは変えていません。',
     )
   } else if (info.group) {
     notes.push(GROUP_OUTPUT_NOTE)
@@ -426,8 +426,8 @@ function templateNotes(template: TemplateApplied, info: DatasetInfo): string[] {
     notes.push(
       `出力 ${outputs.join(' と ')} の値の数は雛形の 1 のままです ` +
         (outputs.length > 1
-          ? '(効果の見積もりの 2 つの出力は, どちらも 1 行に 1 つの値を出します)'
-          : '(結果の予測は 1 行に 1 つの値を出します)'),
+          ? '(効果の見積もりの 2 つの出力は、どちらも 1 行に 1 つの値を出します)。'
+          : '(結果の予測は 1 行に 1 つの値を出します)。'),
     )
   } else if (
     OUTPUT_RULES[template.name] &&
@@ -438,7 +438,7 @@ function templateNotes(template: TemplateApplied, info: DatasetInfo): string[] {
     // 表の生成と異常の検知は, 出す値の数が入力の幅と同じで, 初めの知らせに決め方を出す
     notes.push(
       `データセットが決める出力の値の数 ${info.outputs} は使っていません ` +
-        `(雛形 ${template.name} の出力の大きさは雛形の決まりで決まります. ${OUTPUT_RULES[template.name]})`,
+        `(雛形 ${template.name} の出力の大きさは雛形の決まりで決まります。${OUTPUT_RULES[template.name]})。`,
     )
   }
   return notes
@@ -540,7 +540,7 @@ function fitReshape(
         [name]: { ...node, params: { ...node.params, shape: reshaped } },
       },
     },
-    note: `${sources[0]!.source} の out_features を ${features}, ${name} の shape を ${shapeText(reshaped)} にしました`,
+    note: `${sources[0]!.source} の out_features を ${features}、${name} の shape を ${shapeText(reshaped)} にしました。`,
   }
 }
 
@@ -548,9 +548,9 @@ function fitReshape(
 export function tableWidthNote(table: TableWidth): string {
   const from = table.problem ? `問題 ${table.problem} は表の生成` : '表の生成の問題'
   return (
-    `${from}なので, 入力と出力の幅を, エンコード後の列数 ${table.width} にしました ` +
-    `(数値の項目 ${table.numbers} は 1 列ずつ, カテゴリの項目 ${table.categories} は取りうる値の数の合計で ${table.values} 列. ` +
-    `項目の数 ${table.columns} ではありません)`
+    `${from}なので、入力と出力の幅を、エンコード後の列数 ${table.width} にしました ` +
+    `(数値の項目 ${table.numbers} は 1 列ずつ、カテゴリの項目 ${table.categories} は取りうる値の数の合計で ${table.values} 列。` +
+    `項目の数 ${table.columns} ではありません)。`
   )
 }
 
@@ -559,14 +559,14 @@ export function rankSizeNote(rank: RankSize): string {
   const from = rank.problem ? `問題 ${rank.problem} はランキング` : 'ランキングの問題'
   const rates =
     typeof rank.valid === 'number' && typeof rank.test === 'number'
-      ? `学習のプロジェクトの学習の設定にある, 検証用 ${rank.valid} とテスト用 ${rank.test}`
+      ? `学習のプロジェクトの学習の設定にある、検証用 ${rank.valid} とテスト用 ${rank.test}`
       : '学習のスクリプトの既定'
   const train = rank.rows.train ?? 0
   return (
-    `${from}なので, 入力 user の大きさを学習用の利用者の数 ${rank.users} に, ` +
+    `${from}なので、入力 user の大きさを学習用の利用者の数 ${rank.users} に、` +
     `item の大きさを学習用のアイテムの数 ${rank.items} にしました ` +
-    `(時刻の順に分けた学習用の反応は ${train} 行. 分ける割合は${rates}. ` +
-    '検証用とテスト用にだけ出る利用者とアイテムは数えません)'
+    `(時刻の順に分けた学習用の反応は ${train} 行。分ける割合は${rates}。` +
+    '検証用とテスト用にだけ出る利用者とアイテムは数えません)。'
   )
 }
 
@@ -574,9 +574,9 @@ export function rankSizeNote(rank: RankSize): string {
 export function groupWidthNote(group: GroupWidth): string {
   const from = group.problem ? `問題 ${group.problem} はクラスタリング` : 'クラスタリングの問題'
   return (
-    `${from}なので, 入力 x の幅を, エンコード後の列数 ${group.width} にしました ` +
-    `(数値の列 ${group.numbers} は 1 列ずつ, カテゴリの列 ${group.categories} は取りうる値の数の合計で ${group.values} 列. ` +
-    `クラスタリングする列の数 ${group.columns} ではありません)`
+    `${from}なので、入力 x の幅を、エンコード後の列数 ${group.width} にしました ` +
+    `(数値の列 ${group.numbers} は 1 列ずつ、カテゴリの列 ${group.categories} は取りうる値の数の合計で ${group.values} 列。` +
+    `クラスタリングする列の数 ${group.columns} ではありません)。`
   )
 }
 
@@ -591,13 +591,13 @@ export function anomalyWidthNote(anomaly: AnomalyWidth): string {
     ? `問題 ${anomaly.problem} は異常の検知${autoencoder ? ' (オートエンコーダー)' : ''}`
     : '異常の検知のデータセット'
   const reason = autoencoder
-    ? 'オートエンコーダーは入力を作り直すので, 出力を入力と同じ幅にします'
-    : `${anomaly.problem ? '異常スコアの決め方がまだ決まっていないので, ' : ''}` +
-      '出力の値の数は, データセットの決まり (異常の検知では学習に使う列の数) のままです'
-  const target = anomaly.target ? `. 正解ラベルの列 ${anomaly.target} は数えません` : ''
+    ? 'オートエンコーダーは入力を作り直すので、出力を入力と同じ幅にします'
+    : `${anomaly.problem ? '異常スコアの決め方がまだ決まっていないので、' : ''}` +
+      '出力の値の数は、データセットの決まり (異常の検知では学習に使う列の数) のままです'
+  const target = anomaly.target ? `。正解ラベルの列 ${anomaly.target} は数えません` : ''
   return (
-    `${from}なので, 入力と出力の幅を, 学習に使う列の数 ${anomaly.columns ?? '?'} にしました ` +
-    `(${reason}${target})`
+    `${from}なので、入力と出力の幅を、学習に使う列の数 ${anomaly.columns ?? '?'} にしました ` +
+    `(${reason}${target})。`
   )
 }
 
@@ -612,31 +612,31 @@ export function upliftWidthNote(uplift: UpliftWidth, offset = 0): string {
     : '効果の見積もりのデータセット'
   const named = (role: string, name: string | null | undefined) => (name ? `${role} ${name}` : role)
   const skipped = [
-    named('処置 (行動したかどうか. クーポンを配ったかなど) の列', uplift.treatment),
-    named('結果 (行動の後にどうなったか. 買ったかなど) の列', uplift.outcome),
+    named('処置 (行動したかどうか。クーポンを配ったかなど) の列', uplift.treatment),
+    named('結果 (行動の後にどうなったか。買ったかなど) の列', uplift.outcome),
     named('行を見分ける id の列', uplift.id),
-  ].join(', ')
+  ].join('、')
   if (offset > 0) {
     const width = uplift.columns === null ? '?' : String(uplift.columns + offset)
     const treatment = named('処置の列', uplift.treatment)
     const rest = [
-      named('結果 (行動の後にどうなったか. 買ったかなど) の列', uplift.outcome),
+      named('結果 (行動の後にどうなったか。買ったかなど) の列', uplift.outcome),
       named('行を見分ける id の列', uplift.id),
-    ].join(', ')
+    ].join('、')
     return (
-      `${from}で, 処置を入力に含めて 1 つのモデルで学ぶ方式 (S-learner) なので, 入力の幅を ${width} にしました. ` +
-      `学習に使う列の数 ${uplift.columns ?? '?'} に, ${treatment} の ${offset} 列を足した数です ` +
-      '(学習のスクリプトが, 処置の値の 1 か 0 を入力の最後の列に足します). ' +
-      `入力に入れない列: ${rest}. ` +
-      '出力 (結果の予測) は 1 行に 1 つの値です. 効果は, 処置を 1 にした予測から 0 にした予測を引いて求めます'
+      `${from}で、処置を入力に含めて 1 つのモデルで学ぶ方式 (S-learner) なので、入力の幅を ${width} にしました。` +
+      `学習に使う列の数 ${uplift.columns ?? '?'} に、${treatment} の ${offset} 列を足した数です ` +
+      '(学習のスクリプトが、処置の値の 1 か 0 を入力の最後の列に足します)。' +
+      `入力に入れない列: ${rest}。` +
+      '出力 (結果の予測) は 1 行に 1 つの値です。効果は、処置を 1 にした予測から 0 にした予測を引いて求めます。'
     )
   }
   return (
-    `${from}なので, 入力の幅を, 学習に使う列の数 ${uplift.columns ?? '?'} にしました. ` +
+    `${from}なので、入力の幅を、学習に使う列の数 ${uplift.columns ?? '?'} にしました。` +
     `入力に入れない列: ${skipped} ` +
-    '(効果は処置したときとしないときの結果の差として学ぶので, 処置と結果は入力に入れません). ' +
-    '効果の見積もりの 2 つの出力 (処置したときと, しないときの結果の予測) は, ' +
-    'どちらも 1 行に 1 つの値です'
+    '(効果は処置したときとしないときの結果の差として学ぶので、処置と結果は入力に入れません)。' +
+    '効果の見積もりの 2 つの出力 (処置したときと、しないときの結果の予測) は、' +
+    'どちらも 1 行に 1 つの値です。'
   )
 }
 
@@ -650,19 +650,19 @@ export function priceWidthNote(price: PriceWidth): string {
   const width =
     price.columns === null
       ? '入力の幅はデータセットの入力の幅のままにしました (商品の特徴の列と値段の列を合わせた数)'
-      : `入力の幅を, 商品の特徴の列と値段の列を合わせた ${price.columns} 列にしました`
+      : `入力の幅を、商品の特徴の列と値段の列を合わせた ${price.columns} 列にしました`
   const skipped = [
     named('販売数 (予測する値) の列', price.units),
     ...(price.cost
-      ? [named('原価 (仕入れか作るのにかかる値段. 利益の計算に使う) の列', price.cost)]
+      ? [named('原価 (仕入れか作るのにかかる値段。利益の計算に使う) の列', price.cost)]
       : []),
     ...(price.product ? [named('商品の id (値段を選ぶ単位) の列', price.product)] : []),
     named('行を見分ける id の列', price.id),
-  ].join(', ')
+  ].join('、')
   return (
-    `${from}なので, ${width}. ` +
-    `値段 (商品の売り値) の列${price.price ? ` ${price.price} ` : ''}は入力の最後の列です. ` +
-    `次の列は入力に入れません: ${skipped}`
+    `${from}なので、${width}。` +
+    `値段 (商品の売り値) の列${price.price ? ` ${price.price} ` : ''}は入力の最後の列です。` +
+    `次の列は入力に入れません: ${skipped}。`
   )
 }
 
@@ -678,18 +678,18 @@ export function demandWidthNote(demand: DemandWidth): string {
   const width =
     demand.columns === null
       ? '入力の幅はデータセットの入力の幅のままにしました'
-      : `入力の幅を, 学習に使う ${demand.columns} 列にしました`
+      : `入力の幅を、学習に使う ${demand.columns} 列にしました`
   const skipped = [
     named('日ごとの販売数 (予測期間の合計が予測する値) の列', demand.units),
     named('商品の id (発注の数を決める単位) の列', demand.product),
     named('日付 (発注を決める日) の列', demand.date),
     ...(demand.stock ? [named('在庫の数 (発注の数から引く) の列', demand.stock)] : []),
     named('行を見分ける id の列', demand.id),
-  ].join(', ')
+  ].join('、')
   return (
-    `${from}なので, ${width} ` +
-    '(商品の特徴, 過去の販売数のラグと移動平均, 曜日などの列). ' +
-    `次の列は入力に入れません: ${skipped}`
+    `${from}なので、${width} ` +
+    '(商品の特徴、過去の販売数のラグと移動平均、曜日などの列)。' +
+    `次の列は入力に入れません: ${skipped}。`
   )
 }
 
@@ -716,14 +716,14 @@ function fitDemandOutputs(
   const levels = demand.levels ?? null
   if (!levels || levels.length === 0) {
     notes.push(
-      '学ぶ分位点の水準の数は問題が決めるので, 出力の値の数は変えていません. ' +
-        '需要の予測と発注の問題を選び, 保存先を確認してから入れ直すと, 水準の数にします',
+      '学ぶ分位点の水準の数は問題が決めるので、出力の値の数は変えていません。' +
+        '需要の予測と発注の問題を選び、保存先を確認してから入れ直すと、水準の数にします。',
     )
     return { spec, notes }
   }
   const size = levels.length
   const reason =
-    `学ぶ分位点の水準 ${levels.join(', ')} の数 ${size} (${levelsOrigin(demand)}. ` +
+    `学ぶ分位点の水準 ${levels.join(', ')} の数 ${size} (${levelsOrigin(demand)}。` +
     '水準ごとに 1 つの値)'
   const output = outputNames.length === 1 ? outputNames[0]! : null
   let name = output ? parseRef(spec.outputs[output]!).name : null
@@ -737,19 +737,19 @@ function fitDemandOutputs(
   const node = name ? spec.nodes[name] : undefined
   if (!output || !name || !node || !hasParam(units, node.unit, 'out_features')) {
     notes.push(
-      `出力の値の数 ${size} (学ぶ分位点の水準 ${levels.join(', ')} の数. ${levelsOrigin(demand)}) は, ` +
-        '最後の部品の引数に手で入れてください',
+      `出力の値の数 ${size} (学ぶ分位点の水準 ${levels.join(', ')} の数。${levelsOrigin(demand)}) は、` +
+        '最後の部品の引数に手で入れてください。',
     )
     return { spec, notes }
   }
   const before = node.params?.out_features
   if (before === size) {
-    notes.push(`出力 ${output} の値の数は, ${reason} のままです (${name} の out_features)`)
+    notes.push(`出力 ${output} の値の数は、${reason} のままです (${name} の out_features)。`)
     return { spec, notes }
   }
   notes.push(
-    `出力 ${output} の値の数を, ${reason} にしました ` +
-      `(${name} の out_features を ${String(before ?? '無し')} から ${size} に)`,
+    `出力 ${output} の値の数を、${reason} にしました ` +
+      `(${name} の out_features を ${String(before ?? '無し')} から ${size} に)。`,
   )
   return {
     spec: {
@@ -764,8 +764,8 @@ function fitDemandOutputs(
 export function anomalyDistanceNote(anomaly: AnomalyWidth): string {
   const from = anomaly.problem ? `問題 ${anomaly.problem} の` : '問題の'
   return (
-    `${from}異常スコアの決め方が距離に基づく方法 (学習しない) なので, モデルの定義は必要ありません. ` +
-    '何も変えていません'
+    `${from}異常スコアの決め方が距離に基づく方法 (学習しない) なので、モデルの定義は必要ありません。` +
+    '何も変えていません。'
   )
 }
 
@@ -847,9 +847,9 @@ export function applyDatasetInputs(
   // ノードと同じ名前の入力は作らない (入力元が入力を指すように変わるため)
   const clashes = info.inputs.filter((item) => item.name in spec.nodes)
   if (clashes.length > 0) {
-    const listed = clashes.map((item) => item.name).join(', ')
+    const listed = clashes.map((item) => item.name).join('、')
     notes.push(
-      `ノード ${listed} がデータセットの入力と同じ名前なので, 何も変えていません. ノードの名前を変えてから入れ直してください`,
+      `ノード ${listed} がデータセットの入力と同じ名前なので、何も変えていません。ノードの名前を変えてから入れ直してください。`,
     )
     return { spec, notes }
   }
@@ -860,8 +860,8 @@ export function applyDatasetInputs(
     for (const item of skipped) {
       notes.push(
         `データセットの入力 ${item.name} は雛形 ${template.name} の入力 ` +
-          `(${Object.keys(template.spec.inputs).join(', ')}) と名前が違うので, 定義に入れていません ` +
-          '(雛形の入力の名前は学習のスクリプトとの約束なので変えません)',
+          `(${Object.keys(template.spec.inputs).join('、')}) と名前が違うので、定義に入れていません ` +
+          '(雛形の入力の名前は学習のスクリプトとの約束なので変えません)。',
       )
     }
   }
@@ -871,7 +871,7 @@ export function applyDatasetInputs(
   const only = info.inputs.length === 1 ? info.inputs[0]! : null
   if (!template && only && current.length === 1 && current[0] !== only.name) {
     next = renameItem(next, current[0]!, only.name)
-    notes.push(`入力 ${current[0]} の名前を ${only.name} にしました`)
+    notes.push(`入力 ${current[0]} の名前を ${only.name} にしました。`)
   }
 
   // データセットに無い入力は, つないでいなければ消す. 残す入力の最初の
@@ -886,15 +886,15 @@ export function applyDatasetInputs(
         const aligned = [batch, ...shape.slice(1)]
         inputs[name] = { ...value, shape: aligned }
         notes.push(
-          `入力 ${name} はデータセットにありませんが, つないでいるので残しました. ` +
-            `最初の次元 (バッチ) は例の大きさ ${batch} にしました (${shapeText(aligned)})`,
+          `入力 ${name} はデータセットにありませんが、つないでいるので残しました。` +
+            `最初の次元 (バッチ) は例の大きさ ${batch} にしました (${shapeText(aligned)})。`,
         )
         continue
       }
       inputs[name] = value
-      notes.push(`入力 ${name} はデータセットにありませんが, つないでいるので残しました`)
+      notes.push(`入力 ${name} はデータセットにありませんが、つないでいるので残しました。`)
     } else {
-      notes.push(`データセットに無い入力 ${name} を消しました`)
+      notes.push(`データセットに無い入力 ${name} を消しました。`)
     }
   }
 
@@ -906,7 +906,7 @@ export function applyDatasetInputs(
     shapes.set(item.name, shape)
     if (kept) {
       notes.push(
-        `入力 ${item.name} の次元のうち, データセットで決まらないものは定義の値のままにしました (${shapeText(shape)})`,
+        `入力 ${item.name} の次元のうち、データセットで決まらないものは定義の値のままにしました (${shapeText(shape)})。`,
       )
     }
     inputs[item.name] = {
@@ -944,7 +944,7 @@ export function applyDatasetInputs(
       const current = nodes[wire.target]!
       if (!hasParam(units, current.unit, param) || current.params?.[param] === size) continue
       nodes[wire.target] = { ...current, params: { ...current.params, [param]: size } }
-      notes.push(`${wire.target} の ${param} を ${size} にしました`)
+      notes.push(`${wire.target} の ${param} を ${size} にしました。`)
     }
   }
   next = { ...next, nodes }
@@ -960,10 +960,10 @@ export function applyDatasetInputs(
   if (outputs === null) {
     notes.push(
       info.rank
-        ? '出力 score は利用者とアイテムの全ての組の点数の表なので, 出力の大きさは変えていません'
+        ? '出力 score は利用者とアイテムの全ての組の点数の表なので、出力の大きさは変えていません。'
         : info.group
           ? GROUP_OUTPUT_NOTE
-          : 'タスクを決めていないデータセットなので, 出力の大きさは変えていません',
+          : 'タスクを決めていないデータセットなので、出力の大きさは変えていません。',
     )
     return { spec: next, notes }
   }
@@ -993,20 +993,20 @@ export function applyDatasetInputs(
         outputs: { out: 'head' },
         ui: { ...next.ui, outputs: { ...next.ui?.outputs, out: { x: x + 280, y } } },
       }
-      notes.push(`全結合の head (出力の値 ${outputs} 個) を置き, 出力 out につなぎました`)
+      notes.push(`全結合の head (出力の値 ${outputs} 個) を置き、出力 out につなぎました。`)
       // 置くのは全結合 1 層だけなので, 次にすることを添える (head を置いたときだけ)
       notes.push(
-        `このまま保存して学習できます. 層を足すときは左の一覧から部品を置いて ${first.name} と head の間につなぎます`,
+        `このまま保存して学習できます。層を足すときは左の一覧から部品を置いて ${first.name} と head の間につなぎます。`,
       )
       return { spec: next, notes }
     }
-    notes.push(`出力の大きさ ${outputs} は最後の部品の引数に入れてください`)
+    notes.push(`出力の大きさ ${outputs} は最後の部品の引数に入れてください。`)
     return { spec: next, notes }
   }
   // 価格の最適化の売れた数の予測の値の数 (常に 1 つなので変えない)
   if (info.price) {
     notes.push(
-      '出力の値の数は変えていません (販売数の予測は 1 行に 1 つの値なので, 雛形の 1 のまま使います)',
+      '出力の値の数は変えていません (販売数の予測は 1 行に 1 つの値なので、雛形の 1 のまま使います)。',
     )
     return { spec: next, notes }
   }
@@ -1017,13 +1017,13 @@ export function applyDatasetInputs(
       const from = parseRef(next.outputs[output]!).name
       const node = nodes[from]
       if (!node || !hasParam(units, node.unit, 'out_features')) {
-        notes.push(`出力 ${output} の大きさ ${outputs} は最後の部品の引数に手で入れてください`)
+        notes.push(`出力 ${output} の大きさ ${outputs} は最後の部品の引数に手で入れてください。`)
         continue
       }
       if (node.params?.out_features !== outputs) {
         nodes[from] = { ...node, params: { ...node.params, out_features: outputs } }
       }
-      notes.push(`${from} の out_features を ${outputs} にしました`)
+      notes.push(`${from} の out_features を ${outputs} にしました。`)
     }
     return { spec: { ...next, nodes }, notes }
   }
@@ -1048,15 +1048,15 @@ export function applyDatasetInputs(
         },
       }
     }
-    notes.push(`${source} の ${param} を ${outputs} にしました`)
+    notes.push(`${source} の ${param} を ${outputs} にしました。`)
   } else if (reshaped) {
     next = reshaped.spec
     notes.push(reshaped.note)
   } else {
     notes.push(
       cloud
-        ? `正解の点の数 ${outputs} には, 最後に形を (点の数, 3) にする部品 (op.Reshape) を置いて手で合わせてください`
-        : `出力の大きさ ${outputs} は最後の部品の引数に手で入れてください`,
+        ? `正解の点の数 ${outputs} には、最後に形を (点の数, 3) にする部品 (op.Reshape) を置いて手で合わせてください。`
+        : `出力の大きさ ${outputs} は最後の部品の引数に手で入れてください。`,
     )
   }
   return { spec: next, notes }
@@ -1072,7 +1072,7 @@ function summaryShape(item: DatasetInput): string {
 
 /** 入れた結果の知らせの頭 (入力の形, タスク, 目的の列か正解の項目, クラスの数, 出す値の数) */
 export function datasetSummary(info: DatasetInfo): string {
-  const inputs = info.inputs.map((item) => `${item.name} ${summaryShape(item)}`).join(', ')
+  const inputs = info.inputs.map((item) => `${item.name} ${summaryShape(item)}`).join('、')
   const parts = [`入力 ${inputs}`]
   if (info.task) parts.push(`タスク ${info.task}`)
   if (info.target_kind) parts.push(`正解 ${info.target ?? ''} (${info.target_kind})`)
@@ -1082,5 +1082,5 @@ export function datasetSummary(info: DatasetInfo): string {
   const from = info.rank ? '反応の表' : info.group ? 'クラスタリングする表' : 'データセット'
   // 距離に基づく度合いは何も入れないので, 読んだことだけを出す
   const done = info.anomaly?.score === 'distance' ? 'を読みました' : 'から入れました'
-  return `${from}${done}: ${parts.join(', ')}`
+  return `${from}${done}: ${parts.join('、')}。`
 }

@@ -1,5 +1,10 @@
 import type { CheckResult } from '../api/client'
 
+/** 文末の「。」か「.」を外す (後ろに文や括弧をつなぐときに「。。」や「。)」にしないため) */
+export function withoutEnd(text: string): string {
+  return text.replace(/[。.]$/, '')
+}
+
 /**
  * 形の推定で失敗したノードと出力 (選ぶときの名前, 表示の名前, エラーの文)
  *

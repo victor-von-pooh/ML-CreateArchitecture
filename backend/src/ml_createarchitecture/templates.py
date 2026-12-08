@@ -363,12 +363,12 @@ def adapt_template(body: AdaptBody) -> TemplateAdapted:
         places = template_places(body.name)
     except KeyError as error:
         raise HTTPException(
-            404, f"書き換えられる雛形 {body.name} が見つかりません"
+            404, f"書き換えられる雛形 {body.name} が見つかりません。"
         ) from error
     current = current_args(body.spec, body.name)
     if current is None:
         raise HTTPException(
-            409, f"定義が雛形 {body.name} のままではないので書き換えません"
+            409, f"定義が雛形 {body.name} のままではないので書き換えません。"
         )
 
     # 今の値に渡した値を重ねた書き換え (値のエラーは 422)

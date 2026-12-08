@@ -19,6 +19,7 @@ import { Badge, Button, Dialog, ErrorBox, Spinner, type BadgeTone } from '../../
 import { useProgressChange } from '../../lib/progress'
 import { templateValues, type TemplateApplied } from '../../lib/dataset'
 import type { Spec } from '../../lib/graph'
+import { withoutEnd } from '../../lib/format'
 import { nextStepText, problemIdOf, STAGE_NAMES, useStage } from '../../lib/stage'
 import { templateAction, templateConfirm, templateReason } from '../../lib/template'
 import { useShortPath } from '../../lib/useShortPath'
@@ -80,7 +81,7 @@ async function adaptToDataset(api: Api, spec: Spec, info: DatasetInputs): Promis
       base: spec,
       applied: null,
       notes: [
-        `雛形のままかを確認できなかったので、雛形でない定義の決め方で入れました（${reason}）。`,
+        `雛形のままかを確認できなかったので、雛形でない定義の決め方で入れました（${withoutEnd(reason)}）。`,
       ],
     }
   }
@@ -250,7 +251,7 @@ function StageProblemNote({ stage }: { stage: StageProblem }) {
       {stage.reason ? (
         <p role="alert" className="flex flex-wrap items-center gap-2 text-[13px]">
           <Badge tone="warn">使えません</Badge>
-          <span>{stage.reason.replace(/[。.]$/, '')}。下の一覧か欄で場所を選べます。</span>
+          <span>{withoutEnd(stage.reason)}。下の一覧か欄で場所を選べます。</span>
         </p>
       ) : (
         stage.entry && (
@@ -727,7 +728,7 @@ export function TemplateNote({
       <p role="status" className="text-[13px]">
         {template.opened
           ? `${from}の役割に合う雛形 ${template.example} を開きました。入力と出力はデータセットから作れます。`
-          : `${from}の役割に合う雛形 ${template.example} があります。${template.reason ? `${template.reason}。` : ''}`}
+          : `${from}の役割に合う雛形 ${template.example} があります。${template.reason ? `${withoutEnd(template.reason)}。` : ''}`}
       </p>
       {template.opened && folded && (
         <p className="text-[13px] text-ink-2">
@@ -1114,7 +1115,7 @@ function ProjectSaveSection({
           )}
           {conflict && (
             <ErrorBox
-              error={`保存しませんでした。${conflict.replace(/[。.]$/, '')}。保存先を確認し直したので、見直してからもう一度保存してください。`}
+              error={`保存しませんでした。${withoutEnd(conflict)}。保存先を確認し直したので、見直してからもう一度保存してください。`}
             />
           )}
           {checked.exists &&

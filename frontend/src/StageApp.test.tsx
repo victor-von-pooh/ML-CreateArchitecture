@@ -461,7 +461,9 @@ describe('素早い切り替えと編集', () => {
     expect(screen.getByText('input1')).toBeInTheDocument()
     switchProject(view, 'aaaaaaaaaaaa')
     expect(
-      await screen.findByText('この問題に記録した定義は開いていません (編集中の定義を残しました)'),
+      await screen.findByText(
+        'この問題に記録した定義は開いていません (編集中の定義を残しました)。',
+      ),
     ).toBeInTheDocument()
     expect(screen.getByText('input1')).toBeInTheDocument()
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)

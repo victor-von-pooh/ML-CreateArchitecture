@@ -51,14 +51,14 @@ export function PretrainedLicense({
       {settling || query.isPending ? (
         <p role="status" className="flex items-center gap-1.5 text-ink-3">
           <Loader2 className="size-3.5 animate-spin" aria-hidden />
-          配布元からライセンスを読んでいます
+          配布元からライセンスを読んでいます。
         </p>
       ) : query.isError ? (
         <ErrorBox error={`ライセンスを読めませんでした: ${query.error.message}`} />
       ) : query.data ? (
         <LicenseCard info={query.data} />
       ) : (
-        <p className="text-ink-3">今の引数では学習済みの重みを読みません.</p>
+        <p className="text-ink-3">今の引数では学習済みの重みを読みません。</p>
       )}
     </section>
   )
@@ -108,7 +108,7 @@ export function LicenseCard({ info }: { info: PretrainedInfo }) {
         <dd>
           {info.redistributable
             ? '重みをコピーして固定できる'
-            : '重みをコピーせず, 出どころの名前とバージョンから読む'}
+            : '重みをコピーせず、出どころの名前とバージョンから読む'}
         </dd>
         {info.attribution && (
           <>
