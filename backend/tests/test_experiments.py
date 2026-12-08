@@ -200,7 +200,7 @@ def test_open_only_listed(
         json={"path": str(project), "run": run},
     )
     assert response.status_code == 404
-    assert response.json()["detail"] == f"実験 {run} が見つかりません"
+    assert response.json()["detail"] == f"実験 {run} が見つかりません。"
 
 
 @pytest.mark.parametrize("output_dir", ["../elsewhere", "/tmp", "."])
@@ -264,7 +264,7 @@ def test_not_project(client: TestClient, tmp_path: Path) -> None:
     )
     assert response.status_code == 404
     assert response.json()["detail"] == (
-        f"ファイルかフォルダ {tmp_path / 'nope'} が見つかりません"
+        f"ファイルかフォルダ {tmp_path / 'nope'} が見つかりません。"
     )
 
 
@@ -362,8 +362,8 @@ def test_copy_status_reasons(client: TestClient, tmp_path: Path) -> None:
     reasons = {item["run"]: item["reason"] for item in body["experiments"]}
     assert "プロジェクトの外" in reasons["a/d/outside"]
     assert "16 MiB" in reasons["a/d/large"]
-    assert reasons["a/d/new"] == "定義をコピーしていません"
-    assert reasons["a/d/old"] == "定義のコピーの記録がありません"
+    assert reasons["a/d/new"] == "定義をコピーしていません。"
+    assert reasons["a/d/old"] == "定義のコピーの記録がありません。"
 
 
 def test_copy_too_large(client: TestClient, tmp_path: Path) -> None:

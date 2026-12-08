@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { shortPath } from './format'
+import { shortPath, withoutEnd } from './format'
 
 describe('shortPath', () => {
   it('ホームの下を ~ にする', () => {
@@ -27,5 +27,16 @@ describe('shortPath', () => {
   it('ホームの外と相対パスはそのまま返す', () => {
     expect(shortPath('/private/tmp/x', '/Users/alice')).toBe('/private/tmp/x')
     expect(shortPath('outputs/dataset', '/Users/alice')).toBe('outputs/dataset')
+  })
+})
+
+describe('withoutEnd', () => {
+  it('文末の「。」か「.」を外し, 末尾の空白も落とす', () => {
+    expect(withoutEnd('')).toBe('')
+    expect(withoutEnd('読めません')).toBe('読めません')
+    expect(withoutEnd('読めません。')).toBe('読めません')
+    expect(withoutEnd('read failed.')).toBe('read failed')
+    expect(withoutEnd('読めません。  \n')).toBe('読めません')
+    expect(withoutEnd('読めません  ')).toBe('読めません')
   })
 })

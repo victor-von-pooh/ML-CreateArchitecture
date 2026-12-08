@@ -143,7 +143,7 @@ describe('applyDatasetInputs', () => {
     expect(spec.outputs).toEqual({ out: 'head' })
     expect(notes.join('\n')).toContain('入力 x の名前を features にしました')
     expect(notes.at(-1)).toBe(
-      'このまま保存して学習できます. 層を足すときは左の一覧から部品を置いて features と head の間につなぎます',
+      'このまま保存して学習できます。層を足すときは左の一覧から部品を置いて features と head の間につなぎます。',
     )
   })
 
@@ -293,7 +293,7 @@ describe('applyDatasetInputs (文の語彙)', () => {
     expect(spec.inputs.x?.shape).toEqual([4, 16])
     expect(spec.nodes.emb?.params).toEqual({ num_embeddings: 21, embedding_dim: 8 })
     expect(spec.nodes.head?.params?.out_features).toBe(2)
-    expect(notes).toContain('emb の num_embeddings を 21 にしました')
+    expect(notes).toContain('emb の num_embeddings を 21 にしました。')
 
     // 語彙の大きさが無ければ埋め込みは変えない
     const { spec: kept } = applyDatasetInputs(
@@ -308,7 +308,7 @@ describe('applyDatasetInputs (文の語彙)', () => {
 describe('datasetSummary', () => {
   it('入力の形, タスク, クラスの数, 出す値の数を並べる', () => {
     expect(datasetSummary(table)).toBe(
-      'データセットから入れました: 入力 features [4, 7], タスク classification, 目的変数 label, クラス 3, 出力の値の数 3',
+      'データセットから入れました: 入力 features [4, 7]、タスク classification、目的変数 label、クラス 3、出力の値の数 3。',
     )
   })
 })
@@ -376,7 +376,7 @@ describe('applyDatasetInputs (ファイルの組)', () => {
     expect(spec.nodes.enc!.params).toEqual({ in_channels: 1, out_channels: 16, kernel_size: 3 })
     expect(spec.nodes.head!.params).toEqual({ in_channels: 16, out_channels: 3, kernel_size: 1 })
     expect(notes.join('\n')).toContain('定義の値のまま')
-    expect(notes.at(-1)).toBe('head の out_channels を 3 にしました')
+    expect(notes.at(-1)).toBe('head の out_channels を 3 にしました。')
   })
 
   it('最後の op.Reshape の点の数と, その前の out_features を出す点の数にする', () => {
@@ -406,7 +406,7 @@ describe('applyDatasetInputs (ファイルの組)', () => {
     expect(spec.nodes.decode!.params).toEqual({ in_features: 8, out_features: 3072 })
     expect(spec.nodes.cloud!.params).toEqual({ shape: [1024, 3] })
     expect(notes.at(-1)).toBe(
-      'decode の out_features を 3072, cloud の shape を [1024, 3] にしました',
+      'decode の out_features を 3072、cloud の shape を [1024, 3] にしました。',
     )
   })
 
@@ -430,7 +430,7 @@ describe('applyDatasetInputs (ファイルの組)', () => {
 
   it('正解の種類と項目の名前を知らせる', () => {
     expect(datasetSummary(masks)).toBe(
-      'データセットから入れました: 入力 image [4, 1, ?, ?], 正解 mask (mask), クラス 3, 出力の値の数 3',
+      'データセットから入れました: 入力 image [4, 1, ?, ?]、正解 mask (mask)、クラス 3、出力の値の数 3。',
     )
   })
 })
@@ -467,14 +467,14 @@ describe('applyDatasetInputs (表の生成)', () => {
     expect(spec.nodes.head!.params).toMatchObject({ in_features: 32, out_features: 8 })
     expect(spec.nodes.t_fc!.params).toMatchObject({ in_features: 32 })
     expect(notes[0]).toBe(
-      '問題 顧客の表 は表の生成なので, 入力と出力の幅を, エンコード後の列数 8 にしました ' +
-        '(数値の項目 3 は 1 列ずつ, カテゴリの項目 2 は取りうる値の数の合計で 5 列. 項目の数 5 ではありません)',
+      '問題 顧客の表 は表の生成なので、入力と出力の幅を、エンコード後の列数 8 にしました ' +
+        '(数値の項目 3 は 1 列ずつ、カテゴリの項目 2 は取りうる値の数の合計で 5 列。項目の数 5 ではありません)。',
     )
     expect(notes).toContain(
-      '入力 t はデータセットにありませんが, つないでいるので残しました. ' +
-        '最初の次元 (バッチ) は例の大きさ 4 にしました ([4])',
+      '入力 t はデータセットにありませんが、つないでいるので残しました。' +
+        '最初の次元 (バッチ) は例の大きさ 4 にしました ([4])。',
     )
-    expect(notes).toContain('head の out_features を 8 にしました')
+    expect(notes).toContain('head の out_features を 8 にしました。')
   })
 
   it('雛形 diffusion_denoiser のままなら, 書き換えた雛形に入れて今と同じ定義にする', () => {
@@ -486,12 +486,12 @@ describe('applyDatasetInputs (表の生成)', () => {
     expect(spec).toEqual(applyDatasetInputs(denoiser, generated, units).spec)
     expect(notes[0]).toContain('問題 顧客の表 は表の生成なので')
     expect(notes).toContain(
-      '定義が雛形 diffusion_denoiser のままなので, データに合わせる引数を雛形の書き換え ' +
-        '(adapt_example) で書き換えました. 関わるノードの引数と入力の形をそろえています',
+      '定義が雛形 diffusion_denoiser のままなので、データに合わせる引数を雛形の書き換え ' +
+        '(adapt_example) で書き換えました。関わるノードの引数と入力の形をそろえています。',
     )
     expect(notes.at(-1)).toBe(
       '雛形の引数 features (特徴の数) を 16 から 8 にしました ' +
-        '(入力 x の形の 2 番目, x_fc の in_features, head の out_features)',
+        '(入力 x の形の 2 番目、x_fc の in_features、head の out_features)。',
     )
     expect(notes.join('\n')).not.toContain('head の out_features を 8 にしました')
   })
@@ -503,7 +503,7 @@ describe('applyDatasetInputs (表の生成)', () => {
     }
     const { spec, notes } = applyDatasetInputs(fixed, generated, units)
     expect(spec.inputs.t!.shape).toEqual([10])
-    expect(notes).toContain('入力 t はデータセットにありませんが, つないでいるので残しました')
+    expect(notes).toContain('入力 t はデータセットにありませんが、つないでいるので残しました。')
   })
 
   it('データセットの入力と同じ名前の入力が無ければ, 残す入力の形を変えない', () => {
@@ -573,7 +573,7 @@ describe('applyDatasetInputs (表の生成)', () => {
     const { spec, notes } = applyDatasetInputs(single, generated, units)
     expect(Object.keys(spec.inputs)).toEqual(['x'])
     expect(spec.inputs.x!.shape).toEqual([4, 8])
-    expect(notes).toContain('入力 a の名前を x にしました')
+    expect(notes).toContain('入力 a の名前を x にしました。')
     expect(notes.join('\n')).not.toContain('残し')
   })
 
@@ -631,16 +631,18 @@ describe('applyDatasetInputs (並べる)', () => {
     expect(spec.nodes.user_fc1!.params).toMatchObject({ in_features: 6, out_features: 32 })
     expect(spec.nodes.item_fc1!.params).toMatchObject({ in_features: 4, out_features: 32 })
     expect(notes[0]).toBe(
-      '問題 会員の品 はランキングなので, 入力 user の大きさを学習用の利用者の数 6 に, ' +
-        'item の大きさを学習用のアイテムの数 4 にしました (時刻の順に分けた学習用の反応は 31 行. ' +
-        '分ける割合は学習のプロジェクトの学習の設定にある, 検証用 0.1 とテスト用 0.1. ' +
-        '検証用とテスト用にだけ出る利用者とアイテムは数えません)',
+      '問題 会員の品 はランキングなので、入力 user の大きさを学習用のユーザーの数 6 に、' +
+        'item の大きさを学習用のアイテムの数 4 にしました (時刻の順に分けた学習用の反応は 31 行。' +
+        '分ける割合は学習のプロジェクトの設定にある、検証用 0.1 とテスト用 0.1。' +
+        '検証用とテスト用にだけ出るユーザーとアイテムは数えません)。',
     )
     expect(notes[1]).toBe('反応の強さ (qty) が 0 以下か数でない 1 行を除きました')
     expect(notes).toContain(
-      '出力 score は利用者とアイテムの全ての組の点数の表なので, 出力の大きさは変えていません',
+      '出力 score はユーザーとアイテムの全ての組の点数の表なので、出力の大きさは変えていません。',
     )
-    expect(datasetSummary(reactions)).toBe('反応の表から入れました: 入力 user [4, 6], item [4, 4]')
+    expect(datasetSummary(reactions)).toBe(
+      '反応の表から入れました: 入力 user [4, 6]、item [4, 4]。',
+    )
   })
 
   it('雛形 two_tower_retrieval のままなら, 書き換えた雛形に入れて今と同じ定義にする', () => {
@@ -653,10 +655,10 @@ describe('applyDatasetInputs (並べる)', () => {
     expect(spec).toEqual(applyDatasetInputs(tower, reactions, units).spec)
     expect(notes[1]).toBe('反応の強さ (qty) が 0 以下か数でない 1 行を除きました')
     expect(notes).toContain(
-      '雛形の引数 users (利用者の数) を 12 から 6 にしました (入力 user の形の 2 番目, user_fc1 の in_features)',
+      '雛形の引数 users (ユーザーの数) を 12 から 6 にしました (入力 user の形の 2 番目、user_fc1 の in_features)。',
     )
     expect(notes.at(-1)).toBe(
-      '出力 score は利用者とアイテムの全ての組の点数の表なので, 出力の大きさは変えていません',
+      '出力 score はユーザーとアイテムの全ての組の点数の表なので、出力の大きさは変えていません。',
     )
   })
 
@@ -664,7 +666,7 @@ describe('applyDatasetInputs (並べる)', () => {
     const rank = { ...reactions.rank!, valid: null, test: null, problem: null }
     const { notes } = applyDatasetInputs(tower, { ...reactions, rank }, units)
     expect(notes[0]).toContain('ランキングの問題なので')
-    expect(notes[0]).toContain('分ける割合は学習のスクリプトの既定.')
+    expect(notes[0]).toContain('分ける割合は学習のスクリプトの既定。')
   })
 })
 
@@ -693,11 +695,11 @@ describe('applyDatasetInputs (まとめる)', () => {
     expect(spec.nodes.fc1!.params).toMatchObject({ in_features: 6, out_features: 32 })
     expect(spec.nodes.fc2!.params).toMatchObject({ in_features: 32, out_features: 16 })
     expect(notes[0]).toBe(
-      '問題 顧客の群 はクラスタリングなので, 入力 x の幅を, エンコード後の列数 6 にしました ' +
-        '(数値の列 2 は 1 列ずつ, カテゴリの列 1 は取りうる値の数の合計で 4 列. クラスタリングする列の数 3 ではありません)',
+      '問題 顧客の群 はクラスタリングなので、入力 x の幅を、エンコード後の列数 6 にしました ' +
+        '(数値の列 2 は 1 列ずつ、カテゴリの列 1 は取りうる値の数の合計で 4 列。クラスタリングする列の数 3 ではありません)。',
     )
     expect(notes.at(-1)).toContain('出力の大きさは変えていません')
-    expect(datasetSummary(customers)).toBe('クラスタリングする表から入れました: 入力 x [4, 6]')
+    expect(datasetSummary(customers)).toBe('クラスタリングする表から入れました: 入力 x [4, 6]。')
   })
 
   it('雛形 contrastive_encoder のままなら, features を符号化した行の幅にして今と同じ定義にする', () => {
@@ -707,9 +709,9 @@ describe('applyDatasetInputs (まとめる)', () => {
     expect(spec).toEqual(applyDatasetInputs(encoder, customers, units).spec)
     expect(notes[0]).toContain('はクラスタリングなので')
     expect(notes).toContain(
-      '雛形の引数 features (特徴の数) を 16 から 6 にしました (入力 x の形の 2 番目, fc1 の in_features)',
+      '雛形の引数 features (特徴の数) を 16 から 6 にしました (入力 x の形の 2 番目、fc1 の in_features)。',
     )
-    expect(notes.at(-1)).toContain('similarity は行どうしの似ている度合いの表なので')
+    expect(notes.at(-1)).toContain('similarity は行どうしの類似度の表なので')
   })
 })
 
@@ -745,12 +747,12 @@ describe('applyDatasetInputs (異常の検知)', () => {
     expect(spec.nodes.enc2!.params).toEqual({ in_features: 8, out_features: 4 })
     expect(spec.nodes.dec1!.params).toEqual({ in_features: 4, out_features: 8 })
     expect(notes[0]).toBe(
-      '問題 機械の異常 は異常の検知 (オートエンコーダー)なので, 入力と出力の幅を, 学習に使う列の数 3 にしました ' +
-        '(オートエンコーダーは入力を作り直すので, 出力を入力と同じ幅にします. 正解ラベルの列 is_anomaly は数えません)',
+      '問題 機械の異常 は異常の検知 (オートエンコーダー)なので、入力と出力の幅を、学習に使う列の数 3 にしました ' +
+        '(オートエンコーダーは入力を作り直すので、出力を入力と同じ幅にします。正解ラベルの列 is_anomaly は数えません)。',
     )
-    expect(notes).toContain('dec2 の out_features を 3 にしました')
+    expect(notes).toContain('dec2 の out_features を 3 にしました。')
     expect(datasetSummary(readings)).toBe(
-      'データセットから入れました: 入力 x [4, 3], タスク anomaly, 目的変数 is_anomaly, 出力の値の数 3',
+      'データセットから入れました: 入力 x [4, 3]、タスク anomaly、目的変数 is_anomaly、出力の値の数 3。',
     )
   })
 
@@ -769,7 +771,7 @@ describe('applyDatasetInputs (異常の検知)', () => {
     expect(spec).toEqual(applyDatasetInputs(autoencoder, readings, units).spec)
     expect(notes.at(-1)).toBe(
       '雛形の引数 features (特徴の数) を 16 から 3 にしました ' +
-        '(入力 x の形の 2 番目, enc1 の in_features, dec2 の out_features)',
+        '(入力 x の形の 2 番目、enc1 の in_features、dec2 の out_features)。',
     )
   })
 
@@ -782,8 +784,8 @@ describe('applyDatasetInputs (異常の検知)', () => {
     const { spec, notes } = applyDatasetInputs(autoencoder, plain, units)
     expect(spec.nodes.dec2!.params).toMatchObject({ out_features: 3 })
     expect(notes[0]).toBe(
-      '異常の検知のデータセットなので, 入力と出力の幅を, 学習に使う列の数 3 にしました ' +
-        '(出力の値の数は, データセットの決まり (異常の検知では学習に使う列の数) のままです)',
+      '異常の検知のデータセットなので、入力と出力の幅を、学習に使う列の数 3 にしました ' +
+        '(出力の値の数は、データセットの決まり (異常の検知では学習に使う列の数) のままです)。',
     )
     expect(notes[0]).not.toContain('オートエンコーダー')
   })
@@ -796,9 +798,9 @@ describe('applyDatasetInputs (異常の検知)', () => {
     const { spec, notes } = applyDatasetInputs(autoencoder, unanswered, units)
     expect(spec.nodes.dec2!.params).toMatchObject({ out_features: 3 })
     expect(notes[0]).toBe(
-      '問題 機械の異常 は異常の検知なので, 入力と出力の幅を, 学習に使う列の数 3 にしました ' +
-        '(異常スコアの決め方がまだ決まっていないので, 出力の値の数は, データセットの決まり (異常の検知では学習に使う列の数) のままです. ' +
-        '正解ラベルの列 is_anomaly は数えません)',
+      '問題 機械の異常 は異常の検知なので、入力と出力の幅を、学習に使う列の数 3 にしました ' +
+        '(異常スコアの決め方がまだ決まっていないので、出力の値の数は、データセットの決まり (異常の検知では学習に使う列の数) のままです。' +
+        '正解ラベルの列 is_anomaly は数えません)。',
     )
   })
 
@@ -810,8 +812,8 @@ describe('applyDatasetInputs (異常の検知)', () => {
     const { spec, notes } = applyDatasetInputs(autoencoder, distance, units)
     expect(spec).toBe(autoencoder)
     expect(notes).toEqual([
-      '問題 機械の異常 の異常スコアの決め方が距離に基づく方法 (学習しない) なので, ' +
-        'モデルの定義は必要ありません. 何も変えていません',
+      '問題 機械の異常 の異常スコアの決め方が距離に基づく方法 (学習しない) なので、' +
+        'モデルの定義は必要ありません。何も変えていません。',
     ])
     expect(datasetSummary(distance)).toMatch(/^データセットを読みました: /)
   })
@@ -863,18 +865,18 @@ describe('applyDatasetInputs (効果を見積もる)', () => {
     expect(spec.nodes.treated2!.params).toEqual({ in_features: 32, out_features: 1 })
     expect(spec.nodes.control2!.params).toEqual({ in_features: 32, out_features: 1 })
     expect(notes[0]).toBe(
-      '問題 クーポンの効果 は効果の見積もりなので, 入力の幅を, 学習に使う列の数 5 にしました. ' +
-        '入力に入れない列: 処置 (行動したかどうか. クーポンを配ったかなど) の列 coupon, ' +
-        '結果 (行動の後にどうなったか. 買ったかなど) の列 purchased, 行を見分ける id の列 customer_id ' +
-        '(効果は処置したときとしないときの結果の差として学ぶので, 処置と結果は入力に入れません). ' +
-        '効果の見積もりの 2 つの出力 (処置したときと, しないときの結果の予測) は, ' +
-        'どちらも 1 行に 1 つの値です',
+      '問題 クーポンの効果 は効果の見積もりなので、入力の幅を、学習に使う列の数 5 にしました。' +
+        '入力に入れない列: 処置 (行動したかどうか。クーポンを配ったかなど) の列 coupon、' +
+        '結果 (行動の後にどうなったか。買ったかなど) の列 purchased、行を見分ける id の列 customer_id。' +
+        '効果は処置したときとしないときの結果の差として学ぶので、処置と結果は入力に入れません。' +
+        '効果の見積もりの 2 つの出力 (処置したときと、しないときの結果の予測) は、' +
+        'どちらも 1 行に 1 つの値です。',
     )
-    expect(notes).toContain('treated1 の in_features を 5 にしました')
-    expect(notes).toContain('treated2 の out_features を 1 にしました')
-    expect(notes).toContain('control2 の out_features を 1 にしました')
+    expect(notes).toContain('treated1 の in_features を 5 にしました。')
+    expect(notes).toContain('treated2 の out_features を 1 にしました。')
+    expect(notes).toContain('control2 の out_features を 1 にしました。')
     expect(datasetSummary(log)).toBe(
-      'データセットから入れました: 入力 x [4, 5], タスク uplift, 目的変数 purchased, 出力の値の数 1',
+      'データセットから入れました: 入力 x [4, 5]、タスク uplift、目的変数 purchased、出力の値の数 1。',
     )
   })
 
@@ -891,11 +893,11 @@ describe('applyDatasetInputs (効果を見積もる)', () => {
     expect(spec).toEqual(applyDatasetInputs(twoHeads, log, units).spec)
     expect(notes).toContain(
       '雛形の引数 features (特徴の数) を 16 から 5 にしました ' +
-        '(入力 x の形の 2 番目, treated1 の in_features, control1 の in_features)',
+        '(入力 x の形の 2 番目、treated1 の in_features、control1 の in_features)。',
     )
     expect(notes.at(-1)).toBe(
-      '出力 treated と control の値の数は雛形の 1 のままです ' +
-        '(効果の見積もりの 2 つの出力は, どちらも 1 行に 1 つの値を出します)',
+      '出力 treated と control の値の数は雛形の 1 のままです。' +
+        '効果の見積もりの 2 つの出力は、どちらも 1 行に 1 つの値を出します。',
     )
   })
 
@@ -914,12 +916,12 @@ describe('applyDatasetInputs (効果を見積もる)', () => {
     const { spec, notes } = applyDatasetInputs(wide, plain, units)
     expect(spec.nodes.control2!.params).toEqual({ in_features: 32, out_features: 1 })
     expect(notes[0]).toBe(
-      '効果の見積もりのデータセットなので, 入力の幅を, 学習に使う列の数 5 にしました. ' +
-        '入力に入れない列: 処置 (行動したかどうか. クーポンを配ったかなど) の列, ' +
-        '結果 (行動の後にどうなったか. 買ったかなど) の列 purchased, 行を見分ける id の列 ' +
-        '(効果は処置したときとしないときの結果の差として学ぶので, 処置と結果は入力に入れません). ' +
-        '効果の見積もりの 2 つの出力 (処置したときと, しないときの結果の予測) は, ' +
-        'どちらも 1 行に 1 つの値です',
+      '効果の見積もりのデータセットなので、入力の幅を、学習に使う列の数 5 にしました。' +
+        '入力に入れない列: 処置 (行動したかどうか。クーポンを配ったかなど) の列、' +
+        '結果 (行動の後にどうなったか。買ったかなど) の列 purchased、行を見分ける id の列。' +
+        '効果は処置したときとしないときの結果の差として学ぶので、処置と結果は入力に入れません。' +
+        '効果の見積もりの 2 つの出力 (処置したときと、しないときの結果の予測) は、' +
+        'どちらも 1 行に 1 つの値です。',
     )
   })
 
@@ -930,7 +932,7 @@ describe('applyDatasetInputs (効果を見積もる)', () => {
       outputs: { treated: 'treated2', control: 'act' },
     }
     const { notes } = applyDatasetInputs(relu, log, units)
-    expect(notes).toContain('出力 control の大きさ 1 は最後の部品の引数に手で入れてください')
+    expect(notes).toContain('出力 control の大きさ 1 は最後の部品の引数に手で入れてください。')
   })
   /** 同梱の例 tabular_uplift_s の形 (特徴の 16 列と処置の 1 列を 1 つの予測に通す) */
   const oneHead: Spec = {
@@ -956,17 +958,17 @@ describe('applyDatasetInputs (効果を見積もる)', () => {
     expect(spec.nodes.outcome1!.params).toEqual({ in_features: 6, out_features: 32 })
     expect(spec.nodes.outcome2!.params).toEqual({ in_features: 32, out_features: 1 })
     expect(notes[0]).toBe(
-      '問題 クーポンの効果 は効果の見積もりで, 処置を入力に含めて 1 つのモデルで学ぶ方式 (S-learner) なので, ' +
-        '入力の幅を 6 にしました. 学習に使う列の数 5 に, 処置の列 coupon の 1 列を足した数です ' +
-        '(学習のスクリプトが, 処置の値の 1 か 0 を入力の最後の列に足します). ' +
-        '入力に入れない列: 結果 (行動の後にどうなったか. 買ったかなど) の列 purchased, ' +
-        '行を見分ける id の列 customer_id. ' +
-        '出力 (結果の予測) は 1 行に 1 つの値です. 効果は, 処置を 1 にした予測から 0 にした予測を引いて求めます',
+      '問題 クーポンの効果 は効果の見積もりで、処置を入力に含めて 1 つのモデルで学ぶ方式 (S-learner) なので、' +
+        '入力の幅を 6 にしました。学習に使う列の数 5 に、処置の列 coupon の 1 列を足した数です ' +
+        '(学習のスクリプトが、処置の値の 1 か 0 を入力の最後の列に足します)。' +
+        '入力に入れない列: 結果 (行動の後にどうなったか。買ったかなど) の列 purchased、' +
+        '行を見分ける id の列 customer_id。' +
+        '出力 (結果の予測) は 1 行に 1 つの値です。効果は、処置を 1 にした予測から 0 にした予測を引いて求めます。',
     )
-    expect(notes).toContain('outcome1 の in_features を 6 にしました')
+    expect(notes).toContain('outcome1 の in_features を 6 にしました。')
     // データセットの要約は書き出した表の幅のまま
     expect(datasetSummary(sLog)).toBe(
-      'データセットから入れました: 入力 x [4, 5], タスク uplift, 目的変数 purchased, 出力の値の数 1',
+      'データセットから入れました: 入力 x [4, 5]、タスク uplift、目的変数 purchased、出力の値の数 1。',
     )
   })
 
@@ -977,10 +979,10 @@ describe('applyDatasetInputs (効果を見積もる)', () => {
     expect(spec).toEqual(applyDatasetInputs(oneHead, sLog, units).spec)
     expect(notes).toContain(
       '雛形の引数 features (特徴の数) を 17 から 6 にしました ' +
-        '(入力 x の形の 2 番目, outcome1 の in_features)',
+        '(入力 x の形の 2 番目、outcome1 の in_features)。',
     )
     expect(notes.at(-1)).toBe(
-      '出力 outcome の値の数は雛形の 1 のままです (結果の予測は 1 行に 1 つの値を出します)',
+      '出力 outcome の値の数は雛形の 1 のままです。結果の予測は 1 行に 1 つの値を出します。',
     )
   })
 })
@@ -1023,7 +1025,7 @@ describe('applyDatasetInputs (価格の最適化)', () => {
 
   /** 出力の値の数を変えないことの知らせ */
   const kept =
-    '出力の値の数は変えていません (販売数の予測は 1 行に 1 つの値なので, 雛形の 1 のまま使います)'
+    '出力の値の数は変えていません (販売数の予測は 1 行に 1 つの値なので、雛形の 1 のまま使います)。'
 
   it('入力の幅を特徴の列と値段の列の数にし, 出力の値の数は変えず, 決め方を初めに知らせる', () => {
     const { spec, notes } = applyDatasetInputs(sales, record, units)
@@ -1031,17 +1033,17 @@ describe('applyDatasetInputs (価格の最適化)', () => {
     expect(spec.nodes.units1!.params).toEqual({ in_features: 5, out_features: 32 })
     expect(spec.nodes.units2!.params).toEqual({ in_features: 32, out_features: 1 })
     expect(notes[0]).toBe(
-      '問題 値段の見直し は価格の最適化なので, ' +
-        '入力の幅を, 商品の特徴の列と値段の列を合わせた 5 列にしました. ' +
-        '値段 (商品の売り値) の列 price は入力の最後の列です. ' +
-        '次の列は入力に入れません: 販売数 (予測する値) の列 units, ' +
-        '原価 (仕入れか作るのにかかる値段. 利益の計算に使う) の列 unit_cost, ' +
-        '商品の id (値段を選ぶ単位) の列 product_id, 行を見分ける id の列 record_id',
+      '問題 値段の見直し は価格の最適化なので、' +
+        '入力の幅を、商品の特徴の列と値段の列を合わせた 5 列にしました。' +
+        '値段 (商品の売り値) の列 price は入力の最後の列です。' +
+        '次の列は入力に入れません: 販売数 (予測する値) の列 units、' +
+        '原価 (仕入れか作るのにかかる値段。利益の計算に使う) の列 unit_cost、' +
+        '商品の id (値段を選ぶ単位) の列 product_id、行を見分ける id の列 record_id。',
     )
-    expect(notes).toContain('units1 の in_features を 5 にしました')
+    expect(notes).toContain('units1 の in_features を 5 にしました。')
     expect(notes.at(-1)).toBe(kept)
     expect(datasetSummary(record)).toBe(
-      'データセットから入れました: 入力 x [4, 5], タスク price, 目的変数 units, 出力の値の数 1',
+      'データセットから入れました: 入力 x [4, 5]、タスク price、目的変数 units、出力の値の数 1。',
     )
   })
 
@@ -1051,7 +1053,7 @@ describe('applyDatasetInputs (価格の最適化)', () => {
     expect(values).toEqual({ features: 5 })
     expect(spec).toEqual(applyDatasetInputs(sales, record, units).spec)
     expect(notes).toContain(
-      '雛形の引数 features (特徴の数) を 17 から 5 にしました (入力 x の形の 2 番目, units1 の in_features)',
+      '雛形の引数 features (特徴の数) を 17 から 5 にしました (入力 x の形の 2 番目、units1 の in_features)。',
     )
     expect(notes.at(-1)).toBe(kept)
   })
@@ -1071,10 +1073,10 @@ describe('applyDatasetInputs (価格の最適化)', () => {
     const { spec, notes } = applyDatasetInputs(wide, bare, units)
     expect(spec.nodes.units2!.params).toEqual({ in_features: 32, out_features: 3 })
     expect(notes[0]).toBe(
-      '価格の最適化のデータセットなので, ' +
-        '入力の幅はデータセットの入力の幅のままにしました (商品の特徴の列と値段の列を合わせた数). ' +
-        '値段 (商品の売り値) の列は入力の最後の列です. ' +
-        '次の列は入力に入れません: 販売数 (予測する値) の列 units, 行を見分ける id の列',
+      '価格の最適化のデータセットなので、' +
+        '入力の幅はデータセットの入力の幅のままにしました (商品の特徴の列と値段の列を合わせた数)。' +
+        '値段 (商品の売り値) の列は入力の最後の列です。' +
+        '次の列は入力に入れません: 販売数 (予測する値) の列 units、行を見分ける id の列。',
     )
     expect(notes.at(-1)).toBe(kept)
   })
@@ -1083,7 +1085,7 @@ describe('applyDatasetInputs (価格の最適化)', () => {
     const regression: DatasetInfo = { ...record, task: 'regression', price: null }
     const { spec, notes } = applyDatasetInputs(sales, regression, units)
     expect(spec.nodes.units2!.params).toEqual({ in_features: 32, out_features: 1 })
-    expect(notes).toContain('出力の大きさ 1 は最後の部品の引数に手で入れてください')
+    expect(notes).toContain('出力の大きさ 1 は最後の部品の引数に手で入れてください。')
   })
 })
 
@@ -1134,22 +1136,22 @@ describe('applyDatasetInputs (需要の予測と発注)', () => {
     expect(spec.nodes.demand2!.params).toEqual({ in_features: 32, out_features: 4 })
     expect(spec.nodes.demand_cumsum!.params).toEqual({ dim: 1 })
     expect(notes[0]).toBe(
-      '問題 発注の見直し は需要の予測と発注なので, ' +
-        '入力の幅を, 学習に使う 5 列にしました ' +
-        '(商品の特徴, 過去の販売数のラグと移動平均, 曜日などの列). ' +
+      '問題 発注の見直し は需要の予測と発注なので、' +
+        '入力の幅を、学習に使う 5 列にしました ' +
+        '(商品の特徴、過去の販売数のラグと移動平均、曜日などの列)。' +
         '次の列は入力に入れません: ' +
-        '日ごとの販売数 (予測期間の合計が予測する値) の列 units, ' +
-        '商品の id (発注の数を決める単位) の列 product_id, 日付 (発注を決める日) の列 date, ' +
-        '在庫の数 (発注の数から引く) の列 stock, 行を見分ける id の列 record_id',
+        '日ごとの販売数 (予測期間の合計が予測する値) の列 units、' +
+        '商品の id (発注の数を決める単位) の列 product_id、日付 (発注を決める日) の列 date、' +
+        '在庫の数 (発注の数から引く) の列 stock、行を見分ける id の列 record_id。',
     )
-    expect(notes).toContain('demand1 の in_features を 5 にしました')
+    expect(notes).toContain('demand1 の in_features を 5 にしました。')
     expect(notes.at(-1)).toBe(
-      '出力 quantiles の値の数を, 学ぶ分位点の水準 0.1, 0.5, 0.75, 0.9 の数 4 ' +
-        '(問題 発注の見直し の水準. 水準ごとに 1 つの値) にしました ' +
-        '(demand2 の out_features を 9 から 4 に)',
+      '出力 quantiles の値の数を、学ぶ分位点の水準 (0.1, 0.5, 0.75, 0.9) の数 4 ' +
+        '(問題 発注の見直し の水準。水準ごとに 1 つの値) にしました ' +
+        '(demand2 の out_features を 9 から 4 に)。',
     )
     expect(datasetSummary(record)).toBe(
-      'データセットから入れました: 入力 x [4, 5], タスク demand, 目的変数 demand, 出力の値の数 4',
+      'データセットから入れました: 入力 x [4, 5]、タスク demand、目的変数 demand、出力の値の数 4。',
     )
   })
 
@@ -1162,9 +1164,9 @@ describe('applyDatasetInputs (需要の予測と発注)', () => {
     expect(values).toEqual({ features: 5, levels: 4 })
     expect(spec).toEqual(applyDatasetInputs(quantiles, record, units).spec)
     expect(notes.at(-1)).toBe(
-      '出力 quantiles の値の数を, 学ぶ分位点の水準 0.1, 0.5, 0.75, 0.9 の数 4 ' +
-        '(問題 発注の見直し の水準. 水準ごとに 1 つの値) にしました ' +
-        '(雛形の引数 levels を 9 から 4 に: demand2 の out_features)',
+      '出力 quantiles の値の数を、学ぶ分位点の水準 (0.1, 0.5, 0.75, 0.9) の数 4 ' +
+        '(問題 発注の見直し の水準。水準ごとに 1 つの値) にしました ' +
+        '(雛形の引数 levels を 9 から 4 に: demand2 の out_features)。',
     )
     // 水準が分からなければ水準の数は渡さず, 今の値のまま
     const unknown = { ...record, outputs: null, demand: { ...record.demand!, levels: null } }
@@ -1196,8 +1198,8 @@ describe('applyDatasetInputs (需要の予測と発注)', () => {
     expect(spec.nodes.demand2!.params).toEqual({ in_features: 32, out_features: 3 })
     expect(notes[1]).toBe('学習の設定の水準の数 3 は問題の水準の数 4 と違います')
     expect(notes.at(-1)).toBe(
-      '出力 quantiles の値の数は, 学ぶ分位点の水準 0.25, 0.5, 0.75 の数 3 ' +
-        '(学習のプロジェクトの学習の設定にある水準. 水準ごとに 1 つの値) のままです (demand2 の out_features)',
+      '出力 quantiles の値の数は、学ぶ分位点の水準 (0.25, 0.5, 0.75) の数 3 ' +
+        '(学習のプロジェクトの設定にある水準。水準ごとに 1 つの値) のままです (demand2 の out_features)。',
     )
   })
 
@@ -1210,15 +1212,15 @@ describe('applyDatasetInputs (需要の予測と発注)', () => {
     const { spec, notes } = applyDatasetInputs(quantiles, bare, units)
     expect(spec.nodes.demand2!.params).toEqual({ in_features: 32, out_features: 9 })
     expect(notes[0]).toBe(
-      '需要の記録のデータセットなので, 入力の幅はデータセットの入力の幅のままにしました ' +
-        '(商品の特徴, 過去の販売数のラグと移動平均, 曜日などの列). ' +
+      '需要の記録のデータセットなので、入力の幅はデータセットの入力の幅のままにしました ' +
+        '(商品の特徴、過去の販売数のラグと移動平均、曜日などの列)。' +
         '次の列は入力に入れません: ' +
-        '日ごとの販売数 (予測期間の合計が予測する値) の列 units, ' +
-        '商品の id (発注の数を決める単位) の列, 日付 (発注を決める日) の列, 行を見分ける id の列',
+        '日ごとの販売数 (予測期間の合計が予測する値) の列 units、' +
+        '商品の id (発注の数を決める単位) の列、日付 (発注を決める日) の列、行を見分ける id の列。',
     )
     expect(notes.at(-1)).toBe(
-      '学ぶ分位点の水準の数は問題が決めるので, 出力の値の数は変えていません. ' +
-        '需要の予測と発注の問題を選び, 保存先を確認してから入れ直すと, 水準の数にします',
+      '学ぶ分位点の水準の数は問題が決めるので、出力の値の数は変えていません。' +
+        '需要の予測と発注の問題を選び、保存先を確認してから入れ直すと、水準の数にします。',
     )
   })
 
@@ -1233,8 +1235,8 @@ describe('applyDatasetInputs (需要の予測と発注)', () => {
     const { spec, notes } = applyDatasetInputs(reshaped, record, units)
     expect(spec.nodes.demand2!.params).toEqual({ in_features: 32, out_features: 9 })
     expect(notes.at(-1)).toBe(
-      '出力の値の数 4 (学ぶ分位点の水準 0.1, 0.5, 0.75, 0.9 の数. 問題 発注の見直し の水準) は, ' +
-        '最後の部品の引数に手で入れてください',
+      '出力の値の数 4 (学ぶ分位点の水準 (0.1, 0.5, 0.75, 0.9) の数。問題 発注の見直し の水準) は、' +
+        '最後の部品の引数に手で入れてください。',
     )
   })
 })
@@ -1288,14 +1290,14 @@ describe('applyDatasetInputs (雛形のままのファイルの組)', () => {
     expect(spec).toEqual(applyDatasetInputs(unet, masks, units).spec)
     expect(spec.inputs.image!.shape).toEqual([4, 1, 32, 32])
     expect(notes.at(-1)).toBe(
-      '雛形の引数 classes (クラス数) を 2 から 3 にしました (head の out_channels)',
+      '雛形の引数 classes (クラス数) を 2 から 3 にしました (head の out_channels)。',
     )
     // タスクの無い (出す値の数の分からない) データセットはクラス数を渡さない
     const unknown = { ...masks, outputs: null }
     const without = viaTemplate('unet_segmentation', unet, places, unknown)
     expect(without.values).toEqual({ channels: 1 })
     expect(without.notes.at(-1)).toBe(
-      'タスクを決めていないデータセットなので, 出力の大きさは変えていません',
+      'タスクを決めていないデータセットなので、出力の大きさは変えていません。',
     )
   })
 
@@ -1325,11 +1327,11 @@ describe('applyDatasetInputs (雛形のままのファイルの組)', () => {
     expect(spec.nodes.decode2!.params).toEqual({ in_features: 64, out_features: 3072 })
     expect(spec.nodes.cloud!.params).toEqual({ shape: [1024, 3] })
     expect(notes).toContain(
-      '雛形の引数 points_in (入力の点の数) を 512 から 128 にしました (入力 observed の形の 2 番目)',
+      '雛形の引数 points_in (入力の点の数) を 512 から 128 にしました (入力 observed の形の 2 番目)。',
     )
     expect(notes.at(-1)).toBe(
       '雛形の引数 points_out (出す点の数) を 256 から 1024 にしました ' +
-        '(decode2 の out_features (× 3), cloud の shape の 1 番目)',
+        '(decode2 の out_features (× 3)、cloud の shape の 1 番目)。',
     )
   })
 
@@ -1374,7 +1376,7 @@ describe('applyDatasetInputs (雛形のままのファイルの組)', () => {
     expect(spec.inputs.points!.shape).toEqual([4, 256, 3])
     expect(spec.nodes.head2!.params).toEqual({ in_features: 64, out_features: 3 })
     expect(notes.at(-1)).toBe(
-      '雛形の引数 classes (クラス数) を 10 から 3 にしました (head2 の out_features)',
+      '雛形の引数 classes (クラス数) を 10 から 3 にしました (head2 の out_features)。',
     )
   })
 
@@ -1390,8 +1392,8 @@ describe('applyDatasetInputs (雛形のままのファイルの組)', () => {
     expect(spec.nodes.encode1!.inputs).toBe('observed')
     expect(spec.nodes.cloud!.params).toEqual({ shape: [1024, 3] })
     expect(notes).toContain(
-      'データセットの入力 capture は雛形 point_cloud_predictor の入力 (observed) と名前が違うので, ' +
-        '定義に入れていません (雛形の入力の名前は学習のスクリプトとの約束なので変えません)',
+      'データセットの入力 capture は雛形 point_cloud_predictor の入力 (observed) と名前が違うので、' +
+        '定義に入れていません (雛形の入力の名前は学習のスクリプトとの約束なので変えません)。',
     )
     expect(notes.join('\n')).not.toContain('の名前を capture にしました')
   })
@@ -1411,8 +1413,8 @@ describe('applyDatasetInputs (雛形のままのファイルの組)', () => {
     )
     expect(values).toEqual({})
     expect(notes).toEqual([
-      'データセットの入力 observed [4, 7] は雛形の入力 observed と次元の数が違うので, ' +
-        '雛形の引数 points_in (入力の点の数) は今の 512 のままです',
+      'データセットの入力 observed [4, 7] は雛形の入力 observed と次元の数が違うので、' +
+        '雛形の引数 points_in (入力の点の数) は今の 512 のままです。',
     ])
   })
 
@@ -1437,11 +1439,11 @@ describe('applyDatasetInputs (雛形のままのファイルの組)', () => {
     expect(spec.nodes.fc1!.params).toEqual({ in_features: 16, out_features: 32 })
     expect(spec.nodes.fc2!.params).toEqual({ in_features: 32, out_features: 7 })
     expect(notes).toContain(
-      '雛形の引数 noise (ノイズの幅) はデータの幅でないので, データセットから決めずに今の 16 のままです',
+      '雛形の引数 noise (ノイズの幅) はデータの幅でないので、データセットから決めずに今の 16 のままです。',
     )
     expect(notes.at(-1)).toBe(
-      'データセットが決める出力の値の数 3 は使っていません (雛形 gan_generator の出力の大きさは雛形の決まりで決まります. ' +
-        '出力 fake は生成する行なので 1 行の幅)',
+      'データセットが決める出力の値の数 3 は使っていません。雛形 gan_generator の出力の大きさは、雛形の決まりに従います。' +
+        '出力 fake は生成する行なので 1 行の幅。',
     )
   })
 

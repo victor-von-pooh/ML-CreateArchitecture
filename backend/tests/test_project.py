@@ -195,7 +195,7 @@ def test_dataset_inputs_stub(
     )
     assert response.status_code == 404
     assert response.json()["detail"] == (
-        f"フォルダ {tmp_path / 'none'} が見つかりません. 絶対パスを確認してください"
+        f"フォルダ {tmp_path / 'none'} が見つかりません。絶対パスを確認してください。"
     )
     response = client.post("/api/dataset/inputs", json={"path": "ds"})
     assert response.status_code == 422
@@ -454,7 +454,7 @@ def test_project_target_errors(client: TestClient, tmp_path: Path) -> None:
     )
     assert response.status_code == 404
     assert response.json()["detail"] == (
-        f"ファイルかフォルダ {tmp_path / 'none'} が見つかりません"
+        f"ファイルかフォルダ {tmp_path / 'none'} が見つかりません。"
     )
 
     # 保存先にディレクトリがある場合は 422
@@ -2197,7 +2197,7 @@ def test_dataset_inputs_table_generation(
     )
     assert response.status_code == 404
     assert response.json()["detail"] == (
-        f"問題 {tmp_path / 'none.yaml'} が見つかりません"
+        f"問題 {tmp_path / 'none.yaml'} が見つかりません。"
     )
     labeled = tmp_path / "labeled"
     ml_eda.export_dataset(
@@ -2326,8 +2326,8 @@ def test_dataset_inputs_rank(client: TestClient, tmp_path: Path) -> None:
     assert (rank["users"], rank["items"]) == (6, 4)
     assert (rank["valid"], rank["test"]) == (None, None)
     assert rank["notes"][0] == (
-        "学習の設定 (configs/default/train.yaml) を読めないため, データを"
-        "分ける割合は既定の値にしました"
+        "学習の設定 (configs/default/train.yaml) を読めないため、データを"
+        "分ける割合は既定の値にしました。"
     )
 
 
@@ -3860,10 +3860,10 @@ def test_dataset_inputs_demand_levels(
     assert body["demand"]["levels"] == [0.25, 0.5, 0.75]
     assert body["demand"]["levels_from"] == "config"
     assert body["demand"]["notes"] == [
-        "学習の設定 (configs/default/train.yaml) の分位点の水準の数 3 が, "
-        "問題の設定の水準の数 4 と違います. 学習のスクリプトが読むのは"
-        "学習の設定なので, そちらの数を使いました. 問題の設定に合わせる"
-        "場合は, 学習の設定の demand.levels を直してください"
+        "学習の設定 (configs/default/train.yaml) の分位点の水準の数は 3 個で、"
+        "問題の設定の 4 個と違います。学習のスクリプトが読むのは"
+        "学習の設定なので、そちらの数を使いました。問題の設定に合わせる"
+        "場合は、学習の設定の demand.levels を直してください。"
     ]
 
     # 学習のスクリプトが止める水準 (範囲の外, 0.5 が無い, 小さい順でない,
@@ -3882,7 +3882,7 @@ def test_dataset_inputs_demand_levels(
         assert body["outputs"] == 4
         assert body["demand"]["levels_from"] == "problem"
         assert len(body["demand"]["notes"]) == 1
-        assert "demand.levels) を読めないので, 問題の設定の水準" in (
+        assert "demand.levels) を読めないので、問題の設定の水準" in (
             body["demand"]["notes"][0]
         )
 
@@ -3897,7 +3897,7 @@ def test_dataset_inputs_demand_levels(
     assert body["demand"]["levels"] is None
     assert body["demand"]["levels_from"] is None
     assert body["demand"]["notes"][0].startswith(
-        "問題の設定の分位点の水準を読めません ("
+        "問題の設定の分位点の水準を読めません。問題に直すところがあります"
     )
     assert body["demand"]["problem"] == CLASSIFICATION_SAMPLE
 
@@ -4199,7 +4199,7 @@ def test_project_save_output_size(
     assert detail["findings"] == [{
         "level": "error", "id": f"outputs.{output}",
         "message": f"出力 {output} の最後の次元の大きさを{size} にしてください "
-                   f"(今は {expected + step})"
+                   f"(今は {expected + step})。"
     }]
     assert detail["notes"] == []
     assert not Path(target["path"]).exists()
@@ -4252,7 +4252,7 @@ def test_project_save_output_not_inferred(
     notes = response.json()["notes"]
     assert len(notes) == 1, notes
     assert notes[0].startswith(
-        "出力 recon の形を推定できないので, 大きさは確認していません: "
+        "出力 recon の形を推定できないので、大きさは確認していません: "
     )
     assert "in_features" in notes[0]
     assert Path(target["path"]).exists()
@@ -4379,7 +4379,7 @@ def test_project_save_output_batch_shapes(
         "level": "error", "id": "outputs.quantiles",
         "message": "出力 quantiles のバッチの次元を除いた大きさ (残りの次元"
                    f"の積) を学ぶ水準の数 {levels} にしてください (今は形 "
-                   f"[{batch}, {levels + 1}, 1] で {levels + 1})"
+                   f"[{batch}, {levels + 1}, 1] で {levels + 1})。"
     }]
 
 
@@ -4421,7 +4421,7 @@ def test_project_save_output_kept_shape(
         "level": "error", "id": "outputs.recon",
         "message": f"出力 recon を (件数, 学習に使う列の数 {columns}) の "
                    "2 次元の形にしてください (学習スクリプトの雛形は出力を"
-                   f"そのまま使います. 今は形 [{batch}, {columns}, 1])"
+                   f"そのまま使います。今は形 [{batch}, {columns}, 1])。"
     }]
     assert not Path(target["path"]).exists()
 
@@ -4598,10 +4598,10 @@ def test_unchecked_widths() -> None:
          "label": "行動の数か次元の数", "text": "行動"},
     ]}
     assert unchecked_widths(contract, {}) == [
-        "観測の要素の数 をデータセットから求められないため, 入力 観測 の"
-        "形の最後の次元の大きさは確認していません",
-        "行動の数か次元の数 をデータセットから求められないため, 出力 行動 "
-        "の形の最後の次元の大きさは確認していません",
+        "観測の要素の数 をデータセットから求められないため、入力 観測 の"
+        "形の最後の次元の大きさは確認していません。",
+        "行動の数か次元の数 をデータセットから求められないため、出力 行動 "
+        "の形の最後の次元の大きさは確認していません。",
     ]
     assert unchecked_widths(
         contract, {"observations": 8, "actions": 2}
@@ -4750,7 +4750,7 @@ def test_project_save_column_shape(
     assert "[8, 16]" in detail["findings"][0]["message"]
     assert detail["kind"] == "dataset"
     assert detail["findings"][1]["message"] == (
-        "出力 logits の最後の次元をクラスの数 (2) にしてください (今は 3)."
+        "出力 logits の最後の次元をクラスの数 (2) にしてください (今は 3)。"
     )
     assert not spec_path.exists()
 
@@ -4914,12 +4914,12 @@ def test_input_findings_without_shape() -> None:
     for entry in ({}, None):
         found, notes = input_findings(info, {"inputs": {"x": entry}})
         assert found == []
-        assert notes == ["入力 x は形を書いていないので, 形は確認していません."]
+        assert notes == ["入力 x は形を書いていないので、形は確認していません。"]
 
     # 名前が無ければ定義に無い所
     found, notes = input_findings(info, {"inputs": {}})
     assert [item["message"] for item in found] == [
-        "データセットの入力 x [バッチ, 3] が定義にありません."
+        "データセットの入力 x [バッチ, 3] が定義にありません。"
     ]
     assert notes == []
 
@@ -4948,11 +4948,11 @@ def test_regression_output_without_last_dim() -> None:
         assert dataset_output_findings(column_info(task, 1), flat) == ([], [])
     found, _ = dataset_output_findings(column_info("classification", 1), flat)
     assert [item["message"] for item in found] == [
-        "出力 y を (件数, クラスの数 (1)) の形にしてください (今は [4])."
+        "出力 y を (件数, クラスの数 (1)) の形にしてください (今は [4])。"
     ]
 
     # 回帰で 2 次元の数が違う出力
     found, _ = dataset_output_findings(column_info("regression", 1), SPEC)
     assert [item["message"] for item in found] == [
-        "出力 y の最後の次元を 1 にしてください (今は 2)."
+        "出力 y の最後の次元を 1 にしてください (今は 2)。"
     ]

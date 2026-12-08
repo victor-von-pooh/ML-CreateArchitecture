@@ -72,21 +72,21 @@ FILE_FLAGS = (
 # ML-Found の source.yaml の model_spec.status ごとの, 写していない理由
 COPY_REASONS = {
     "missing": "学習を始めたときに config の model.spec の定義が"
-    "無かったため, コピーしていません",
+    "無かったため、コピーしていません。",
     "outside": "config の model.spec が学習のプロジェクトの外を指して"
-    "いたため, コピーしていません",
+    "いたため、コピーしていません。",
     "link": "config の model.spec のパスの途中か本体がシンボリックリンク"
-    "だったため, コピーしていません",
-    "not_file": "config の model.spec が通常のファイルでなかったため, "
-    "コピーしていません",
+    "だったため、コピーしていません。",
+    "not_file": "config の model.spec が通常のファイルでなかったため、"
+    "コピーしていません。",
     "unreadable": "学習を始めたときに config の model.spec の定義を"
-    "読めなかったため, コピーしていません",
-    "too_large": "config の model.spec の定義が 16 MiB を超えていたため, "
-    "コピーしていません",
+    "読めなかったため、コピーしていません。",
+    "too_large": "config の model.spec の定義が 16 MiB を超えていたため、"
+    "コピーしていません。",
     "invalid": "config の model.spec がパスとして解釈できない書き方"
-    "だったため, コピーしていません",
-    "write_failed": "実験のフォルダに書き込めなかったため, コピーしていま"
-    "せん",
+    "だったため、コピーしていません。",
+    "write_failed": "実験のフォルダに書き込めなかったため、コピーしていま"
+    "せん。",
 }
 
 
@@ -177,13 +177,13 @@ def project_dir(text: str) -> Path:
         return project
     problem = path if path.is_file() else path / PROBLEM_FILE
     if not path.exists():
-        raise HTTPException(404, f"ファイルかフォルダ {path} が見つかりません")
+        raise HTTPException(404, f"ファイルかフォルダ {path} が見つかりません。")
     if not problem.is_file():
         raise HTTPException(
             422,
             f"{path} は学習のプロジェクト ({PROJECT_CONFIG} がある"
-            "フォルダ) ではありません. 学習のプロジェクトのフォルダ"
-            "か問題のファイルを選んでください"
+            "フォルダ) ではありません。学習のプロジェクトのフォルダ"
+            "か問題のファイルを選んでください。"
         )
     found = from_problem(problem)
     if found is None or found.project is None:
@@ -328,7 +328,7 @@ def output_roots(project: Path) -> tuple[list[Path], list[str]]:
     notes: list[str] = []
     for value in output_values(project):
         if "${" in value or "://" in value:
-            notes.append(f"実験の保存場所 {value} は参照か URL なので読みません")
+            notes.append(f"実験の保存場所 {value} は参照か URL なので読みません。")
             continue
         try:
             raw = Path(os.path.normpath(project / Path(value).expanduser()))
@@ -337,13 +337,13 @@ def output_roots(project: Path) -> tuple[list[Path], list[str]]:
             continue
         if not root.is_relative_to(project) or root == project:
             notes.append(
-                f"実験の保存場所 {value} が学習のプロジェクトの外か, "
-                "学習のプロジェクトそのものなので読みません"
+                f"実験の保存場所 {value} が学習のプロジェクトの外か、"
+                "学習のプロジェクトそのものなので読みません。"
             )
             continue
         if root != raw:
             notes.append(
-                f"実験の保存場所 {value} の途中にリンクがあるので読みません"
+                f"実験の保存場所 {value} の途中にリンクがあるので読みません。"
             )
             continue
         if root.is_dir() and root not in roots:
@@ -417,10 +417,10 @@ def copy_reason(record: dict[str, Any]) -> Optional[str]:
     # 欄の無い古い記録と, 知らない値も写していないものとして読む
     status = record.get("status")
     if not record or status is None:
-        return "定義のコピーの記録がありません"
+        return "定義のコピーの記録がありません。"
     if status == "copied" and isinstance(record.get("sha256"), str):
         return None
-    reason = COPY_REASONS.get(str(status), "定義をコピーしていません")
+    reason = COPY_REASONS.get(str(status), "定義をコピーしていません。")
 
     return reason
 
@@ -473,21 +473,21 @@ def read_copy(
     try:
         found = path.lstat()
     except FileNotFoundError:
-        return None, f"{SPEC_COPY} がありません"
+        return None, f"{SPEC_COPY} がありません。"
     except OSError:
-        return None, f"{SPEC_COPY} を読めません"
+        return None, f"{SPEC_COPY} を読めません。"
     if stat.S_ISLNK(found.st_mode):
-        return None, f"{SPEC_COPY} がシンボリックリンクです"
+        return None, f"{SPEC_COPY} がシンボリックリンクです。"
     if not stat.S_ISREG(found.st_mode):
-        return None, f"{SPEC_COPY} が通常のファイルではありません"
+        return None, f"{SPEC_COPY} が通常のファイルではありません。"
     if found.st_size > MAX_SPEC_BYTES:
-        return None, f"{SPEC_COPY} が 16 MiB を超えています"
+        return None, f"{SPEC_COPY} が 16 MiB を超えています。"
     data = read_plain(path, MAX_SPEC_BYTES)
     if data is None:
-        return None, f"{SPEC_COPY} を読めません"
+        return None, f"{SPEC_COPY} を読めません。"
     if hashlib.sha256(data).hexdigest() != record["sha256"]:
         return None, (
-            f"{SPEC_COPY} の中身が記録 (学習を始めたときの定義) と違います"
+            f"{SPEC_COPY} の中身が記録 (学習を始めたときの定義) と違います。"
         )
 
     return data, None
@@ -521,22 +521,22 @@ def parse_copy(data: bytes) -> dict[str, Any]:
         for event in yaml.parse(data, Loader=yaml.SafeLoader):
             if isinstance(event, yaml.AliasEvent):
                 raise ValueError(
-                    "YAML のエイリアス (*) を使っているため開きません"
+                    "YAML のエイリアス (*) を使っているため開きません。"
                 )
             if isinstance(event, OPEN_EVENTS):
                 depth += 1
                 if depth > MAX_SPEC_DEPTH:
                     raise ValueError(
-                        f"入れ子が {MAX_SPEC_DEPTH} 段を超えるので, YAML "
-                        "として読めません"
+                        f"入れ子が {MAX_SPEC_DEPTH} 段を超えるので、YAML "
+                        "として読めません。"
                     )
             elif isinstance(event, CLOSE_EVENTS):
                 depth -= 1
         raw = yaml.safe_load(data)
     except (yaml.YAMLError, RecursionError) as error:
-        raise ValueError("YAML として読めません") from error
+        raise ValueError("YAML として読めません。") from error
     if not isinstance(raw, dict):
-        raise ValueError("定義が辞書ではありません")
+        raise ValueError("定義が辞書ではありません。")
     try:
         spec: dict[str, Any] = load_spec(raw)
     except (TypeError, KeyError, RecursionError) as error:
@@ -544,7 +544,7 @@ def parse_copy(data: bytes) -> dict[str, Any]:
     check_plain(spec)
     for key in ("inputs", "nodes", "outputs"):
         if key in spec and not isinstance(spec[key], dict):
-            raise ValueError(f"{key} が辞書ではありません")
+            raise ValueError(f"{key} が辞書ではありません。")
 
     return spec
 
@@ -566,19 +566,19 @@ def check_plain(value: Any, depth: int = 0) -> None:
         文字でないキーや, JSON にできない値 (バイト列, 日付など) を含む場合
     """
     if depth > MAX_SPEC_DEPTH:
-        raise ValueError("入れ子が深すぎます")
+        raise ValueError("入れ子が深すぎます。")
     if isinstance(value, dict):
         for key, item in value.items():
             if not isinstance(key, str):
-                raise ValueError("文字列でないキーがあります")
+                raise ValueError("文字列でないキーがあります。")
             check_plain(item, depth + 1)
     elif isinstance(value, list):
         for item in value:
             check_plain(item, depth + 1)
     elif value is not None and not isinstance(value, (str, int, float, bool)):
-        raise ValueError("JSON に変換できない値があります")
+        raise ValueError("JSON に変換できない値があります。")
     elif isinstance(value, float) and not math.isfinite(value):
-        raise ValueError("JSON に変換できない数値があります")
+        raise ValueError("JSON に変換できない数値があります。")
 
 
 def suggested_name(spec_path: Optional[str], run: str) -> str:
@@ -705,8 +705,8 @@ def walk_runs(roots: list[Path], notes: list[str]) -> Iterator[
                     visits += 1
                     if visits > MAX_VISITS:
                         notes.append(
-                            f"フォルダの数が {MAX_VISITS} を超えるため, "
-                            "途中までの実験だけを表示します"
+                            f"フォルダの数が {MAX_VISITS} を超えるため、"
+                            "途中までの実験だけを表示します。"
                         )
                         return
                     next_level.append(child)
@@ -799,10 +799,10 @@ def find_run(
             if folder is not None and is_run_dir(folder):
                 matches.append((root, folder))
     if not matches:
-        raise HTTPException(404, f"実験 {run} が見つかりません")
+        raise HTTPException(404, f"実験 {run} が見つかりません。")
     if len(matches) > 1:
         raise HTTPException(
-            409, f"実験 {run} が複数の保存場所にあります. 保存場所を選んでください"
+            409, f"実験 {run} が複数の保存場所にあります。保存場所を選んでください。"
         )
     found = matches[0]
 
@@ -858,9 +858,9 @@ def read_project_model(body: PathBody) -> ProjectModel:
     data = read_plain(path, MAX_SPEC_BYTES)
     if data is None:
         raise HTTPException(
-            422, f"{path.name} を開けません. シンボリックリンク, 通常でない"
-            "ファイル, 16 MiB を超えるファイル, 読めないファイルのいずれか"
-            "です"
+            422, f"{path.name} を開けません。シンボリックリンク、通常でない"
+            "ファイル、16 MiB を超えるファイル、読めないファイルのいずれか"
+            "です。"
         )
     try:
         spec = parse_copy(data)

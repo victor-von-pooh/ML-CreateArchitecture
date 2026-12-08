@@ -210,13 +210,13 @@ export function NodeState({
       {wholeShare ? (
         <>
           <p className="text-[11px] text-ink-3">
-            ノード全体を共有するので, 学習するか, 初期値, 外部の重みは共有元のノード (
-            <span className="font-mono">{String(node.share)}</span>) に従います.
+            ノード全体を共有するので、学習するかどうか、初期値、外部の重みは共有元のノード (
+            <span className="font-mono">{String(node.share)}</span>) に従います。
           </p>
           {/* 手で書いた定義などで状態の項目が残る場合は, 外せるように */}
           {leftover.length > 0 && (
             <div className="space-y-1 text-[11px] text-critical-text">
-              <p>ノード全体を共有するノードには書けない項目 ({leftover.join(', ')}) があります.</p>
+              <p>ノード全体を共有するノードには書けない項目 ({leftover.join('、')}) があります。</p>
               <Button
                 variant="secondary"
                 icon={Trash2}
@@ -242,15 +242,15 @@ export function NodeState({
             checked={node.train !== false}
             hint={
               node.share === undefined
-                ? '外すと凍結します (勾配が流れず, 更新されません)'
-                : '外すと凍結します. 共有するパラメータは共有元のノードの設定に従います'
+                ? '外すと凍結します (勾配が流れず、更新されません)。'
+                : '外すと凍結します。共有するパラメータは共有元のノードの設定に従います。'
             }
             onChange={(checked) => set('train', checked ? undefined : false)}
           />
           <CheckField
             label="評価モードのまま (eval_mode)"
             checked={node.eval_mode === true}
-            hint="BatchNorm の統計の更新と Dropout も止めます. 凍結とは別の設定です (既定はオフ)"
+            hint="BatchNorm の統計の更新と Dropout も止めます。凍結とは別の設定です (既定はオフ)。"
             onChange={(checked) => set('eval_mode', checked ? true : undefined)}
           />
           <ZeroInitField node={node} onChange={(value) => set('zero_init', value)} />
@@ -295,7 +295,7 @@ function ZeroInitField({
           label="0 にするパラメータの名前 (カンマで区切る)"
           value={zero.join(', ')}
           placeholder="weight, bias"
-          check={(text) => (parseNames(text).length > 0 ? null : '名前を 1 つ以上書いてください')}
+          check={(text) => (parseNames(text).length > 0 ? null : '名前を 1 つ以上書いてください。')}
           onCommit={(text) => onChange(parseNames(text))}
         />
       )}
@@ -338,7 +338,7 @@ function ShareField({
               ? 'ノード全体 (このノードを共有元にしているノードがあるので選べません)'
               : candidates.length === 0
                 ? 'ノード全体 (同じ部品のノードがありません)'
-                : 'ノード全体 (同じ部品. 引数も元に合わせる)',
+                : 'ノード全体 (同じ部品。引数も元に合わせる)',
             mode !== 'node' && (sharedBy || candidates.length === 0),
           ],
           ['params', 'パラメータごと'],
@@ -397,7 +397,7 @@ function ShareLines({
   return (
     <div>
       <label htmlFor={id} className={LABEL}>
-        共有するパラメータ (1 行に「このノードの名前 = 元のノード.名前」. 形は同じにする)
+        共有するパラメータ (1 行に「このノードの名前 = 元のノード.名前」。形は同じにする)
       </label>
       <textarea
         id={id}
@@ -495,9 +495,9 @@ function WeightsField({
                     const value: unknown = JSON.parse(text)
                     return value && typeof value === 'object' && !Array.isArray(value)
                       ? null
-                      : '{"model_name": "resnet18", "pretrained": true} の形にしてください'
+                      : '{"model_name": "resnet18", "pretrained": true} の形にしてください。'
                   } catch {
-                    return 'JSON として読めません'
+                    return 'JSON として読めません。'
                   }
                 }}
                 onCommit={(text) =>
@@ -507,7 +507,7 @@ function WeightsField({
             </>
           )}
           <TextField
-            label="state_dict を取り出すキー (state_key. 省略可)"
+            label="state_dict を取り出すキー (state_key、省略可)"
             value={weights.state_key ?? ''}
             placeholder="state_dict"
             onCommit={(text) => update({ state_key: text })}
@@ -517,9 +517,9 @@ function WeightsField({
             onChange={(rules) => update({ remap: rules.length > 0 ? rules : undefined })}
           />
           <CheckField
-            label="合わない重みがあれば止める (strict. 既定はオン)"
+            label="合わない重みがあれば止める (strict、既定はオン)"
             checked={weights.strict !== false}
-            hint="外すと, 形の合わない重みとファイルに無い重みは今の値のままにして読みます (出力層を差し替える場合など)"
+            hint="外すと、形の合わない重みとファイルに無い重みは今の値のままにして読みます (出力層を差し替える場合など)。"
             onChange={(checked) => update({ strict: checked ? undefined : false })}
           />
           {onRead && <ReadWeights onRead={onRead} stamp={stamp} />}
@@ -542,7 +542,7 @@ function RemapRows({
   return (
     <div className="space-y-1">
       <div className={LABEL}>
-        キーの付け替え (上から順に見て, 最初に当てはまった 1 行を使う.
+        キーの付け替え (上から順に見て、最初に当てはまった 1 行を使う。
         正規表現は番号を付け替える場合だけ)
       </div>
       {rules.map((rule, index) => (
@@ -575,7 +575,7 @@ function RemapRows({
           </div>
           {ruleKind(rule) === 'prefix' ? (
             <TextField
-              label="接頭辞 (ファイルのキー. 空なら全てのキーに当てはまる)"
+              label="接頭辞 (ファイルのキー。空なら全てのキーに当てはまる)"
               value={rule.from ?? ''}
               placeholder="model.blocks."
               onCommit={(text) => replace(index, { ...rule, from: text })}
@@ -596,10 +596,12 @@ function RemapRows({
           />
           {ruleKind(rule) === 'pattern' && (
             <TextField
-              label="番号に足す数 (offset. 省略可)"
+              label="番号に足す数 (offset、省略可)"
               value={rule.offset === undefined ? '' : String(rule.offset)}
               placeholder="-6"
-              check={(text) => (text === '' || /^-?\d+$/.test(text) ? null : '整数にしてください')}
+              check={(text) =>
+                text === '' || /^-?\d+$/.test(text) ? null : '整数にしてください。'
+              }
               onCommit={(text) => {
                 const { offset: _offset, ...rest } = rule
                 void _offset
@@ -645,7 +647,7 @@ function ReadWeights({ onRead, stamp }: { onRead: () => Promise<WeightsResult>; 
       {current && read.data?.ok && (
         <section role="status" aria-label="重みの読み込みの報告" className="space-y-2">
           {read.data.reports.length === 0 && (
-            <p className="text-xs text-ink-3">外部の重みを読むノードがありません.</p>
+            <p className="text-xs text-ink-3">外部の重みを読むノードがありません。</p>
           )}
           {read.data.reports.map((report) => (
             <ReportCard key={report.node} report={report} />

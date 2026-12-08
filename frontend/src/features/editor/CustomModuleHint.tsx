@@ -25,9 +25,9 @@ export function CustomModuleHint({ issues }: { issues: Issue[] }) {
       className="space-y-1 rounded-md border border-line bg-surface-2 p-2 text-xs text-ink-2"
     >
       <p>
-        自作の部品なら, 部品を宣言したモジュールの名前を起動の設定{' '}
-        <code className="font-mono">{env}</code> (カンマ区切り) に足して,
-        アプリを起動し直してください.
+        自作の部品なら、部品を宣言したモジュールの名前を起動の設定{' '}
+        <code className="font-mono">{env}</code> (カンマ区切り) に足して、
+        アプリを起動し直してください。
       </p>
       <p className="font-mono break-all text-ink-3">{env}=my_lab.units make serve</p>
       <p className="text-ink-3">
@@ -41,8 +41,8 @@ export function CustomModuleHint({ issues }: { issues: Issue[] }) {
               : '-'}
       </p>
       <p className="text-ink-3">
-        書いたモジュールは起動のときに任意のコードとして動くので,
-        信頼できるものだけを書いてください. 定義に書かれた名前からは何も読み込みません.
+        書いたモジュールは起動のときに任意のコードとして動くので、
+        信頼できるものだけを書いてください。定義に書かれた名前からは何も読み込みません。
       </p>
     </div>
   )

@@ -127,11 +127,11 @@ function unitLabel(
     .join(', ')
   const state =
     errors > 0
-      ? `, エラー ${errors} 件`
+      ? `、エラー ${errors} 件`
       : result?.status === 'error'
-        ? ', 計算のエラー'
+        ? '、計算のエラー'
         : result?.status === 'skipped'
-          ? ', 前のノードのエラーで計算できない'
+          ? '、前のノードのエラーで計算できない'
           : ''
-  return `ノード ${name} (${unit})${shapes ? `, 出力 ${shapes}` : ''}${state}`
+  return `ノード ${name} (${unit})${shapes ? `、出力 ${shapes}` : ''}${state}`
 }

@@ -85,10 +85,10 @@ export function parseShareLines(text: string): Record<string, string> | string {
     .filter((line) => line.length > 0)
   for (const line of lines) {
     const match = /^([^=\s]+)\s*=\s*([A-Za-z_][A-Za-z0-9_]*\.[^\s]+)$/.exec(line)
-    if (!match) return `「${line}」は「weight = embed.weight」の形にしてください`
+    if (!match) return `「${line}」は「weight = embed.weight」の形にしてください。`
     result[match[1]!] = match[2]!
   }
-  if (Object.keys(result).length === 0) return '1 行以上書いてください'
+  if (Object.keys(result).length === 0) return '1 行以上書いてください。'
   return result
 }
 

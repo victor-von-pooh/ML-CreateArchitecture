@@ -65,7 +65,7 @@ async function expectContract(dialog: Locator, file: string, places: string[]) {
     .click()
   const findings = save.getByRole('region', { name: '学習スクリプトの雛形に合わない所' })
   await expect(findings.getByRole('alert')).toContainText(
-    `モデルの入力と出力に, 学習スクリプトの雛形が読む形と合わない所が ${places.length} 件あります`,
+    `モデルの入力と出力に、学習スクリプトの雛形が読む形と合わない所が ${places.length} 件あります`,
   )
   for (const place of places) await expect(findings).toContainText(place)
   await expect(findings.getByRole('listitem')).toHaveCount(places.length)
@@ -109,10 +109,10 @@ test('データセットから入力と出力を作ると, エラー無しで形
   // 入れた結果 (入力の形, 出す値の数, 置いた head) をダイアログに出す
   const result = section.getByRole('status')
   await expect(result).toContainText('入力 x [4, 3]')
-  await expect(result).toContainText('クラス 3, 出力の値の数 3')
+  await expect(result).toContainText('クラス 3、出力の値の数 3')
   await expect(result).toContainText('全結合の head (出力の値 3 個) を置き')
   await expect(result).toContainText(
-    'このまま保存して学習できます. 層を足すときは左の一覧から部品を置いて',
+    'このまま保存して学習できます。層を足すときは左の一覧から部品を置いて',
   )
   await dialog.getByRole('button', { name: '閉じる' }).click()
 
@@ -167,12 +167,12 @@ test('同梱の U-Net の例を, ファイルの組のデータセットのチ�
   // チャンネルは 1, 決まらない高さと幅は例の 32 のまま, クラスは背景を含む 3
   const result = section.getByRole('status')
   await expect(result).toContainText('入力 image [4, 1, ?, ?]')
-  await expect(result).toContainText('正解 mask (mask), クラス 3, 出力の値の数 3')
+  await expect(result).toContainText('正解 mask (mask)、クラス 3、出力の値の数 3')
   await expect(result).toContainText(
-    '定義が雛形 unet_segmentation のままなので, データに合わせる引数を雛形の書き換え',
+    '定義が雛形 unet_segmentation のままなので、データに合わせる引数を雛形の書き換え',
   )
   await expect(result).toContainText(
-    '雛形の引数 channels (チャンネル数) を 3 から 1 にしました (入力 image の形の 2 番目, enc1a の in_channels)',
+    '雛形の引数 channels (チャンネル数) を 3 から 1 にしました (入力 image の形の 2 番目、enc1a の in_channels)',
   )
   await expect(result).toContainText(
     '雛形の引数 classes (クラス数) を 2 から 3 にしました (head の out_channels)',
@@ -203,13 +203,13 @@ test('同梱の点群の例を, ファイルの組のデータセットの入力
   const result = section.getByRole('status')
   await expect(result).toContainText('入力 observed [4, 128, 3]')
   await expect(result).toContainText(
-    '定義が雛形 point_cloud_predictor のままなので, データに合わせる引数を雛形の書き換え',
+    '定義が雛形 point_cloud_predictor のままなので、データに合わせる引数を雛形の書き換え',
   )
   await expect(result).toContainText(
     '雛形の引数 points_in (入力の点の数) を 512 から 128 にしました (入力 observed の形の 2 番目)',
   )
   await expect(result).toContainText(
-    '雛形の引数 points_out (出す点の数) を 256 から 64 にしました (decode2 の out_features (× 3), cloud の shape の 1 番目)',
+    '雛形の引数 points_out (出す点の数) を 256 から 64 にしました (decode2 の out_features (× 3)、cloud の shape の 1 番目)',
   )
   await dialog.getByRole('button', { name: '閉じる' }).click()
   await expect(page.locator('[data-id="cloud"]')).toContainText('[4, 64, 3]', {
@@ -245,16 +245,16 @@ test('同梱の拡散の例に表のデータセットを入れると, 残す時
   const result = section.getByRole('status')
   await expect(result).toContainText('入力 x [4, 3]')
   await expect(result).toContainText(
-    '入力 t はデータセットにありませんが, つないでいるので残しました. 最初の次元 (バッチ) は例の大きさ 4 にしました ([4])',
+    '入力 t はデータセットにありませんが、つないでいるので残しました。最初の次元 (バッチ) は例の大きさ 4 にしました ([4])',
   )
   await expect(result).toContainText(
-    '定義が雛形 diffusion_denoiser のままなので, データに合わせる引数を雛形の書き換え',
+    '定義が雛形 diffusion_denoiser のままなので、データに合わせる引数を雛形の書き換え',
   )
   await expect(result).toContainText(
-    '雛形の引数 features (特徴の数) を 16 から 3 にしました (入力 x の形の 2 番目, x_fc の in_features, head の out_features)',
+    '雛形の引数 features (特徴の数) を 16 から 3 にしました (入力 x の形の 2 番目、x_fc の in_features、head の out_features)',
   )
   await expect(result).toContainText(
-    'データセットが決める出力の値の数 3 は使っていません (雛形 diffusion_denoiser の出力の大きさは雛形の決まりで決まります.',
+    'データセットが決める出力の値の数 3 は使っていません。雛形 diffusion_denoiser の出力の大きさは、雛形の決まりに従います。',
   )
   await dialog.getByRole('button', { name: '閉じる' }).click()
 
@@ -571,17 +571,17 @@ test('異常の検知の問題の設定を新しく始めるときに選ぶと�
   await data.getByRole('button', { name: '入力と出力を作る' }).click()
   const result = data.getByRole('status')
   await expect(result).toContainText(
-    'データセットから入れました: 入力 x [4, 3], タスク anomaly, 目的変数 is_anomaly, 出力の値の数 3',
+    'データセットから入れました: 入力 x [4, 3]、タスク anomaly、目的変数 is_anomaly、出力の値の数 3',
   )
   await expect(result).toContainText(
-    '問題 e2e の異常の検知 は異常の検知 (オートエンコーダー)なので, 入力と出力の幅を, 学習に使う列の数 3 にしました ' +
-      '(オートエンコーダーは入力を作り直すので, 出力を入力と同じ幅にします. 正解ラベルの列 is_anomaly は数えません)',
+    '問題 e2e の異常の検知 は異常の検知 (オートエンコーダー)なので、入力と出力の幅を、学習に使う列の数 3 にしました ' +
+      '(オートエンコーダーは入力を作り直すので、出力を入力と同じ幅にします。正解ラベルの列 is_anomaly は数えません)',
   )
   await expect(result).toContainText(
-    '定義が雛形 tabular_autoencoder のままなので, データに合わせる引数を雛形の書き換え',
+    '定義が雛形 tabular_autoencoder のままなので、データに合わせる引数を雛形の書き換え',
   )
   await expect(result).toContainText(
-    '雛形の引数 features (特徴の数) を 16 から 3 にしました (入力 x の形の 2 番目, enc1 の in_features, dec2 の out_features)',
+    '雛形の引数 features (特徴の数) を 16 から 3 にしました (入力 x の形の 2 番目、enc1 の in_features、dec2 の out_features)',
   )
 
   // 作った定義は骨組みに合うので, 合わない所を出さずに書く
@@ -635,21 +635,21 @@ test('効果の見積もりの問題の設定を新しく始めるときに選�
   await data.getByRole('button', { name: '入力と出力を作る' }).click()
   const result = data.getByRole('status')
   await expect(result).toContainText(
-    'データセットから入れました: 入力 x [4, 2], タスク uplift, 目的変数 purchased, 出力の値の数 1',
+    'データセットから入れました: 入力 x [4, 2]、タスク uplift、目的変数 purchased、出力の値の数 1',
   )
   await expect(result).toContainText(
-    '問題 e2e のクーポンの効果 は効果の見積もりなので, 入力の幅を, 学習に使う列の数 2 にしました. ' +
-      '入力に入れない列: 処置 (行動したかどうか. クーポンを配ったかなど) の列 coupon, ' +
-      '結果 (行動の後にどうなったか. 買ったかなど) の列 purchased, 行を見分ける id の列 customer_id ' +
-      '(効果は処置したときとしないときの結果の差として学ぶので, 処置と結果は入力に入れません). ' +
-      '効果の見積もりの 2 つの出力 (処置したときと, しないときの結果の予測) は, ' +
+    '問題 e2e のクーポンの効果 は効果の見積もりなので、入力の幅を、学習に使う列の数 2 にしました。' +
+      '入力に入れない列: 処置 (行動したかどうか。クーポンを配ったかなど) の列 coupon、' +
+      '結果 (行動の後にどうなったか。買ったかなど) の列 purchased、行を見分ける id の列 customer_id。' +
+      '効果は処置したときとしないときの結果の差として学ぶので、処置と結果は入力に入れません。' +
+      '効果の見積もりの 2 つの出力 (処置したときと、しないときの結果の予測) は、' +
       'どちらも 1 行に 1 つの値です',
   )
   await expect(result).toContainText(
-    '定義が雛形 tabular_uplift のままなので, データに合わせる引数を雛形の書き換え',
+    '定義が雛形 tabular_uplift のままなので、データに合わせる引数を雛形の書き換え',
   )
   await expect(result).toContainText(
-    '雛形の引数 features (特徴の数) を 16 から 2 にしました (入力 x の形の 2 番目, treated1 の in_features, control1 の in_features)',
+    '雛形の引数 features (特徴の数) を 16 から 2 にしました (入力 x の形の 2 番目、treated1 の in_features、control1 の in_features)',
   )
   await expect(result).toContainText('出力 treated と control の値の数は雛形の 1 のままです')
 
@@ -706,24 +706,24 @@ test('価格の最適化の問題の設定を新しく始めるときに選ぶ�
   await data.getByRole('button', { name: '入力と出力を作る' }).click()
   const result = data.getByRole('status')
   await expect(result).toContainText(
-    'データセットから入れました: 入力 x [4, 3], タスク price, 目的変数 units, 出力の値の数 1',
+    'データセットから入れました: 入力 x [4, 3]、タスク price、目的変数 units、出力の値の数 1',
   )
   await expect(result).toContainText(
-    '問題 e2e の値段の見直し は価格の最適化なので, ' +
-      '入力の幅を, 商品の特徴の列と値段の列を合わせた 3 列にしました. ' +
-      '値段 (商品の売り値) の列 price は入力の最後の列です. ' +
-      '次の列は入力に入れません: 販売数 (予測する値) の列 units, ' +
-      '原価 (仕入れか作るのにかかる値段. 利益の計算に使う) の列 unit_cost, ' +
-      '商品の id (値段を選ぶ単位) の列 product_id, 行を見分ける id の列 record_id',
+    '問題 e2e の値段の見直し は価格の最適化なので、' +
+      '入力の幅を、商品の特徴の列と値段の列を合わせた 3 列にしました。' +
+      '値段 (商品の売り値) の列 price は入力の最後の列です。' +
+      '次の列は入力に入れません: 販売数 (予測する値) の列 units、' +
+      '原価 (仕入れか作るのにかかる値段。利益の計算に使う) の列 unit_cost、' +
+      '商品の id (値段を選ぶ単位) の列 product_id、行を見分ける id の列 record_id',
   )
   await expect(result).toContainText(
-    '定義が雛形 tabular_price のままなので, データに合わせる引数を雛形の書き換え',
+    '定義が雛形 tabular_price のままなので、データに合わせる引数を雛形の書き換え',
   )
   await expect(result).toContainText(
-    '雛形の引数 features (特徴の数) を 17 から 3 にしました (入力 x の形の 2 番目, units1 の in_features)',
+    '雛形の引数 features (特徴の数) を 17 から 3 にしました (入力 x の形の 2 番目、units1 の in_features)',
   )
   await expect(result).toContainText(
-    '出力の値の数は変えていません (販売数の予測は 1 行に 1 つの値なので, 雛形の 1 のまま使います)',
+    '出力の値の数は変えていません (販売数の予測は 1 行に 1 つの値なので、雛形の 1 のまま使います)',
   )
 
   // 作った定義は骨組みに合うので, 合わない所を出さずに書く
@@ -779,26 +779,26 @@ test('需要の予測と発注の問題の設定を新しく始めるときに�
   await data.getByRole('button', { name: '入力と出力を作る' }).click()
   const result = data.getByRole('status')
   await expect(result).toContainText(
-    'データセットから入れました: 入力 x [4, 5], タスク demand, 目的変数 demand, 出力の値の数 4',
+    'データセットから入れました: 入力 x [4, 5]、タスク demand、目的変数 demand、出力の値の数 4',
   )
   await expect(result).toContainText(
-    '問題 e2e の発注の見直し は需要の予測と発注なので, ' +
-      '入力の幅を, 学習に使う 5 列にしました ' +
-      '(商品の特徴, 過去の販売数のラグと移動平均, 曜日などの列). ' +
+    '問題 e2e の発注の見直し は需要の予測と発注なので、' +
+      '入力の幅を、学習に使う 5 列にしました ' +
+      '(商品の特徴、過去の販売数のラグと移動平均、曜日などの列)。' +
       '次の列は入力に入れません: ' +
-      '日ごとの販売数 (予測期間の合計が予測する値) の列 units, ' +
-      '商品の id (発注の数を決める単位) の列 product_id, 日付 (発注を決める日) の列 date, ' +
-      '在庫の数 (発注の数から引く) の列 stock, 行を見分ける id の列 record_id',
+      '日ごとの販売数 (予測期間の合計が予測する値) の列 units、' +
+      '商品の id (発注の数を決める単位) の列 product_id、日付 (発注を決める日) の列 date、' +
+      '在庫の数 (発注の数から引く) の列 stock、行を見分ける id の列 record_id',
   )
   await expect(result).toContainText(
-    '定義が雛形 tabular_demand のままなので, データに合わせる引数を雛形の書き換え',
+    '定義が雛形 tabular_demand のままなので、データに合わせる引数を雛形の書き換え',
   )
   await expect(result).toContainText(
-    '雛形の引数 features (特徴の数) を 16 から 5 にしました (入力 x の形の 2 番目, demand1 の in_features)',
+    '雛形の引数 features (特徴の数) を 16 から 5 にしました (入力 x の形の 2 番目、demand1 の in_features)',
   )
   await expect(result).toContainText(
-    '出力 quantiles の値の数を, 学ぶ分位点の水準 0.1, 0.5, 0.75, 0.9 の数 4 ' +
-      '(学習のプロジェクトの学習の設定にある水準. 水準ごとに 1 つの値) にしました ' +
+    '出力 quantiles の値の数を、学ぶ分位点の水準 (0.1, 0.5, 0.75, 0.9) の数 4 ' +
+      '(学習のプロジェクトの設定にある水準。水準ごとに 1 つの値) にしました ' +
       '(雛形の引数 levels を 9 から 4 に: demand2 の out_features)',
   )
 
@@ -846,22 +846,22 @@ test('ランキングの問題の設定を選んで入力と出力を作ると, 
 
   // 反応の表の 7 人と 5 品のうち, 学習用にいる 6 人と 4 品にする (決め方を初めに出す)
   const result = data.getByRole('status')
-  await expect(result).toContainText('反応の表から入れました: 入力 user [4, 6], item [4, 4]')
+  await expect(result).toContainText('反応の表から入れました: 入力 user [4, 6]、item [4, 4]')
   await expect(result).toContainText(
-    '問題 e2e の推薦 はランキングなので, 入力 user の大きさを学習用の利用者の数 6 に, ' +
+    '問題 e2e の推薦 はランキングなので、入力 user の大きさを学習用のユーザーの数 6 に、' +
       'item の大きさを学習用のアイテムの数 4 にしました',
   )
   await expect(result).toContainText(
-    '(時刻の順に分けた学習用の反応は 32 行. 分ける割合は学習のプロジェクトの学習の設定にある, 検証用 0.1 とテスト用 0.1',
+    '(時刻の順に分けた学習用の反応は 32 行。分ける割合は学習のプロジェクトの設定にある、検証用 0.1 とテスト用 0.1',
   )
   await expect(result).toContainText(
-    '定義が雛形 two_tower_retrieval のままなので, データに合わせる引数を雛形の書き換え',
+    '定義が雛形 two_tower_retrieval のままなので、データに合わせる引数を雛形の書き換え',
   )
   await expect(result).toContainText(
-    '雛形の引数 users (利用者の数) を 12 から 6 にしました (入力 user の形の 2 番目, user_fc1 の in_features)',
+    '雛形の引数 users (ユーザーの数) を 12 から 6 にしました (入力 user の形の 2 番目、user_fc1 の in_features)',
   )
   await expect(result).toContainText(
-    '雛形の引数 items (アイテムの数) を 20 から 4 にしました (入力 item の形の 2 番目, item_fc1 の in_features)',
+    '雛形の引数 items (アイテムの数) を 20 から 4 にしました (入力 item の形の 2 番目、item_fc1 の in_features)',
   )
 
   // 作った定義は骨組みに合うので, 合わない所を出さずに書く

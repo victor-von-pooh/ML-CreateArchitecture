@@ -76,11 +76,11 @@ export function Palette({
             setQuery('')
           }}
           aria-describedby={`${searchId}-hint`}
-          placeholder="部品を探す (例: conv, gcn)"
+          placeholder="部品を探す (例: conv、gcn)"
           className="h-8 w-full rounded-md border border-line bg-bg pr-2 pl-7 text-xs"
         />
         <p id={`${searchId}-hint`} className="sr-only">
-          Enter で一番合う部品 (名前が一致するもの) を置きます
+          Enter で一番合う部品 (名前が一致するもの) を置きます。
         </p>
       </div>
       {onImport && (
@@ -88,7 +88,7 @@ export function Palette({
           <button
             type="button"
             onClick={onImport}
-            title="保存した定義か例を, この定義の中で 1 つの部品 (部分モデル) として使えるようにする"
+            title="保存した定義か例を、この定義の中で 1 つの部品 (部分モデル) として使えるようにする"
             className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-xs text-ink-2 hover:bg-surface-2"
           >
             <Layers className="size-3.5 text-ink-3" aria-hidden />
@@ -163,7 +163,7 @@ export function Palette({
                           type="button"
                           onClick={() => onRefresh(unit)}
                           aria-label={`部分モデル ${unit.name} を元の定義からコピーし直す`}
-                          title={`部分モデル ${unit.name} を, コピー元の定義の今の中身でコピーし直す`}
+                          title={`部分モデル ${unit.name} を、コピー元の定義の今の中身でコピーし直す`}
                           className="flex size-6 shrink-0 items-center justify-center rounded text-ink-3 hover:bg-surface-2 hover:text-accent-text"
                         >
                           <RefreshCw className="size-3" aria-hidden />
@@ -188,7 +188,7 @@ export function Palette({
           )
         })}
         {groups.length === 0 && (
-          <p className="p-3 text-xs text-ink-3">見つかりません. 別の言葉で探してください.</p>
+          <p className="p-3 text-xs text-ink-3">見つかりません。別の言葉で探してください。</p>
         )}
       </div>
     </div>
@@ -203,5 +203,5 @@ function appReason(reason: string): string {
 /** 部品の説明 (学習済みの重みを読める部品は, ライセンスを詳細で確かめる案内を足す) */
 function unitTitle(unit: UnitSpec): string {
   if (!unit.weights_params?.length) return unit.description
-  return `${unit.description} (学習済みの重みを読める. ライセンスは置いた後の詳細で確認する)`
+  return `${unit.description} (学習済みの重みを読めます。ライセンスは置いた後の詳細で確認してください)`
 }

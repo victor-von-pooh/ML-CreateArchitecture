@@ -236,7 +236,7 @@ export function Inspector({
           }}
         />
         <p className="text-xs text-ink-3">
-          モデルの出力. 出力が 1 つならその値, 2 つ以上なら名前ごとの辞書を返します.
+          モデルの出力です。出力が 1 つならその値、2 つ以上なら名前ごとの辞書を返します。
         </p>
         {name in spec.outputs && (
           <p className="font-mono text-xs">形: {shape ? formatShape(shape) : '?'}</p>
@@ -284,8 +284,8 @@ export function Inspector({
           }}
         />
         <p className="text-xs text-ink-3">
-          モデルの入力. 形 (バッチの次元も含めて書いたとおり) と型は形の推定にだけ使います. 1
-          の次元は他の大きさに合ってしまうので避けてください.
+          モデルの入力です。形 (バッチの次元も含めて書いたとおり) と型は形の推定にだけ使います。1
+          の次元は他の大きさに合ってしまうので避けてください。
         </p>
         <ParamField
           // 入力を選び直したら作り直して値とエラーを合わせる
@@ -304,7 +304,7 @@ export function Inspector({
           check={(text) =>
             parseShape(text)
               ? null
-              : '0 以上の整数を並べてください (例: [4, 16] か (4, 16). 括弧は閉じる)'
+              : '0 以上の整数を並べてください。[4, 16] や (4, 16) のように書けます。括弧を付けるときは閉じてください。'
           }
           onChange={(value) => {
             const shape = parseShape(value)
@@ -523,7 +523,7 @@ export function Inspector({
         variant="secondary"
         icon={Copy}
         onClick={() => onDuplicate(selected)}
-        title="引数ごとコピーしたノードを右下に置く (Ctrl+D. Ctrl+C と Ctrl+V でもコピーできる)"
+        title="引数ごとコピーしたノードを右下に置く (Ctrl+D、または Ctrl+C と Ctrl+V でもコピーできる)"
         aria-keyshortcuts="Control+D Meta+D"
       >
         複製

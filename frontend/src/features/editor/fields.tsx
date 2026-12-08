@@ -3,6 +3,7 @@ import { memo, useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import type { Issue } from '../../api/client'
 import { friendlyLocation, friendlyMessage } from '../../lib/issues'
+import { withoutEnd } from '../../lib/format'
 import { Button, FieldError } from '../../components/ui'
 import { describedBy } from '../../components/common-utils'
 import {
@@ -67,7 +68,9 @@ export function ParamField({
         ? null
         : {
             message:
-              value === undefined ? message : `${message} (定義は前の値 ${format(value)} のまま)`,
+              value === undefined
+                ? message
+                : `${withoutEnd(message)} (定義は前の値 ${format(value)} のまま)。`,
           },
     )
     // 値が変わらない場合は反映しない (元に戻すの履歴に残さないため)
@@ -320,7 +323,7 @@ export function UnitParamField({
               ) : (
                 <p key={child.name} className="text-[11px] text-ink-3">
                   <span className="font-mono">{child.name}</span>: 引数の部品の入れ子は {UNIT_DEPTH}{' '}
-                  段までです
+                  段までです。
                 </p>
               )
             ) : (
@@ -412,9 +415,9 @@ export function ExtraParams({
   const add = () => {
     const key = draft.trim()
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key))
-      return setError('英字か _ で始まる名前にしてください')
-    if (PYTHON_KEYWORDS.has(key)) return setError('Python の予約語は使えません')
-    if (known.has(key) || key in values) return setError('その引数は既にあります')
+      return setError('英字か _ で始まる名前にしてください。')
+    if (PYTHON_KEYWORDS.has(key)) return setError('Python の予約語は使えません。')
+    if (known.has(key) || key in values) return setError('その引数は既にあります。')
     setError(null)
     setDraft('')
     onChange(key, 0)
@@ -440,7 +443,7 @@ export function ExtraParams({
               onChange={(next) => onChange(key, next)}
               // 空は外すのではなくエラー (外すのはごみ箱), null は文字で見せて残す
               check={(text) =>
-                text.trim() === '' ? '値を入れてください (外す場合はごみ箱)' : null
+                text.trim() === '' ? '値を入れてください (外す場合はごみ箱)。' : null
               }
               format={(item) => (item === null ? 'null' : formatValue(item))}
             />
@@ -497,8 +500,8 @@ export function NameField({
   const inputRef = useRef<HTMLInputElement>(null)
   const commit = (value: string) => {
     if (value === name) return setError(null)
-    if (!isValidName(value)) return setError('英字か _ で始まり, 英数字と _ だけにしてください')
-    if (taken(value)) return setError('同じ名前が既にあります')
+    if (!isValidName(value)) return setError('英字か _ で始まり、英数字と _ だけにしてください。')
+    if (taken(value)) return setError('同じ名前が既にあります。')
     setError(null)
     onRename(value)
     // 名前を変えると欄を作り直すので, 新しい名前の欄にフォーカスを戻す
@@ -737,7 +740,7 @@ export function SubgraphContents({
           <Button
             variant="ghost"
             onClick={onFork}
-            title="同じ部分モデルを使う他のノードはそのままで, このノードだけ中身を変えられるようにコピーする"
+            title="同じ部分モデルを使う他のノードはそのままで、このノードだけ中身を変えられるようにコピーする"
           >
             このノードだけの部分モデルにする
           </Button>

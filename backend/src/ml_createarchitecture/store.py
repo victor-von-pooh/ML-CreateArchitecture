@@ -146,7 +146,7 @@ class ModelStore:
         # 保存場所の外を指せないように名前の文字を限定
         if not NAME_PATTERN.fullmatch(name):
             raise ModelError(
-                f"名前 {name!r} は英数字, _, - (64 文字まで) にしてください"
+                f"名前 {name!r} は英数字、_、- (64 文字まで) にしてください。"
             )
         path = self.root / f"{name}.yaml"
 
@@ -203,7 +203,7 @@ class ModelStore:
         # ファイルの存在と, 定義として読めることの確認
         path = self.path_for(name)
         if not path.is_file():
-            raise ModelError(f"定義 {name} が見つかりません")
+            raise ModelError(f"定義 {name} が見つかりません。")
         try:
             spec: dict[str, Any] = load_spec(path)
         except (ValueError, OSError, yaml.YAMLError) as error:
@@ -273,6 +273,6 @@ class ModelStore:
         try:
             path.unlink()
         except FileNotFoundError as error:
-            raise ModelNotFoundError(f"定義 {name} が見つかりません") from error
+            raise ModelNotFoundError(f"定義 {name} が見つかりません。") from error
         except OSError as error:
             raise ModelError(f"定義 {name} を消せません: {error}") from error
