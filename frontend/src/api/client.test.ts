@@ -91,9 +91,11 @@ describe('readError と contractDetail', () => {
     expect(contractDetail(await caught())).toBeNull()
   })
 
-  it('既定の 404 は経路のエラーで, JSON でない本文は状態の番号と文', async () => {
+  it('既定の 404 はエンドポイントのエラーで, JSON でない本文は状態の番号と文', async () => {
     mockFetch(404, { detail: 'Not Found' })
-    expect(((await caught()) as ApiError).message).toBe('API の経路が見つかりません (404)')
+    expect(((await caught()) as ApiError).message).toBe(
+      'API のエンドポイントが見つかりません (404)',
+    )
     vi.stubGlobal(
       'fetch',
       vi.fn(() =>

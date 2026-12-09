@@ -96,7 +96,7 @@ export function contractDetail(
 
 /**
  * エラーのレスポンスから表示する文と, 文でない detail を取り出す. 文は共通の
- * errorText で作る (422 は欄ごとに 1 行, 既定の 404 は経路のエラー, message を持つ
+ * errorText で作る (422 は欄ごとに 1 行, 既定の 404 はエンドポイントのエラー, message を持つ
  * detail はその文)
  */
 async function readError(response: Response): Promise<{ message: string; detail: unknown }> {
