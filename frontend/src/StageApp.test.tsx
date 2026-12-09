@@ -718,17 +718,16 @@ describe('StageApp', () => {
       expect(await screen.findByText(/この問題に記録した定義を開きました/)).toBeInTheDocument()
       // 保存する名前の欄が記録の名前で作り直された後も開いたまま
       expect(screen.getByDisplayValue('cnn')).toBeInTheDocument()
-      const dialog = screen.getByRole('dialog', {
+      // 上の操作を作り直すと枠も新しく作られ, 描いた直後は開く前 (showModal は描いた後の
+      // effect で呼ぶ) なので, 開くまで待つ. 開く前の枠は名前を持たない
+      const dialog = await screen.findByRole('dialog', {
         name: 'データセットと学習のプロジェクト',
         hidden: true,
       })
-      // 閉じたら, 作り直されても開き直さない
+      // 閉じたら, 作り直されても開き直さない. 名前で探すと開く前の枠を見落とすので, 枠そのものが
+      // 無いことを確認する
       fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
-      await waitFor(() =>
-        expect(
-          screen.queryByRole('dialog', { name: 'データセットと学習のプロジェクト', hidden: true }),
-        ).toBeNull(),
-      )
+      await waitFor(() => expect(screen.queryByRole('dialog', { hidden: true })).toBeNull())
     } finally {
       window.history.replaceState(null, '', '/')
     }
