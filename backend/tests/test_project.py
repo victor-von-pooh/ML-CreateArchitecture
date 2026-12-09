@@ -1611,7 +1611,9 @@ def test_list_problems_with_chained(
         }
         assert entries["a"]["usable"] is True
         assert entries["b"]["usable"] is False
-        assert "段" in entries["b"]["reason"]
+        assert entries["b"]["reason"] == (
+            "段に分けた問題です。ML-Studio でこの問題を選ぶと開けます。"
+        )
 
 
 def test_list_problems_reads_each_file_once(
