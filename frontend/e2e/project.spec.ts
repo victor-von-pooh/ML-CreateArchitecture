@@ -832,7 +832,7 @@ test('ランキングの問題の設定を選んで入力と出力を作ると, 
   // 雛形のままの利用者と品物の数は骨組みが読む数と違うので, 直す場所を出して書かない
   const file = `${rankProject}/models/model.yaml`
   await expectContract(dialog, file, [
-    'inputs.user: 入力 user の最後の次元の大きさを学習用の利用者の数 6 にしてください (今は 12)',
+    'inputs.user: 入力 user の最後の次元の大きさを学習用のユーザーの数 6 にしてください (今は 12)',
     'inputs.item: 入力 item の最後の次元の大きさを学習用のアイテムの数 4 にしてください (今は 20)',
   ])
 
