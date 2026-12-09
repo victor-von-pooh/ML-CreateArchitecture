@@ -38,7 +38,7 @@ import {
 } from './lib/subgraph'
 import { applyDatasetInputs, datasetSummary, sameDefinition } from './lib/dataset'
 import { useDebounced } from './lib/debounce'
-import { withoutEnd } from './lib/format'
+import { formatTime, withoutEnd } from './lib/format'
 import {
   clearDraft,
   clearScopeDrafts,
@@ -1065,7 +1065,7 @@ function Editor() {
             <span>
               保存していない定義{' '}
               <span className="font-mono">{draft.saveName ?? draft.fileName}</span> (
-              {new Date(draft.time).toLocaleString()}) の下書きがあります。
+              {formatTime(draft.time)}) の下書きがあります。
             </span>
             <button
               type="button"
