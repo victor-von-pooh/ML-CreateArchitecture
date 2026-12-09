@@ -2812,6 +2812,10 @@ def modified_at(path: Path) -> Optional[str]:
     return stamp
 
 
+# 一覧で, 選んだ段の無い段に分けた問題に付ける理由
+CHAINED_IN_LIST = "段に分けた問題です。ML-Studio でこの問題を選ぶと開けます。"
+
+
 def problem_entry(path: Path) -> ProblemEntry:
     """
     ML-Pathfinder の保存場所の問題の設定を, 一覧の 1 件にする関数
@@ -2837,6 +2841,12 @@ def problem_entry(path: Path) -> ProblemEntry:
         problem = read_cached_problem(quest, path)[0]
     except READ_ERRORS as error:
         entry.reason = f"問題を読めません: {error}"
+        return entry
+    except HTTPException:
+        # 段に分けた問題で, 選んだ段が無いもの (段を選んでいない, 別の問題の
+        # 段を選んでいる). 1 件のために一覧の全てを止めない. 「段」の欄には
+        # 今の問題の段しか並ばないので, 問題を選び替える案内にする
+        entry.reason = CHAINED_IN_LIST
         return entry
     name = problem.get("name") if isinstance(problem, dict) else None
     created = problem.get("created_at") if isinstance(problem, dict) else None

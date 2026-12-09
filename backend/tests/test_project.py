@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from urllib.parse import quote
 
 import numpy as np
 import pandas as pd
@@ -1571,6 +1572,48 @@ def test_list_problems(client: TestClient, tmp_path: Path) -> None:
         if entry["path"] == str(recorded)
     )
     assert first["usable"] is False and "問題の設定の段階" in first["reason"]
+
+
+def test_list_problems_with_chained(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    保存場所に段に分けた問題があっても一覧を返し, その問題は理由を付けて
+    使えないとすることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 書き出した段が 1 つの問題と, 段に分けた問題
+    quest = pytest.importorskip("ml_quest")
+    home = tmp_path / "pathfinder"
+    problem = quest.example_problem(next(iter(quest.EXAMPLES)))
+    project = tmp_path / "proj"
+    quest.make_project(problem, project)
+    save_problem(quest, home, "a", quest.record_project(problem, project))
+    save_problem(quest, home, "b", quest.add_part(problem, "判定"))
+
+    # 段を選ばないときも, 別の問題の段を選んだときも, 一覧は止まらない
+    for headers in ({}, {"x-ml-part": quote("無い段")}):
+        response = client.get("/api/problems", headers=headers)
+        assert response.status_code == 200, response.text
+        entries = {
+            Path(entry["path"]).parent.name: entry
+            for entry in response.json()["problems"]
+        }
+        assert entries["a"]["usable"] is True
+        assert entries["b"]["usable"] is False
+        assert entries["b"]["reason"] == (
+            "段に分けた問題です。ML-Studio でこの問題を選ぶと開けます。"
+        )
 
 
 def test_list_problems_reads_each_file_once(
