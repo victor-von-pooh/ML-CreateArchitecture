@@ -2838,6 +2838,11 @@ def problem_entry(path: Path) -> ProblemEntry:
     except READ_ERRORS as error:
         entry.reason = f"問題を読めません: {error}"
         return entry
+    except HTTPException as error:
+        # 段に分けた問題で, 選んだ段が無いもの (段を選んでいない, 別の問題の
+        # 段を選んでいる). 1 件のために一覧の全てを止めない
+        entry.reason = str(error.detail)
+        return entry
     name = problem.get("name") if isinstance(problem, dict) else None
     created = problem.get("created_at") if isinstance(problem, dict) else None
     if not isinstance(name, str) or not created:
