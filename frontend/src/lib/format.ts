@@ -78,6 +78,14 @@ export function formatCount(value: number | null | undefined): string {
   return String(value)
 }
 
+/** ISO 8601 の時刻を, 手元の日付と時刻で (読めなければそのまま) */
+export function formatTime(value: string | null | undefined): string {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return date.toLocaleString('ja-JP', { dateStyle: 'short', timeStyle: 'short' })
+}
+
 /**
  * ホームの下を ~ にした短いパス
  *

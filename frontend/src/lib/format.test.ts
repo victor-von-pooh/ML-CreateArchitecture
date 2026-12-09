@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { shortPath, withoutEnd } from './format'
+import { formatTime, shortPath, withoutEnd } from './format'
 
 describe('shortPath', () => {
   it('ホームの下を ~ にする', () => {
@@ -38,5 +38,16 @@ describe('withoutEnd', () => {
     expect(withoutEnd('read failed.')).toBe('read failed')
     expect(withoutEnd('読めません。  \n')).toBe('読めません')
     expect(withoutEnd('読めません  ')).toBe('読めません')
+  })
+})
+
+describe('formatTime', () => {
+  it('時刻を日本語の形の日付と時刻にする', () => {
+    expect(formatTime('2026-12-09T11:21:47+09:00')).toMatch(/^2026\/12\/\d{1,2} \d{1,2}:\d{2}$/)
+  })
+
+  it('空なら空の文字にし, 読めなければそのまま返す', () => {
+    expect(formatTime(null)).toBe('')
+    expect(formatTime('不明')).toBe('不明')
   })
 })
