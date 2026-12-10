@@ -3577,7 +3577,7 @@ def progress_of(
     # 目印にあるデータセットと今のデータセット (目印が無いか別の場所は
     # 新しさ不明). 形がデータセットと合わない定義は済みにしない (学習が
     # 必ず失敗するため)
-    done = progress_state("done", "モデルの定義を保存しています。")
+    done = progress_state("done", "モデルの定義は保存済みです。")
     if not data_needed:
         return done
     mark = read_mark(spec)
@@ -3615,13 +3615,13 @@ def progress_of(
         return progress
     if not known:
         progress = progress_state(
-            "done", "モデルの定義を保存しています (どのデータセットに"
-            "合わせたかは分かりません)。"
+            "done", "モデルの定義は保存済みです (データセットに合うかは"
+            "分かりません)。"
         )
         return progress
     if changed:
         progress = progress_state(
-            "done", "モデルの定義を保存しています (データセットを書き出し"
+            "done", "モデルの定義は保存済みです (データセットを書き出し"
             "直しましたが、入力と出力は変わっていません)。"
         )
         return progress
