@@ -252,6 +252,95 @@ def save_spec(setup: Setup, mark: bool = True) -> None:
         write_mark(setup.spec, str(setup.dataset), setup.project)
 
 
+def test_same_inputs(
+    setup: Setup, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    データセットが変わっても, 入力と出力に関わる値が保存したときと同じなら
+    done で, 値が違うか比べられなければ stale になることを確かめる関数
+
+    Parameters
+    ----------
+    setup: Setup
+        試験の場
+    monkeypatch: pytest.MonkeyPatch
+        モジュールの差し替え
+
+    Returns
+    ----------
+    None
+    """
+    from ml_createarchitecture import project as module
+
+    setup.spec.parent.mkdir(exist_ok=True)
+    setup.spec.write_text("name: m\n")
+    write_mark(setup.spec, str(setup.dataset), setup.project, "a" * 64)
+    now = {"value": "a" * 64}
+    monkeypatch.setattr(module, "inputs_sha256", lambda *_: now["value"])
+    monkeypatch.setattr(module, "PROGRESS_INPUTS", module.InputsCache())
+
+    # 書き出し直しても入力と出力が同じなら done (変わっていないと書く)
+    (setup.dataset / "dataset.yaml").write_text("name: b\n")
+    progress = setup.progress()
+    assert progress["state"] == "done" and progress["next"] is None
+    assert "変わっていません" in progress["summary"]
+
+    # 入力と出力が変わると stale
+    (setup.dataset / "dataset.yaml").write_text("name: c\n")
+    now["value"] = "b" * 64
+    assert setup.progress()["state"] == "stale"
+
+    # 今の値を求められなくても stale
+    (setup.dataset / "dataset.yaml").write_text("name: d\n")
+    now["value"] = None  # type: ignore[assignment]
+    assert setup.progress()["state"] == "stale"
+
+    # 目印に値が無ければ stale (前に残した目印)
+    write_mark(setup.spec, str(setup.dataset), setup.project)
+    (setup.dataset / "dataset.yaml").write_text("name: e\n")
+    now["value"] = "a" * 64
+    assert setup.progress()["state"] == "stale"
+
+
+def test_inputs_values() -> None:
+    """
+    入力と出力に関わる値に, 行の数, 問題の名前, 作り方を入れないことを
+    確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    from ml_createarchitecture.project import (
+        BasedMethod,
+        DatasetInput,
+        DatasetInputs,
+        RankSize,
+        inputs_values,
+    )
+
+    def info(rows: int, based: Any, vocabulary: int) -> DatasetInputs:
+        return DatasetInputs(
+            path=f"/d{rows}",
+            inputs=[DatasetInput(
+                name="x", shape=[4, 424], dtype="int64",
+                dataset_shape=[None, 424], vocabulary=vocabulary
+            )],
+            task="classification", classes=["a", "b"], outputs=2,
+            rank=RankSize(users=3, items=5, rows={"train": rows},
+                          problem=f"p{rows}"),
+            based=based,
+        )
+
+    head = BasedMethod(value="head", label="頭だけ")
+    assert inputs_values(info(1, None, 8000)) == inputs_values(
+        info(2, head, 8000)
+    )
+    assert inputs_values(info(1, None, 8000)) != inputs_values(
+        info(1, None, 9000)
+    )
+
+
 def test_none(setup: Setup) -> None:
     """
     前提があり定義が無いと none になることを確かめる関数

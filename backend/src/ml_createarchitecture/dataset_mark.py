@@ -1,8 +1,8 @@
 """
 モデルの定義の隣に残す, データセットの目印
 
-定義を保存するときに, 元にしたデータセットの dataset.yaml の sha256 を
-models/<名前>.dataset.json に残す. 定義の中には入れない (ML-ModelControl が
+定義を保存するときに, 元にしたデータセットの dataset.yaml の sha256 と,
+モデルの入力と出力に関わる値の sha256 を models/<名前>.dataset.json に残す. 定義の中には入れない (ML-ModelControl が
 知らない項目をエラーにし, 定義の sha256 も替わるため). 学習・評価の段階と
 進みが, データセットを書き出し直した後に定義が古いかを比べるために読む
 """
@@ -369,7 +369,8 @@ def remove_mark(spec_path: Path) -> None:
 
 
 def write_mark(
-    spec_path: Path, dataset: Optional[str], project: Path
+    spec_path: Path, dataset: Optional[str], project: Path,
+    inputs: Optional[str] = None
 ) -> Optional[str]:
     """
     書いた定義の隣に, データセットの目印を残す関数
@@ -386,6 +387,9 @@ def write_mark(
         記録のデータセットの場所 (無ければ目印を残さない)
     project: Path
         プロジェクトのディレクトリ
+    inputs: Optional[str] = None
+        モデルの入力と出力に関わる値の sha256 (求められなければ None で,
+        目印に残さない)
 
     Returns
     ----------
@@ -409,6 +413,8 @@ def write_mark(
         "dataset": {"path": dataset, "sha256": sha256},
         "spec_sha256": spec_sha256,
     }
+    if inputs is not None:
+        record["inputs_sha256"] = inputs
     target = mark_path(spec_path)
     temp: Optional[str] = None
     try:
@@ -449,7 +455,9 @@ def read_mark(spec_path: Path) -> Optional[dict[str, Any]]:
     Returns
     ----------
     dataset: Optional[dict[str, Any]]
-        データセットの目印 (path と sha256). 目印が無い場合は None
+        データセットの目印 (path, sha256 と, 入力と出力に関わる値の
+        sha256 の inputs. inputs は残していなければ None). 目印が無い場合は
+        None
     """
     # 小さいファイルだけを待たずに読む
     fd, _ = open_regular(mark_path(spec_path))
@@ -485,4 +493,11 @@ def read_mark(spec_path: Path) -> Optional[dict[str, Any]]:
     if current is None or current != record["spec_sha256"]:
         return None
 
-    return {"path": dataset["path"], "sha256": dataset["sha256"]}
+    # 入力と出力に関わる値は無くてもよい (残せなかった目印)
+    inputs = record.get("inputs_sha256")
+
+    return {
+        "path": dataset["path"],
+        "sha256": dataset["sha256"],
+        "inputs": inputs if isinstance(inputs, str) else None,
+    }
