@@ -269,7 +269,8 @@ def test_none(setup: Setup) -> None:
     assert progress["state"] == "none" and progress["back"] is None
     assert progress["next"] == {
         "label": "入力と出力を作る",
-        "detail": "作った後、「この場所に保存」で学習のプロジェクトに保存します。",
+        "detail": "入力と出力を作ったら、「この場所に保存」で学習のプロジェクトに"
+        "保存します。",
         "path": "/?dialog=project",
     }
 
