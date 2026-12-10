@@ -370,6 +370,8 @@ function Editor() {
     if (!mounting && owner === after) return
     // 書きかけがある間は置き換えず, 記録した定義を開いていないことの知らせ. 最初に開いたときは,
     // 下書きがあっても記録した定義を開く (下書きは帯で聞き, 押したときだけの置き換え)
+    // unwritten でなく dirty で見る. 学習のプロジェクトに書いた後の定義も, アプリの保存場所と
+    // 違えば画面の書きかけとして残し, 記録した定義で置き換えない
     if (mounting ? dirty : before === null && dirty) {
       if (!mounting) setNotice({ text: NOT_OPENED })
       // 問題を選ぶ前の書きかけは, 選んだ問題の物として扱う (その問題に保存できるように)
