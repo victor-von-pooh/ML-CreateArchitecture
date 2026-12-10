@@ -169,7 +169,7 @@ describe('applyDatasetInputs', () => {
     expect(applied.spec.nodes).toEqual({})
     expect(applied.backToProblem).toBe(true)
     expect(applied.notes.at(-1)).toBe(
-      '作り方が「既製の特徴の上に頭だけ学習」なので、既製のモデルを読む部品が要ります。文を読む既製のモデルは、まだ最後まで学習できません。問題の設定で作り方を「一から学習」に変えてください。',
+      '作り方が「既製の特徴の上に頭だけ学習」なので、既製の重みを読む部品が要ります。文を読む既製のモデルは、まだ最後まで学習できません。問題の設定で作り方を「一から学習」に変えてください。',
     )
     expect(applied.notes.join('\n')).not.toContain('lstm_classifier')
   })
