@@ -969,8 +969,9 @@ describe('StageApp', () => {
     const saving = within(dialog).getByRole('region', { name: '学習のプロジェクトに保存' })
     fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
     await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
-    // 保存場所には保存していないので目印 (*) は残り, 学習のプロジェクトに保存済みと出す
-    expect(screen.getByRole('button', { name: '保存 *' })).toBeInTheDocument()
+    // 学習のプロジェクトに書いたので目印 (*) は出さず, 学習のプロジェクトに保存済みと出す
+    expect(screen.getByRole('button', { name: '保存' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '保存 *' })).not.toBeInTheDocument()
     expect(screen.getByText('学習のプロジェクトに保存済み')).toBeInTheDocument()
     // 段階を移る (部品が外される) と, 書いたものと同じ定義は下書きに書かない
     first.unmount()
@@ -1025,8 +1026,9 @@ describe('StageApp', () => {
     expect(screen.getByText('学習のプロジェクトに保存済み')).toBeInTheDocument()
     // 保存した後に定義を変える (入力を足す)
     fireEvent.click(screen.getByRole('button', { name: '入力' }))
-    // 保存した後に変えたので, 保存済みの表示は消える
+    // 保存した後に変えたので, 保存済みの表示は消え, 目印 (*) を出す
     expect(screen.queryByText('学習のプロジェクトに保存済み')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '保存 *' })).toBeInTheDocument()
     first.unmount()
     // 下書きは変えた後の定義 (加えた入力を持つ)
     expect(Object.keys(onlyDraft().spec.inputs).sort()).toEqual(['input1', 'x'])

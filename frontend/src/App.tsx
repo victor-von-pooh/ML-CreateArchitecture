@@ -316,10 +316,10 @@ function Editor() {
   })
   const screenScope = ownerScope(screenOwner)
   // 最後にプロジェクトに書いた定義と, 書いたときの画面の定義が属する問題 (書いていなければ null).
-  // 保存場所の定義とは別のファイルなので保存していない変更の目印は変えないが, 書いたものと
-  // 同じ定義 (保存する名前は除いて比べる) は下書きに残さない (段階を移って戻ったときに,
-  // 書いたものと同じ定義を戻すかを聞かないため). ML-Studio で問題の設定を替えた後は書いていない
-  // ものとして扱う (別の問題のプロジェクトには書いていないため)
+  // 書いたものと同じ定義 (保存する名前は除いて比べる) は, どこかに保存してある定義として扱う.
+  // 保存の目印 (*) と捨ててよいかの確認を出さず, 下書きにも残さない (ML-Studio の中では
+  // 「この場所に保存」が保存の操作で, 書いた定義は問題を開き直すと開くため). ML-Studio で問題の
+  // 設定を替えた後は書いていないものとして扱う (別の問題のプロジェクトには書いていないため)
   const [projectSaved, setProjectSaved] = useState<{
     spec: Spec
     project: string | null
@@ -530,14 +530,14 @@ function Editor() {
     return freeSpot(rects, wanted, size, bounds)
   }
 
-  // 保存していない変更がある場合は, 閉じる前に確認
+  // どこにも保存していない変更がある場合は, 閉じる前に確認
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
-      if (dirty) event.preventDefault()
+      if (unwritten) event.preventDefault()
     }
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty])
+  }, [unwritten])
 
   // 選んでいるもの (ノード, 入力, 出力) が定義にあるか
   const has = (target: Spec, id: string) =>
@@ -896,7 +896,7 @@ function Editor() {
           whole={whole}
           editing={editingName}
           fileName={fileName}
-          dirty={dirty}
+          dirty={unwritten}
           inProject={dirty && !unwritten && projectSaved !== null}
           check={checkData}
           checking={check.isFetching || debounced !== target}
@@ -1072,7 +1072,7 @@ function Editor() {
               disabled={saving}
               onClick={() => {
                 if (
-                  dirty &&
+                  unwritten &&
                   !window.confirm('保存していない今の変更を捨てて、下書きを戻しますか。')
                 ) {
                   return

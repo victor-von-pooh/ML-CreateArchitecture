@@ -237,6 +237,7 @@ export function Toolbar({
   /** 編集している部分モデルの名前 (本体なら null) */
   editing: string | null
   fileName: string
+  /** どこにも保存していない変更があるか (保存場所にも学習のプロジェクトにも無い. 保存の目印 *) */
   dirty: boolean
   /** 保存場所には保存していないが, 今の定義を学習のプロジェクトに書いた状態 */
   inProject: boolean
@@ -503,7 +504,7 @@ export function Toolbar({
           title={
             validName
               ? inProject
-                ? '* は、アプリの保存場所（モデルの定義の保存先）にまだ保存していない目印です。今の定義は学習のプロジェクトには保存済みです。'
+                ? '今の定義は学習のプロジェクトに保存済みです。「保存」を押すと、アプリの保存場所 (モデルの定義の保存先) にも保存します。'
                 : undefined
               : '名前は英数字、_、- にしてください。'
           }

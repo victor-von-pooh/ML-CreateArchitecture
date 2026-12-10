@@ -447,10 +447,12 @@ test('問題の設定を一覧から選ぶと, 記録のデータセットと保
   await expect(save.getByRole('status')).toHaveAttribute('title', modelFile)
   expect(readFileSync(modelFile, 'utf-8')).toContain('out_features: 3')
 
-  // 保存場所には保存していないので目印 (*) は残るが, 書いた定義と同じものは下書きに残さない
+  // 書いた定義と同じものは下書きに残さない
   // (下書きを書くまで待ってから読み込み直しても, 戻すかを聞かない)
   await dialog.getByRole('button', { name: '閉じる' }).click()
-  await expect(page.getByRole('button', { name: '保存 *' })).toBeVisible()
+  // 学習のプロジェクトに書いた定義なので, 保存の目印 (*) は出さず, 保存済みと出す
+  await expect(page.getByRole('button', { name: '保存', exact: true })).toBeVisible()
+  await expect(page.getByText('学習のプロジェクトに保存済み')).toBeVisible()
   await page.waitForTimeout(1500)
   await page.reload()
   await expect(page.locator('.react-flow')).toBeVisible()
@@ -594,7 +596,9 @@ test('異常の検知の問題の設定を新しく始めるときに選ぶと�
   await expect(page.locator('[data-id="dec2"]')).toContainText('[4, 3]', { timeout: 20_000 })
   await expect(page.locator('[data-id="enc2"]')).toContainText('[4, 4]')
   await expect(page.locator('header')).toContainText('エラー 0 件')
-  await expect(page.getByRole('button', { name: '保存 *' })).toBeVisible()
+  // 学習のプロジェクトに書いた定義なので, 保存の目印 (*) は出さず, 保存済みと出す
+  await expect(page.getByRole('button', { name: '保存', exact: true })).toBeVisible()
+  await expect(page.getByText('学習のプロジェクトに保存済み')).toBeVisible()
 })
 
 test('効果の見積もりの問題の設定を新しく始めるときに選ぶと効果の雛形を開き, 入力の幅を処置の列を除いた列の数にする', async ({
@@ -665,7 +669,9 @@ test('効果の見積もりの問題の設定を新しく始めるときに選�
   await expect(page.locator('[data-id="treated2"]')).toContainText('[4, 1]')
   await expect(page.locator('[data-id="control2"]')).toContainText('[4, 1]')
   await expect(page.locator('header')).toContainText('エラー 0 件')
-  await expect(page.getByRole('button', { name: '保存 *' })).toBeVisible()
+  // 学習のプロジェクトに書いた定義なので, 保存の目印 (*) は出さず, 保存済みと出す
+  await expect(page.getByRole('button', { name: '保存', exact: true })).toBeVisible()
+  await expect(page.getByText('学習のプロジェクトに保存済み')).toBeVisible()
 })
 
 test('価格の最適化の問題の設定を新しく始めるときに選ぶと売れ行きの雛形を開き, 入力の幅を特徴の列と値段の列の数にする', async ({
@@ -737,7 +743,9 @@ test('価格の最適化の問題の設定を新しく始めるときに選ぶ�
   })
   await expect(page.locator('[data-id="units_softplus"]')).toContainText('[4, 1]')
   await expect(page.locator('header')).toContainText('エラー 0 件')
-  await expect(page.getByRole('button', { name: '保存 *' })).toBeVisible()
+  // 学習のプロジェクトに書いた定義なので, 保存の目印 (*) は出さず, 保存済みと出す
+  await expect(page.getByRole('button', { name: '保存', exact: true })).toBeVisible()
+  await expect(page.getByText('学習のプロジェクトに保存済み')).toBeVisible()
 })
 
 test('需要の予測と発注の問題の設定を新しく始めるときに選ぶと需要の雛形を開き, 入力の幅と出力の値の数を学ぶ水準の数にする', async ({
@@ -813,7 +821,9 @@ test('需要の予測と発注の問題の設定を新しく始めるときに�
   })
   await expect(page.locator('[data-id="demand_cumsum"]')).toContainText('[4, 4]')
   await expect(page.locator('header')).toContainText('エラー 0 件')
-  await expect(page.getByRole('button', { name: '保存 *' })).toBeVisible()
+  // 学習のプロジェクトに書いた定義なので, 保存の目印 (*) は出さず, 保存済みと出す
+  await expect(page.getByRole('button', { name: '保存', exact: true })).toBeVisible()
+  await expect(page.getByText('学習のプロジェクトに保存済み')).toBeVisible()
 })
 
 test('ランキングの問題の設定を選んで入力と出力を作ると, 入力の大きさを学習用の利用者と品物の数にし, 決め方を出す', async ({
