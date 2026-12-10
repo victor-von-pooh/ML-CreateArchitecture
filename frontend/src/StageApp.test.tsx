@@ -1178,6 +1178,52 @@ describe('StageApp', () => {
       expect(greens(dialog)).toEqual(['入力と出力を作る'])
     })
 
+    /** 文の入力で, 作り方が既製の重みを元に学ぶ問題のデータセットから入力と出力を作る */
+    async function applyTextBased(props: Partial<StageAppProps>, label: string, value: string) {
+      stubApi('/api/model', null, 404, {
+        path: '/work/aaaaaaaaaaaa/outputs/dataset',
+        inputs: [
+          {
+            name: 'tokens',
+            shape: [4, 32],
+            dtype: 'int64',
+            dataset_shape: [null, 32],
+            vocabulary: 500,
+          },
+        ],
+        task: 'classification',
+        outputs: 2,
+        based: { value, label },
+      })
+      renderStage({ project: 'aaaaaaaaaaaa', ...props })
+      const dialog = await openProjectDialog()
+      const data = within(dialog).getByRole('region', { name: 'データセットから入力と出力を作る' })
+      fireEvent.change(within(data).getByRole('textbox', { name: 'データセットのフォルダ' }), {
+        target: { value: '/work/aaaaaaaaaaaa/outputs/dataset' },
+      })
+      fireEvent.click(within(data).getByRole('button', { name: '入力と出力を作る' }))
+      await within(data).findByText(new RegExp(`作り方が「${label}」なので`))
+      return data
+    }
+
+    it('文の入力で作り方が既製の重みを元に学ぶなら, ML-Studio の下では問題の設定の段階へのボタンを出す', async () => {
+      const onStageChange = vi.fn()
+      const data = await applyTextBased({ onStageChange }, '既製の特徴の上に頭だけ学習', 'head')
+      expect(within(data).queryByText(/lstm_classifier/)).toBeNull()
+      fireEvent.click(within(data).getByRole('button', { name: '問題の設定の段階へ' }))
+      expect(onStageChange).toHaveBeenCalledWith('problem')
+    })
+
+    it('単独 (onStageChange が無い) では, 作り方を変える案内だけを出してボタンは出さない', async () => {
+      const data = await applyTextBased({}, '全体を微調整', 'finetune')
+      expect(
+        within(data).getByText(
+          '作り方が「全体を微調整」なので、既製の重みを読む部品が要ります。文を読む既製のモデルは、まだ最後まで学習できません。問題の設定で作り方を「一から学習」に変えてください。',
+        ),
+      ).toBeInTheDocument()
+      expect(within(data).queryByRole('button', { name: '問題の設定の段階へ' })).toBeNull()
+    })
+
     it('nextStage が null ならボタンを出さず, 要る段階が無い文を出す', async () => {
       const { saving } = await saveToProject({ onStageChange: vi.fn(), nextStage: null })
       await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')

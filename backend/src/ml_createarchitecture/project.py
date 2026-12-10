@@ -105,6 +105,9 @@ READ_ERRORS = (
     yaml.YAMLError
 )
 
+# 既製の重みを元に学ぶ作り方 (ML-Quest の作り方の値)
+BASED_METHODS = ("head", "partial", "finetune")
+
 # parquet の表を読む部品 (pandas が使う. 追加の依存 project で pyarrow を
 # 入れる)
 PARQUET_READERS = ("pyarrow", "fastparquet")
@@ -132,7 +135,8 @@ class DatasetBody(BaseModel):
         "値段, 原価, 商品の id と行の id の列を役割の答えから読む. 需要の"
         "予測と発注なら, 出す値の数を学ぶ分位点の水準の数 (記録の"
         "プロジェクトの学習の設定の demand.levels. 無ければ受け渡しの "
-        "demand.levels) にする)"
+        "demand.levels) にする. 作り方が既製の重みを元に学ぶなら, その"
+        "作り方を based で返す)"
     )
 
 
@@ -211,6 +215,18 @@ class RankSize(BaseModel):
     )
     problem: Optional[str] = Field(
         default=None, description="問題の設定の名前"
+    )
+
+
+class BasedMethod(BaseModel):
+    # 既製の重みを元に学ぶ作り方 (頭だけ, 一部, 全体の微調整) の答え
+    value: str = Field(
+        description="作り方の値 (ML-Quest の作り方の head, partial か "
+        "finetune)"
+    )
+    label: str = Field(
+        description="作り方の名前 (ML-Quest の作り方の選択肢の名前. 無ければ"
+        "値)"
     )
 
 
@@ -400,6 +416,12 @@ class DatasetInputs(BaseModel):
         description="需要の記録のデータセットか需要の予測と発注の問題の"
         "設定で, 入力 x の幅にした学習に使う列の数, 数えない列と, 出力の"
         "値の数にした学ぶ分位点の水準 (他は無し)"
+    )
+    based: Optional[BasedMethod] = Field(
+        default=None,
+        description="問題の設定の作り方が既製の重みを元に学ぶ (頭だけ, 一部, "
+        "全体の微調整) なら, その作り方 (他と, 問題の設定を渡していなければ"
+        "無し)"
     )
     offsets: dict[str, int] = Field(
         default_factory=dict,
@@ -1099,6 +1121,46 @@ def anomaly_score(problem: Any) -> Optional[str]:
     score = value if isinstance(value, str) else ""
 
     return score
+
+
+def based_method(problem: Any) -> Optional[BasedMethod]:
+    """
+    問題の設定の作り方が既製の重みを元に学ぶなら, その作り方を返す関数
+
+    画面は, 入力が文のときにこれを見て, 文の雛形を勧めずに作り方を変える
+    案内を出す (学習のスクリプトは, 作り方が既製の重みを元に学ぶのに定義に
+    既製の重みを読むノードが無いと止まるため)
+
+    Parameters
+    ----------
+    problem: Any
+        問題の設定 (read_problem)
+
+    Returns
+    ----------
+    method: Optional[BasedMethod]
+        作り方の値と名前 (作り方が頭だけ, 一部, 全体の微調整でないか,
+        読めなければ None. 要らなくなった問いの古い答えは除外)
+    """
+    # 答えの読み方と作り方の名前は ML-Quest に任せる
+    quest = load_library("ml_quest", "active_value")
+    try:
+        value = quest.active_value(problem, f"{quest.PART}.method")
+    except READ_ERRORS:
+        value = None
+    if value not in BASED_METHODS:
+        return None
+    labels = {
+        item.get("value"): item.get("label")
+        for item in getattr(quest, "METHODS", [])
+        if isinstance(item, dict)
+    }
+    label = labels.get(value)
+    method = BasedMethod(
+        value=value, label=label if isinstance(label, str) else value
+    )
+
+    return method
 
 
 def logged_answers(
@@ -1840,6 +1902,7 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
             and not isinstance(outputs, bool) and outputs > 0 else None,
             table=table, anomaly=anomaly, uplift=uplift,
             price=price, demand=demand,
+            based=None if problem is None else based_method(problem),
             offsets={} if problem is None else contract_offsets(problem)
         )
     except ValidationError as error:

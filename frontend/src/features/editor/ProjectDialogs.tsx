@@ -52,8 +52,11 @@ function remember(key: string, value: string): void {
  */
 export type DatasetTemplate = { base: Spec; applied: TemplateApplied | null; notes: string[] }
 
-/** データセットから読んだ結果を定義に入れた結果: 知らせる文と, 定義に入れたか */
-export type DatasetApplied = { lines: string[]; applied: boolean }
+/**
+ * データセットから読んだ結果を定義に入れた結果: 知らせる文, 定義に入れたか,
+ * 問題の設定の段階へ戻って作り方を変える必要があるか
+ */
+export type DatasetApplied = { lines: string[]; applied: boolean; backToProblem?: boolean }
 
 /**
  * 定義が書き換えられる雛形のままなら, データセットから決めた引数で ML-ModelControl の
@@ -535,6 +538,7 @@ function DatasetSection({
   onApply: (info: DatasetInputs, template: DatasetTemplate) => DatasetApplied
 }) {
   const api = useApi()
+  const { onStageChange } = useStage()
   const [path, setPath] = useState(() => remembered(DATASET_KEY))
   // この欄に打ったか (打った後は記録の場所で書き換えない)
   const [touched, setTouched] = useState(false)
@@ -631,6 +635,12 @@ function DatasetSection({
           </ul>
         )}
       </div>
+      {/* 作り方を変える案内の直後に, 変える場所へ移るボタンを置く (ML-Studio の下だけ) */}
+      {result?.backToProblem && onStageChange && (
+        <Button variant="secondary" onClick={() => onStageChange('problem')}>
+          {STAGE_NAMES.problem}の段階へ
+        </Button>
+      )}
       <More>
         <p id={hintId}>
           データの分析の段階で書き出したフォルダ（dataset.yaml

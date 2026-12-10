@@ -2136,6 +2136,26 @@ def test_dataset_inputs_text_vocabulary(
     # 番号) の数の範囲
     assert 2 + 2 < size <= 2 + 2 + 4 + 5
 
+    # 問題の設定を渡すと, 作り方が既製の重みを元に学ぶときだけ作り方を返す
+    # (画面が文の雛形を勧めずに作り方を変える案内を出すため)
+    quest = pytest.importorskip("ml_quest")
+    example = quest.example_problem(next(iter(quest.EXAMPLES)))
+    labels = {item["value"]: item["label"] for item in quest.METHODS}
+    for method, expected in (("head", "head"), ("partial", "partial"),
+                             ("finetune", "finetune"), ("scratch", None)):
+        problem = quest.answer(example, "ml.parts.0.method", method)
+        path = save_problem(quest, tmp_path / "home", method, problem)
+        response = client.post(
+            "/api/dataset/inputs",
+            json={"path": str(dataset), "problem": str(path)}
+        )
+        assert response.status_code == 200, response.text
+        based = response.json()["based"]
+        if expected is None:
+            assert based is None
+        else:
+            assert based == {"value": expected, "label": labels[expected]}
+
 
 def table_generation_problem(ml_quest: Any) -> dict[str, Any]:
     """

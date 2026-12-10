@@ -931,6 +931,26 @@
         ],
         "title": "AppInfo"
       },
+      "BasedMethod": {
+        "properties": {
+          "value": {
+            "type": "string",
+            "title": "Value",
+            "description": "作り方の値 (ML-Quest の作り方の head, partial か finetune)"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "作り方の名前 (ML-Quest の作り方の選択肢の名前. 無ければ値)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "BasedMethod"
+      },
       "CheckResult": {
         "properties": {
           "issues": {
@@ -1041,7 +1061,7 @@
               }
             ],
             "title": "Problem",
-            "description": "問題の設定のファイルの絶対のパス (表の生成なら, 入力と出力の幅を ML-Quest の table_encoding の符号化した行の幅にする. ランキングなら, path は反応の表のファイルで, 入力 user と item の大きさを ML-Quest の rank_encoding の学習用の利用者と品物の数にする. クラスタリングなら, path は群を作る表のファイルで, 入力 x の幅を ML-EDA の describe_groups の符号化した行の幅にする. 異常の検知なら, 度合いの決め方を役割の答えから読む. 効果を見積もるなら, データセットの説明に無い処置の列と行の id の列を役割の答えから読む. 価格の最適化なら, データセットの説明に無い値段, 原価, 商品の id と行の id の列を役割の答えから読む. 需要の予測と発注なら, 出す値の数を学ぶ分位点の水準の数 (記録のプロジェクトの学習の設定の demand.levels. 無ければ受け渡しの demand.levels) にする)"
+            "description": "問題の設定のファイルの絶対のパス (表の生成なら, 入力と出力の幅を ML-Quest の table_encoding の符号化した行の幅にする. ランキングなら, path は反応の表のファイルで, 入力 user と item の大きさを ML-Quest の rank_encoding の学習用の利用者と品物の数にする. クラスタリングなら, path は群を作る表のファイルで, 入力 x の幅を ML-EDA の describe_groups の符号化した行の幅にする. 異常の検知なら, 度合いの決め方を役割の答えから読む. 効果を見積もるなら, データセットの説明に無い処置の列と行の id の列を役割の答えから読む. 価格の最適化なら, データセットの説明に無い値段, 原価, 商品の id と行の id の列を役割の答えから読む. 需要の予測と発注なら, 出す値の数を学ぶ分位点の水準の数 (記録のプロジェクトの学習の設定の demand.levels. 無ければ受け渡しの demand.levels) にする. 作り方が既製の重みを元に学ぶなら, その作り方を based で返す)"
           }
         },
         "type": "object",
@@ -1249,6 +1269,17 @@
               }
             ],
             "description": "需要の記録のデータセットか需要の予測と発注の問題の設定で, 入力 x の幅にした学習に使う列の数, 数えない列と, 出力の値の数にした学ぶ分位点の水準 (他は無し)"
+          },
+          "based": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BasedMethod"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "問題の設定の作り方が既製の重みを元に学ぶ (頭だけ, 一部, 全体の微調整) なら, その作り方 (他と, 問題の設定を渡していなければ無し)"
           },
           "offsets": {
             "additionalProperties": {

@@ -159,6 +159,32 @@ describe('applyDatasetInputs', () => {
     expect(notes.join('\n')).not.toContain('このまま保存して学習できます')
   })
 
+  it('文の入力で作り方が既製の重みを元に学ぶなら, 文の雛形を勧めず作り方を変える案内にする', () => {
+    const text: DatasetInfo = {
+      ...table,
+      inputs: [{ name: 'tokens', shape: [4, 32], dtype: 'int64', vocabulary: 500 }],
+      based: { value: 'head', label: '既製の特徴の上に頭だけ学習' },
+    }
+    const applied = applyDatasetInputs(emptySpec(), text, units)
+    expect(applied.spec.nodes).toEqual({})
+    expect(applied.backToProblem).toBe(true)
+    expect(applied.notes.at(-1)).toBe(
+      '作り方が「既製の特徴の上に頭だけ学習」なので、既製の重みを読む部品が要ります。文を読む既製のモデルは、まだ最後まで学習できません。問題の設定で作り方を「一から学習」に変えてください。',
+    )
+    expect(applied.notes.join('\n')).not.toContain('lstm_classifier')
+  })
+
+  it('作り方が一から学習なら, 今までどおり文の雛形へ案内する', () => {
+    const text: DatasetInfo = {
+      ...table,
+      inputs: [{ name: 'tokens', shape: [4, 32], dtype: 'int64', vocabulary: 500 }],
+      based: null,
+    }
+    const applied = applyDatasetInputs(emptySpec(), text, units)
+    expect(applied.notes.at(-1)).toBe(TEXT_HEAD_NOTE)
+    expect(applied.backToProblem).toBeUndefined()
+  })
+
   it('head を置かない (部品のある) 定義には, 次にすることの文を出さない', () => {
     const before: Spec = {
       ...emptySpec(),
