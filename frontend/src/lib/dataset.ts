@@ -8,6 +8,16 @@ import { parseRef, renameItem, specWires, type InputDef, type Spec, type UnitSpe
 export const TEXT_HEAD_NOTE =
   '入力は文の単語の番号なので、全結合の head は置いていません。「開く」の同梱の例から lstm_classifier を開き、もう一度入力と出力を作ってください。'
 
+/**
+ * 文の入力で, 問題の設定の作り方が既製の重みを元に学ぶときの知らせ (lstm_classifier を勧めない).
+ * 学習のスクリプトは既製の重みを読むノードが無いと止まり, 文を読む既製のモデルはまだ最後まで学習できないため
+ *
+ * @param label - 作り方の名前 (ML-Quest の作り方の選択肢の名前)
+ */
+export function textBasedNote(label: string): string {
+  return `作り方が「${label}」なので、既製のモデルを読む部品が要ります。文を読む既製のモデルは、まだ最後まで学習できません。問題の設定で作り方を「一から学習」に変えてください。`
+}
+
 export interface DatasetInput {
   name: string
   shape: number[]
@@ -158,6 +168,8 @@ export interface DatasetInfo {
   price?: PriceWidth | null
   /** 需要の記録のデータセットで, 入力 x の幅にした学習に使う列の数, 数えない列と学ぶ水準 (他は無い) */
   demand?: DemandWidth | null
+  /** 問題の設定の作り方が既製の重みを元に学ぶ (頭だけ, 一部, 全体の微調整) なら, 作り方の値と名前 (他は無い) */
+  based?: { value: string; label: string } | null
   /**
    * 入力の名前から, 骨組みがデータセットの入力の最後の次元に足す数 (ML-Quest の約束の入力の offset.
    * 効果の見積もりの S-learner の処置の列の 1. 足さない入力は無い)
@@ -169,6 +181,8 @@ export interface DatasetInfo {
 export interface DatasetApplied {
   spec: Spec
   notes: string[]
+  /** 問題の設定の段階へ戻って作り方を変える必要があるか (文の入力で作り方が既製の重みを元に学ぶとき) */
+  backToProblem?: boolean
 }
 
 /** 雛形の書き換える場所 (API の TemplatePlace. 種類 input は入力の形の軸, param はノードの引数, shape はノードの引数 shape の要素) */
@@ -970,8 +984,13 @@ export function applyDatasetInputs(
   const first = info.inputs[0]!
   const outputNames = Object.keys(next.outputs)
   if (Object.keys(next.nodes).length === 0 && outputNames.length === 0) {
-    // 文の入力 (単語の番号) は全結合では読めず学習で止まるので, head を置かずに雛形へ案内する
+    // 文の入力 (単語の番号) は全結合では読めず学習で止まるので, head を置かずに雛形へ案内する.
+    // 作り方が既製の重みを元に学ぶなら, 雛形 (一から学習) は合わないので作り方を変える案内にする
     if (typeof first.vocabulary === 'number') {
+      if (info.based) {
+        notes.push(textBasedNote(info.based.label))
+        return { spec: next, notes, backToProblem: true }
+      }
       notes.push(TEXT_HEAD_NOTE)
       return { spec: next, notes }
     }

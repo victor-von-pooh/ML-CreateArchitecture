@@ -991,7 +991,7 @@ function Editor() {
             )
             const lines = [datasetSummary(info), ...applied.notes, ...template.notes]
             notify(lines.join('. '))
-            return { lines, applied: true }
+            return { lines, applied: true, backToProblem: applied.backToProblem }
           }}
           foreign={
             typeof screenOwner === 'string' && project !== null && screenOwner !== project
