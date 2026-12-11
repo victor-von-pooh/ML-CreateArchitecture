@@ -129,9 +129,9 @@ class DatasetBody(BaseModel):
         description="問題の設定のファイルの絶対のパス (表の生成なら, 入力と"
         "出力の幅を ML-Quest の table_encoding の符号化した行の幅にする. "
         "ランキングなら, path は反応の表のファイルで, 入力 user と item の大きさ"
-        "を ML-Quest の rank_encoding の学習用の利用者と品物の数にする. "
+        "を ML-Quest の rank_encoding の学習用のユーザーと品物の数にする. "
         "クラスタリングなら, path は群を作る表のファイルで, 入力 x の幅を ML-EDA "
-        "の describe_groups の符号化した行の幅にする. 異常の検知なら, 度合いの決め方を役割の答えから読む. 効果を"
+        "がグループを作るときに符号化した行の幅にする. 異常の検知なら, 度合いの決め方を役割の答えから読む. 効果を"
         "見積もるなら, データセットの説明に無い処置の列と行の id の列を役"
         "割の答えから読む. 価格の最適化なら, データセットの説明に無い"
         "値段, 原価, 商品の id と行の id の列を役割の答えから読む. 需要の"
@@ -197,7 +197,7 @@ class GroupWidth(BaseModel):
 class RankSize(BaseModel):
     # ランキングの学習用の利用者と品物の数と, その決め方 (ML-Quest の
     # rank_encoding)
-    users: int = Field(description="学習用の利用者の数 (入力 user の大きさ)")
+    users: int = Field(description="学習用のユーザーの数 (入力 user の大きさ)")
     items: int = Field(description="学習用のアイテムの数 (入力 item の大きさ)")
     rows: dict[str, int] = Field(
         description="分割の名前から反応の行の数 (時刻の順に分けたもの)"
@@ -391,7 +391,7 @@ class DatasetInputs(BaseModel):
     rank: Optional[RankSize] = Field(
         default=None,
         description="ランキングの問題の設定で, 入力 user と item の大きさにした"
-        "学習用の利用者と品物の数 (他は無し)"
+        "学習用のユーザーと品物の数 (他は無し)"
     )
     group: Optional[GroupWidth] = Field(
         default=None,
