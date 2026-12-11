@@ -131,6 +131,25 @@ class StubQuest:
 
         return needs
 
+    def model_answer_version(self, problem: dict[str, Any]) -> str:
+        """
+        問題の設定の answers をモデルの定義の形に効く答えのバージョンとして
+        返す関数
+
+        Parameters
+        ----------
+        problem: dict[str, Any]
+            問題の設定 (answers を持てる)
+
+        Returns
+        ----------
+        version: str
+            answers (無ければ決まった値)
+        """
+        version = str(problem.get("answers", "a"))
+
+        return version
+
 
 class Setup:
     def __init__(
@@ -471,7 +490,7 @@ def test_skip(setup: Setup) -> None:
     save_spec(setup, mark=False)
     progress = setup.progress()
     assert progress["state"] == "done"
-    assert "分かりません" not in progress["summary"]
+    assert "分かりません" in progress["summary"]
 
     # model が要らなければ, 前提が足りなくても skip
     setup.problem.write_text("needs: {model: false}\n")
@@ -479,6 +498,59 @@ def test_skip(setup: Setup) -> None:
     progress = setup.progress()
     assert progress["state"] == "skip" and progress["back"] is None
     assert progress["next"] is None
+
+
+def test_answers_stale(setup: Setup) -> None:
+    """
+    データが要らない問題で, 目印の答えのバージョンが今と違えば stale,
+    同じなら done, 前の形の目印は新しさ不明の done になることを確かめる
+    関数
+
+    Parameters
+    ----------
+    setup: Setup
+        試験の場
+
+    Returns
+    ----------
+    None
+    """
+    # 保存したときの答えのバージョンを目印に残すと済み
+    setup.record["data"].clear()
+    setup.problem.write_text("needs: {data: false}\nanswers: v1\n")
+    setup.spec.parent.mkdir()
+    setup.spec.write_text("name: m\n")
+    write_mark(setup.spec, None, setup.project, answers="v1")
+    progress = setup.progress()
+    assert progress["state"] == "done"
+    assert "分かりません" not in progress["summary"]
+    assert progress["next"] is None
+
+    # 形に効く答えが変わると古い. 戻る段階は問題の設定で, 組み直して保存
+    setup.problem.write_text("needs: {data: false}\nanswers: v2\n")
+    progress = setup.progress()
+    assert progress["state"] == "stale" and progress["back"] == "problem"
+    assert progress["next"]["label"] == "この場所に保存"
+    assert progress["next"]["path"] is None
+    assert "変わりました" in progress["next"]["detail"]
+    assert "変わりました" in progress["summary"]
+
+    # 保存し直すと済みに戻る
+    write_mark(setup.spec, None, setup.project, answers="v2")
+    assert setup.progress()["state"] == "done"
+
+    # 答えのバージョンを持たない前の形の目印は, 新しさ不明の済み
+    write_mark(setup.spec, str(setup.dataset), setup.project)
+    progress = setup.progress()
+    assert progress["state"] == "done"
+    assert "分かりません" in progress["summary"]
+
+    # 定義を他で書き換えた後の目印も比べない
+    write_mark(setup.spec, None, setup.project, answers="v1")
+    setup.spec.write_text("name: changed\n")
+    progress = setup.progress()
+    assert progress["state"] == "done"
+    assert "分かりません" in progress["summary"]
 
 
 @pytest.mark.parametrize("ident", ["abc", "0123456789AB", "../" + IDENT])

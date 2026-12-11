@@ -2,9 +2,12 @@
 モデルの定義の隣に残す, データセットの目印
 
 定義を保存するときに, 元にしたデータセットの dataset.yaml の sha256 と,
-モデルの入力と出力に関わる値の sha256 を models/<名前>.dataset.json に残す. 定義の中には入れない (ML-ModelControl が
-知らない項目をエラーにし, 定義の sha256 も替わるため). 学習・評価の段階と
-進みが, データセットを書き出し直した後に定義が古いかを比べるために読む
+モデルの入力と出力に関わる値の sha256 を models/<名前>.dataset.json に残す.
+データセットの要らない問題では, データセットの代わりに, 問題の設定の答えの
+うちモデルの定義の形に効くもののバージョン (ML-Quest の
+model_answer_version) を残す. 定義の中には入れない (ML-ModelControl が
+知らない項目をエラーにし, 定義の sha256 も替わるため). 進みが, データ
+セットか問題の設定が変わった後に定義が古いかを比べるために読む
 """
 
 import hashlib
@@ -370,14 +373,16 @@ def remove_mark(spec_path: Path) -> None:
 
 def write_mark(
     spec_path: Path, dataset: Optional[str], project: Path,
-    inputs: Optional[str] = None
+    inputs: Optional[str] = None, answers: Optional[str] = None
 ) -> Optional[str]:
     """
     書いた定義の隣に, データセットの目印を残す関数
 
     データセットを読めない場合は目印を残さず前の目印を消し (読めない知らせは
     骨組みの約束の確認が出す), 目印を書けない場合は前の目印を消して理由を
-    返す. どちらも例外は出さない (保存を落とさない)
+    返す. どちらも例外は出さない (保存を落とさない). データセットの要らない
+    問題では, データセットの代わりにモデルの定義の形に効く答えのバージョン
+    を残す
 
     Parameters
     ----------
@@ -390,31 +395,38 @@ def write_mark(
     inputs: Optional[str] = None
         モデルの入力と出力に関わる値の sha256 (求められなければ None で,
         目印に残さない)
+    answers: Optional[str] = None
+        データセットの要らない問題の, モデルの定義の形に効く答えの
+        バージョン (データセットの要る問題と, 求められない場合は None)
 
     Returns
     ----------
     note: Optional[str]
         目印を書けなかった理由の文 (残した場合と, 残さない場合は None)
     """
-    # 記録が無い場合は前の目印の削除だけ
-    if not dataset:
+    # データセットの記録も答えのバージョンも無い場合は前の目印の削除だけ
+    if not dataset and answers is None:
         remove_mark(spec_path)
         return None
 
     # 書いた定義の sha256 は, 書いたファイルを読んで求める (学習・評価の
     # 段階が求める値と同じにするため)
-    sha256, _ = dataset_sha256(dataset, project)
+    sha256, _ = dataset_sha256(dataset, project) if dataset else (None, None)
     spec_sha256, _ = hash_file(spec_path)
-    if sha256 is None or spec_sha256 is None:
+    if (dataset and sha256 is None) or spec_sha256 is None:
         remove_mark(spec_path)
         return None
-    record = {
+    record: dict[str, Any] = {
         "format_version": MARK_VERSION,
-        "dataset": {"path": dataset, "sha256": sha256},
+        "dataset": (
+            {"path": dataset, "sha256": sha256} if dataset else None
+        ),
         "spec_sha256": spec_sha256,
     }
     if inputs is not None:
         record["inputs_sha256"] = inputs
+    if answers is not None:
+        record["model_answer_version"] = answers
     target = mark_path(spec_path)
     temp: Optional[str] = None
     try:
@@ -456,8 +468,9 @@ def read_mark(spec_path: Path) -> Optional[dict[str, Any]]:
     ----------
     dataset: Optional[dict[str, Any]]
         データセットの目印 (path, sha256 と, 入力と出力に関わる値の
-        sha256 の inputs. inputs は残していなければ None). 目印が無い場合は
-        None
+        sha256 の inputs と, モデルの定義の形に効く答えのバージョンの
+        answers. データセットを残していない目印は path と sha256 が None.
+        inputs と answers は残していなければ None). 目印が無い場合は None
     """
     # 小さいファイルだけを待たずに読む
     fd, _ = open_regular(mark_path(spec_path))
@@ -479,13 +492,21 @@ def read_mark(spec_path: Path) -> Optional[dict[str, Any]]:
     # 形と今の定義の目印かの確認
     if not isinstance(record, dict):
         return None
+    # データセットの形の確認 (答えのバージョンを残した目印は null も可)
     dataset = record.get("dataset")
+    answers = record.get("model_answer_version")
+    answers = answers if isinstance(answers, str) else None
+    if dataset is None and answers is not None:
+        dataset = {"path": None, "sha256": None}
+    elif not (
+        isinstance(dataset, dict)
+        and isinstance(dataset.get("path"), str)
+        and isinstance(dataset.get("sha256"), str)
+    ):
+        return None
     if (
         type(record.get("format_version")) is not int
         or record["format_version"] != MARK_VERSION
-        or not isinstance(dataset, dict)
-        or not isinstance(dataset.get("path"), str)
-        or not isinstance(dataset.get("sha256"), str)
         or not isinstance(record.get("spec_sha256"), str)
     ):
         return None
@@ -500,4 +521,5 @@ def read_mark(spec_path: Path) -> Optional[dict[str, Any]]:
         "path": dataset["path"],
         "sha256": dataset["sha256"],
         "inputs": inputs if isinstance(inputs, str) else None,
+        "answers": answers,
     }

@@ -3444,6 +3444,13 @@ NEXT_COMPOSE = MappingProxyType({
     "プロジェクト」の中にある「この場所に保存」を押します。",
     "path": None,
 })
+NEXT_RECOMPOSE = MappingProxyType({
+    "label": "この場所に保存",
+    "detail": "問題の設定でモデルの形に関わる答えが変わりました。部品を"
+    "組み直したら、上の「データセットと学習のプロジェクト」の中にある"
+    "「この場所に保存」を押します。",
+    "path": None,
+})
 NEXT_RESHAPE = MappingProxyType({
     "label": "入力と出力を作る",
     "detail": "保存した定義の形がデータセットと合いません。入力と出力を作り"
@@ -3456,6 +3463,86 @@ NEXT_REBUILD = MappingProxyType({
     "場所に保存」で保存し直します。",
     "path": "/?dialog=project",
 })
+
+
+def model_answers(problem_path: Path) -> Optional[str]:
+    """
+    データセットの要らない問題で, 目印に残すモデルの定義の形に効く答えの
+    バージョンを求める関数
+
+    Parameters
+    ----------
+    problem_path: Path
+        問題の設定のファイル
+
+    Returns
+    ----------
+    answers: Optional[str]
+        ML-Quest の model_answer_version (データセットの要る問題と,
+        問題を読めないか求められない場合は None. 目印を残せなくても保存は
+        落とさないため)
+    """
+    # 読めない問題と古い ML-Quest は目印に残さない (新しさが分からない).
+    # 定義を書いた後に呼ぶので, どの例外でも保存は落とさない
+    try:
+        problem = read_problem(problem_path)
+        quest = load_library("ml_quest", "model_answer_version")
+        if quest.stage_needs(problem)["data"]["needed"] is not False:
+            return None
+        answers: Optional[str] = quest.model_answer_version(problem)
+    except Exception as error:
+        LOGGER.warning("答えのバージョンを求められません", exc_info=error)
+        return None
+
+    return answers
+
+
+def answers_progress(
+    problem: Any, mark: Optional[dict[str, Any]]
+) -> dict[str, Any]:
+    """
+    データセットの要らない問題で, 保存した定義の進みを目印の答えの
+    バージョンから決める関数
+
+    Parameters
+    ----------
+    problem: Any
+        問題の設定
+    mark: Optional[dict[str, Any]]
+        定義の隣の目印 (read_mark の値. 無ければ None)
+
+    Returns
+    ----------
+    progress: dict[str, Any]
+        目印のバージョンが今と違えば stale, 同じなら done. 目印が無いか
+        バージョンを持たない目印は, 新しさが分からない done
+
+    Raises
+    ----------
+    HTTPException
+        ML-Quest が model_answer_version の無い古いバージョンの場合は 501
+    """
+    # 比べる値が無い定義は済みにし, 新しさが分からないと書く (R13)
+    saved = None if mark is None else mark["answers"]
+    if saved is None:
+        progress = progress_state(
+            "done", "モデルの定義は保存済みです (問題の設定に合うかは"
+            "分かりません)。"
+        )
+        return progress
+
+    # 形に効く答えを選ぶのは ML-Quest (環境など)
+    quest = load_library("ml_quest", "model_answer_version")
+    if quest.model_answer_version(problem) != saved:
+        progress = progress_state(
+            "stale", "モデルの定義を保存した後に、問題の設定で環境など"
+            "モデルの形に関わる答えが変わりました (部品を組み直して保存"
+            "してください)。", "problem", NEXT_RECOMPOSE
+        )
+        return progress
+    progress = progress_state("done", "モデルの定義は保存済みです。")
+
+    return progress
 
 
 def progress_of(
@@ -3578,10 +3665,14 @@ def progress_of(
     # 新しさ不明). 形がデータセットと合わない定義は済みにしない (学習が
     # 必ず失敗するため)
     done = progress_state("done", "モデルの定義は保存済みです。")
-    if not data_needed:
-        return done
     mark = read_mark(spec)
-    known = mark is not None and same_dataset(mark["path"], value, root)
+    if not data_needed:
+        progress = answers_progress(problem, mark)
+        return progress
+    known = (
+        mark is not None and mark["path"] is not None
+        and same_dataset(mark["path"], value, root)
+    )
     changed = mark is not None and known and mark["sha256"] != sha256
 
     # データセットが変わっても, 入力と出力に関わる値が保存したときと同じ
@@ -4630,7 +4721,8 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
                 Path(target.problem_path)
             )
         note = write_mark(
-            path, target.dataset, Path(target.project), inputs
+            path, target.dataset, Path(target.project), inputs,
+            model_answers(Path(target.problem_path))
         )
         if note is not None:
             notes = [*notes, note]
