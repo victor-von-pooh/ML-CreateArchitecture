@@ -989,7 +989,7 @@ describe('StageApp', () => {
 
   it('学習のプロジェクトに保存した直後は, 前のファイルの文でなく今保存した通知を出す', async () => {
     const fetchMock = stubApi('/api/model', 'tabular_mlp')
-    // 既にファイルがある保存先 (保存した後の確かめ直しも既にあると返す)
+    // 既にファイルがある保存先 (保存した後の再確認も既にあると返す)
     const base = fetchMock.getMockImplementation()!
     fetchMock.mockImplementation(async (input, init) => {
       const response = await base(input, init)

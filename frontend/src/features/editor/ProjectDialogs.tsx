@@ -943,7 +943,7 @@ function ProjectSaveSection({
       onTarget(value, text, chosen)
     },
     // 確認に失敗した場合は, 前に確かめた保存先 (と書いた通知) を消して
-    // エラーだけを出す (確かめ直しの通知を重ねず, 前の保存先のまま書かない)
+    // エラーだけを出す (再確認の通知を重ねず, 前の保存先のまま書かない)
     onError: (_error, { id }) => {
       if (id !== latest.current) return
       setTarget(null)

@@ -353,7 +353,7 @@ test('名前を変えて学習のプロジェクトに保存すると, models/ �
   await expect(save.getByRole('group', { name: '保存先' })).toHaveCount(0)
   await expect(save.getByRole('status')).not.toContainText('に保存しました')
 
-  // 失敗した後に書き換えても, 確かめ直しの通知は出さない (エラーのまま)
+  // 失敗した後に書き換えても, 再確認の通知は出さない (エラーのまま)
   await save.getByLabel('models/ の下の名前').fill('model')
   await expect(save.getByRole('alert')).toBeVisible()
   await expect(save).not.toContainText('保存先を確認し直してください')
@@ -931,7 +931,7 @@ test('確認が重なった場合は最後の確認の結果だけを出し, 確
   }
 
   // 打った場所の確認が遅れて成功で返っても, 後に一覧から選んだ確認の
-  // 結果のまま (確かめ直しの通知を出さず, 一覧の選択も外さない)
+  // 結果のまま (再確認の通知を出さず, 一覧の選択も外さない)
   let delayed = await delayNext('success')
   await field.fill(project)
   await button.click()

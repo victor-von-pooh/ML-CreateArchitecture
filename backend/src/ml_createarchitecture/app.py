@@ -121,7 +121,7 @@ async def check_token(
         応答, Cookie かヘッダーのトークンが合わない API の呼び出しは 401
     """
     # モデルの取得 (Hugging Face) などを起こせるので, 同じ端末の他のユーザー
-    # からも使えないように確認
+    # からも使えないように確認する
     token: str = request.app.state.token
     path = request.url.path
     # トークンを受け取る GET /api/auth だけを除く (他のメソッドは確かめる)
