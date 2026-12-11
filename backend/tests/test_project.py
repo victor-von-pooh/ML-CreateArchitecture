@@ -1675,7 +1675,7 @@ def test_problem_cache_reuses_handoff(
 ) -> None:
     """
     問題の設定の記憶が handoff も使い回し, 上限を超えたら全て捨て, 読めない
-    問題と読む間に変わった問題を覚えないことを確かめる関数
+    問題と読む間に変わった問題をキャッシュしないことを確かめる関数
 
     Parameters
     ----------
@@ -1721,7 +1721,7 @@ def test_problem_cache_reuses_handoff(
     assert module.read_cached_problem(quest, other, with_stages=True)[1]
     assert (len(loads), len(handoffs)) == (2, 2)
 
-    # 返した物を書き換えても, 次に読んだ物は元のまま (覚えた物のコピーを返す)
+    # 返した物を書き換えても, 次に読んだ物は元のまま (キャッシュした物のコピーを返す)
     again = module.read_cached_problem(quest, path, with_stages=True)
     again[0]["name"] = "書き換えた"
     again[1].clear()
@@ -1735,7 +1735,7 @@ def test_problem_cache_reuses_handoff(
     module.read_cached_problem(quest, third)
     assert len(module.PROBLEM_CACHE) == 1
 
-    # 読めない問題は覚えない
+    # 読めない問題はキャッシュしない
     broken = tmp_path / "pathfinder" / "problems" / "d" / "problem.yaml"
     broken.parent.mkdir(parents=True)
     broken.write_text("{ 壊れた", encoding="utf-8")
@@ -1745,7 +1745,7 @@ def test_problem_cache_reuses_handoff(
             module.read_cached_problem(quest, broken)
     assert len(module.PROBLEM_CACHE) == before
 
-    # 読む間にファイルが変わったら覚えない
+    # 読む間にファイルが変わったらキャッシュしない
     monkeypatch.setattr(module, "PROBLEM_CACHE", {})
 
     def changing(target: Any) -> Any:
@@ -2278,7 +2278,7 @@ def test_dataset_inputs_table_generation(
 def test_dataset_inputs_rank(client: TestClient, tmp_path: Path) -> None:
     """
     ランキングの問題の設定と反応の表を渡すと, 入力 user と item の大きさを
-    学習用の利用者と品物の数にし, 割合はプロジェクトの config から読む
+    学習用のユーザーと品物の数にし, 割合はプロジェクトの config から読む
     ことを確かめる関数 (ML-EDA と rank_encoding のある ML-Quest が無ければ
     飛ばす)
 
@@ -2299,8 +2299,8 @@ def test_dataset_inputs_rank(client: TestClient, tmp_path: Path) -> None:
     if not hasattr(ml_quest, "rank_encoding"):
         pytest.skip("ML-Quest に rank_encoding がありません")
 
-    # 利用者 6 人と品物 4 つの 40 行 (時刻の順で, 新しい 4 行だけに出る
-    # 利用者 m9 と品物 i9. 反応の強さ 0 の行を 1 つ)
+    # ユーザー 6 人と品物 4 つの 40 行 (時刻の順で, 新しい 4 行だけに出る
+    # ユーザー m9 と品物 i9. 反応の強さ 0 の行を 1 つ)
     rows = [
         {"member": f"m{number % 6}", "item_id": f"i{number % 4}",
          "ts": number, "qty": 0 if number == 3 else 1}
@@ -3908,7 +3908,7 @@ def test_dataset_inputs_demand_levels(
         body: dict[str, Any] = response.json()
         return body
 
-    # 同じ水準は学習の設定から, 知らせ無し
+    # 同じ水準は学習の設定から, 通知無し
     body = read()
     assert body["outputs"] == 4
     assert body["demand"]["levels"] == [0.1, 0.5, 0.75, 0.9]
@@ -4092,7 +4092,7 @@ def template_values(info: dict[str, Any]) -> dict[str, int]:
     values: dict[str, int]
         引数の名前から値
     """
-    # 並べるは利用者と品物の数, 他は入力の幅 (需要は水準の数も)
+    # 並べるはユーザーと品物の数, 他は入力の幅 (需要は水準の数も)
     if info["rank"] is not None:
         values = {"users": info["rank"]["users"],
                   "items": info["rank"]["items"]}
@@ -4176,7 +4176,7 @@ def test_project_save_contract(
     ids = {item["id"] for item in response.json()["detail"]["findings"]}
     assert ids == {"inputs", f"inputs.{names[0]}_in", "outputs"}
 
-    # 合う定義は確認の知らせ無しの書き込み. 既にあるファイルは, 約束の
+    # 合う定義は確認の通知無しの書き込み. 既にあるファイルは, 約束の
     # 確認より先に上書きの確認. 直さずに書く指定は合わなくても書き込み
     response = client.put(
         "/api/project/model", json={"path": str(place), "spec": spec}
@@ -4307,7 +4307,7 @@ def test_project_save_output_not_inferred(
     }).json()["spec"]
     spec["nodes"]["dec2"]["params"]["in_features"] += 1
 
-    # 合わない所は無く, 確かめていない出力の知らせ付きの書き込み
+    # 合わない所は無く, 確かめていない出力の通知付きの書き込み
     response = client.put(
         "/api/project/model", json={"path": str(place), "spec": spec}
     )
@@ -4535,7 +4535,7 @@ def test_project_save_levels_without_dataset(
         detail["findings"][0]["message"]
     )
 
-    # 学習の設定の数の定義は, データセットを読めない知らせだけで書き込み
+    # 学習の設定の数の定義は, データセットを読めない通知だけで書き込み
     spec["nodes"]["demand2"]["params"]["out_features"] = 3
     response = client.put(
         "/api/project/model", json={"path": str(place), "spec": spec}
@@ -4576,7 +4576,7 @@ def test_project_save_contract_without_dataset(
     template = client.get("/api/examples/tabular_autoencoder").json()["spec"]
     shutil.rmtree(target["dataset"])
 
-    # 名前は合うので書き込み, 幅を確かめていないことの知らせ
+    # 名前は合うので書き込み, 幅を確かめていないことの通知
     response = client.put(
         "/api/project/model", json={"path": str(place), "spec": template}
     )
@@ -4584,7 +4584,7 @@ def test_project_save_contract_without_dataset(
     notes = response.json()["notes"]
     assert len(notes) == 1 and "確認していません" in notes[0]
 
-    # 名前の違いは, データセットを読めなくても出る 409 (知らせ付き)
+    # 名前の違いは, データセットを読めなくても出る 409 (通知付き)
     template["outputs"]["out"] = template["outputs"].pop("recon")
     response = client.put("/api/project/model", json={
         "path": str(place), "spec": template, "overwrite": True
@@ -4972,7 +4972,7 @@ def test_input_findings_without_shape() -> None:
     ----------
     None
     """
-    # 形を省いた入力と null の入力は知らせだけ
+    # 形を省いた入力と null の入力は通知だけ
     info = column_info("classification", 2)
     for entry in ({}, None):
         found, notes = input_findings(info, {"inputs": {"x": entry}})

@@ -1076,8 +1076,8 @@ def test_sha256_cache_unreadable_after_key(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    鍵を作った後に読めない場合は覚えず, 読む間に書き換わった場合も
-    覚えないことを確かめる関数
+    鍵を作った後に読めない場合はキャッシュせず, 読む間に書き換わった場合も
+    キャッシュしないことを確かめる関数
 
     Parameters
     ----------
@@ -1125,7 +1125,7 @@ def test_write_mark_ignores_cache(
     setup: Setup, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    進みが鍵を覚えた後でも, 目印を残す側が新しい中身の sha256 を書くことを
+    進みが鍵をキャッシュした後でも, 目印を残す側が新しい中身の sha256 を書くことを
     確かめる関数
 
     Parameters
@@ -1149,7 +1149,7 @@ def test_write_mark_ignores_cache(
     assert setup.progress()["state"] == "done"
     assert PROGRESS_SHA256.items
 
-    # 覚えた鍵のまま中身を替えた後に書く目印の sha256 (今の中身)
+    # キャッシュした鍵のまま中身を替えた後に書く目印の sha256 (今の中身)
     stamp = target.stat()
     target.write_text("name: z\n")
     os.utime(target, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
@@ -1161,7 +1161,7 @@ def test_write_mark_ignores_cache(
 
 def test_sha256_cache_limit_and_failure(tmp_path: Path) -> None:
     """
-    覚える数に上限があり, 求められなかった結果は覚えないことを確かめる関数
+    キャッシュする数に上限があり, 求められなかった結果はキャッシュしないことを確かめる関数
 
     Parameters
     ----------
@@ -1181,6 +1181,6 @@ def test_sha256_cache_limit_and_failure(tmp_path: Path) -> None:
         assert sha is not None and reason is None
     assert len(cache.items) == 2
 
-    # 無い場所の理由と, 覚えない状態
+    # 無い場所の理由と, キャッシュしない状態
     assert cache.sha256("none", tmp_path) == (None, "missing")
     assert len(cache.items) == 2

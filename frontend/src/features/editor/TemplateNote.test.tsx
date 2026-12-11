@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { TemplateNote } from './ProjectDialogs'
 
 describe('TemplateNote', () => {
-  it('開いた雛形は知らせだけを出す', () => {
+  it('開いた雛形は通知だけを出す', () => {
     render(
       <TemplateNote
         template={{ example: 'two_tower_retrieval', problem: '推薦', opened: true, reason: null }}

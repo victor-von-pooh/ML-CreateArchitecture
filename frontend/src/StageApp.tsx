@@ -9,7 +9,7 @@ import { ThemeProvider } from './lib/theme'
 
 /** モデルの作成・選定の段階の画面のルートの部品の props (ML-Studio と単独で同じ形) */
 export interface StageAppProps {
-  /** 画面の経路の頭 (例 `/model`). 単独では `""`. このアプリは経路を持たない 1 画面なので使わない */
+  /** 画面のパスの頭 (例 `/model`). 単独では `""`. このアプリはパスを持たない 1 画面なので使わない */
   basename: string
   /** API の頭 (例 `/api/model`). 単独では `/api` */
   apiBase: string
@@ -43,7 +43,7 @@ function makeQueryClient(): QueryClient {
     defaultOptions: {
       queries: {
         refetchOnWindowFocus: false,
-        // エラーの応答などの利用者側のエラーは繰り返さない
+        // エラーの応答などのユーザー側のエラーは繰り返さない
         retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 1,
       },
     },
@@ -53,7 +53,7 @@ function makeQueryClient(): QueryClient {
 /**
  * モデルの作成・選定の段階の画面のルートの部品
  *
- * 自分の TanStack Query の client を持つ. 経路を持たないのでルーターは持たない. 単独では
+ * 自分の TanStack Query の client を持つ. パスを持たないのでルーターは持たない. 単独では
  * main.tsx が既定の値 (basename `""`, apiBase `/api`, project null, embedded false) で描く
  */
 export function StageApp({

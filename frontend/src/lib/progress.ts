@@ -28,7 +28,7 @@ export function useProgress(project: string | null) {
 }
 
 /**
- * 段階の物が変わったときの知らせ. 部品の進みの読みを古くしてから (単独でも), ML-Studio の画面に知らせる
+ * 段階の物が変わったときの通知. 部品の進みの読みを古くしてから (単独でも), ML-Studio の画面に知らせる
  */
 export function useProgressChange(
   queryClient: QueryClient,

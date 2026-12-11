@@ -187,7 +187,7 @@ function OpenDialog({
 }
 
 /**
- * 保存の知らせ (画面の右下に出す). text は 1 文, title は知らせに出したパスの全体,
+ * 保存の通知 (画面の右下に出す). text は 1 文, title は通知に出したパスの全体,
  * warn はエラーを残したまま保存したか
  */
 export type SavedNotice = { text: string; title?: string; warn?: boolean }
@@ -226,7 +226,7 @@ export function Toolbar({
   autoRequested = false,
   onRequestedDialogDone,
 }: {
-  /** 保存した知らせ (保存すると上の操作を作り直すので, 外で持つ. 無ければ null) */
+  /** 保存した通知 (保存すると上の操作を作り直すので, 外で持つ. 無ければ null) */
   savedNotice: SavedNotice | null
   /** 画面で編集している定義 (部分モデルを編集している間はその部分モデル) */
   spec: Spec
@@ -296,11 +296,11 @@ export function Toolbar({
     requestedDialog ?? null,
   )
   // 描いた後に頼まれた枠 (同じ段階の中の行き先へ移る popstate) も開く. 頼みの変化を描く間に
-  // コピーし, 開いた枠と頼みの知らせが同じ描画でそろうようにする
+  // コピーし, 開いた枠と頼みの通知が同じ描画でそろうようにする
   const [seenRequest, setSeenRequest] = useState(requestedDialog)
   if (requestedDialog !== seenRequest) {
     setSeenRequest(requestedDialog)
-    // 自動で頼んだ枠は, 利用者が別の枠を開いている間は開かない (開いている枠を閉じないため)
+    // 自動で頼んだ枠は, ユーザーが別の枠を開いている間は開かない (開いている枠を閉じないため)
     if (requestedDialog === 'project' && (!autoRequested || dialog === null)) setDialog('project')
   }
   // 頼まれた枠を閉じたら (別の枠に替えたときも) 知らせる
@@ -516,7 +516,7 @@ export function Toolbar({
             <Badge tone="done">学習のプロジェクトに保存済み</Badge>
           </span>
         )}
-        {/* 保存の知らせは, 上の操作をずらさないように画面の右下に出す. 状態のラベルと 1 文 */}
+        {/* 保存の通知は, 上の操作をずらさないように画面の右下に出す. 状態のラベルと 1 文 */}
         <span
           role="status"
           title={savedNotice?.title}

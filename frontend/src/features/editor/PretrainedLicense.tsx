@@ -41,7 +41,7 @@ export function PretrainedLicense({
     queryKey: ['pretrained', unit, target],
     queryFn: () =>
       api.pretrained(unit, Object.fromEntries(JSON.parse(target) as [string, unknown][])),
-    // バックエンドが結果を覚えるので, 画面では選び直しても聞き直さない
+    // バックエンドが結果をキャッシュするので, 画面では選び直しても聞き直さない
     staleTime: 10 * 60 * 1000,
     retry: false,
   })
@@ -64,7 +64,7 @@ export function PretrainedLicense({
   )
 }
 
-/** ライセンスの分類, 説明, どこから読んだか, 推論の一式での扱い, 表示の義務, 出どころの表記, 重みの大きさ
+/** ライセンスの分類, 説明, どこから読んだか, 推論パッケージでの扱い, 表示の義務, 出どころの表記, 重みの大きさ
  * (値の無いものは出さない) */
 export function LicenseCard({ info }: { info: PretrainedInfo }) {
   const style = STATUS_STYLE[info.status] ?? STATUS_STYLE.unknown!

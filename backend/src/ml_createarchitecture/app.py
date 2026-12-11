@@ -120,7 +120,7 @@ async def check_token(
     response: Response
         応答, Cookie かヘッダーのトークンが合わない API の呼び出しは 401
     """
-    # モデルの取得 (Hugging Face) などを起こせるので, 同じ端末の他の利用者
+    # モデルの取得 (Hugging Face) などを起こせるので, 同じ端末の他のユーザー
     # からも使えないように確認
     token: str = request.app.state.token
     path = request.url.path
@@ -387,7 +387,7 @@ def create_api(
     Returns
     ----------
     app: FastAPI
-        頭なしの経路を持つアプリ (仕様の画面は閉じる)
+        頭なしのパスを持つアプリ (仕様の画面は閉じる)
 
     Raises
     ----------
@@ -427,7 +427,7 @@ def create_api(
 
 def build_openapi() -> dict[str, Any]:
     """
-    単独の起動での経路 (/api の下) の OpenAPI の仕様を作る関数
+    単独の起動でのパス (/api の下) の OpenAPI の仕様を作る関数
 
     外側のアプリの仕様には mount した API が入らないので, API だけの
     アプリの仕様のパスに頭を付ける. 自作の部品のモジュールは読み込まない

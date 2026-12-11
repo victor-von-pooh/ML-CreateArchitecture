@@ -68,7 +68,7 @@ import { clearUrlDialog, pathDialog, readUrlDialog } from './lib/urlDialog'
 import { arrangeSpec, freeSpot, placeMissing, unitSize } from './lib/layout'
 import { useShortPath } from './lib/useShortPath'
 
-/** 記録した定義を開かなかった知らせ */
+/** 記録した定義を開かなかった通知 */
 const NOT_OPENED = 'この問題に記録した定義は開いていません (編集中の定義を残しました)。'
 
 /** モデルの定義を部品の一覧, キャンバス, 詳細で編集する画面 */
@@ -258,7 +258,7 @@ function Editor() {
     const wide = typeof window === 'undefined' || window.innerWidth >= 1200
     return { left: wide, right: wide }
   })
-  // 保存した知らせ (少しの間だけ上の操作に出す)
+  // 保存した通知 (少しの間だけ上の操作に出す)
   const [savedNotice, setSavedNotice] = useState<SavedNotice | null>(null)
   // URL で頼まれた枠 (`?dialog=project`. ML-Studio の進みの次の操作). 上の操作が作り直されても
   // 開いておくため, ここで一度だけ読んで持ち, 閉じたら外す
@@ -280,7 +280,7 @@ function Editor() {
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
   }, [])
-  // 部品の一覧に出す, 部分モデルの操作の結果の知らせ
+  // 部品の一覧に出す, 部分モデルの操作の結果の通知
   const [notice, setNotice] = useState<{ text: string; title?: string } | null>(null)
   const notify = (text: string) => setNotice({ text })
   const dirty = useMemo(() => JSON.stringify(whole) !== saved, [whole, saved])
@@ -289,17 +289,17 @@ function Editor() {
   const back = backStage(progress?.back)
   // ML-Studio で選んだ問題の進捗 (`GET /api/progress`) で, 次の操作の `next.path` がこのダイアログ
   // (入力と出力を作って保存する) を指すなら, 段階を開いた後の最初の一度だけ開く. 前の段階の結果を
-  // 受け取るだけの操作 (ダイアログを開くボタンを押す) を利用者にさせないため. 閉じた後は, この
-  // 画面の中では開き直さない (問題を替えたときは, 替えた先の問題で一度だけ開く). 覚えるのはこの
+  // 受け取るだけの操作 (ダイアログを開くボタンを押す) をユーザーにさせないため. 閉じた後は, この
+  // 画面の中では開き直さない (問題を替えたときは, 替えた先の問題で一度だけ開く). 記録するのはこの
   // 部品の中だけなので, ML-Studio で段階を開き直すと (部品を作り直す), 保存するまでは再び開く.
-  // 利用者が先に別のダイアログを開いていれば, 開かない (autoRequested を Toolbar に渡す)
+  // ユーザーが先に別のダイアログを開いていれば, 開かない (autoRequested を Toolbar に渡す)
   const [autoDialog, setAutoDialog] = useState<string | null>(null)
   if (project !== null && project !== autoDialog && pathDialog(progress?.next?.path) !== null) {
     setAutoDialog(project)
     setAutoRequested(true)
     setRequestedDialog('project')
   }
-  // 問題に記録したデータセットの入力の形と今の定義の入力が違うときの知らせ
+  // 問題に記録したデータセットの入力の形と今の定義の入力が違うときの通知
   const mismatch = useDatasetMismatch(project, whole)
   // 画面の定義がどの問題のものか (最後に画面へ開いた問題. 問題を選んでいない間の定義は null).
   // 素早く替えたときに, 画面に開いていない問題の下書きへ別の問題の定義を書かないため
@@ -368,7 +368,7 @@ function Editor() {
     const owner = onScreen.current
     // 画面の定義が替えた先の問題のものなら, 開き直さない (前に始めた読み込みも止める)
     if (!mounting && owner === after) return
-    // 書きかけがある間は置き換えず, 記録した定義を開いていないことの知らせ. 最初に開いたときは,
+    // 書きかけがある間は置き換えず, 記録した定義を開いていないことの通知. 最初に開いたときは,
     // 下書きがあっても記録した定義を開く (下書きは帯で聞き, 押したときだけの置き換え)
     // unwritten でなく dirty で見る. 学習のプロジェクトに書いた後の定義も, アプリの保存場所と
     // 違えば画面の書きかけとして残し, 記録した定義で置き換えない
@@ -625,7 +625,7 @@ function Editor() {
   })
 
   // 部品はキャンバスの真ん中に置いて選択
-  // 部品のノードを選んでいる場合は, その右 (つなぐ先になることが多い) に置く
+  // 部品のノードを選んでいる場合は, その右 (接続先になることが多い) に置く
   // focus: キーボードで置いた場合 (検索欄の Enter) は詳細の最初の欄に移る
   // at: 部品の一覧からキャンバスに落とした位置 (その場所に置き, 線は引かない)
   const add = (unit: UnitSpec, focus = false, at?: { x: number; y: number }) => {
@@ -909,7 +909,7 @@ function Editor() {
             setProjectSaved(null)
             setTypedName(null)
             setNameEpoch((count) => count + 1)
-            // 前の定義の部分モデルの知らせは消す. 実験のコピーは, 保存の仕方を知らせる
+            // 前の定義の部分モデルの通知は消す. 実験のコピーは, 保存の仕方を知らせる
             setNotice(
               source === 'experiment'
                 ? {
@@ -1013,7 +1013,7 @@ function Editor() {
           onTemplate={(loaded) => {
             // 保存する名前はそのまま (開いているデータセットとプロジェクトの
             // ダイアログを閉じずに, 続けて入力と出力を作って保存できるように).
-            // 開いた知らせはダイアログの中に出す. 前の定義の知らせは消す
+            // 開いた通知はダイアログの中に出す. 前の定義の通知は消す
             setNotice(null)
             setOwnFile(null)
             setProjectSaved(null)

@@ -239,7 +239,7 @@ export function connect(spec: Spec, units: Map<string, UnitSpec>, wire: Omit<Wir
  *
  * つなぎ元の出力ポートは最初のもの (出力が複数の部品も, 最初のポートが主な出力.
  * nn.MultiheadAttention の output, nn.LSTM の output など. 参照は
- * 「ノード:ポート」になるので違えば選び直せる). つなぐ先は必須のポートか可変の数のポート
+ * 「ノード:ポート」になるので違えば選び直せる). 接続先は必須のポートか可変の数のポート
  * (必須のポートが複数ならその最初). 無ければそのまま. 他の必須のポートは, 同じ名前の
  * モデルの入力があればつなぐ
  */

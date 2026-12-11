@@ -18,7 +18,7 @@ export function Palette({
   onRefresh,
 }: {
   units: UnitSpec[]
-  /** 部分モデルの操作の結果の知らせ (変わるたびに検索を消して見せる) */
+  /** 部分モデルの操作の結果の通知 (変わるたびに検索を消して見せる) */
   notice?: { text: string; title?: string } | null
   /** 部品を置く (focus はキーボードで置いた場合) */
   onAdd: (unit: UnitSpec, focus?: boolean) => void
@@ -37,8 +37,8 @@ export function Palette({
     subgraph: true,
     ml_modelcontrol: true,
   })
-  // 部分モデルを加えたら, 検索で隠れないように検索を消す (知らせが変わった
-  // 描画の中で前の知らせと比べる)
+  // 部分モデルを加えたら, 検索で隠れないように検索を消す (通知が変わった
+  // 描画の中で前の通知と比べる)
   const [seen, setSeen] = useState(notice)
   if (notice !== seen) {
     setSeen(notice)

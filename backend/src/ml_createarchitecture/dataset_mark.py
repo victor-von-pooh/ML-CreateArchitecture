@@ -38,7 +38,7 @@ TRAILING_SEPARATORS = ("/", "/.", os.sep, os.sep + ".")
 # 目印の形のバージョン
 MARK_VERSION = 1
 
-# 使い回す sha256 を覚える数の上限
+# 使い回す sha256 をキャッシュする数の上限
 CACHE_LIMIT = 64
 
 
@@ -238,7 +238,7 @@ def dataset_sha256(
 # 古い順に捨て, 排他で同時の要求でも壊れない
 class Sha256Cache:
     def __init__(self, limit: int = CACHE_LIMIT):
-        # 覚える数の上限
+        # キャッシュする数の上限
         self.limit = limit
         self.lock = threading.Lock()
         self.items: OrderedDict[tuple[str, int, int, int, int], str] = (
@@ -300,7 +300,7 @@ class Sha256Cache:
         if target is None:
             return None, reason
 
-        # 鍵を作れない場合は読んで理由を得る (結果は覚えない)
+        # 鍵を作れない場合は読んで理由を得る (結果はキャッシュしない)
         try:
             key = self.make_key(target)
         except (OSError, ValueError):
@@ -311,7 +311,7 @@ class Sha256Cache:
                 self.items.move_to_end(key)
                 return found, None
 
-        # 読んだ後の鍵が前と同じときだけ覚える (読む間の書き換えを覚えない)
+        # 読んだ後の鍵が前と同じときだけキャッシュする (読む間の書き換えをキャッシュしない)
         sha256, reason = hash_file(target)
         if sha256 is None:
             return sha256, reason
@@ -375,7 +375,7 @@ def write_mark(
     """
     書いた定義の隣に, データセットの目印を残す関数
 
-    データセットを読めない場合は目印を残さず前の目印を消し (読めない知らせは
+    データセットを読めない場合は目印を残さず前の目印を消し (読めない通知は
     骨組みの約束の確認が出す), 目印を書けない場合は前の目印を消して理由を
     返す. どちらも例外は出さない (保存を落とさない)
 

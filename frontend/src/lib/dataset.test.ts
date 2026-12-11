@@ -610,7 +610,7 @@ describe('applyDatasetInputs (表の生成)', () => {
 })
 
 describe('applyDatasetInputs (並べる)', () => {
-  /** 同梱の例 two_tower_retrieval の入力と 1 段目の全結合 (利用者 12 人, 品物 20) */
+  /** 同梱の例 two_tower_retrieval の入力と 1 段目の全結合 (ユーザー 12 人, 品物 20) */
   const tower: Spec = {
     ...emptySpec(),
     inputs: {
@@ -631,7 +631,7 @@ describe('applyDatasetInputs (並べる)', () => {
     },
     outputs: { user_embedding: 'user_fc1', item_embedding: 'item_fc1' },
   }
-  /** 学習用の利用者 6 人と品物 4 つ (学習のプロジェクトの学習の設定の割合で分けた) */
+  /** 学習用のユーザー 6 人と品物 4 つ (学習のプロジェクトの学習の設定の割合で分けた) */
   const reactions: DatasetInfo = {
     path: '/proj/data/reactions.csv',
     inputs: [
@@ -650,7 +650,7 @@ describe('applyDatasetInputs (並べる)', () => {
     },
   }
 
-  it('入力 user と item の大きさを学習用の利用者と品物の数にし, 決め方を初めに知らせる', () => {
+  it('入力 user と item の大きさを学習用のユーザーと品物の数にし, 決め方を初めに知らせる', () => {
     const { spec, notes } = applyDatasetInputs(tower, reactions, units)
     expect(spec.inputs.user).toMatchObject({ shape: [4, 6], dtype: 'float32' })
     expect(spec.inputs.item).toMatchObject({ shape: [4, 4], dtype: 'float32' })
@@ -1049,7 +1049,7 @@ describe('applyDatasetInputs (価格の最適化)', () => {
     },
   }
 
-  /** 出力の値の数を変えないことの知らせ */
+  /** 出力の値の数を変えないことの通知 */
   const kept =
     '出力の値の数は変えていません (販売数の予測は 1 行に 1 つの値なので、雛形の 1 のまま使います)。'
 
@@ -1202,7 +1202,7 @@ describe('applyDatasetInputs (需要の予測と発注)', () => {
     expect(without.notes.at(-1)).toContain('学ぶ分位点の水準の数は問題が決めるので')
   })
 
-  it('学習の設定の水準と食い違いの知らせを入れ, 同じ数なら値の数を変えずに知らせる', () => {
+  it('学習の設定の水準と食い違いの通知を入れ, 同じ数なら値の数を変えずに知らせる', () => {
     const configured: DatasetInfo = {
       ...record,
       outputs: 3,
@@ -1494,7 +1494,7 @@ describe('sameDefinition', () => {
   })
 })
 
-it('入れた結果の知らせのタスクと正解の種類は日本語の名前にし, 表に無い値は英字のまま出す', () => {
+it('入れた結果の通知のタスクと正解の種類は日本語の名前にし, 表に無い値は英字のまま出す', () => {
   const info = {
     inputs: [{ name: 'x', shape: [4, 3] }],
     task: 'forecasting',
