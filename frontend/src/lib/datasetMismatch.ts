@@ -18,7 +18,7 @@ function datasetDims(item: DatasetInputs['inputs'][number]): (number | null)[] {
 }
 
 /**
- * 開いている定義の入力の形が, データセットの入力の形と違うときの知らせの文 (同じなら null).
+ * 開いている定義の入力の形が, データセットの入力の形と違うときの通知の文 (同じなら null).
  * 先頭の次元 (バッチ) は比べない. 定義の入力が空 (新しい空の定義) のときと, 形を書いていない
  * 入力は比べない. データセットの入力で, 定義に無い名前は違うとみなす
  */
@@ -44,7 +44,7 @@ export function datasetMismatch(spec: Spec, raw: DatasetInputs): string | null {
 
 /**
  * ML-Studio で選んだ問題に記録したデータセットの入力の形を読み, 開いている定義の入力と違うときの
- * 知らせの文を返す. 問題を選んでいない間, 読み込み中, 読めなかった間は null
+ * 通知の文を返す. 問題を選んでいない間, 読み込み中, 読めなかった間は null
  */
 export function useDatasetMismatch(project: string | null, spec: Spec): string | null {
   const api = useApi()

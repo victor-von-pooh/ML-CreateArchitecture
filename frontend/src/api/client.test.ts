@@ -36,7 +36,7 @@ describe('readError と contractDetail', () => {
     expect(contractDetail(error)).toBeNull()
   })
 
-  it('骨組みの約束の detail は, 文と直す場所と知らせを返す', async () => {
+  it('骨組みの約束の detail は, 文と直す場所と通知を返す', async () => {
     mockFetch(409, {
       detail: {
         message: '合わない所が 2 件あります',

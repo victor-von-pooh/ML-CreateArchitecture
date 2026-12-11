@@ -33,7 +33,7 @@ export function nextStepText(stage: Pick<StageValue, 'onStageChange' | 'nextStag
   return `次にすること: ${STAGE_NAMES[stage.nextStage]}の段階へ進みます。`
 }
 
-/** ルートの部品が受け取った, ML-Studio とのやり取り (単独では選びを持たず, 知らせはどこにも届かない) */
+/** ルートの部品が受け取った, ML-Studio とのやり取り (単独では選びを持たず, 通知はどこにも届かない) */
 export interface StageValue {
   /** ML-Studio で選んだ問題の設定の識別子 (null は選んでいない) */
   project: string | null

@@ -198,7 +198,7 @@ function onlyDraft(): { spec: { inputs: object; nodes: object } } {
   return drafts[0]!
 }
 
-/** ML-Studio に載せたときの形 (経路の頭 `/model`, API の頭 `/api/model`) で描く */
+/** ML-Studio に載せたときの形 (パスの頭 `/model`, API の頭 `/api/model`) で描く */
 function renderStage(props: Partial<StageAppProps> = {}) {
   const onProjectChange = vi.fn()
   const onProjectsChange = vi.fn()
@@ -336,7 +336,7 @@ function switchProject(view: ReturnType<typeof renderStage>, project: string | n
   )
 }
 
-describe('殻で選んだ問題が替わったとき', () => {
+describe('ML-Studio で選んだ問題が替わったとき', () => {
   it('問題に記録した定義を開き, 記録の無い問題では白紙で開く', async () => {
     recordedModels = { aaaaaaaaaaaa: RECORDED }
     stubApi('/api/model')
@@ -454,7 +454,7 @@ describe('素早い切り替えと編集', () => {
     expect(confirm).toHaveBeenCalledTimes(1 + 1)
   })
 
-  it('問題を選ぶ前の書きかけは, 選んだ問題に確かめなしで保存できる', async () => {
+  it('問題を選ぶ前の書きかけは, 選んだ問題に確認なしで保存できる', async () => {
     const fetchMock = stubApi('/api/model')
     const view = renderStage()
     fireEvent.click(await screen.findByRole('button', { name: '入力' }))
@@ -641,7 +641,7 @@ describe('StageApp', () => {
     await waitFor(() => expect(canvas).toHaveClass('dark'))
   })
 
-  it('読むだけの明暗は html のクラスを書き換えず, 殻の切り替えを読み直す', async () => {
+  it('読むだけの明暗は html のクラスを書き換えず, ML-Studio の切り替えを読み直す', async () => {
     function Shown() {
       return <p>{useTheme().theme}</p>
     }
@@ -694,7 +694,7 @@ describe('StageApp', () => {
         hidden: true,
       })
       expect(await within(dialog).findByRole('region', { name: '選んだ問題' })).toBeInTheDocument()
-      // 経路, 他の引数 (書き方も), 位置の目印と履歴の状態は保つ
+      // パス, 他の引数 (書き方も), 位置の目印と履歴の状態は保つ
       expect(`${window.location.pathname}${window.location.search}${window.location.hash}`).toBe(
         '/model/?q=a+b%7e&project=aaaaaaaaaaaa#x',
       )
@@ -815,7 +815,7 @@ describe('StageApp', () => {
     expect(onProjectChange).toHaveBeenCalledTimes(1)
   })
 
-  it('StrictMode でも, 別の問題の設定を選んだ知らせは 1 度だけ', async () => {
+  it('StrictMode でも, 別の問題の設定を選んだ通知は 1 度だけ', async () => {
     stubApi()
     const onProjectChange = vi.fn()
     render(
@@ -836,7 +836,7 @@ describe('StageApp', () => {
     expect(onProjectChange).toHaveBeenCalledTimes(1)
   })
 
-  it('殻が知らせた値を返しても入れ直さず, 保存場所の外の場所では知らせない', async () => {
+  it('ML-Studio が知らせた値を返しても入れ直さず, 保存場所の外の場所では知らせない', async () => {
     const fetchMock = stubApi()
     const onProjectChange = vi.fn()
     const props = {
@@ -869,7 +869,7 @@ describe('StageApp', () => {
     expect(onProjectChange).toHaveBeenCalledTimes(1)
   })
 
-  it('一覧を読み込み済みで開き直しても, 殻の問題の設定を既定にする', async () => {
+  it('一覧を読み込み済みで開き直しても, ML-Studio の問題の設定を既定にする', async () => {
     stubApi()
     renderStage({ project: 'aaaaaaaaaaaa' })
     let dialog = await openProjectDialog()
@@ -878,7 +878,7 @@ describe('StageApp', () => {
     fireEvent.change(dataset(), { target: { value: '/other' } })
     fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
     await waitFor(() => expect(dialog).not.toBeInTheDocument())
-    // 覚えた場所からでなく, ML-Studio の問題の設定から入ることを見るため, 覚えた場所を替える
+    // 保存した場所からでなく, ML-Studio の問題の設定から入ることを見るため, 保存した場所を替える
     window.localStorage.setItem('ml-createarchitecture:project-path', '/remembered')
     window.localStorage.setItem('ml-createarchitecture:dataset-path', '/remembered')
     dialog = await openProjectDialog()
@@ -888,7 +888,7 @@ describe('StageApp', () => {
     )
   })
 
-  it('知らせた値を殻が受け付けず, 後で殻がその値に選び直したら入れる', async () => {
+  it('知らせた値を ML-Studio が受け付けず, 後で ML-Studio がその値に選び直したら入れる', async () => {
     stubApi()
     const onProjectChange = vi.fn()
     const props = {
@@ -920,7 +920,7 @@ describe('StageApp', () => {
     expect(onProjectChange).toHaveBeenCalledTimes(1)
   })
 
-  it('実験の定義のコピーの場所の欄を, 殻の問題の設定のプロジェクトにする', async () => {
+  it('実験の定義のコピーの場所の欄を, ML-Studio の問題の設定のプロジェクトにする', async () => {
     stubApi()
     renderStage({ project: 'bbbbbbbbbbbb' })
     fireEvent.click(await screen.findByRole('button', { name: '開く' }))
@@ -932,7 +932,7 @@ describe('StageApp', () => {
     )
   })
 
-  it('殻の問題の雛形を開くと部品の一覧を畳み, 1 回の操作で開ける', async () => {
+  it('ML-Studio の問題の雛形を開くと部品の一覧を畳み, 1 回の操作で開ける', async () => {
     // 広い画面 (部品の一覧を開いた状態で始まる)
     const width = window.innerWidth
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 })
@@ -987,9 +987,9 @@ describe('StageApp', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('学習のプロジェクトに保存した直後は, 前のファイルの文でなく今保存した知らせを出す', async () => {
+  it('学習のプロジェクトに保存した直後は, 前のファイルの文でなく今保存した通知を出す', async () => {
     const fetchMock = stubApi('/api/model', 'tabular_mlp')
-    // 既にファイルがある保存先 (保存した後の確かめ直しも既にあると返す)
+    // 既にファイルがある保存先 (保存した後の再確認も既にあると返す)
     const base = fetchMock.getMockImplementation()!
     fetchMock.mockImplementation(async (input, init) => {
       const response = await base(input, init)
@@ -1317,7 +1317,7 @@ describe('StageApp', () => {
       expect(onProgressChange).toHaveBeenCalledTimes(1)
     })
 
-    it('409 で保存先を確かめ直した経路では, 進みを知らせず, ボタンも出さない', async () => {
+    it('409 で保存先を確かめ直した場合は, 進みを知らせず, ボタンも出さない', async () => {
       const onProgressChange = vi.fn()
       let first = true
       const { saving } = await saveToProject(

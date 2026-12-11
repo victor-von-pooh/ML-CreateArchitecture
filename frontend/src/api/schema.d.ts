@@ -42,7 +42,7 @@ export interface paths {
         };
         /**
          * Get Info
-         * @description 画面が場所を ~ から書くための, このアプリを動かしている利用者のホームを
+         * @description 画面が場所を ~ から書くための, このアプリを動かしているユーザーのホームを
          *     返す関数
          *
          *     Parameters
@@ -167,7 +167,7 @@ export interface paths {
          * Read Pretrained
          * @description ノードが読む学習済みの重みのライセンスを, 配布元から読んで返す関数
          *
-         *     結果は ML-ModelControl がプロセスの中に覚えるので, 同じモデルを何度
+         *     結果は ML-ModelControl がプロセスの中にキャッシュするので, 同じモデルを何度
          *     選んでもネットワークは 1 回だけ使う
          *
          *     Parameters
@@ -392,7 +392,7 @@ export interface paths {
          *     問題の設定を渡し, それが表の生成なら, 入力の最後の次元と出す値の数を
          *     符号化した行の幅 (ML-Quest の table_encoding) にする (学習のスクリプト
          *     が学ぶ行の幅. 列の数とは違う). 並べるなら, 場所は反応の表のファイルで,
-         *     入力 user と item の大きさを学習用の利用者と品物の数 (ML-Quest の
+         *     入力 user と item の大きさを学習用のユーザーと品物の数 (ML-Quest の
          *     rank_encoding) にする. まとめるなら, 場所は群を作る表のファイルで,
          *     入力 x の幅を符号化した行の幅 (ML-EDA の describe_groups) にする.
          *     異常の検知のデータセットでは, 学習に使う列の数
@@ -419,7 +419,7 @@ export interface paths {
          *     result: DatasetInputs
          *         入力 (形はバッチの次元を例の大きさにしたものと, データセットの
          *         形), タスク, 目的の列, クラス, 正解の種類, 出す値の数, 表の生成の
-         *         符号化した行の幅, ランキングの学習用の利用者と品物の数,
+         *         符号化した行の幅, ランキングの学習用のユーザーと品物の数,
          *         クラスタリングの符号化した行の幅, 異常の検知の学習に使う列の数と
          *         度合いの決め方, 効果の見積もりの学習に使う列の数と数えない列, 価格の
          *         最適化の特徴の列と値段の列の数と列の名前, 需要の学習に使う列の数,
@@ -582,7 +582,7 @@ export interface paths {
          *     Returns
          *     ----------
          *     saved: ProjectSaved
-         *         書いたファイル, 更新時刻と, 骨組みの約束の確認の知らせ
+         *         書いたファイル, 更新時刻と, 骨組みの約束の確認の通知
          *
          *     問題の記録から決めた保存先では, 定義の隣の models/<名前>.dataset.json
          *     にデータセットの目印 (dataset.yaml か, ファイル 1 つのデータセットの
@@ -596,7 +596,7 @@ export interface paths {
          *         予測でデータセットと形が合わない所があり, accept_contract でない
          *         場合は 409 (detail に画面の文 message, 種類 kind (contract か
          *         dataset), 直す
-         *         場所 findings, 知らせ notes と比べた数 widths), 書けない場合は 500
+         *         場所 findings, 通知 notes と比べた数 widths), 書けない場合は 500
          *         (他は保存先を決めるときと同じ)
          */
         put: operations["save_project_model"];
@@ -995,7 +995,7 @@ export interface components {
             levels_from?: string | null;
             /**
              * Notes
-             * @description 水準の決め方の知らせ (学習の設定と問題の設定の水準の数の食い違い, 学習の設定や問題の設定を読めないことなど)
+             * @description 水準の決め方の通知 (学習の設定と問題の設定の水準の数の食い違い, 学習の設定や問題の設定を読めないことなど)
              */
             notes?: string[];
             /**
@@ -1437,7 +1437,7 @@ export interface components {
             updated_at: string;
             /**
              * Notes
-             * @description 骨組みの約束の確認の知らせ (データセットを読めず, 入力と出力の形の大きさを確かめていない, 出力の形を推定できないなど)
+             * @description 骨組みの約束の確認の通知 (データセットを読めず, 入力と出力の形の大きさを確かめていない, 出力の形を推定できないなど)
              */
             notes?: string[];
         };
@@ -1509,7 +1509,7 @@ export interface components {
             test?: number | null;
             /**
              * Notes
-             * @description 除いた行の知らせ
+             * @description 除いた行の通知
              */
             notes?: string[];
             /**

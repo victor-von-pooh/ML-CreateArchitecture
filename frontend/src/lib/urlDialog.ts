@@ -23,7 +23,7 @@ export function pathDialog(path: string | null | undefined): UrlDialog | null {
 /**
  * 今の URL からダイアログの引数を外す (再読み込みで開き直さないため. 知らない値は残す).
  * `dialog=…` の組だけを文字列から取り除き, 他の引数の書き方 (符号化, 順) は変えない.
- * 経路, 位置の目印 (#) と履歴の状態は保ち, 履歴を増やさない
+ * パス, 位置の目印 (#) と履歴の状態は保ち, 履歴を増やさない
  */
 export function clearUrlDialog(): void {
   if (readUrlDialog() === null) return

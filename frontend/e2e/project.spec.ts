@@ -296,7 +296,7 @@ test('学習のプロジェクトに保存すると, 学習のスクリプトが
   expect(readFileSync(modelFile, 'utf-8')).toContain('out_features: 3')
   await dialog.getByRole('button', { name: '閉じる' }).click()
 
-  // 開き直すと前に確かめたプロジェクトの場所を覚えていて, 既にあると出す.
+  // 開き直すと前に確かめたプロジェクトの場所を保存していて, 既にあると出す.
   // 上書きの確認に答えてから書く
   dialog = await openDialog(page)
   save = dialog.getByRole('region', { name: '学習のプロジェクトに保存' })
@@ -345,7 +345,7 @@ test('名前を変えて学習のプロジェクトに保存すると, models/ �
   await save.getByLabel('models/ の下の名前').fill('-bad')
   await expect(save).toContainText('保存先を確認し直してください')
 
-  // 確認に失敗するとエラーだけを出し, 前の保存先と保存の知らせを消す
+  // 確認に失敗するとエラーだけを出し, 前の保存先と保存の通知を消す
   // (先頭の - は使えない)
   await save.getByRole('button', { name: '保存先を確認する' }).click()
   await expect(save.getByRole('alert')).toContainText('先頭に - は使えません')
@@ -353,7 +353,7 @@ test('名前を変えて学習のプロジェクトに保存すると, models/ �
   await expect(save.getByRole('group', { name: '保存先' })).toHaveCount(0)
   await expect(save.getByRole('status')).not.toContainText('に保存しました')
 
-  // 失敗した後に書き換えても, 確かめ直しの知らせは出さない (エラーのまま)
+  // 失敗した後に書き換えても, 再確認の通知は出さない (エラーのまま)
   await save.getByLabel('models/ の下の名前').fill('model')
   await expect(save.getByRole('alert')).toBeVisible()
   await expect(save).not.toContainText('保存先を確認し直してください')
@@ -482,7 +482,7 @@ test('雛形のある問題の設定を新しく始めるときに選ぶと雛�
   )
   await dialog.getByRole('button', { name: '閉じる' }).click()
   await expect(page.locator('[data-id="user_fc1"]')).toBeVisible({ timeout: 20_000 })
-  // まだどこにも保存していないので, 保存していない変更になる (知らせはダイアログの中だけ)
+  // まだどこにも保存していないので, 保存していない変更になる (通知はダイアログの中だけ)
   await expect(page.getByRole('button', { name: '保存 *' })).toBeVisible()
   await expect(page.getByText('雛形 two_tower_retrieval を開きました')).toHaveCount(0)
 
@@ -551,7 +551,7 @@ test('異常の検知の問題の設定を新しく始めるときに選ぶと�
   ).toContainText(`${anomalyProject}/models/model.yaml`)
 
   // 雛形のままの幅 16 は骨組みが読む学習に使う列の数 3 と違うので, 直す場所を出して書かない.
-  // 再構成の幅は形の推定で求めて比べる. 書くかは利用者が選べる (直さずに保存)
+  // 再構成の幅は形の推定で求めて比べる. 書くかはユーザーが選べる (直さずに保存)
   const anomalyFile = `${anomalyProject}/models/model.yaml`
   const findings = await expectContract(dialog, anomalyFile, [
     'inputs.x: 入力 x の最後の次元の大きさを学習に使う列の数 3 にしてください (今は 16)',
@@ -826,7 +826,7 @@ test('需要の予測と発注の問題の設定を新しく始めるときに�
   await expect(page.getByText('学習のプロジェクトに保存済み')).toBeVisible()
 })
 
-test('ランキングの問題の設定を選んで入力と出力を作ると, 入力の大きさを学習用の利用者と品物の数にし, 決め方を出す', async ({
+test('ランキングの問題の設定を選んで入力と出力を作ると, 入力の大きさを学習用のユーザーと品物の数にし, 決め方を出す', async ({
   page,
 }) => {
   await page.goto('/')
@@ -839,7 +839,7 @@ test('ランキングの問題の設定を選んで入力と出力を作ると, 
     dialog.getByRole('region', { name: '役割に合う雛形' }).getByRole('status'),
   ).toContainText('雛形 two_tower_retrieval を開きました')
 
-  // 雛形のままの利用者と品物の数は骨組みが読む数と違うので, 直す場所を出して書かない
+  // 雛形のままのユーザーと品物の数は骨組みが読む数と違うので, 直す場所を出して書かない
   const file = `${rankProject}/models/model.yaml`
   await expectContract(dialog, file, [
     'inputs.user: 入力 user の最後の次元の大きさを学習用のユーザーの数 6 にしてください (今は 12)',
@@ -931,7 +931,7 @@ test('確認が重なった場合は最後の確認の結果だけを出し, 確
   }
 
   // 打った場所の確認が遅れて成功で返っても, 後に一覧から選んだ確認の
-  // 結果のまま (確かめ直しの知らせを出さず, 一覧の選択も外さない)
+  // 結果のまま (再確認の通知を出さず, 一覧の選択も外さない)
   let delayed = await delayNext('success')
   await field.fill(project)
   await button.click()

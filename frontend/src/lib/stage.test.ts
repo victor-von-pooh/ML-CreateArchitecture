@@ -7,7 +7,7 @@ afterEach(() => {
 })
 
 describe('outsideStage', () => {
-  it('部品の範囲の外 (殻のバー) の要素だけを外とし, 中と body は外としない', () => {
+  it('部品の範囲の外 (ML-Studio のバー) の要素だけを外とし, 中と body は外としない', () => {
     document.body.innerHTML =
       '<header><select id="shell"></select></header>' +
       '<div data-stage-root><button id="inner"></button></div>'

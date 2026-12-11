@@ -687,7 +687,7 @@ def walk_runs(roots: list[Path], notes: list[str]) -> Iterator[
     roots: list[Path]
         実験の保存場所
     notes: list[str]
-        辿る数の上限で打ち切った知らせを足すリスト
+        辿る数の上限で打ち切った通知を足すリスト
 
     Returns
     ----------

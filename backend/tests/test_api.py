@@ -194,7 +194,7 @@ def test_standalone_checks(
         head = client.head(path)
         assert head.status_code == 200 and head.content == b"", path
 
-    # NUL の字や長すぎる名前のように調べられない経路も index.html
+    # NUL の字や長すぎる名前のように調べられないパスも index.html
     for path in ["/a%00b", "/" + "a" * 300, "/a/" + "b" * 300 + "/c"]:
         assert client.get(path).text == "画面", path
 
@@ -461,7 +461,7 @@ def test_review_fixes(client: TestClient, tmp_path: Path) -> None:
     assert client.get("/api/models/bad").status_code == 404
 
     # 末尾に改行のある名前は不可 (単独では /api の mount の照合が改行を
-    # 含む経路に合わずに 404, API だけのアプリでは名前の確認で 400)
+    # 含むパスに合わずに 404, API だけのアプリでは名前の確認で 400)
     assert client.put(
         "/api/models/abc%0A", json={"spec": SPEC}
     ).status_code == 404
@@ -519,7 +519,7 @@ def test_examples(client: TestClient) -> None:
 @pytest.fixture
 def fresh_cache() -> Iterator[None]:
     """
-    学習済みの重みのライセンスの覚えた結果を, テストの前後で消す関数
+    学習済みの重みのライセンスのキャッシュした結果を, テストの前後で消す関数
 
     Parameters
     ----------

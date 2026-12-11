@@ -593,8 +593,8 @@ def make_store(
     ml_quest.save_problem(no_spec, path / "problems" / "no_spec")
 
     # 役割に合う雛形があり, 保存先にまだ定義が無いもの (別のプロジェクト.
-    # 他のテストが書く定義と重ならないように). 反応の表は利用者 6 人と品物
-    # 4 つの 40 行で, 新しい 4 行だけに出る利用者 m9 と品物 i9 は, 骨組みの
+    # 他のテストが書く定義と重ならないように). 反応の表はユーザー 6 人と品物
+    # 4 つの 40 行で, 新しい 4 行だけに出るユーザー m9 と品物 i9 は, 骨組みの
     # 割合 (検証用とテスト用が 1 割ずつ) では学習用にいない
     ml_quest.make_project(rank_problem(), rank_project)
     ranked = ml_quest.record_project(rank_problem(), rank_project)

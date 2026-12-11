@@ -90,7 +90,7 @@ export function formatTime(value: string | null | undefined): string {
  * ホームの下を ~ にした短いパス
  *
  * 全体のパスは title などで見られるようにしてから使う. ホームはサーバー (backend) が動いている
- * 利用者のホームで, `/api/info` の `home` から受け取る. まだ受け取っていないか受け取れないとき
+ * ユーザーのホームで, `/api/info` の `home` から受け取る. まだ受け取っていないか受け取れないとき
  * (home が無い) は, 間違って縮めないよう全体のパスのまま
  */
 export function shortPath(path: string, home?: string | null): string {

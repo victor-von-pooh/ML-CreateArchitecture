@@ -24,11 +24,11 @@ import { nextStepText, problemIdOf, STAGE_NAMES, useStage } from '../../lib/stag
 import { templateAction, templateConfirm, templateReason } from '../../lib/template'
 import { useShortPath } from '../../lib/useShortPath'
 
-// 最後に確かめたプロジェクトとデータセットの場所を覚えるブラウザの保存場所
+// 最後に確かめたプロジェクトとデータセットの場所を, ブラウザに保存する鍵
 const PROJECT_KEY = 'ml-createarchitecture:project-path'
 const DATASET_KEY = 'ml-createarchitecture:dataset-path'
 
-/** 覚えた場所を読む (読めない場合は空) */
+/** 保存した場所を読む (読めない場合は空) */
 function remembered(key: string): string {
   try {
     return window.localStorage.getItem(key) ?? ''
@@ -37,18 +37,18 @@ function remembered(key: string): string {
   }
 }
 
-/** 場所を覚える (書けない場合は覚えない) */
+/** 場所を保存する (書けない場合は保存しない) */
 function remember(key: string, value: string): void {
   try {
     window.localStorage.setItem(key, value)
   } catch {
-    // 覚えられなくても操作は続ける
+    // 保存できなくても操作は続ける
   }
 }
 
 /**
  * データセットを入れる前の準備: 読んだときの定義 (入れる前に今の定義と照らすため), 雛形のままの
- * 定義を書き換えた結果 (雛形でなければ null) と, 雛形を照らせなかった知らせ
+ * 定義を書き換えた結果 (雛形でなければ null) と, 雛形を照らせなかった通知
  */
 export type DatasetTemplate = { base: Spec; applied: TemplateApplied | null; notes: string[] }
 
@@ -380,7 +380,7 @@ const RUN_STATUS: Record<string, string> = {
  * 学習の実験に残った定義のコピー (model_spec.yaml) を選んで開く欄 (「定義を開く」のダイアログの中)
  *
  * 候補を比べて選んだ定義を, 開いた後に「プロジェクトに保存」で models/ に名前を付けて保存するため.
- * 探したプロジェクトの場所は, 「プロジェクトに保存」の欄にも入るように覚える
+ * 探したプロジェクトの場所は, 「プロジェクトに保存」の欄にも入るように保存する
  */
 export function ExperimentCopies({
   onOpen,
@@ -505,7 +505,7 @@ export function ExperimentCopies({
 /**
  * データセットのディレクトリを書き, ML-EDA で読んだ入力と出す値の数を定義に入れる
  *
- * 入れた結果の知らせは, 閉じるまでダイアログに出す
+ * 入れた結果の通知は, 閉じるまでダイアログに出す
  */
 function DatasetSection({
   spec,
@@ -532,7 +532,7 @@ function DatasetSection({
   disabled: string | null
   /** 学習のスクリプトが読むデータセットの場所 (問題の設定の記録か, 無ければ config の data.dataset. この欄に打つ前か, 一覧から問題の設定を選んだ場合に入れる) */
   suggested: Suggestion | null
-  /** 最後に保存先を確かめた問題の設定のファイル (表の生成なら幅を符号化した行の幅に, 並べるなら入力の大きさを学習用の利用者とアイテムの数に, 異常の検知なら度合いの決め方を, 効果を見積もるならデータセットの説明に無い処置の列と行の id の列の名前を, 価格の最適化ならデータセットの説明に無い値段, 原価, 商品の id と行の id の列の名前を, 需要の予測と発注なら出力の値の数にする学ぶ分位点の水準を読むため. 無ければ null) */
+  /** 最後に保存先を確かめた問題の設定のファイル (表の生成なら幅を符号化した行の幅に, 並べるなら入力の大きさを学習用のユーザーとアイテムの数に, 異常の検知なら度合いの決め方を, 効果を見積もるならデータセットの説明に無い処置の列と行の id の列の名前を, 価格の最適化ならデータセットの説明に無い値段, 原価, 商品の id と行の id の列の名前を, 需要の予測と発注なら出力の値の数にする学ぶ分位点の水準を読むため. 無ければ null) */
   problem: string | null
   /** 読んだ結果 (と雛形のままの定義を書き換えた結果) を定義に入れ, 知らせる文と入れたかを返す */
   onApply: (info: DatasetInputs, template: DatasetTemplate) => DatasetApplied
@@ -543,11 +543,11 @@ function DatasetSection({
   // この欄に打ったか (打った後は記録の場所で書き換えない)
   const [touched, setTouched] = useState(false)
   const [seen, setSeen] = useState(suggested)
-  // 欄に入れた記録の場所 (覚えるのは描画の後)
+  // 欄に入れた記録の場所 (保存するのは描画の後)
   const [applied, setApplied] = useState<string | null>(null)
   if (suggested !== seen) {
     setSeen(suggested)
-    // 打つ前の欄だけを記録の場所にする (打った場所は, 読んだときに覚える).
+    // 打つ前の欄だけを記録の場所にする (打った場所は, 読んだときに保存する).
     // 一覧から選んだ場合は, 打った後でも選んだ記録の場所にする
     if (suggested?.path && (!touched || suggested.chosen)) {
       setPath(suggested.path)
@@ -555,7 +555,7 @@ function DatasetSection({
       setTouched(false)
     }
   }
-  // 欄に入れた記録の場所を, 次に開いたときにも出すように覚える
+  // 欄に入れた記録の場所を, 次に開いたときにも出すように保存する
   useEffect(() => {
     if (applied) remember(DATASET_KEY, applied)
   }, [applied])
@@ -696,7 +696,7 @@ export type Template = {
 }
 
 /**
- * 問題の設定の役割に合う雛形 (ML-ModelControl の同梱の例) の知らせ. 開いていなければ「雛形を開く」を出す
+ * 問題の設定の役割に合う雛形 (ML-ModelControl の同梱の例) の通知. 開いていなければ「雛形を開く」を出す
  */
 export function TemplateNote({
   template,
@@ -858,7 +858,7 @@ function ProjectSaveSection({
   number: number
   /** 次に押す手順か (保存先の確認か保存のボタンを緑にする) */
   primary: boolean
-  /** 書いた知らせを出しているかが変わった (書いた後は次の段階へのボタンを緑にする) */
+  /** 書いた通知を出しているかが変わった (書いた後は次の段階へのボタンを緑にする) */
   onWrittenChange: (written: boolean) => void
   /** 画面の定義が ML-Studio で選んだ問題と別の問題で作った物のときの, 両方の名前 */
   foreign: { from: string; to: string } | null
@@ -884,7 +884,7 @@ function ProjectSaveSection({
   // 進みを読み直させてから ML-Studio の画面に知らせる
   const onProgressChange = useProgressChange(useQueryClient(), stageValue.onProgressChange)
   const [path, setPath] = useState(() => remembered(PROJECT_KEY))
-  // models/ の下の名前 (候補ごとに変えるので覚えない. 空なら既定の保存先)
+  // models/ の下の名前 (候補ごとに変えるので保存しない. 空なら既定の保存先)
   const [name, setName] = useState('')
   // 確かめた保存先 (場所か名前を書き換えたら確かめ直す)
   const [target, setTarget] = useState<{
@@ -892,7 +892,7 @@ function ProjectSaveSection({
     name: string
     value: ProjectTarget
   } | null>(null)
-  // 書いたファイルと確認の知らせ (確かめ直すか保存し直すまで出す)
+  // 書いたファイルと確認の通知 (確かめ直すか保存し直すまで出す)
   const [written, setWritten] = useState<{ path: string; notes: string[] } | null>(null)
   // 骨組みの約束に合わない所で断られた保存 (定義と保存先が同じ間だけ出し, 直さずに保存できる)
   // (定義は中身で比べる. 親が描くたびに新しい値を渡すため)
@@ -942,8 +942,8 @@ function ProjectSaveSection({
       setConflict(reason ?? null)
       onTarget(value, text, chosen)
     },
-    // 確認に失敗した場合は, 前に確かめた保存先 (と書いた知らせ) を消して
-    // エラーだけを出す (確かめ直しの知らせを重ねず, 前の保存先のまま書かない)
+    // 確認に失敗した場合は, 前に確かめた保存先 (と書いた通知) を消して
+    // エラーだけを出す (再確認の通知を重ねず, 前の保存先のまま書かない)
     onError: (_error, { id }) => {
       if (id !== latest.current) return
       setTarget(null)
@@ -1234,7 +1234,7 @@ export function ProjectDialog({
   onApply: (info: DatasetInputs, template: DatasetTemplate) => DatasetApplied
   /** プロジェクトに書いた (書いたファイルの場所と, 書いた定義) */
   onSaved: (path: string, spec: Spec) => void
-  /** 問題の設定の雛形の定義を開く (開いた知らせはこのダイアログに出す) */
+  /** 問題の設定の雛形の定義を開く (開いた通知はこのダイアログに出す) */
   onTemplate: (spec: Spec) => void
   onClose: () => void
 }) {

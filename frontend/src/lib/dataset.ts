@@ -4,12 +4,12 @@ import { parseRef, renameItem, specWires, type InputDef, type Spec, type UnitSpe
 
 /** データセットの入力 (形はバッチの次元を例の大きさにしたもの. dataset_shape は決まらない次元が null の形) */
 
-/** 文の入力に部品の無い定義から入力と出力を作ったときの知らせ (head を置かない) */
+/** 文の入力に部品の無い定義から入力と出力を作ったときの通知 (head を置かない) */
 export const TEXT_HEAD_NOTE =
   '入力は文の単語の番号なので、全結合の head は置いていません。「開く」の同梱の例から lstm_classifier を開き、もう一度入力と出力を作ってください。'
 
 /**
- * 文の入力で, 問題の設定の作り方が既製の重みを元に学ぶときの知らせ (lstm_classifier を勧めない).
+ * 文の入力で, 問題の設定の作り方が既製の重みを元に学ぶときの通知 (lstm_classifier を勧めない).
  * 学習のスクリプトは既製の重みを読むノードが無いと止まり, 文を読む既製のモデルはまだ最後まで学習できないため
  *
  * @param label - 作り方の名前 (ML-Quest の作り方の選択肢の名前)
@@ -70,7 +70,7 @@ export interface RankSize {
   valid?: number | null
   /** プロジェクトの config のテスト用の割合 (書いていなければ無い. 学習のスクリプトの既定) */
   test?: number | null
-  /** 除いた行の知らせ */
+  /** 除いた行の通知 */
   notes?: string[]
   /** 問題の設定の名前 */
   problem?: string | null
@@ -138,7 +138,7 @@ export interface DemandWidth {
   levels?: number[] | null
   /** 水準をどこから読んだか (config は学習の設定, problem は問題の設定) */
   levels_from?: string | null
-  /** 水準の決め方の知らせ (学習の設定と問題の設定の水準の数の食い違いなど) */
+  /** 水準の決め方の通知 (学習の設定と問題の設定の水準の数の食い違いなど) */
   notes?: string[]
   /** 問題の設定の名前 */
   problem?: string | null
@@ -200,7 +200,7 @@ export interface TemplateMatch {
   args: { name: string; value: number; places: TemplatePlace[] }[]
 }
 
-/** 雛形を書き換えた結果 (spec は書き換えた定義. args は渡した引数ごとの前と後の値と場所. notes は値を決めなかった知らせ) */
+/** 雛形を書き換えた結果 (spec は書き換えた定義. args は渡した引数ごとの前と後の値と場所. notes は値を決めなかった通知) */
 export interface TemplateApplied {
   name: string
   spec: Spec
@@ -208,7 +208,7 @@ export interface TemplateApplied {
   notes?: string[]
 }
 
-/** データセットから決めた雛形の引数の値と, 決めなかった引数の知らせ */
+/** データセットから決めた雛形の引数の値と, 決めなかった引数の通知 */
 export interface TemplateValues {
   values: Record<string, number>
   notes: string[]
@@ -241,11 +241,11 @@ const OUTPUT_RULES: Record<string, string> = {
   policy_value: '出力 logits は行動の数 (データセットから決めない) で、value は 1 つの値',
 }
 
-/** クラスタリングの出力の大きさを変えない知らせ */
+/** クラスタリングの出力の大きさを変えない通知 */
 const GROUP_OUTPUT_NOTE =
   '出力 embedding は埋め込みの幅 (定義で決める) で、similarity は行どうしの類似度の表なので、出力の大きさは変えていません。'
 
-/** 知らせに添える, 雛形の引数の意味 (ML-ModelControl の docs/DESIGN.md の 9 節の表の記号) */
+/** 通知に添える, 雛形の引数の意味 (ML-ModelControl の docs/DESIGN.md の 9 節の表の記号) */
 const ARG_LABELS: Record<string, string> = {
   features: '特徴の数',
   latent: '潜在の幅',
@@ -263,7 +263,7 @@ const ARG_LABELS: Record<string, string> = {
   points_out: '出す点の数',
 }
 
-/** 知らせに出す引数の名前と意味 */
+/** 通知に出す引数の名前と意味 */
 function argText(name: string): string {
   return ARG_LABELS[name] ? `${name} (${ARG_LABELS[name]})` : name
 }
@@ -382,7 +382,7 @@ function placeText(place: TemplatePlace): string {
   return `${place.owner} の ${String(place.key)}${times}`
 }
 
-/** 雛形を書き換えた知らせ (書き換えたことと, 渡した引数ごとの前と後の値と場所. 決まらなかった値と変えない出力の知らせ) */
+/** 雛形を書き換えた通知 (書き換えたことと, 渡した引数ごとの前と後の値と場所. 決まらなかった値と変えない出力の通知) */
 function templateNotes(template: TemplateApplied, info: DatasetInfo): string[] {
   const notes = [
     `定義が雛形 ${template.name} のままなので、データに合わせる引数を雛形の書き換え ` +
@@ -449,7 +449,7 @@ function templateNotes(template: TemplateApplied, info: DatasetInfo): string[] {
     !info.table &&
     !info.anomaly
   ) {
-    // 表の生成と異常の検知は, 出す値の数が入力の幅と同じで, 初めの知らせに決め方を出す
+    // 表の生成と異常の検知は, 出す値の数が入力の幅と同じで, 初めの通知に決め方を出す
     notes.push(
       `データセットが決める出力の値の数 ${info.outputs} は使っていません。` +
         `雛形 ${template.name} の出力の大きさは、雛形の決まりに従います。${OUTPUT_RULES[template.name]}。`,
@@ -800,7 +800,7 @@ export function anomalyDistanceNote(anomaly: AnomalyWidth): string {
  * 表の生成の問題の設定 (info.table) では, 入力の列の次元と出す値の数が
  * 符号化した行の幅なので, その決め方を初めに知らせる. ランキングの問題の設定
  * (info.rank) では, 入力 user と item の大きさが学習用のユーザーとアイテムの数
- * なので, その決め方と除いた行の知らせを初めに知らせる (出力は全ての組の
+ * なので, その決め方と除いた行の通知を初めに知らせる (出力は全ての組の
  * 点数の表なので大きさを変えない). クラスタリングの問題の設定 (info.group) では,
  * 入力 x の幅が符号化した行の幅なので, その決め方を初めに知らせる (出力は埋め込みと
  * 類似度の表なので大きさを変えない). 異常の検知のデータセット (info.anomaly)
@@ -814,7 +814,7 @@ export function anomalyDistanceNote(anomaly: AnomalyWidth): string {
  * 入力の幅が特徴の列と値段の列の数なので, その決め方を初めに知らせ, 出力の値の数は
  * 変えない (売れた数の予測は常に 1 つの値で, 雛形 tabular_price の 1 のまま使うため).
  * 需要の記録のデータセット (info.demand) では, 入力の幅が学習に使う列の数なので, その決め方と
- * 水準の決め方の知らせを初めに知らせ, 出力の値の数を学ぶ分位点の水準の数にする (出力の
+ * 水準の決め方の通知を初めに知らせ, 出力の値の数を学ぶ分位点の水準の数にする (出力の
  * つなぎ元から, 形を変えない softplus と累積和をさかのぼった out_features. 水準が分からなければ
  * 変えない).
  * 入力の形は, 骨組みの約束の入力の offset を最後の次元に足した形にする (contractInputs).
@@ -1081,7 +1081,7 @@ export function applyDatasetInputs(
   return { spec: next, notes }
 }
 
-/** 知らせに出す入力の形 (データセットで決まらない次元は ?. バッチの次元は例の大きさ) */
+/** 通知に出す入力の形 (データセットで決まらない次元は ?. バッチの次元は例の大きさ) */
 function summaryShape(item: DatasetInput): string {
   const dims = item.dataset_shape
   if (!dims || dims.length !== item.shape.length) return shapeText(item.shape)
@@ -1117,7 +1117,7 @@ function labelOf(labels: Readonly<Record<string, string>>, value: string): strin
   return Object.hasOwn(labels, value) ? labels[value]! : value
 }
 
-/** 入れた結果の知らせの頭 (入力の形, タスク, 目的の列か正解の項目, クラスの数, 出す値の数) */
+/** 入れた結果の通知の頭 (入力の形, タスク, 目的の列か正解の項目, クラスの数, 出す値の数) */
 export function datasetSummary(info: DatasetInfo): string {
   const inputs = info.inputs.map((item) => `${item.name} ${summaryShape(item)}`).join('、')
   const parts = [`入力 ${inputs}`]

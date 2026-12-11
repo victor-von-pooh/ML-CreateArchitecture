@@ -195,7 +195,7 @@ class GroupWidth(BaseModel):
 
 
 class RankSize(BaseModel):
-    # ランキングの学習用の利用者と品物の数と, その決め方 (ML-Quest の
+    # ランキングの学習用のユーザーと品物の数と, その決め方 (ML-Quest の
     # rank_encoding)
     users: int = Field(description="学習用のユーザーの数 (入力 user の大きさ)")
     items: int = Field(description="学習用のアイテムの数 (入力 item の大きさ)")
@@ -213,7 +213,7 @@ class RankSize(BaseModel):
         "いなければ無し. 学習のスクリプトの既定)"
     )
     notes: list[str] = Field(
-        default_factory=list, description="除いた行の知らせ"
+        default_factory=list, description="除いた行の通知"
     )
     problem: Optional[str] = Field(
         default=None, description="問題の設定の名前"
@@ -363,7 +363,7 @@ class DemandWidth(BaseModel):
     )
     notes: list[str] = Field(
         default_factory=list,
-        description="水準の決め方の知らせ (学習の設定と問題の設定の水準の数"
+        description="水準の決め方の通知 (学習の設定と問題の設定の水準の数"
         "の食い違い, 学習の設定や問題の設定を読めないことなど)"
     )
     problem: Optional[str] = Field(
@@ -515,12 +515,12 @@ class ProjectSaveBody(BaseModel):
 
 
 class ProjectSaved(BaseModel):
-    # 書いたファイル, 更新時刻と, 骨組みの約束の確認の知らせ
+    # 書いたファイル, 更新時刻と, 骨組みの約束の確認の通知
     path: str
     updated_at: str
     notes: list[str] = Field(
         default_factory=list,
-        description="骨組みの約束の確認の知らせ (データセットを読めず, "
+        description="骨組みの約束の確認の通知 (データセットを読めず, "
         "入力と出力の形の大きさを確かめていない, 出力の形を推定でき"
         "ないなど)"
     )
@@ -1038,7 +1038,7 @@ def split_rates(problem: Any) -> tuple[dict[str, float], list[str]]:
         記録か config が無いか読めなければ空. 学習のスクリプトの既定に
         任せる)
     notes: list[str]
-        config があるのに読めない場合の, 既定の割合に戻した知らせ (他は
+        config があるのに読めない場合の, 既定の割合に戻した通知 (他は
         空)
     """
     # 既定に任せるだけなので, 読めない config は止めずに知らせる
@@ -1521,7 +1521,7 @@ def demand_levels(
     origin: Optional[str]
         config (学習の設定) か problem (問題の設定) (水準が無ければ None)
     notes: list[str]
-        決め方の知らせ (水準の数の食い違い, 読めない学習の設定や問題の
+        決め方の通知 (水準の数の食い違い, 読めない学習の設定や問題の
         設定)
     """
     # 骨組みの学習のスクリプトが読むのは学習の設定の demand.levels なので,
@@ -1560,7 +1560,7 @@ def demand_levels(
 
 def rank_size(problem: Any, dataset: Path) -> Optional[RankSize]:
     """
-    ランキングの問題の設定なら, 反応の表から学習用の利用者と品物の数を求める
+    ランキングの問題の設定なら, 反応の表から学習用のユーザーと品物の数を求める
     関数
 
     Parameters
@@ -1573,7 +1573,7 @@ def rank_size(problem: Any, dataset: Path) -> Optional[RankSize]:
     Returns
     ----------
     rank: Optional[RankSize]
-        学習用の利用者と品物の数と決め方 (ランキングでなければ None.
+        学習用のユーザーと品物の数と決め方 (ランキングでなければ None.
         ランキングの役割かは is_rank で先に見て, 並べる以外では ML-Quest の
         rank_encoding を読まない)
 
@@ -1638,7 +1638,7 @@ def rank_size(problem: Any, dataset: Path) -> Optional[RankSize]:
 
 def rank_inputs(path: Path, rank: RankSize) -> DatasetInputs:
     """
-    ランキングの 2 塔のモデルの入力 (利用者と品物の番号のワンホット) を作る
+    ランキングの 2 塔のモデルの入力 (ユーザーと品物の番号のワンホット) を作る
     関数
 
     Parameters
@@ -1646,12 +1646,12 @@ def rank_inputs(path: Path, rank: RankSize) -> DatasetInputs:
     path: Path
         反応の表のファイル
     rank: RankSize
-        学習用の利用者と品物の数
+        学習用のユーザーと品物の数
 
     Returns
     ----------
     result: DatasetInputs
-        入力 user ((件数, 利用者の数)) と item ((件数, 品物の数)) の
+        入力 user ((件数, ユーザーの数)) と item ((件数, 品物の数)) の
         float32 (出す値の数は無し. 出力は全ての組の点数の表)
     """
     # 名前は学習のスクリプトと同梱の例 two_tower_retrieval の入力
@@ -1675,7 +1675,7 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
     問題の設定を渡し, それが表の生成なら, 入力の最後の次元と出す値の数を
     符号化した行の幅 (ML-Quest の table_encoding) にする (学習のスクリプト
     が学ぶ行の幅. 列の数とは違う). 並べるなら, 場所は反応の表のファイルで,
-    入力 user と item の大きさを学習用の利用者と品物の数 (ML-Quest の
+    入力 user と item の大きさを学習用のユーザーと品物の数 (ML-Quest の
     rank_encoding) にする. まとめるなら, 場所は群を作る表のファイルで,
     入力 x の幅を符号化した行の幅 (ML-EDA の describe_groups) にする.
     異常の検知のデータセットでは, 学習に使う列の数
@@ -1702,7 +1702,7 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
     result: DatasetInputs
         入力 (形はバッチの次元を例の大きさにしたものと, データセットの
         形), タスク, 目的の列, クラス, 正解の種類, 出す値の数, 表の生成の
-        符号化した行の幅, ランキングの学習用の利用者と品物の数,
+        符号化した行の幅, ランキングの学習用のユーザーと品物の数,
         クラスタリングの符号化した行の幅, 異常の検知の学習に使う列の数と
         度合いの決め方, 効果の見積もりの学習に使う列の数と数えない列, 価格の
         最適化の特徴の列と値段の列の数と列の名前, 需要の学習に使う列の数,
@@ -2182,11 +2182,11 @@ def read_cached_problem(
 ) -> tuple[Any, Any]:
     """
     問題の設定 (と, 必要なら次の段階に渡す値) を, ファイルが変わるまで
-    覚えて読む関数
+    キャッシュして読む関数
 
     問題の設定の読み込みは YAML の解析で重く, 一覧は全ての問題を読むので,
     同じファイルを読み直さないため. 読む前と読んだ後のキーが同じときだけ
-    覚える (読む間の書き換えを覚えない)
+    キャッシュする (読む間の書き換えをキャッシュしない)
 
     Parameters
     ----------
@@ -2200,13 +2200,13 @@ def read_cached_problem(
     Returns
     ----------
     found: tuple[Any, Any]
-        問題の設定と, handoff の結果 (求めなかった場合は None). 覚えた物の
+        問題の設定と, handoff の結果 (求めなかった場合は None). キャッシュした物の
         写しなので, 書き換えてもよい
 
     Raises
     ----------
     READ_ERRORS
-        ML-Quest が読めない場合 (失敗は覚えない)
+        ML-Quest が読めない場合 (失敗はキャッシュしない)
     """
     key = problem_cache_key(path)
     hit = PROBLEM_CACHE.get(key) if key is not None else None
@@ -2217,14 +2217,14 @@ def read_cached_problem(
                 PROBLEM_CACHE.clear()
             PROBLEM_CACHE[key] = hit
     # 段に分けた問題は, リクエストで選んだ段だけを持つ問題の設定にし,
-    # handoff は段ごとに覚える
+    # handoff は段ごとにキャッシュする
     part = CURRENT_PART.get()
     problem = scoped(quest, hit[0], part) if part_names(hit[0]) else hit[0]
     handoffs = hit[1]
     if with_stages and part not in handoffs:
         handoffs[part] = quest.handoff(problem)
 
-    # 覚えた物は書き換えさせない (呼び出し側の書き換えが他の要求に
+    # キャッシュした物は書き換えさせない (呼び出し側の書き換えが他の要求に
     # 残らないようコピーを返す)
     return copy.deepcopy(problem), copy.deepcopy(handoffs.get(part))
 
@@ -3007,9 +3007,9 @@ def list_problems(request: Request) -> ProblemList:
 # 回す入れ物. 定義と問題の設定のファイル (場所, ino, 大きさ, 更新の時刻,
 # 状態の変わった時刻) とデータセット (場所, sha256) が同じ間は, 前の結果を
 # 返す (ML-Studio が何度も読み直す GET で, 形の推定を毎回しないため).
-# 確かめられなかった結果と, 読む間に変わったファイルの結果は覚えない
+# 確かめられなかった結果と, 読む間に変わったファイルの結果はキャッシュしない
 class ShapeCache:
-    # 覚える結果の上限 (超えたら全て捨てる)
+    # キャッシュする結果の上限 (超えたら全て捨てる)
     LIMIT = 64
 
     def __init__(self) -> None:
@@ -3092,7 +3092,7 @@ class ShapeCache:
         )
 
         # 確かめられないもの (ライブラリが無い, 読めない定義など) は合う
-        # ものとして扱い, 覚えない (確認を助けるもののため)
+        # ものとして扱い, キャッシュしない (確認を助けるもののため)
         try:
             content = read_plain(spec, MAX_SPEC_BYTES)
             if content is None:
@@ -3107,7 +3107,7 @@ class ShapeCache:
         if notes and not found:
             return mismatched
 
-        # 読む間に変わったファイルの結果は覚えない
+        # 読む間に変わったファイルの結果はキャッシュしない
         try:
             after = (self.file_key(spec), self.file_key(problem_path),
                      str(dataset), sha256)
@@ -3218,9 +3218,9 @@ def inputs_sha256(
 # 進みで, 今のデータセットの入力と出力に関わる値の sha256 を使い回す
 # 入れ物. データセット (場所, sha256) と問題の設定のファイル (場所, ino,
 # 大きさ, 更新の時刻, 状態の変わった時刻) が同じ間は, 前の値を返す.
-# 求められなかった値と, 読む間に変わったファイルの値は覚えない
+# 求められなかった値と, 読む間に変わったファイルの値はキャッシュしない
 class InputsCache:
-    # 覚える値の上限 (超えたら全て捨てる)
+    # キャッシュする値の上限 (超えたら全て捨てる)
     LIMIT = 64
 
     def __init__(self) -> None:
@@ -3260,7 +3260,7 @@ class InputsCache:
         if inputs is None:
             return None
 
-        # 読む間に変わった問題の設定の値は覚えない
+        # 読む間に変わった問題の設定の値はキャッシュしない
         try:
             after = (str(dataset), sha256, ShapeCache.file_key(problem_path))
         except OSError:
@@ -3429,7 +3429,7 @@ def progress_state(
 
 # 次の操作. label は押すボタンの文と同じにする (ML-Studio の上部の
 # バーから同じ文のボタンを探せるため). 保存の枠は検索の引数 dialog=project で
-# 開く (段階は他に経路を持たない). 部品を並べるところからの操作は段階の頭 (path
+# 開く (段階は他にパスを持たない). 部品を並べるところからの操作は段階の頭 (path
 # は None). detail は label が無くても読めるように, 何を作るかとボタンの名前を
 # 書く
 NEXT_BUILD = MappingProxyType({
@@ -3900,7 +3900,7 @@ def contract_findings(
     found: list[dict[str, Any]]
         合わない所 (level, id, message. id は直す場所)
     notes: list[str]
-        確認の知らせ (最後の大きさを確かめていない理由など)
+        確認の通知 (最後の大きさを確かめていない理由など)
     widths: dict[str, int]
         比べた大きさの数 (データセットの数と学ぶ水準の数 levels)
 
@@ -3983,7 +3983,7 @@ def learned_levels(problem: Any) -> Optional[int]:
 def unchecked_widths(contract: Any, widths: dict[str, int]) -> list[str]:
     """
     データセットを読めたのに数を求められず, 確かめなかった入力の形の最後の
-    大きさの知らせを作る関数
+    大きさの通知を作る関数
 
     Parameters
     ----------
@@ -3995,9 +3995,9 @@ def unchecked_widths(contract: Any, widths: dict[str, int]) -> list[str]:
     Returns
     ----------
     notes: list[str]
-        確かめなかった入力と出力ごとの知らせ (全て確かめたなら空)
+        確かめなかった入力と出力ごとの通知 (全て確かめたなら空)
     """
-    # 約束の数も渡した数も無い, 鍵を持つ入力と出力 (崩れた約束は知らせ
+    # 約束の数も渡した数も無い, 鍵を持つ入力と出力 (崩れた約束は通知
     # 無し)
     notes = []
     for key, word in (("inputs", "入力"), ("outputs", "出力")):
@@ -4264,10 +4264,10 @@ def output_size_findings(
     found: list[dict[str, Any]]
         合わない所 (level, id, message. id は outputs.<名前>)
     notes: list[str]
-        形を推定できず確かめなかった出力ごとの知らせ
+        形を推定できず確かめなかった出力ごとの通知
     """
     # 渡した数を約束の数より先に (入力の比べと同じ). 数の無い出力は確認
-    # 無し (知らせは unchecked_widths)
+    # 無し (通知は unchecked_widths)
     listed = spec.get("outputs")
     outputs = listed if isinstance(listed, dict) else {}
     pairs: list[tuple[dict[str, Any], str, int]] = []
@@ -4368,7 +4368,7 @@ def shape_text(dims: list[Optional[int]]) -> str:
     text: str
         決まらない次元を, 先頭なら「バッチ」, 他は「不定」と書いた形
     """
-    # 画面の上部のバーの知らせと同じ書き方
+    # 画面の上部のバーの通知と同じ書き方
     words = [
         str(dim) if dim is not None else "バッチ" if at == 0 else "不定"
         for at, dim in enumerate(dims)
@@ -4398,10 +4398,10 @@ def input_findings(
     found: list[dict[str, Any]]
         合わない所 (level, id, message. id は inputs.<名前>)
     notes: list[str]
-        形を書いていないので確かめなかった入力の知らせ
+        形を書いていないので確かめなかった入力の通知
     """
     # データセットの入力ごとの比べと, データセットに無い定義の入力. 形を
-    # 書いていない入力は知らせだけ (ML-ModelControl では形を省けるため)
+    # 書いていない入力は通知だけ (ML-ModelControl では形を省けるため)
     listed = spec.get("inputs")
     inputs = listed if isinstance(listed, dict) else {}
     found = []
@@ -4469,7 +4469,7 @@ def dataset_output_findings(
     found: list[dict[str, Any]]
         合わない所 (level, id, message. id は outputs.<名前>)
     notes: list[str]
-        形を推定できず確かめなかった出力の知らせ
+        形を推定できず確かめなかった出力の通知
     """
     # 正解がファイルの組 (領域など) と, 数の決まらないデータセットは確認
     # 無し
@@ -4579,7 +4579,7 @@ def column_findings(
     found: list[dict[str, Any]]
         合わない所 (level, id, message. id は直す場所)
     notes: list[str]
-        確認の知らせ (データセットを読めない理由など)
+        確認の通知 (データセットを読めない理由など)
 
     Raises
     ----------
@@ -4631,7 +4631,7 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
     Returns
     ----------
     saved: ProjectSaved
-        書いたファイル, 更新時刻と, 骨組みの約束の確認の知らせ
+        書いたファイル, 更新時刻と, 骨組みの約束の確認の通知
 
     問題の記録から決めた保存先では, 定義の隣の models/<名前>.dataset.json
     にデータセットの目印 (dataset.yaml か, ファイル 1 つのデータセットの
@@ -4645,7 +4645,7 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
         予測でデータセットと形が合わない所があり, accept_contract でない
         場合は 409 (detail に画面の文 message, 種類 kind (contract か
         dataset), 直す
-        場所 findings, 知らせ notes と比べた数 widths), 書けない場合は 500
+        場所 findings, 通知 notes と比べた数 widths), 書けない場合は 500
         (他は保存先を決めるときと同じ)
     """
     # 押した時点の保存先を決め直し, 確かめた保存先と違うか, 既にあれば
@@ -4665,7 +4665,7 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
     except ModelError as error:
         raise HTTPException(422, str(error)) from error
 
-    # 問題の設定の骨組みの約束に合わない所があれば, 書くかは利用者の選択
+    # 問題の設定の骨組みの約束に合わない所があれば, 書くかはユーザーの選択
     # (学習を始めてから食い違いに気付かないため. 直さずに書く指定では確認
     # 無し)
     found, notes, widths = (
@@ -4712,7 +4712,7 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
     # 問題の記録から決めた保存先には, 元にしたデータセットの目印を隣に残す.
     # 学習のプロジェクトのディレクトリから決めた保存先では, 記録のデータ
     # セットが分からないので残さず, 前の目印は消す. 目印を残せなくても保存は
-    # 落とさず, 知らせに書く
+    # 落とさず, 通知に書く
     if target.problem_path is not None and target.project is not None:
         inputs = None
         if target.dataset and target.problem_path is not None:

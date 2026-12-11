@@ -96,10 +96,10 @@ test('線を選んで Delete で外すと, エラーが出る', async ({ page })
   // 部品の範囲の外 (ML-Studio の上部のバーのボタンの代わり) に focus があるときの Delete では消さない
   await page.evaluate(() => {
     const button = document.createElement('button')
-    button.textContent = '殻のボタン'
+    button.textContent = 'ML-Studio のボタン'
     document.body.prepend(button)
   })
-  await page.getByRole('button', { name: '殻のボタン' }).focus()
+  await page.getByRole('button', { name: 'ML-Studio のボタン' }).focus()
   await page.keyboard.press('Delete')
   await page.keyboard.press('Backspace')
   await expect(page.locator('.react-flow__edge')).toHaveCount(2)
@@ -487,7 +487,7 @@ test('エラーのある定義を部分モデルにする前に確かめる', as
 // ML-Studio の「段階をまたぐ言葉」の表で使わない言い方 (ML-ModelControl が返す文も表の語で出す)
 const AVOIDED = ['誤り', '削除', '追加', 'キャンセル']
 
-test('ML-ModelControl が返すエラーと知らせの文は, ML-Studio の用語の表の語で出る', async ({
+test('ML-ModelControl が返すエラーと通知の文は, ML-Studio の用語の表の語で出る', async ({
   page,
 }) => {
   // エラーのある定義 (必須の引数と入力元の無い層) を開き, 確認のエラーを詳細に出す
@@ -498,7 +498,7 @@ test('ML-ModelControl が返すエラーと知らせの文は, ML-Studio の用�
   await page.locator('[data-id="linear1"]').click()
   for (const word of AVOIDED) await expect(page.locator('body')).not.toContainText(word)
 
-  // 学習済みの重みのライセンスの知らせ (ML-ModelControl の文)
+  // 学習済みの重みのライセンスの通知 (ML-ModelControl の文)
   await page.getByRole('button', { name: '開く' }).click()
   await page.getByRole('button', { name: /^bert_classifier/ }).click()
   await page.locator('[data-id="bert"]').click()
@@ -669,7 +669,7 @@ test('部分モデルを 1 つのノードだけのものにし, Esc で本体�
   await expect(page.getByPlaceholder('部品を探す')).toBeFocused()
 })
 
-test('保存すると知らせが出て, YAML と Python のコードをファイルとして保存できる', async ({
+test('保存すると通知が出て, YAML と Python のコードをファイルとして保存できる', async ({
   page,
 }) => {
   page.on('dialog', (dialog) => void dialog.accept())

@@ -30,7 +30,7 @@ export type ExperimentSpec = Schemas['ExperimentSpec']
 export type TemplateMatch = Schemas['TemplateMatch']
 export type TemplateAdapted = Schemas['TemplateAdapted']
 
-/** 進みの次の操作 (ML-Studio が出すボタン. path は段階の経路の頭からの相対で, 頭でよければ null) */
+/** 進みの次の操作 (ML-Studio が出すボタン. path は段階のパスの頭からの相対で, 頭でよければ null) */
 export interface StageNext {
   label: string
   detail: string
@@ -64,7 +64,7 @@ export class ApiError extends Error {
 export type ContractFinding = { level: string; id: string; message: string }
 
 /**
- * 保存の 409 の detail が骨組みの約束に合わない所なら, 文, 直す場所, 知らせを返す.
+ * 保存の 409 の detail が骨組みの約束に合わない所なら, 文, 直す場所, 通知を返す.
  * dataset は, 列の予測でデータセットと形が合わない所 (kind が dataset) なら真
  */
 export function contractDetail(
@@ -133,7 +133,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const PART_HEADER = 'x-ml-part'
 
 /**
- * API の頭 (単独では `/api`, ML-Studio に載せたときは `/api/model`) の下に送る呼び出しの一式を作る
+ * API の頭 (単独では `/api`, ML-Studio に載せたときは `/api/model`) の下に送る呼び出しの関数のまとまりを作る
  *
  * @param base - API の頭 (末尾の `/` は無し)
  * @param part - ML-Studio で選んだ段の名前 (段に分けた問題のときだけ. 全ての呼び出しのヘッダーで送る)
@@ -260,13 +260,13 @@ export function createApi(base: string, part: string | null = null) {
   }
 }
 
-/** API の呼び出しの一式 */
+/** API の呼び出しの関数のまとまり */
 export type Api = ReturnType<typeof createApi>
 
-/** ルートの部品が決めた API の頭の呼び出しの一式 (既定は単独の頭 `/api`) */
+/** ルートの部品が決めた API の頭の呼び出しの関数のまとまり (既定は単独の頭 `/api`) */
 export const ApiContext = createContext<Api>(createApi('/api'))
 
-/** ルートの部品が決めた API の頭の呼び出しの一式を使う */
+/** ルートの部品が決めた API の頭の呼び出しの関数のまとまりを使う */
 export function useApi(): Api {
   return useContext(ApiContext)
 }

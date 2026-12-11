@@ -172,14 +172,14 @@ def list_units() -> list[dict[str, Any]]:
 
 
 class AppInfo(BaseModel):
-    # このアプリを動かしている利用者のホームの実パス
+    # このアプリを動かしているユーザーのホームの実パス
     home: str
 
 
 @router.get("/info")
 def get_info() -> AppInfo:
     """
-    画面が場所を ~ から書くための, このアプリを動かしている利用者のホームを
+    画面が場所を ~ から書くための, このアプリを動かしているユーザーのホームを
     返す関数
 
     Parameters
@@ -351,7 +351,7 @@ class PretrainedBody(BaseModel):
 class PretrainedInfo(BaseModel):
     # 学習済みの重みのライセンスの情報 (ML-ModelControl の pretrained_info).
     # 分類 (commercial, noncommercial, unknown), 警告するか, 画面に出す説明,
-    # どこから読んだか, 推論の一式に写せるか, 読んだバージョン, 作者, 表示の
+    # どこから読んだか, 推論パッケージに写せるか, 読んだバージョン, 作者, 表示の
     # 義務, 出どころの表記の例, 重みの大きさ (バイト数)
     unit: str
     library: str
@@ -380,7 +380,7 @@ def read_pretrained(body: PretrainedBody) -> Optional[PretrainedInfo]:
     """
     ノードが読む学習済みの重みのライセンスを, 配布元から読んで返す関数
 
-    結果は ML-ModelControl がプロセスの中に覚えるので, 同じモデルを何度
+    結果は ML-ModelControl がプロセスの中にキャッシュするので, 同じモデルを何度
     選んでもネットワークは 1 回だけ使う
 
     Parameters

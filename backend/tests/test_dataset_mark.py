@@ -440,7 +440,7 @@ def test_mark_project_dir(
     assert Path(saved["path"]) == spec_path
     assert not mark.exists()
 
-    # 目印の場所がディレクトリで書けなくても, 保存は 200 で知らせを返す
+    # 目印の場所がディレクトリで書けなくても, 保存は 200 で通知を返す
     mark.mkdir()
     saved = save(client, problem)
     assert spec_path.is_file()
@@ -535,7 +535,7 @@ def test_mark_save_failures(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    保存の経路で, 一時ファイルが残らないことと, FIFO のデータセットで止まら
+    保存の処理で, 一時ファイルが残らないことと, FIFO のデータセットで止まら
     ず目印を書かないことと, 記録が無いとき前の目印を消すことを確かめる関数
 
     Parameters
