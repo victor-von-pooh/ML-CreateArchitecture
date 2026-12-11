@@ -885,7 +885,7 @@ export interface components {
             path: string;
             /**
              * Problem
-             * @description 問題の設定のファイルの絶対のパス (表の生成なら, 入力と出力の幅を ML-Quest の table_encoding の符号化した行の幅にする. ランキングなら, path は反応の表のファイルで, 入力 user と item の大きさを ML-Quest の rank_encoding の学習用のユーザーと品物の数にする. クラスタリングなら, path は群を作る表のファイルで, 入力 x の幅を ML-EDA がグループを作るときに符号化した行の幅にする. 異常の検知なら, 度合いの決め方を役割の答えから読む. 効果を見積もるなら, データセットの説明に無い処置の列と行の id の列を役割の答えから読む. 価格の最適化なら, データセットの説明に無い値段, 原価, 商品の id と行の id の列を役割の答えから読む. 需要の予測と発注なら, 出す値の数を学ぶ分位点の水準の数 (記録のプロジェクトの学習の設定の demand.levels. 無ければ受け渡しの demand.levels) にする. 作り方が既製の重みを元に学ぶなら, その作り方を based で返す)
+             * @description 問題の設定のファイルの絶対のパス. 渡すと, 問題の種類ごとに次のように入力と出力の大きさを決める. 表の生成は, 入力と出力の幅をエンコード後の列数にする. ランキングは, path を反応の表のファイルにし, 入力 user と item の大きさを学習用のユーザーの数とアイテムの数にする. クラスタリングは, path を群を作る表のファイルにし, 入力 x の幅をエンコード後の列数にする. 異常の検知は, 度合いの決め方を問題の設定で答えた内容から読む. 効果の見積もりは, データセットの説明に無い処置の列と行の id の列を, 問題の設定で答えた内容から読む. 価格の最適化は, データセットの説明に無い値段, 原価, 商品の id, 行の id の列を, 問題の設定で答えた内容から読む. 需要の予測と発注は, 出す値の数を学ぶ分位点の水準の数にする. 水準は, 記録したプロジェクトの学習の設定の demand.levels から読み, 無ければ問題の設定の demand.levels から読む. 作り方が既製の重みを元に学ぶ場合は, その作り方を応答の based に入れる
              */
             problem?: string | null;
         };
@@ -927,19 +927,19 @@ export interface components {
             target_kind?: string | null;
             /** Outputs */
             outputs?: number | null;
-            /** @description 表の生成の問題の設定で, 入力と出力の幅にした符号化した行の幅 (他は無し) */
+            /** @description 表の生成の問題の設定で, 入力と出力の幅にしたエンコード後の列数 (他の種類の問題では無し) */
             table?: components["schemas"]["TableWidth"] | null;
-            /** @description ランキングの問題の設定で, 入力 user と item の大きさにした学習用のユーザーと品物の数 (他は無し) */
+            /** @description ランキングの問題の設定で, 入力 user と item の大きさにした学習用のユーザーとアイテムの数 (他の種類の問題では無し) */
             rank?: components["schemas"]["RankSize"] | null;
-            /** @description クラスタリングの問題の設定で, 入力 x の幅にした符号化した行の幅 (他は無し) */
+            /** @description クラスタリングの問題の設定で, 入力 x の幅にしたエンコード後の列数 (他の種類の問題では無し) */
             group?: components["schemas"]["GroupWidth"] | null;
-            /** @description 異常の検知のデータセットか問題の設定で, 入力と出力の幅にした学習に使う列の数と度合いの決め方 (他は無し) */
+            /** @description 異常の検知のデータセットか問題の設定で, 入力と出力の幅にした学習に使う列の数と度合いの決め方 (他の種類の問題では無し) */
             anomaly?: components["schemas"]["AnomalyWidth"] | null;
-            /** @description 効果の見積もりのデータセットか問題の設定で, 入力 x の幅にした学習に使う列の数と数えない列 (他は無し) */
+            /** @description 効果の見積もりのデータセットか問題の設定で, 入力 x の幅にした学習に使う列の数と数えない列 (他の種類の問題では無し) */
             uplift?: components["schemas"]["UpliftWidth"] | null;
-            /** @description 価格の最適化のデータセットか問題の設定で, 入力 x の幅にした特徴の列と値段の列の数と列の名前 (他は無し) */
+            /** @description 価格の最適化のデータセットか問題の設定で, 入力 x の幅にした特徴の列と値段の列の数と列の名前 (他の種類の問題では無し) */
             price?: components["schemas"]["PriceWidth"] | null;
-            /** @description 需要の記録のデータセットか需要の予測と発注の問題の設定で, 入力 x の幅にした学習に使う列の数, 数えない列と, 出力の値の数にした学ぶ分位点の水準 (他は無し) */
+            /** @description 需要の記録のデータセットか需要の予測と発注の問題の設定で, 入力 x の幅にした学習に使う列の数, 数えない列と, 出力の値の数にした学ぶ分位点の水準 (他の種類の問題では無し) */
             demand?: components["schemas"]["DemandWidth"] | null;
             /** @description 問題の設定の作り方が既製の重みを元に学ぶ (頭だけ, 一部, 全体の微調整) なら, その作り方 (他と, 問題の設定を渡していなければ無し) */
             based?: components["schemas"]["BasedMethod"] | null;
@@ -1122,7 +1122,7 @@ export interface components {
         GroupWidth: {
             /**
              * Width
-             * @description 符号化した行の幅 (入力 x の幅)
+             * @description エンコード後の列数 (入力 x の幅)
              */
             width: number;
             /**
@@ -1534,7 +1534,7 @@ export interface components {
         TableWidth: {
             /**
              * Width
-             * @description 符号化した行の幅
+             * @description エンコード後の列数 (入力と出力の幅)
              */
             width: number;
             /**
