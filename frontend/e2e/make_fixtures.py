@@ -471,7 +471,7 @@ def demand_problem() -> dict:
         ("demand.id", "record_id"), ("demand.columns", ["size"]),
         ("demand.levels", [0.1, 0.9]),
         ("evaluation.metric", "loss"),
-        ("evaluation.link", "分位点の損失が小さいほど発注の数の損の見込みが"
+        ("evaluation.link", "pinball loss が小さいほど発注の数の損の見込みが"
          "当たる")
     ]
     for key, value in answers:
