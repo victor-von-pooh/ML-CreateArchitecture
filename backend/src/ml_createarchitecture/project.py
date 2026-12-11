@@ -3482,14 +3482,15 @@ def model_answers(problem_path: Path) -> Optional[str]:
         問題を読めないか求められない場合は None. 目印を残せなくても保存は
         落とさないため)
     """
-    # 読めない問題と古い ML-Quest は目印に残さない (新しさが分からない)
+    # 読めない問題と古い ML-Quest は目印に残さない (新しさが分からない).
+    # 定義を書いた後に呼ぶので, どの例外でも保存は落とさない
     try:
         problem = read_problem(problem_path)
         quest = load_library("ml_quest", "model_answer_version")
         if quest.stage_needs(problem)["data"]["needed"] is not False:
             return None
         answers: Optional[str] = quest.model_answer_version(problem)
-    except (HTTPException, ValueError) as error:
+    except Exception as error:
         LOGGER.warning("答えのバージョンを求められません", exc_info=error)
         return None
 
@@ -3534,9 +3535,9 @@ def answers_progress(
     quest = load_library("ml_quest", "model_answer_version")
     if quest.model_answer_version(problem) != saved:
         progress = progress_state(
-            "stale", "モデルの定義を保存した後に、問題の設定で環境などの"
-            "モデルの形に関わる答えが変わりました (組み直して保存して"
-            "ください)。", "problem", NEXT_RECOMPOSE
+            "stale", "モデルの定義を保存した後に、問題の設定で環境など"
+            "モデルの形に関わる答えが変わりました (部品を組み直して保存"
+            "してください)。", "problem", NEXT_RECOMPOSE
         )
         return progress
     progress = progress_state("done", "モデルの定義は保存済みです。")

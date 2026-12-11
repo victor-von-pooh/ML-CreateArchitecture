@@ -492,7 +492,7 @@ def read_mark(spec_path: Path) -> Optional[dict[str, Any]]:
     # 形と今の定義の目印かの確認
     if not isinstance(record, dict):
         return None
-    # データセットは, 形の合う目印か, 答えのバージョンを残した目印の null
+    # データセットの形の確認 (答えのバージョンを残した目印は null も可)
     dataset = record.get("dataset")
     answers = record.get("model_answer_version")
     answers = answers if isinstance(answers, str) else None
