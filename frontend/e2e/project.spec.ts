@@ -167,7 +167,7 @@ test('同梱の U-Net の例を, ファイルの組のデータセットのチ�
   // チャンネルは 1, 決まらない高さと幅は例の 32 のまま, クラスは背景を含む 3
   const result = section.getByRole('status')
   await expect(result).toContainText('入力 image [4, 1, ?, ?]')
-  await expect(result).toContainText('正解 mask (mask)、クラス 3、出力の値の数 3')
+  await expect(result).toContainText('正解 mask (領域)、クラス 3、出力の値の数 3')
   await expect(result).toContainText(
     '定義が雛形 unet_segmentation のままなので、データに合わせる引数を雛形の書き換え',
   )
@@ -573,7 +573,7 @@ test('異常の検知の問題の設定を新しく始めるときに選ぶと�
   await data.getByRole('button', { name: '入力と出力を作る' }).click()
   const result = data.getByRole('status')
   await expect(result).toContainText(
-    'データセットから入れました: 入力 x [4, 3]、タスク anomaly、目的変数 is_anomaly、出力の値の数 3',
+    'データセットから入れました: 入力 x [4, 3]、タスク 異常の検知、目的変数 is_anomaly、出力の値の数 3',
   )
   await expect(result).toContainText(
     '問題 e2e の異常の検知 は異常の検知 (オートエンコーダー)なので、入力と出力の幅を、学習に使う列の数 3 にしました ' +
@@ -639,7 +639,7 @@ test('効果の見積もりの問題の設定を新しく始めるときに選�
   await data.getByRole('button', { name: '入力と出力を作る' }).click()
   const result = data.getByRole('status')
   await expect(result).toContainText(
-    'データセットから入れました: 入力 x [4, 2]、タスク uplift、目的変数 purchased、出力の値の数 1',
+    'データセットから入れました: 入力 x [4, 2]、タスク 効果を見積もる、目的変数 purchased、出力の値の数 1',
   )
   await expect(result).toContainText(
     '問題 e2e のクーポンの効果 は効果の見積もりなので、入力の幅を、学習に使う列の数 2 にしました。' +
@@ -712,7 +712,7 @@ test('価格の最適化の問題の設定を新しく始めるときに選ぶ�
   await data.getByRole('button', { name: '入力と出力を作る' }).click()
   const result = data.getByRole('status')
   await expect(result).toContainText(
-    'データセットから入れました: 入力 x [4, 3]、タスク price、目的変数 units、出力の値の数 1',
+    'データセットから入れました: 入力 x [4, 3]、タスク 価格の最適化、目的変数 units、出力の値の数 1',
   )
   await expect(result).toContainText(
     '問題 e2e の値段の見直し は価格の最適化なので、' +
@@ -787,7 +787,7 @@ test('需要の予測と発注の問題の設定を新しく始めるときに�
   await data.getByRole('button', { name: '入力と出力を作る' }).click()
   const result = data.getByRole('status')
   await expect(result).toContainText(
-    'データセットから入れました: 入力 x [4, 5]、タスク demand、目的変数 demand、出力の値の数 4',
+    'データセットから入れました: 入力 x [4, 5]、タスク 需要の予測と発注、目的変数 demand、出力の値の数 4',
   )
   await expect(result).toContainText(
     '問題 e2e の発注の見直し は需要の予測と発注なので、' +
