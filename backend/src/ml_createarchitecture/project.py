@@ -126,19 +126,19 @@ class DatasetBody(BaseModel):
     path: str = Field(description="データセットの絶対のパス (~ から書ける)")
     problem: Optional[str] = Field(
         default=None,
-        description="問題の設定のファイルの絶対のパス (表の生成なら, 入力と"
-        "出力の幅を ML-Quest の table_encoding の符号化した行の幅にする. "
-        "ランキングなら, path は反応の表のファイルで, 入力 user と item の大きさ"
-        "を ML-Quest の rank_encoding の学習用の利用者と品物の数にする. "
-        "クラスタリングなら, path は群を作る表のファイルで, 入力 x の幅を ML-EDA "
-        "の describe_groups の符号化した行の幅にする. 異常の検知なら, 度合いの決め方を役割の答えから読む. 効果を"
-        "見積もるなら, データセットの説明に無い処置の列と行の id の列を役"
-        "割の答えから読む. 価格の最適化なら, データセットの説明に無い"
-        "値段, 原価, 商品の id と行の id の列を役割の答えから読む. 需要の"
-        "予測と発注なら, 出す値の数を学ぶ分位点の水準の数 (記録の"
-        "プロジェクトの学習の設定の demand.levels. 無ければ受け渡しの "
-        "demand.levels) にする. 作り方が既製の重みを元に学ぶなら, その"
-        "作り方を based で返す)"
+        description="問題の設定のファイルの絶対のパス. 渡すと, 問題の種類ごとに"
+        "次のように入力と出力の大きさを決める. 表の生成は, 入力と出力の幅を"
+        "エンコード後の列数にする. ランキングは, path を反応の表のファイルに"
+        "し, 入力 user と item の大きさを学習用のユーザーの数とアイテムの数に"
+        "する. クラスタリングは, path を群を作る表のファイルにし, 入力 x の幅を"
+        "エンコード後の列数にする. 異常の検知は, 度合いの決め方を問題の設定で"
+        "答えた内容から読む. 効果の見積もりは, データセットの説明に無い処置の列と"
+        "行の id の列を, 問題の設定で答えた内容から読む. 価格の最適化は, "
+        "データセットの説明に無い値段, 原価, 商品の id, 行の id の列を, 問題の"
+        "設定で答えた内容から読む. 需要の予測と発注は, 出す値の数を学ぶ分位点の"
+        "水準の数にする. 水準は, 記録したプロジェクトの学習の設定の "
+        "demand.levels から読み, 無ければ問題の設定の demand.levels から読む. "
+        "作り方が既製の重みを元に学ぶ場合は, その作り方を応答の based に入れる"
     )
 
 
@@ -170,8 +170,8 @@ class DatasetInput(BaseModel):
 
 
 class TableWidth(BaseModel):
-    # 表の生成の符号化した行の幅と, その内訳 (ML-Quest の table_encoding)
-    width: int = Field(description="符号化した行の幅")
+    # 表の生成のエンコード後の列数と, その内訳 (ML-Quest の table_encoding)
+    width: int = Field(description="エンコード後の列数 (入力と出力の幅)")
     numbers: int = Field(description="数の列の数 (1 ずつ)")
     categories: int = Field(description="種類の列の数")
     values: int = Field(description="種類の列の値の種類の数の和")
@@ -184,7 +184,7 @@ class TableWidth(BaseModel):
 class GroupWidth(BaseModel):
     # 群分けの符号化した行の幅と, その内訳 (ML-EDA の describe_groups の
     # width. ML-Fathom の群の要約と同じ数え方)
-    width: int = Field(description="符号化した行の幅 (入力 x の幅)")
+    width: int = Field(description="エンコード後の列数 (入力 x の幅)")
     numbers: int = Field(description="数の列の数 (1 ずつ)")
     categories: int = Field(description="種類の列の数")
     values: int = Field(description="種類の列の値の種類の数の和")
@@ -197,7 +197,7 @@ class GroupWidth(BaseModel):
 class RankSize(BaseModel):
     # ランキングの学習用の利用者と品物の数と, その決め方 (ML-Quest の
     # rank_encoding)
-    users: int = Field(description="学習用の利用者の数 (入力 user の大きさ)")
+    users: int = Field(description="学習用のユーザーの数 (入力 user の大きさ)")
     items: int = Field(description="学習用のアイテムの数 (入力 item の大きさ)")
     rows: dict[str, int] = Field(
         description="分割の名前から反応の行の数 (時刻の順に分けたもの)"
@@ -385,39 +385,39 @@ class DatasetInputs(BaseModel):
     outputs: Optional[int] = None
     table: Optional[TableWidth] = Field(
         default=None,
-        description="表の生成の問題の設定で, 入力と出力の幅にした符号化した"
-        "行の幅 (他は無し)"
+        description="表の生成の問題の設定で, 入力と出力の幅にしたエンコード後の"
+        "列数 (他の種類の問題では無し)"
     )
     rank: Optional[RankSize] = Field(
         default=None,
         description="ランキングの問題の設定で, 入力 user と item の大きさにした"
-        "学習用の利用者と品物の数 (他は無し)"
+        "学習用のユーザーとアイテムの数 (他の種類の問題では無し)"
     )
     group: Optional[GroupWidth] = Field(
         default=None,
-        description="クラスタリングの問題の設定で, 入力 x の幅にした符号化した"
-        "行の幅 (他は無し)"
+        description="クラスタリングの問題の設定で, 入力 x の幅にしたエンコード後の"
+        "列数 (他の種類の問題では無し)"
     )
     anomaly: Optional[AnomalyWidth] = Field(
         default=None,
         description="異常の検知のデータセットか問題の設定で, 入力と出力の幅"
-        "にした学習に使う列の数と度合いの決め方 (他は無し)"
+        "にした学習に使う列の数と度合いの決め方 (他の種類の問題では無し)"
     )
     uplift: Optional[UpliftWidth] = Field(
         default=None,
         description="効果の見積もりのデータセットか問題の設定で, 入力 x の幅"
-        "にした学習に使う列の数と数えない列 (他は無し)"
+        "にした学習に使う列の数と数えない列 (他の種類の問題では無し)"
     )
     price: Optional[PriceWidth] = Field(
         default=None,
         description="価格の最適化のデータセットか問題の設定で, 入力 x "
-        "の幅にした特徴の列と値段の列の数と列の名前 (他は無し)"
+        "の幅にした特徴の列と値段の列の数と列の名前 (他の種類の問題では無し)"
     )
     demand: Optional[DemandWidth] = Field(
         default=None,
         description="需要の記録のデータセットか需要の予測と発注の問題の"
         "設定で, 入力 x の幅にした学習に使う列の数, 数えない列と, 出力の"
-        "値の数にした学ぶ分位点の水準 (他は無し)"
+        "値の数にした学ぶ分位点の水準 (他の種類の問題では無し)"
     )
     based: Optional[BasedMethod] = Field(
         default=None,
