@@ -641,3 +641,91 @@ def test_mark_inputs(
     assert "inputs_sha256" not in record
     stamp = read_mark(spec_path)
     assert stamp is not None and stamp["inputs"] is None
+
+
+class PolicyQuest(StubQuest):
+    def stage_needs(self, problem: dict[str, Any]) -> dict[str, Any]:
+        """
+        データセットが要らないとする関数
+
+        Parameters
+        ----------
+        problem: dict[str, Any]
+            問題の設定 (使わない)
+
+        Returns
+        ----------
+        needs: dict[str, Any]
+            data だけ要らない段階ごとの要否
+        """
+        needs = {"data": {"needed": False}, "model": {"needed": True}}
+
+        return needs
+
+    def model_answer_version(self, problem: dict[str, Any]) -> str:
+        """
+        問題の設定の answers をバージョンとして返す関数
+
+        Parameters
+        ----------
+        problem: dict[str, Any]
+            問題の設定 (answers を持つ)
+
+        Returns
+        ----------
+        version: str
+            answers
+        """
+        version = str(problem["answers"])
+
+        return version
+
+
+def test_mark_answers(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    データセットの要らない問題では, 保存のときにモデルの定義の形に効く
+    答えのバージョンを目印に残すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        モジュールの差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # データセットの記録の無い方策の問題
+    problem, _, spec_path = make_problem(
+        tmp_path, monkeypatch, tmp_path / "none"
+    )
+    problem.write_text("name: arm\nanswers: v1\n")
+    quest = PolicyQuest(sys.modules["ml_quest"].record)  # type: ignore
+    quest.record["data"] = {}
+    monkeypatch.setitem(sys.modules, "ml_quest", quest)
+    save(client, problem)
+    record = json.loads(mark_path(spec_path).read_text())
+    assert record["dataset"] is None
+    assert record["model_answer_version"] == "v1"
+    assert record["spec_sha256"] == sha256_of(spec_path)
+    stamp = read_mark(spec_path)
+    assert stamp == {
+        "path": None, "sha256": None, "inputs": None, "answers": "v1"
+    }
+
+    # データセットもバージョンも無い目印は形の違う目印
+    record.pop("model_answer_version")
+    mark_path(spec_path).write_text(json.dumps(record))
+    assert read_mark(spec_path) is None
+
+    # バージョンを求められない問題 (段階の要否を持たない古い ML-Quest)
+    # では目印を残さず, 保存は落とさない
+    monkeypatch.setitem(sys.modules, "ml_quest", StubQuest(quest.record))
+    save(client, problem)
+    assert not mark_path(spec_path).exists()
