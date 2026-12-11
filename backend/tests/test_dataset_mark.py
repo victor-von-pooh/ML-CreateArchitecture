@@ -590,3 +590,54 @@ def test_mark_save_failures(
     record["data"].pop("project_dataset")
     save(client, problem)
     assert not mark.exists()
+
+
+def test_mark_inputs(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    保存のときに入力と出力に関わる値の sha256 を目印に残し, 求められない
+    場合は残さないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        モジュールの差し替え
+
+    Returns
+    ----------
+    None
+    """
+    from ml_createarchitecture import project as module
+
+    dataset = tmp_path / "outputs" / "dataset"
+    dataset.mkdir(parents=True)
+    (dataset / "dataset.yaml").write_text("format_version: 3\n")
+    problem, _, spec_path = make_problem(tmp_path, monkeypatch, dataset)
+
+    # 求めた値を残す (データセットと問題の設定のファイルを渡す)
+    calls: list[tuple[Path, Any]] = []
+
+    def digest(path: Path, problem_path: Any) -> str:
+        calls.append((path, problem_path))
+        return "a" * 64
+
+    monkeypatch.setattr(module, "inputs_sha256", digest)
+    save(client, problem)
+    record = json.loads(mark_path(spec_path).read_text())
+    assert record["inputs_sha256"] == "a" * 64
+    stamp = read_mark(spec_path)
+    assert stamp is not None and stamp["inputs"] == "a" * 64
+    assert calls and calls[0][0] == dataset
+
+    # 求められなければ残さない
+    monkeypatch.setattr(module, "inputs_sha256", lambda *_: None)
+    save(client, problem)
+    record = json.loads(mark_path(spec_path).read_text())
+    assert "inputs_sha256" not in record
+    stamp = read_mark(spec_path)
+    assert stamp is not None and stamp["inputs"] is None

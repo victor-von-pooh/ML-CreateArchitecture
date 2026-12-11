@@ -9,7 +9,9 @@
 import copy
 import datetime as dt
 import functools
+import hashlib
 import importlib
+import json
 import logging
 import os
 import re
@@ -3124,6 +3126,158 @@ class ShapeCache:
 PROGRESS_SHAPES = ShapeCache()
 
 
+def inputs_values(info: DatasetInputs) -> dict[str, Any]:
+    """
+    データセットから読んだ入力と出力のうち, モデルの定義に関わる値を
+    取り出す関数
+
+    行の数, 分割, 問題の名前, 作り方 (既製の重みを使うか) は入れない.
+    データセットを書き出し直しても, これらが変わるだけなら定義を作り直す
+    必要は無いため
+
+    Parameters
+    ----------
+    info: DatasetInputs
+        データセットから読んだ入力と出力 (read_dataset_inputs)
+
+    Returns
+    ----------
+    values: dict[str, Any]
+        入力ごとの名前, 型, 形, 語彙の大きさと, タスク, 出力の値の数,
+        クラスの数, 正解の種類, 入力に足す数, 骨組みごとの幅
+    """
+    # 骨組みごとの幅 (無い骨組みは None)
+    widths = {
+        "table": None if info.table is None else info.table.width,
+        "rank": None if info.rank is None else [
+            info.rank.users, info.rank.items
+        ],
+        "group": None if info.group is None else info.group.width,
+        "anomaly": None if info.anomaly is None else info.anomaly.columns,
+        "uplift": None if info.uplift is None else info.uplift.columns,
+        "price": None if info.price is None else info.price.columns,
+        "demand": None if info.demand is None else [
+            info.demand.columns, info.demand.levels
+        ],
+    }
+    values = {
+        "inputs": [
+            item.model_dump(
+                include={"name", "shape", "dtype", "dataset_shape",
+                         "vocabulary"}
+            )
+            for item in info.inputs
+        ],
+        "task": info.task,
+        "outputs": info.outputs,
+        "classes": None if info.classes is None else len(info.classes),
+        "target_kind": info.target_kind,
+        "offsets": info.offsets,
+        "widths": widths,
+    }
+
+    return values
+
+
+def inputs_sha256(
+    dataset: Path, problem_path: Optional[Path]
+) -> Optional[str]:
+    """
+    データセットの, モデルの入力と出力に関わる値の sha256 を求める関数
+
+    Parameters
+    ----------
+    dataset: Path
+        データセット (絶対のパス)
+    problem_path: Optional[Path]
+        問題の設定のファイル
+
+    Returns
+    ----------
+    sha256: Optional[str]
+        値の sha256 (データセットを読めない場合は None)
+    """
+    # 読めないデータセットは比べない (確認を助けるもののため, 例外は出さない)
+    try:
+        info = read_dataset_inputs(DatasetBody(
+            path=str(dataset),
+            problem=None if problem_path is None else str(problem_path)
+        ))
+    except Exception as error:
+        LOGGER.info("入力と出力の値を読めません", exc_info=error)
+        return None
+    text = json.dumps(
+        inputs_values(info), ensure_ascii=False, sort_keys=True,
+        default=str
+    )
+    sha256 = hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+    return sha256
+
+
+# 進みで, 今のデータセットの入力と出力に関わる値の sha256 を使い回す
+# 入れ物. データセット (場所, sha256) と問題の設定のファイル (場所, ino,
+# 大きさ, 更新の時刻, 状態の変わった時刻) が同じ間は, 前の値を返す.
+# 求められなかった値と, 読む間に変わったファイルの値は覚えない
+class InputsCache:
+    # 覚える値の上限 (超えたら全て捨てる)
+    LIMIT = 64
+
+    def __init__(self) -> None:
+        # 鍵から値と, 複数のリクエストで共有するためのロック
+        self.results: dict[tuple[Any, ...], str] = {}
+        self.lock = threading.Lock()
+
+    def sha256(
+        self, dataset: Path, sha256: str, problem_path: Path
+    ) -> Optional[str]:
+        """
+        今のデータセットの, 入力と出力に関わる値の sha256 を返す関数
+
+        Parameters
+        ----------
+        dataset: Path
+            記録のデータセット (絶対のパス)
+        sha256: str
+            データセットの sha256
+        problem_path: Path
+            問題の設定のファイル
+
+        Returns
+        ----------
+        inputs: Optional[str]
+            値の sha256 (求められなければ None)
+        """
+        try:
+            key = (str(dataset), sha256, ShapeCache.file_key(problem_path))
+        except OSError:
+            return None
+        with self.lock:
+            cached = self.results.get(key)
+        if cached is not None:
+            return cached
+        inputs = inputs_sha256(dataset, problem_path)
+        if inputs is None:
+            return None
+
+        # 読む間に変わった問題の設定の値は覚えない
+        try:
+            after = (str(dataset), sha256, ShapeCache.file_key(problem_path))
+        except OSError:
+            return inputs
+        if after == key:
+            with self.lock:
+                if len(self.results) >= self.LIMIT:
+                    self.results.clear()
+                self.results[key] = inputs
+
+        return inputs
+
+
+# 進みが求める, 入力と出力に関わる値の sha256 の使い回し
+PROGRESS_INPUTS = InputsCache()
+
+
 def progress_problem(
     request: Request, problem_id: str
 ) -> tuple[Any, Path]:
@@ -3423,12 +3577,24 @@ def progress_of(
     # 目印にあるデータセットと今のデータセット (目印が無いか別の場所は
     # 新しさ不明). 形がデータセットと合わない定義は済みにしない (学習が
     # 必ず失敗するため)
-    done = progress_state("done", "モデルの定義を保存しています。")
+    done = progress_state("done", "モデルの定義は保存済みです。")
     if not data_needed:
         return done
     mark = read_mark(spec)
     known = mark is not None and same_dataset(mark["path"], value, root)
-    if mark is not None and known and mark["sha256"] != sha256:
+    changed = mark is not None and known and mark["sha256"] != sha256
+
+    # データセットが変わっても, 入力と出力に関わる値が保存したときと同じ
+    # なら古くない (書き出し直すたびに, 作り直す必要の無い定義を古いと
+    # 出さないため). 値を比べられない場合は古い
+    dataset_path = root / Path(str(value)).expanduser()
+    same_inputs = (
+        changed and mark is not None and mark["inputs"] is not None
+        and problem_path is not None and sha256 is not None
+        and PROGRESS_INPUTS.sha256(dataset_path, sha256, problem_path)
+        == mark["inputs"]
+    )
+    if changed and not same_inputs:
         progress = progress_state(
             "stale", "モデルの定義を保存した後にデータセットが変わりました"
             " (入力と出力を作り直して保存してください)。", "data",
@@ -3439,8 +3605,7 @@ def progress_of(
     # 形がデータセットと合わない定義は済みでなく none (学習が必ず失敗
     # するため)
     if problem_path is not None and PROGRESS_SHAPES.mismatched(
-        problem, problem_path, spec, root / Path(str(value)).expanduser(),
-        sha256
+        problem, problem_path, spec, dataset_path, sha256
     ):
         progress = progress_state(
             "none", "保存したモデルの定義の入力か出力の形が、データセットと"
@@ -3450,8 +3615,14 @@ def progress_of(
         return progress
     if not known:
         progress = progress_state(
-            "done", "モデルの定義を保存しています (どのデータセットに"
-            "合わせたかは分かりません)。"
+            "done", "モデルの定義は保存済みです (データセットに合うかは"
+            "分かりません)。"
+        )
+        return progress
+    if changed:
+        progress = progress_state(
+            "done", "モデルの定義は保存済みです (データセットを書き出し"
+            "直しましたが、入力と出力は変わっていません)。"
         )
         return progress
 
@@ -4452,7 +4623,15 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
     # セットが分からないので残さず, 前の目印は消す. 目印を残せなくても保存は
     # 落とさず, 知らせに書く
     if target.problem_path is not None and target.project is not None:
-        note = write_mark(path, target.dataset, Path(target.project))
+        inputs = None
+        if target.dataset and target.problem_path is not None:
+            inputs = inputs_sha256(
+                Path(target.project) / Path(target.dataset).expanduser(),
+                Path(target.problem_path)
+            )
+        note = write_mark(
+            path, target.dataset, Path(target.project), inputs
+        )
         if note is not None:
             notes = [*notes, note]
     else:
