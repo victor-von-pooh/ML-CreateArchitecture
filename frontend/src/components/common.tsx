@@ -427,7 +427,7 @@ export function Dialog({
   const downOnBackdrop = useRef(false)
   const titleId = useId()
   // 開く前に操作していた所 (最初の描画のときに記録し, 開発時の 2 回の実行でも
-  // 枠の中を記録しない)
+  // 枠の中は記録しない)
   const [before] = useState(() => document.activeElement)
   // 最初の focus の先 (開いたときだけ読む)
   const [focusTarget] = useState(() => initialFocus)
