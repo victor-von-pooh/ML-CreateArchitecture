@@ -1089,12 +1089,41 @@ function summaryShape(item: DatasetInput): string {
   return `[${sizes.join(', ')}]`
 }
 
+/** データセットのタスクの日本語の名前 (データの分析の段階の画面と同じ. 表に無い値は英字のまま) */
+export const TASK_LABELS: Readonly<Record<string, string>> = {
+  classification: '分類',
+  regression: '回帰',
+  forecasting: '予測 (時系列)',
+  anomaly: '異常の検知',
+  uplift: '効果を見積もる',
+  price: '価格の最適化',
+  demand: '需要の予測と発注',
+  none: '決めない',
+}
+
+/** 正解の項目の種類の日本語の名前 (データの分析の段階の画面と同じ. 表に無い値は英字のまま) */
+export const TARGET_KIND_LABELS: Readonly<Record<string, string>> = {
+  image: '画像',
+  mask: '領域',
+  point_cloud: '点群',
+  capture: '多視点の撮影',
+  boxes: '物の箱',
+  value: '数の値',
+  class: '種類の値',
+}
+
+/** 表から日本語の名前を引く (表に無い値と Object の持つ名前は値のまま) */
+function labelOf(labels: Readonly<Record<string, string>>, value: string): string {
+  return Object.hasOwn(labels, value) ? labels[value]! : value
+}
+
 /** 入れた結果の知らせの頭 (入力の形, タスク, 目的の列か正解の項目, クラスの数, 出す値の数) */
 export function datasetSummary(info: DatasetInfo): string {
   const inputs = info.inputs.map((item) => `${item.name} ${summaryShape(item)}`).join('、')
   const parts = [`入力 ${inputs}`]
-  if (info.task) parts.push(`タスク ${info.task}`)
-  if (info.target_kind) parts.push(`正解 ${info.target ?? ''} (${info.target_kind})`)
+  if (info.task) parts.push(`タスク ${labelOf(TASK_LABELS, info.task)}`)
+  if (info.target_kind)
+    parts.push(`正解 ${info.target ?? ''} (${labelOf(TARGET_KIND_LABELS, info.target_kind)})`)
   else if (info.target) parts.push(`目的変数 ${info.target}`)
   if (info.classes) parts.push(`クラス ${info.classes.length}`)
   if (info.outputs != null) parts.push(`出力の値の数 ${info.outputs}`)
