@@ -25,9 +25,9 @@ ROOT = Path(__file__).resolve().parents[2]
 WORDS = [
     (item["pattern"], item["instead"])
     for item in json.loads(
-        Path(__file__)
-        .with_name("screen_words.json")
-        .read_text(encoding="utf-8")
+        Path(__file__).with_name("screen_words.json").read_text(
+            encoding="utf-8"
+        )
     )
 ]
 
@@ -71,7 +71,7 @@ def without_fields(token: str) -> str:
     text, depth, index = [], 0, 0
     while index < len(token):
         char = token[index]
-        if depth == 0 and token[index : index + 2] in ("{{", "}}"):
+        if depth == 0 and token[index:index + 2] in ("{{", "}}"):
             text.append(char)
             index += 2
             continue
@@ -109,10 +109,8 @@ def found_words(text: str, functions: bool = True) -> list[str]:
     ]
     # 複数行の文字列は書き出すコードの雛形なので, 関数の名前を見ない
     if functions and "\n" not in text.strip():
-        found += [
-            f"{match.group(0)} (関数の名前)"
-            for match in FUNCTION.finditer(text)
-        ]
+        found += [f"{match.group(0)} (関数の名前)"
+                  for match in FUNCTION.finditer(text)]
 
     return found
 
@@ -134,24 +132,12 @@ def python_strings(path: Path) -> Iterator[tuple[int, str]]:
     source = path.read_text(encoding="utf-8")
     docstrings = set()
     for node in ast.walk(ast.parse(source)):
-        if (
-            isinstance(
-                node,
-                (
-                    ast.Module,
-                    ast.ClassDef,
-                    ast.FunctionDef,
-                    ast.AsyncFunctionDef,
-                ),
-            )
-            and node.body
-        ):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef,
+                             ast.AsyncFunctionDef)) and node.body:
             first = node.body[0]
-            if (
-                isinstance(first, ast.Expr)
-                and isinstance(first.value, ast.Constant)
-                and isinstance(first.value.value, str)
-            ):
+            if isinstance(first, ast.Expr) and isinstance(
+                first.value, ast.Constant
+            ) and isinstance(first.value.value, str):
                 docstrings.add(first.lineno)
     kinds = {tokenize.STRING, getattr(tokenize, "FSTRING_MIDDLE", -1)}
     for token in tokenize.generate_tokens(io.StringIO(source).readline):
@@ -178,11 +164,9 @@ def test_backend_strings() -> None:
             if not JAPANESE.search(text):
                 continue
             name = path.relative_to(ROOT).as_posix()
-            problems += [
-                f"{name}:{line}: {word}"
-                for word in found_words(text)
-                if (name, word.split(" ")[0]) not in ALLOWED
-            ]
+            problems += [f"{name}:{line}: {word}"
+                         for word in found_words(text)
+                         if (name, word.split(" ")[0]) not in ALLOWED]
     assert problems == []
 
 
@@ -206,11 +190,9 @@ def test_documents() -> None:
             if text.lstrip().startswith("```"):
                 code = not code
             name = path.relative_to(ROOT).as_posix()
-            problems += [
-                f"{name}:{number}: {word}"
-                for word in found_words(text, not code)
-                if (name, word.split(" ")[0]) not in ALLOWED
-            ]
+            problems += [f"{name}:{number}: {word}"
+                         for word in found_words(text, not code)
+                         if (name, word.split(" ")[0]) not in ALLOWED]
     assert problems == []
 
 
@@ -223,9 +205,7 @@ def test_found_words() -> None:
     None
     """
     assert found_words("利用者が確かめの窓を開く") == [
-        "利用者 (→ ユーザー)",
-        "確かめ (→ 確認)",
-        "窓 (→ ダイアログ)",
+        "利用者 (→ ユーザー)", "確かめ (→ 確認)", "窓 (→ ダイアログ)",
     ]
     assert found_words("値を確かめる。お知らせ。窓口。文字の誤り率") == []
     assert found_words("ML-EDA の describe_groups で確認します") == [
