@@ -412,7 +412,8 @@ API と, 認証の確認と画面の配信を, 2 つの FastAPI のアプリに�
 - 他の段階は, アプリの名前でなく段階の名前 (問題の設定, データの分析, 学習・評価, 推論) で呼ぶ. 単独で起動した場合は, 上の操作の先頭にアプリの名前を出す (見出し (`h1`) は段階の名前)
 - 学習のプロジェクトにモデルの定義を書く操作は, 「保存」と呼ぶ (この段階で後から開き直すため)
 - 画面の文 (エラー, 通知, ラベル), API の説明, README, GUIDE に, ML-Studio の DESIGN の「言い換える語」と使わない語 (名詞の「確かめ」「知らせ」など) を書かない. 関数の名前も書かない
-- 検査は backend の `tests/test_screen_words.py` (backend の文字列, README, GUIDE) と, frontend の `src/screenWords.test.ts` (frontend の文字列) が見る. 見るのは日本語を含む文字列で, docstring とコメントは除く
+- 語の表の正は ML-Studio の `parts/screen-words.json` で, backend の `tests/screen_words.json` と frontend の `src/screenWords.json` はその写し. 写しを直さず, 語を足すときは ML-Studio の正を直してから写す
+- 検査は backend の `tests/test_screen_words.py` (backend の文字列, README, GUIDE) と, frontend の `src/screenWords.test.ts` (frontend の文字列) が写しを読んで見る. 見るのは日本語を含む文字列で, docstring とコメントは除く
 - 動詞の「確かめる」「知らせる」と, 「文字の誤り率」「窓口」「お知らせ」は普通の言い方なので使ってよい (検査では止めない)
 - 関数の名前は, 複数行の文字列と, README と GUIDE のコードの例 (``` で囲んだ所) では見ない
 - 画面に出す必要のある関数の名前は, 理由と一緒にテストの `ALLOWED` に書く
