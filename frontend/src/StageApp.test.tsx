@@ -263,7 +263,9 @@ describe('データセットの入力の形の食い違い', () => {
   it('記録したデータセットの入力の形が定義の入力と違えば, 作り直しを知らせる', async () => {
     stubApi('/api/model', null, 404, IMAGE_INPUTS)
     renderStage({ project: 'aaaaaaaaaaaa' })
-    const note = await screen.findByText(MISMATCH)
+    // このファイルで最初に動くテストなので, モジュールを読んで画面を初めて描く時間もここに
+    // かかる. CI の遅い機械では既定の 1 秒を超えて落ちたことがあるので, 5 秒まで待つ
+    const note = await screen.findByText(MISMATCH, {}, { timeout: 5000 })
     expect(note).toHaveTextContent(
       '「データセットと学習のプロジェクト」の「入力と出力を作る」で作り直してください',
     )
