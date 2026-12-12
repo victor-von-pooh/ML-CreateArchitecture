@@ -24,15 +24,16 @@ import {
   type UnitSpec,
 } from '../../lib/graph'
 import { outsideStage } from '../../lib/stage'
+import { useReadableView } from '../../lib/viewport'
 import { InputNode, OutputNode, UnitNode } from './nodes'
 
 // キャンバスのノードの種類と表示
 const nodeTypes = { unit: UnitNode, modelInput: InputNode, modelOutput: OutputNode }
 
-/** モデルの定義を編集するキャンバス */
-// 最初に表示の範囲を合わせるときの設定 (描くたびに作らない定数)
-const FIT_OPTIONS = { maxZoom: 1, padding: 0.1 }
+// 左下のボタンで全体に合わせるときの設定 (小さなモデルを大きくしすぎない. 描くたびに作らない定数)
+const WHOLE_FIT = { maxZoom: 1, padding: 0.1 }
 
+/** モデルの定義を編集するキャンバス */
 export function Canvas({
   spec,
   units,
@@ -61,6 +62,7 @@ export function Canvas({
 }) {
   // 計測したノードの大きさ (線の位置の計算に使うので, 作り直しても保持)
   const flow = useReactFlow()
+  const showReadable = useReadableView()
   const [sizes, setSizes] = useState<Record<string, { width: number; height: number }>>({})
   const nodes = useMemo(
     () =>
@@ -192,8 +194,8 @@ export function Canvas({
       // React Flow は Delete を document で聞くので, focus が部品の範囲の外 (ML-Studio の上部のバーなど)
       // にあるときは消さない
       onBeforeDelete={() => Promise.resolve(!outsideStage(document.activeElement))}
-      fitView
-      fitViewOptions={FIT_OPTIONS}
+      // 最初に描いたときも, 層の名前が読める倍率で入力の側から見せる
+      onInit={showReadable}
       // 長いモデルの全体も見られるように, 小さくする限度を下げる
       minZoom={0.2}
       colorMode={theme}
@@ -201,7 +203,7 @@ export function Canvas({
       aria-label="モデルのキャンバス"
     >
       <Background gap={20} />
-      <Controls showInteractive={false} />
+      <Controls showInteractive={false} fitViewOptions={WHOLE_FIT} />
       {/* 狭い画面ではノードを隠すので出さない */}
       <MiniMap pannable zoomable className="max-2xl:!hidden" />
     </ReactFlow>

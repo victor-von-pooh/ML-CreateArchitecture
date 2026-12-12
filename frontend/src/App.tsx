@@ -67,6 +67,7 @@ import { withStateVersion } from './lib/state'
 import { clearUrlDialog, pathDialog, readUrlDialog } from './lib/urlDialog'
 import { arrangeSpec, freeSpot, placeMissing, unitSize } from './lib/layout'
 import { useShortPath } from './lib/useShortPath'
+import { useReadableView } from './lib/viewport'
 
 /** 記録した定義を開かなかった通知 */
 const NOT_OPENED = 'この問題に記録した定義は開いていません (編集中の定義を残しました)。'
@@ -160,6 +161,8 @@ function Editor() {
   const [saving, setSaving] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
   const flow = useReactFlow()
+  // 定義を開いたときは, 層の名前が読める倍率で入力の側から見せる
+  const showReadable = useReadableView()
 
   // 登録簿の部品に, 定義ごとの部分モデルの部品 (sub.<名前>) を加えたもの
   const baseUnits = useMemo(
@@ -461,9 +464,7 @@ function Editor() {
         : 'model',
     )
     setSelected(null)
-    window.requestAnimationFrame(
-      () => void flow.fitView({ duration: 200, maxZoom: 1, padding: 0.1 }),
-    )
+    window.requestAnimationFrame(showReadable)
   })
   useEffect(() => {
     const before = lastProject.current
@@ -732,7 +733,7 @@ function Editor() {
       }
     }
     window.requestAnimationFrame(() => {
-      void flow.fitView({ duration: 200, maxZoom: 1, padding: 0.1 })
+      showReadable()
       // 編集を始めたら戻る操作に, 戻ったらキャンバスに
       document
         .querySelector<HTMLElement>(path.length > 0 ? '[data-edit-back]' : '.react-flow')
@@ -924,10 +925,8 @@ function Editor() {
             history.reset(placed)
             setEditing(null)
             setSaved(JSON.stringify(placed))
-            // 開いた定義の全体が見えるように表示の範囲を合わせる
-            window.requestAnimationFrame(
-              () => void flow.fitView({ duration: 200, maxZoom: 1, padding: 0.1 }),
-            )
+            // 開いた定義を, 層の名前が読める倍率で見せる
+            window.requestAnimationFrame(showReadable)
             setFileName(name)
             setSelected(null)
           }}
@@ -963,7 +962,7 @@ function Editor() {
           onArrange={() => {
             setSpec((current) => arrangeSpec(current, unitsFor(current)))
             // 並べ直した全体が見えるように表示の範囲を合わせる
-            // (文字が読める倍率より小さくはしない)
+            // (大きなモデルでは 0.2 倍まで小さくする)
             window.requestAnimationFrame(
               () => void flow.fitView({ duration: 200, maxZoom: 1, minZoom: 0.2, padding: 0.1 }),
             )
@@ -1026,9 +1025,7 @@ function Editor() {
             // まだどこにも保存していないので, 保存していない変更にする (閉じる
             // ときに確かめ, 下書きにも残す)
             setSaved('')
-            window.requestAnimationFrame(
-              () => void flow.fitView({ duration: 200, maxZoom: 1, padding: 0.1 }),
-            )
+            window.requestAnimationFrame(showReadable)
             setSelected(null)
           }}
         />
@@ -1090,9 +1087,7 @@ function Editor() {
                 // 戻した下書きは, この画面のものとして書き直す
                 if (draft.tab !== draftKey(screenScope)) clearDraft(draft.tab)
                 history.reset(placed)
-                window.requestAnimationFrame(
-                  () => void flow.fitView({ duration: 200, maxZoom: 1, padding: 0.1 }),
-                )
+                window.requestAnimationFrame(showReadable)
                 setFileName(draft.fileName)
                 setTypedName(draft.saveName ?? null)
                 setNameEpoch((count) => count + 1)
