@@ -3046,7 +3046,7 @@ class ShapeCache:
 
     def mismatched(
         self, problem: Any, problem_path: Path, spec: Path, dataset: Path,
-        sha256: Optional[str]
+        sha256: Optional[str], shape: Optional[dict[str, Any]] = None
     ) -> bool:
         """
         保存した定義の入力か出力の形が, データセットと合わないかを返す関数
@@ -3063,6 +3063,9 @@ class ShapeCache:
             記録のデータセット (絶対のパス)
         sha256: Optional[str]
             データセットの sha256
+        shape: Optional[dict[str, Any]] = None
+            目印に残した, 定義の出力の形の推定の結果 (あれば推定しない.
+            部品の一覧を読み込まずに済むため)
 
         Returns
         ----------
@@ -3098,7 +3101,8 @@ class ShapeCache:
             if content is None:
                 return False
             found, notes = column_findings(
-                problem, str(problem_path), str(dataset), parse_copy(content)
+                problem, str(problem_path), str(dataset), parse_copy(content),
+                shape
             )
         except (HTTPException, *READ_ERRORS) as error:
             LOGGER.warning("定義の形を確かめられません", exc_info=error)
@@ -3696,7 +3700,8 @@ def progress_of(
     # 形がデータセットと合わない定義は済みでなく none (学習が必ず失敗
     # するため)
     if problem_path is not None and PROGRESS_SHAPES.mismatched(
-        problem, problem_path, spec, dataset_path, sha256
+        problem, problem_path, spec, dataset_path, sha256,
+        None if mark is None else mark["output"]
     ):
         progress = progress_state(
             "none", "保存したモデルの定義の入力か出力の形が、データセットと"
@@ -4446,8 +4451,59 @@ def input_findings(
     return found, notes
 
 
+def output_shape(spec: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """
+    出力が 1 つの定義で, 出力の形を推定した結果を求める関数
+
+    結果は定義だけで決まるので, 保存のときに目印に残し, 進みは推定せずに
+    それを使う (部品の一覧を読み込む推定は重いため)
+
+    Parameters
+    ----------
+    spec: dict[str, Any]
+        定義
+
+    Returns
+    ----------
+    shape: Optional[dict[str, Any]]
+        name (出力の名前), value (推定した出力の kind と shape. 推定でき
+        なければ None), error (出力かノードの計算がエラーになるか), reason
+        (推定できなかった理由の文. 推定できれば None). 出力が 1 つでない
+        定義は None
+    """
+    # 出力が 1 つの定義だけ (比べるのも 1 つの定義だけのため)
+    listed = spec.get("outputs")
+    outputs = listed if isinstance(listed, dict) else {}
+    if len(outputs) != 1:
+        return None
+    name = next(iter(outputs))
+
+    # 推定できない出力は, 計算のエラーかと理由だけを残す
+    result = inferred_shapes(spec)
+    value = result["outputs"].get(name)
+    shape: dict[str, Any]
+    if value is None or (isinstance(value, dict) and "error" in value):
+        shape = {
+            "name": str(name), "value": None,
+            "error": computed_error(result, outputs[name], name),
+            "reason": unsized_reason(result, outputs[name], name),
+        }
+        return shape
+    shape = {
+        "name": str(name),
+        "value": {
+            "kind": value.get("kind") if isinstance(value, dict) else None,
+            "shape": value.get("shape") if isinstance(value, dict) else None,
+        },
+        "error": False, "reason": None,
+    }
+
+    return shape
+
+
 def dataset_output_findings(
-    info: DatasetInputs, spec: dict[str, Any]
+    info: DatasetInputs, spec: dict[str, Any],
+    estimate: Optional[dict[str, Any]] = None
 ) -> tuple[list[dict[str, Any]], list[str]]:
     """
     定義の出力の形を, データセットの出す値の数と比べる関数
@@ -4463,6 +4519,9 @@ def dataset_output_findings(
         データセットから読んだ入力と出す値の数 (read_dataset_inputs)
     spec: dict[str, Any]
         保存する定義
+    estimate: Optional[dict[str, Any]] = None
+        保存のときに残した, この定義の出力の形の推定の結果 (output_shape).
+        無いか出力の名前が違えば推定する
 
     Returns
     ----------
@@ -4483,11 +4542,14 @@ def dataset_output_findings(
 
     # 形の推定で求めた出力の形と数の比べ. 出力かノードの計算がエラーなら,
     # 学習も同じエラーで止まるので合わない所にする
-    result = inferred_shapes(spec)
-    value = result["outputs"].get(name)
-    if value is None or (isinstance(value, dict) and "error" in value):
-        why = unsized_reason(result, outputs[name], name)
-        if computed_error(result, outputs[name], name):
+    if estimate is None or estimate["name"] != str(name):
+        estimate = output_shape(spec)
+    if estimate is None:
+        return [], []
+    value = estimate["value"]
+    if value is None:
+        why = estimate["reason"]
+        if estimate["error"]:
             return [{"level": "error", "id": f"outputs.{name}",
                      "message": f"出力 {name} を求める計算がエラーになり"
                      f"ます: {why}"}], []
@@ -4554,7 +4616,7 @@ def is_column(problem: Any) -> bool:
 
 def column_findings(
     problem: Any, problem_path: str, dataset: Optional[str],
-    spec: dict[str, Any]
+    spec: dict[str, Any], shape: Optional[dict[str, Any]] = None
 ) -> tuple[list[dict[str, Any]], list[str]]:
     """
     入力の形をデータセットで決める骨組み (列の予測) で, 定義の入力と出力の
@@ -4573,6 +4635,9 @@ def column_findings(
         記録のデータセットの場所 (無ければ None)
     spec: dict[str, Any]
         保存する定義
+    shape: Optional[dict[str, Any]] = None
+        保存のときに残した出力の形の推定の結果 (output_shape. 無ければ
+        推定する)
 
     Returns
     ----------
@@ -4604,7 +4669,7 @@ def column_findings(
         return [], [f"記録されているデータセット {dataset} を読めないため、"
                     f"入力と出力の形は確認していません: {reason}"]
     found, unshaped = input_findings(info, spec)
-    sized, notes = dataset_output_findings(info, spec)
+    sized, notes = dataset_output_findings(info, spec, shape)
 
     # 出力の無い定義は, 学習のスクリプトが読む予測が無く必ず止まる
     listed = spec.get("outputs")
@@ -4616,6 +4681,52 @@ def column_findings(
         }]
 
     return [*found, *sized], [*unshaped, *notes]
+
+
+def saved_output_shape(
+    spec_path: Path, problem_path: Path
+) -> Optional[dict[str, Any]]:
+    """
+    列の予測の問題で, 書いた定義の出力の形を推定した結果を, 目印に残す
+    ために求める関数
+
+    進みと同じ読み方 (実験のコピーを開くときの読み方) で書いたファイルを
+    読み直して推定する (進みが比べる定義と同じものにするため)
+
+    Parameters
+    ----------
+    spec_path: Path
+        書いた定義のファイル
+    problem_path: Path
+        問題の設定のファイル
+
+    Returns
+    ----------
+    shape: Optional[dict[str, Any]]
+        出力の形の推定の結果 (output_shape). 列の予測でない問題, 出力が
+        1 つでない定義と, 読めないか求められない場合は None (目印に残さず,
+        進みが推定する. 定義を書いた後に呼ぶので, どの例外でも保存は
+        落とさない)
+    """
+    # 循環する読み込みを避けて関数の中で
+    from ml_createarchitecture.experiments import (
+        MAX_SPEC_BYTES,
+        parse_copy,
+        read_plain,
+    )
+
+    try:
+        if not is_column(read_problem(problem_path)):
+            return None
+        content = read_plain(spec_path, MAX_SPEC_BYTES)
+        if content is None:
+            return None
+        shape = output_shape(parse_copy(content))
+    except Exception as error:
+        LOGGER.warning("出力の形を目印に残せません", exc_info=error)
+        return None
+
+    return shape
 
 
 @router.put("/project/model")
@@ -4715,14 +4826,16 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
     # 落とさず, 通知に書く
     if target.problem_path is not None and target.project is not None:
         inputs = None
+        shape = None
         if target.dataset and target.problem_path is not None:
             inputs = inputs_sha256(
                 Path(target.project) / Path(target.dataset).expanduser(),
                 Path(target.problem_path)
             )
+            shape = saved_output_shape(path, Path(target.problem_path))
         note = write_mark(
             path, target.dataset, Path(target.project), inputs,
-            model_answers(Path(target.problem_path))
+            model_answers(Path(target.problem_path)), shape
         )
         if note is not None:
             notes = [*notes, note]

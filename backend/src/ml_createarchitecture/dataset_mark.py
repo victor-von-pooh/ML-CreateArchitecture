@@ -373,7 +373,8 @@ def remove_mark(spec_path: Path) -> None:
 
 def write_mark(
     spec_path: Path, dataset: Optional[str], project: Path,
-    inputs: Optional[str] = None, answers: Optional[str] = None
+    inputs: Optional[str] = None, answers: Optional[str] = None,
+    output: Optional[dict[str, Any]] = None
 ) -> Optional[str]:
     """
     書いた定義の隣に, データセットの目印を残す関数
@@ -398,6 +399,9 @@ def write_mark(
     answers: Optional[str] = None
         データセットの要らない問題の, モデルの定義の形に効く答えの
         バージョン (データセットの要る問題と, 求められない場合は None)
+    output: Optional[dict[str, Any]] = None
+        列の予測の問題の, 書いた定義の出力の形を推定した結果 (進みが
+        推定せずに形を比べるため. 無ければ残さない)
 
     Returns
     ----------
@@ -427,6 +431,8 @@ def write_mark(
         record["inputs_sha256"] = inputs
     if answers is not None:
         record["model_answer_version"] = answers
+    if output is not None and dataset:
+        record["output_shape"] = output
     target = mark_path(spec_path)
     temp: Optional[str] = None
     try:
@@ -469,8 +475,9 @@ def read_mark(spec_path: Path) -> Optional[dict[str, Any]]:
     dataset: Optional[dict[str, Any]]
         データセットの目印 (path, sha256 と, 入力と出力に関わる値の
         sha256 の inputs と, モデルの定義の形に効く答えのバージョンの
-        answers. データセットを残していない目印は path と sha256 が None.
-        inputs と answers は残していなければ None). 目印が無い場合は None
+        answers と, 定義の出力の形の推定の結果の output. データセットを
+        残していない目印は path と sha256 が None. inputs, answers と output
+        は残していなければ None). 目印が無い場合は None
     """
     # 小さいファイルだけを待たずに読む
     fd, _ = open_regular(mark_path(spec_path))
@@ -514,7 +521,8 @@ def read_mark(spec_path: Path) -> Optional[dict[str, Any]]:
     if current is None or current != record["spec_sha256"]:
         return None
 
-    # 入力と出力に関わる値は無くてもよい (残せなかった目印)
+    # 入力と出力に関わる値と出力の形は無くてもよい (残せなかった目印と,
+    # 欄を足す前の目印)
     inputs = record.get("inputs_sha256")
 
     return {
@@ -522,4 +530,40 @@ def read_mark(spec_path: Path) -> Optional[dict[str, Any]]:
         "sha256": dataset["sha256"],
         "inputs": inputs if isinstance(inputs, str) else None,
         "answers": answers,
+        "output": output_shape(record.get("output_shape")),
     }
+
+
+def output_shape(value: Any) -> Optional[dict[str, Any]]:
+    """
+    目印の出力の形の推定の結果を, 形を確かめて取り出す関数
+
+    Parameters
+    ----------
+    value: Any
+        目印の output_shape の値
+
+    Returns
+    ----------
+    output: Optional[dict[str, Any]]
+        name, value (kind と shape を持つ辞書か None), error, reason. 無いか
+        形の違う値は None (進みが推定し直す)
+    """
+    # 形の違う値は残していないものと同じ (推定し直せば正しい答えになる)
+    if not isinstance(value, dict):
+        return None
+    inferred = value.get("value")
+    reason = value.get("reason")
+    if (
+        not isinstance(value.get("name"), str)
+        or type(value.get("error")) is not bool
+        or not (reason is None or isinstance(reason, str))
+        or not (inferred is None or isinstance(inferred, dict))
+    ):
+        return None
+    output = {
+        "name": value["name"], "value": inferred, "error": value["error"],
+        "reason": reason,
+    }
+
+    return output

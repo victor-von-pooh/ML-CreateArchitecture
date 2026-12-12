@@ -1,4 +1,5 @@
 import copy
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -31,6 +32,7 @@ from ml_createarchitecture.project import (
     input_kind,
     make_parents,
     output_pairs,
+    output_shape,
     positive_int,
     recommended_example,
     same_file,
@@ -4932,6 +4934,204 @@ def test_progress_column_shape(
     assert response.status_code == 200, response.text
     progress = client.get("/api/progress", params=params).json()
     assert progress["state"] == "done", progress
+
+
+def export_churn(eda: Any, root: Path, saved: Path, classes: list[str]) -> None:
+    """
+    解約の引き止めの見本のデータセットを, 正解のクラスを替えて記録の場所に
+    書き出し直す関数
+
+    Parameters
+    ----------
+    eda: Any
+        ML-EDA のモジュール
+    root: Path
+        プロジェクトと元の表を置く場所
+    saved: Path
+        保存した problem.yaml
+    classes: list[str]
+        正解のクラス (繰り返して 30 行にする)
+
+    Returns
+    ----------
+    None
+    """
+    # 記録のデータセットの場所 (相対ならプロジェクトから)
+    recorded = yaml.safe_load(saved.read_text())["project"]["dataset"]
+    dataset = Path(recorded)
+    if not dataset.is_absolute():
+        dataset = root / "proj" / dataset
+    frame = pd.DataFrame({
+        "months": np.arange(30), "fee": np.arange(30) * 2.0,
+        "churned": (classes * 30)[:30]
+    })
+    source = root / "churn.csv"
+    frame.to_csv(source, index=False)
+    recipe = {
+        "target": "churned", "task": "classification", "steps": [],
+        "split": {"method": "stratified", "valid": 0.2, "test": 0.2}
+    }
+    eda.export_dataset(
+        eda.load_data(source), recipe, str(dataset), overwrite=True
+    )
+
+
+def test_progress_column_shape_from_mark(
+    client: TestClient, tmp_path: Path, pathfinder_home: Path,
+    monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    保存のときに目印へ出力の形の推定の結果を残し, 進みは推定せずに前と
+    同じ答えを返すことを確かめる関数. 保存の後にデータセットを書き出し
+    直した場合と, 結果の無い古い目印も確かめる (ML-EDA と ML-Quest が
+    無ければ飛ばす)
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    pathfinder_home: Path
+        ML-Pathfinder の保存場所
+    monkeypatch: pytest.MonkeyPatch
+        推定の回数を数える差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # 推定の回数 (進みでは推定しないことの確認)
+    calls = []
+    original = project_module.inferred_shapes
+
+    def counting(spec: Any) -> Any:
+        calls.append(spec)
+        return original(spec)
+
+    monkeypatch.setattr(project_module, "inferred_shapes", counting)
+
+    def progress() -> dict[str, Any]:
+        # 使い回しを空にして, 1 回目と同じ道を通す
+        monkeypatch.setattr(
+            project_module, "PROGRESS_SHAPES", project_module.ShapeCache()
+        )
+        monkeypatch.setattr(
+            project_module, "PROGRESS_INPUTS", project_module.InputsCache()
+        )
+        calls.clear()
+        response = client.get(
+            "/api/progress", params={"problem": "0123456789ab"}
+        )
+        assert response.status_code == 200, response.text
+        found: dict[str, Any] = response.json()
+        return found
+
+    # 雛形のまま直さずに保存した定義 (出力の数が違う) は, 目印に推定の
+    # 結果が残り, 進みは推定せずに none
+    quest = pytest.importorskip("ml_quest")
+    eda = pytest.importorskip("ml_eda")
+    saved = churn_project(quest, eda, tmp_path, pathfinder_home)
+    spec_path = Path(client.post(
+        "/api/project/target", json={"path": str(saved)}
+    ).json()["path"])
+    mark = spec_path.with_name(spec_path.stem + ".dataset.json")
+    template = client.get("/api/examples/mlp").json()["spec"]
+    template["inputs"]["x"]["shape"] = [8, 2]
+    template["nodes"]["fc1"]["params"]["in_features"] = 2
+    response = client.put("/api/project/model", json={
+        "path": str(saved), "spec": template, "accept_contract": True
+    })
+    assert response.status_code == 200, response.text
+    record = json.loads(mark.read_text())
+    assert record["output_shape"]["name"] == "logits"
+    assert record["output_shape"]["value"]["shape"][-1] == 3
+    found = progress()
+    assert found["state"] == "none", found
+    assert "合いません" in found["summary"]
+    assert calls == []
+
+    # 結果の無い古い目印は, 前と同じく推定して同じ答え
+    del record["output_shape"]
+    mark.write_text(json.dumps(record))
+    assert progress() == found
+    assert len(calls) == 1
+
+    # 形の違う結果も, 無いものとして推定する
+    record["output_shape"] = {"name": "logits", "value": None}
+    mark.write_text(json.dumps(record))
+    assert progress() == found
+    assert len(calls) == 1
+
+    # 合う定義に直すと, 推定せずに done
+    response = client.put("/api/project/model", json={
+        "path": str(saved), "spec": churn_spec(client, 2, 2),
+        "overwrite": True
+    })
+    assert response.status_code == 200, response.text
+    assert progress() == {
+        "state": "done", "back": None,
+        "summary": "モデルの定義は保存済みです。", "next": None
+    }
+    assert calls == []
+
+    # 保存の後に, 入力と出力が同じままデータセットを書き出し直すと,
+    # 残した結果で形を比べて done (変わっていないと書く)
+    export_churn(eda, tmp_path, saved, ["yes", "no"])
+    found = progress()
+    assert found["state"] == "done", found
+    assert "変わっていません" in found["summary"]
+    assert calls == []
+
+    # クラスの数を変えて書き出し直すと stale (残した結果は使わない)
+    export_churn(eda, tmp_path, saved, ["yes", "no", "maybe"])
+    found = progress()
+    assert found["state"] == "stale", found
+    assert found["back"] == "data"
+    assert calls == []
+
+
+@pytest.mark.parametrize("task", ["classification", "regression"])
+def test_output_findings_from_shape(task: str) -> None:
+    """
+    目印に残した (JSON を通した) 推定の結果で比べても, 推定して比べた
+    ときと同じ答えになることを確かめる関数
+
+    Parameters
+    ----------
+    task: str
+        タスク
+
+    Returns
+    ----------
+    None
+    """
+    # 合う定義, 数の違う定義, 計算がエラーになる定義, 平らにした定義,
+    # 出力の無い定義, 出力の出どころが無い定義
+    wide = copy.deepcopy(SPEC)
+    wide["nodes"]["fc"]["params"]["out_features"] = 5
+    broken = copy.deepcopy(SPEC)
+    broken["nodes"]["fc"]["params"]["in_features"] = 7
+    flat = copy.deepcopy(SPEC)
+    flat["nodes"]["flat"] = {
+        "unit": "nn.Flatten", "params": {"start_dim": 0}, "inputs": "fc"
+    }
+    flat["outputs"] = {"y": "flat"}
+    empty = {**copy.deepcopy(SPEC), "outputs": {}}
+    missing = {**copy.deepcopy(SPEC), "outputs": {"y": "nothing"}}
+    for spec in (SPEC, wide, broken, flat, empty, missing):
+        for size in (1, 2):
+            info = column_info(task, size)
+            shape = json.loads(json.dumps(output_shape(spec)))
+            assert dataset_output_findings(info, spec, shape) == (
+                dataset_output_findings(info, spec)
+            )
+
+    # 名前が今の定義の出力と違う結果は使わずに推定する
+    other = {**output_shape(wide), "name": "z"}  # type: ignore[dict-item]
+    assert dataset_output_findings(column_info(task, 2), SPEC, other) == (
+        dataset_output_findings(column_info(task, 2), SPEC)
+    )
 
 
 def column_info(task: str, outputs: int) -> DatasetInputs:

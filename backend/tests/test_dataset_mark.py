@@ -716,7 +716,8 @@ def test_mark_answers(
     assert record["spec_sha256"] == sha256_of(spec_path)
     stamp = read_mark(spec_path)
     assert stamp == {
-        "path": None, "sha256": None, "inputs": None, "answers": "v1"
+        "path": None, "sha256": None, "inputs": None, "answers": "v1",
+        "output": None
     }
 
     # データセットもバージョンも無い目印は形の違う目印
