@@ -15,6 +15,7 @@ import json
 import logging
 import os
 import re
+import sys
 import threading
 from collections.abc import Mapping
 from pathlib import Path
@@ -3064,8 +3065,8 @@ class ShapeCache:
         sha256: Optional[str]
             データセットの sha256
         shape: Optional[dict[str, Any]] = None
-            目印に残した, 定義の出力の形の推定の結果 (あれば推定しない.
-            部品の一覧を読み込まずに済むため)
+            保存のときに出力の形を推定して目印に残した結果 (今の定義と
+            土台に合えば推定しない. 部品の一覧を読み込まずに済むため)
 
         Returns
         ----------
@@ -3100,6 +3101,10 @@ class ShapeCache:
             content = read_plain(spec, MAX_SPEC_BYTES)
             if content is None:
                 return False
+            if shape is not None and (
+                hashlib.sha256(content).hexdigest() != shape["spec_sha256"]
+            ):
+                shape = None
             found, notes = column_findings(
                 problem, str(problem_path), str(dataset), parse_copy(content),
                 shape
@@ -4451,12 +4456,131 @@ def input_findings(
     return found, notes
 
 
+# 推定の結果に効く外部のライブラリ (ML-ModelControl の任意の依存で, 部品を
+# 持つもの). 入っているかどうかと版を推定の土台に入れる
+UNIT_LIBRARIES = (
+    "torch", "torchvision", "timm", "torchaudio", "torch-geometric",
+    "transformers", "einops", "kornia", "monai",
+    "segmentation-models-pytorch",
+)
+
+
+@functools.cache
+def library_basis() -> str:
+    """
+    推定の土台のうち, 起動し直すまで変わらない部分の sha256 を求める関数
+
+    ML-ModelControl のソースと, 部品のライブラリの版から求める.
+    読み込んだコードは起動し直すまで変わらないので, 1 度だけ求める
+
+    Returns
+    ----------
+    digest: str
+        16 進の sha256
+    """
+    # ML-ModelControl のソースは場所の順に中身を足す
+    import ml_modelcontrol
+
+    digest = hashlib.sha256()
+    package = Path(str(ml_modelcontrol.__file__)).parent
+    for source in sorted(package.rglob("*.py")):
+        digest.update(source.relative_to(package).as_posix().encode())
+        digest.update(source.read_bytes())
+
+    # 部品のライブラリの版 (入っていなければ None)
+    from importlib import metadata
+
+    versions: dict[str, Optional[str]] = {}
+    for name in UNIT_LIBRARIES:
+        try:
+            versions[name] = metadata.version(name)
+        except metadata.PackageNotFoundError:
+            versions[name] = None
+    digest.update(json.dumps(versions, sort_keys=True).encode())
+
+    return digest.hexdigest()
+
+
+def spec_units(value: Any) -> set[str]:
+    """
+    定義の中で使う部品の名前を, 入れ子 (部分モデルなど) も含めて集める
+    関数
+
+    Parameters
+    ----------
+    value: Any
+        定義か, その一部
+
+    Returns
+    ----------
+    units: set[str]
+        unit に書いた名前
+    """
+    units: set[str] = set()
+    if isinstance(value, dict):
+        unit = value.get("unit")
+        if isinstance(unit, str):
+            units.add(unit)
+        for item in value.values():
+            units |= spec_units(item)
+    elif isinstance(value, list):
+        for item in value:
+            units |= spec_units(item)
+
+    return units
+
+
+def inference_basis(spec: dict[str, Any]) -> str:
+    """
+    定義のほかに形の推定の結果を左右するもの (推定の土台) の sha256 を
+    求める関数
+
+    ML-ModelControl のソース, 部品のライブラリの版, 定義が使う自作の部品を
+    登録したモジュールのファイルから求める. 目印に残した推定の結果は,
+    これが今と同じときだけ使う (どれかが変われば推定し直すため)
+
+    Parameters
+    ----------
+    spec: dict[str, Any]
+        定義
+
+    Returns
+    ----------
+    basis: str
+        16 進の sha256
+    """
+    # 定義が使う部品を登録した自作のモジュール (読めないファイルは None)
+    from ml_modelcontrol.custom import LOADED_MODULES
+
+    used = spec_units(spec)
+    modules: dict[str, Optional[str]] = {}
+    for module_name, names in sorted(LOADED_MODULES.items()):
+        if not used.intersection(names):
+            continue
+        module = sys.modules.get(module_name)
+        place = getattr(module, "__file__", None)
+        try:
+            modules[module_name] = (
+                None if place is None
+                else hashlib.sha256(Path(place).read_bytes()).hexdigest()
+            )
+        except OSError:
+            modules[module_name] = None
+    text = json.dumps(
+        {"library": library_basis(), "modules": modules}, sort_keys=True
+    )
+    basis = hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+    return basis
+
+
 def output_shape(spec: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     出力が 1 つの定義で, 出力の形を推定した結果を求める関数
 
-    結果は定義だけで決まるので, 保存のときに目印に残し, 進みは推定せずに
-    それを使う (部品の一覧を読み込む推定は重いため)
+    保存のときに目印に残し, 進みは推定せずにそれを使う (部品の一覧を
+    読み込む推定は重いため). 結果は定義と推定の土台 (inference_basis) で
+    決まるので, 土台も一緒に残す
 
     Parameters
     ----------
@@ -4468,8 +4592,8 @@ def output_shape(spec: dict[str, Any]) -> Optional[dict[str, Any]]:
     shape: Optional[dict[str, Any]]
         name (出力の名前), value (推定した出力の kind と shape. 推定でき
         なければ None), error (出力かノードの計算がエラーになるか), reason
-        (推定できなかった理由の文. 推定できれば None). 出力が 1 つでない
-        定義は None
+        (推定できなかった理由の文. 推定できれば None), basis (推定の土台).
+        出力が 1 つでない定義は None
     """
     # 出力が 1 つの定義だけ (比べるのも 1 つの定義だけのため)
     listed = spec.get("outputs")
@@ -4487,6 +4611,7 @@ def output_shape(spec: dict[str, Any]) -> Optional[dict[str, Any]]:
             "name": str(name), "value": None,
             "error": computed_error(result, outputs[name], name),
             "reason": unsized_reason(result, outputs[name], name),
+            "basis": inference_basis(spec),
         }
         return shape
     shape = {
@@ -4495,7 +4620,7 @@ def output_shape(spec: dict[str, Any]) -> Optional[dict[str, Any]]:
             "kind": value.get("kind") if isinstance(value, dict) else None,
             "shape": value.get("shape") if isinstance(value, dict) else None,
         },
-        "error": False, "reason": None,
+        "error": False, "reason": None, "basis": inference_basis(spec),
     }
 
     return shape
@@ -4520,8 +4645,8 @@ def dataset_output_findings(
     spec: dict[str, Any]
         保存する定義
     estimate: Optional[dict[str, Any]] = None
-        保存のときに残した, この定義の出力の形の推定の結果 (output_shape).
-        無いか出力の名前が違えば推定する
+        保存のときに出力の形を推定して目印に残した結果 (output_shape).
+        無いか, 出力の名前か推定の土台が今と違えば推定する
 
     Returns
     ----------
@@ -4542,7 +4667,9 @@ def dataset_output_findings(
 
     # 形の推定で求めた出力の形と数の比べ. 出力かノードの計算がエラーなら,
     # 学習も同じエラーで止まるので合わない所にする
-    if estimate is None or estimate["name"] != str(name):
+    if estimate is None or estimate["name"] != str(name) or (
+        estimate["basis"] != inference_basis(spec)
+    ):
         estimate = output_shape(spec)
     if estimate is None:
         return [], []
@@ -4636,8 +4763,8 @@ def column_findings(
     spec: dict[str, Any]
         保存する定義
     shape: Optional[dict[str, Any]] = None
-        保存のときに残した出力の形の推定の結果 (output_shape. 無ければ
-        推定する)
+        保存のときに出力の形を推定して目印に残した結果 (output_shape.
+        無ければ推定する)
 
     Returns
     ----------
@@ -4685,13 +4812,14 @@ def column_findings(
 
 def saved_output_shape(
     spec_path: Path, problem_path: Path
-) -> Optional[dict[str, Any]]:
+) -> tuple[Optional[str], Optional[dict[str, Any]]]:
     """
-    列の予測の問題で, 書いた定義の出力の形を推定した結果を, 目印に残す
-    ために求める関数
+    列の予測の問題で, 書いた定義のファイルを一度だけ読み, 中身の sha256
+    と, 中身から出力の形を推定した結果を求める関数
 
-    進みと同じ読み方 (実験のコピーを開くときの読み方) で書いたファイルを
-    読み直して推定する (進みが比べる定義と同じものにするため)
+    進みと同じ読み方 (実験のコピーを開くときの読み方) で読む (進みが
+    比べる定義と同じものにするため). 目印の spec_sha256 と推定の結果を同じ
+    中身から作り, 読む間に書き換えられても別の中身を指さないようにする
 
     Parameters
     ----------
@@ -4702,6 +4830,8 @@ def saved_output_shape(
 
     Returns
     ----------
+    sha256: Optional[str]
+        読んだ中身の sha256 (列の予測でない問題と, 読めない場合は None)
     shape: Optional[dict[str, Any]]
         出力の形の推定の結果 (output_shape). 列の予測でない問題, 出力が
         1 つでない定義と, 読めないか求められない場合は None (目印に残さず,
@@ -4717,16 +4847,21 @@ def saved_output_shape(
 
     try:
         if not is_column(read_problem(problem_path)):
-            return None
+            return None, None
         content = read_plain(spec_path, MAX_SPEC_BYTES)
-        if content is None:
-            return None
+    except Exception as error:
+        LOGGER.warning("出力の形を目印に残せません", exc_info=error)
+        return None, None
+    if content is None:
+        return None, None
+    sha256 = hashlib.sha256(content).hexdigest()
+    try:
         shape = output_shape(parse_copy(content))
     except Exception as error:
         LOGGER.warning("出力の形を目印に残せません", exc_info=error)
-        return None
+        return sha256, None
 
-    return shape
+    return sha256, shape
 
 
 @router.put("/project/model")
@@ -4827,15 +4962,18 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
     if target.problem_path is not None and target.project is not None:
         inputs = None
         shape = None
+        spec_sha256 = None
         if target.dataset and target.problem_path is not None:
             inputs = inputs_sha256(
                 Path(target.project) / Path(target.dataset).expanduser(),
                 Path(target.problem_path)
             )
-            shape = saved_output_shape(path, Path(target.problem_path))
+            spec_sha256, shape = saved_output_shape(
+                path, Path(target.problem_path)
+            )
         note = write_mark(
             path, target.dataset, Path(target.project), inputs,
-            model_answers(Path(target.problem_path)), shape
+            model_answers(Path(target.problem_path)), shape, spec_sha256
         )
         if note is not None:
             notes = [*notes, note]

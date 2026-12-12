@@ -5051,6 +5051,31 @@ def test_progress_column_shape_from_mark(
     assert "合いません" in found["summary"]
     assert calls == []
 
+    # 保存のときと推定の土台 (ML-ModelControl, 部品のライブラリ, 自作の
+    # 部品) が違う結果は使わず, 推定して同じ答え
+    saved_shape = record["output_shape"]
+    record["output_shape"] = {**saved_shape, "basis": "0" * 64}
+    mark.write_text(json.dumps(record))
+    assert progress() == found
+    assert len(calls) == 1
+
+    # 目印と読んだ定義の中身が違う (読む間に書き換えられた) 場合も推定する
+    record["output_shape"] = saved_shape
+    mark.write_text(json.dumps(record))
+    original_mark = project_module.read_mark
+
+    def other_spec(path: Path) -> Any:
+        found_mark = original_mark(path)
+        found_mark["output"]["spec_sha256"] = "0" * 64
+        return found_mark
+
+    monkeypatch.setattr(project_module, "read_mark", other_spec)
+    assert progress() == found
+    assert len(calls) == 1
+    monkeypatch.setattr(project_module, "read_mark", original_mark)
+    assert progress() == found
+    assert calls == []
+
     # 結果の無い古い目印は, 前と同じく推定して同じ答え
     del record["output_shape"]
     mark.write_text(json.dumps(record))
@@ -5075,6 +5100,19 @@ def test_progress_column_shape_from_mark(
     }
     assert calls == []
 
+    # 保存の後に, 定義のファイルにある出力の数を直に書き換えると, 目印は
+    # 今の定義と合わなくなり, 推定に戻って none
+    written = yaml.safe_load(spec_path.read_text())
+    good = spec_path.read_text()
+    written["nodes"]["head"]["params"]["out_features"] = 3
+    spec_path.write_text(yaml.safe_dump(written, allow_unicode=True))
+    found = progress()
+    assert found["state"] == "none", found
+    assert len(calls) == 1
+    spec_path.write_text(good)
+    assert progress()["state"] == "done"
+    assert calls == []
+
     # 保存の後に, 入力と出力が同じままデータセットを書き出し直すと,
     # 残した結果で形を比べて done (変わっていないと書く)
     export_churn(eda, tmp_path, saved, ["yes", "no"])
@@ -5089,6 +5127,43 @@ def test_progress_column_shape_from_mark(
     assert found["state"] == "stale", found
     assert found["back"] == "data"
     assert calls == []
+
+
+def test_inference_basis_custom_module(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    定義が使う自作の部品を登録したモジュールのファイルが変わると推定の
+    土台も変わり, 定義が使わなければ変わらないことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        読み込んだモジュールの差し替え
+
+    Returns
+    ----------
+    None
+    """
+    from ml_modelcontrol import custom
+
+    source = tmp_path / "lab_units.py"
+    source.write_text("A = 1\n")
+    monkeypatch.setitem(
+        sys.modules, "lab_units", SimpleNamespace(__file__=str(source))
+    )
+    monkeypatch.setitem(custom.LOADED_MODULES, "lab_units", ["LabBlock"])
+    uses = copy.deepcopy(SPEC)
+    uses["nodes"]["fc"]["unit"] = "LabBlock"
+    before = project_module.inference_basis(uses)
+    plain = project_module.inference_basis(SPEC)
+
+    # 使うモジュールのファイルが変わると土台も変わる
+    source.write_text("A = 2\n")
+    assert project_module.inference_basis(uses) != before
+    assert project_module.inference_basis(SPEC) == plain
 
 
 @pytest.mark.parametrize("task", ["classification", "regression"])
