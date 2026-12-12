@@ -1,15 +1,16 @@
 """
 画面に出る文に, 使わない語と関数の名前が入っていないことを確認するテスト
 
-使わない語は ML-Studio の docs/DESIGN.md の「言い換える語」と, このテスト
-の WORDS の表.
-画面に出る文は, backend の文字列 (docstring とコメントを除く) と,
-README と GUIDE. frontend の文字列は frontend/src/screenWords.test.ts が見る
-(語の表は同じ)
+使わない語の表は同じフォルダの screen_words.json で, ML-Studio の
+parts/screen-words.json の写し. 写しを直さず, 語を足すときは ML-Studio の
+正を直してから写す. 画面に出る文は, backend の文字列 (docstring とコメントを
+除く) と, README と GUIDE. frontend の文字列は frontend/src/screenWords.test.ts
+が見る (同じ表の写しを読む)
 """
 
 import ast
 import io
+import json
 import re
 import tokenize
 from collections.abc import Iterator
@@ -18,32 +19,16 @@ from pathlib import Path
 # リポジトリの根
 ROOT = Path(__file__).resolve().parents[2]
 
-# 使わない語と, 代わりに使う語. 動詞の「確かめる」「知らせる」は使ってよく,
-# 名詞の形だけを見る. 「文字の誤り率」と「窓口」と「お知らせ」は普通の言い方
+# 使わない語と, 代わりに使う語 (screen_words.json から読む). 動詞の
+# 「確かめる」「知らせる」は使ってよく, 名詞の形だけを見る. 「文字の誤り率」と
+# 「窓口」と「お知らせ」は普通の言い方
 WORDS = [
-    (r"利用者", "ユーザー"),
-    (r"(?<!お)知らせ(?=[のがをはもと])", "通知"),
-    (r"確かめ(?=[のがをはもと]|なし)", "確認"),
-    (r"誤り(?!率)", "エラー"),
-    (r"札", "バッジ"),
-    (r"窓(?!口)", "ダイアログ"),
-    (r"つなぐ先", "接続先"),
-    (r"経路", "パス, エンドポイント"),
-    (r"見回り", "定期チェック"),
-    (r"起こし直|流し直", "再実行"),
-    (r"待ちきれ", "タイムアウト"),
-    (r"機械の負荷", "PC の負荷"),
-    (r"一式", "推論パッケージ"),
-    (r"殻", "ML-Studio"),
-    (r"(?<!出)版", "バージョン"),
-    (r"答え残し", "答えていない問い"),
-    (r"段に依らな", "段に関係のない"),
-    (r"損失", "loss"),
-    (r"正解率", "accuracy"),
-    (r"適合率", "precision"),
-    (r"再現率", "recall"),
-    (r"F1 値", "F1"),
-    (r"平均絶対誤差", "MAE"),
+    (item["pattern"], item["instead"])
+    for item in json.loads(
+        Path(__file__)
+        .with_name("screen_words.json")
+        .read_text(encoding="utf-8")
+    )
 ]
 
 # 画面の文に出る関数の名前 (コードを書かない人には意味が分からない)
@@ -86,7 +71,7 @@ def without_fields(token: str) -> str:
     text, depth, index = [], 0, 0
     while index < len(token):
         char = token[index]
-        if depth == 0 and token[index:index + 2] in ("{{", "}}"):
+        if depth == 0 and token[index : index + 2] in ("{{", "}}"):
             text.append(char)
             index += 2
             continue
@@ -124,8 +109,10 @@ def found_words(text: str, functions: bool = True) -> list[str]:
     ]
     # 複数行の文字列は書き出すコードの雛形なので, 関数の名前を見ない
     if functions and "\n" not in text.strip():
-        found += [f"{match.group(0)} (関数の名前)"
-                  for match in FUNCTION.finditer(text)]
+        found += [
+            f"{match.group(0)} (関数の名前)"
+            for match in FUNCTION.finditer(text)
+        ]
 
     return found
 
@@ -147,12 +134,24 @@ def python_strings(path: Path) -> Iterator[tuple[int, str]]:
     source = path.read_text(encoding="utf-8")
     docstrings = set()
     for node in ast.walk(ast.parse(source)):
-        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef,
-                             ast.AsyncFunctionDef)) and node.body:
+        if (
+            isinstance(
+                node,
+                (
+                    ast.Module,
+                    ast.ClassDef,
+                    ast.FunctionDef,
+                    ast.AsyncFunctionDef,
+                ),
+            )
+            and node.body
+        ):
             first = node.body[0]
-            if isinstance(first, ast.Expr) and isinstance(
-                first.value, ast.Constant
-            ) and isinstance(first.value.value, str):
+            if (
+                isinstance(first, ast.Expr)
+                and isinstance(first.value, ast.Constant)
+                and isinstance(first.value.value, str)
+            ):
                 docstrings.add(first.lineno)
     kinds = {tokenize.STRING, getattr(tokenize, "FSTRING_MIDDLE", -1)}
     for token in tokenize.generate_tokens(io.StringIO(source).readline):
@@ -179,9 +178,11 @@ def test_backend_strings() -> None:
             if not JAPANESE.search(text):
                 continue
             name = path.relative_to(ROOT).as_posix()
-            problems += [f"{name}:{line}: {word}"
-                         for word in found_words(text)
-                         if (name, word.split(" ")[0]) not in ALLOWED]
+            problems += [
+                f"{name}:{line}: {word}"
+                for word in found_words(text)
+                if (name, word.split(" ")[0]) not in ALLOWED
+            ]
     assert problems == []
 
 
@@ -205,9 +206,11 @@ def test_documents() -> None:
             if text.lstrip().startswith("```"):
                 code = not code
             name = path.relative_to(ROOT).as_posix()
-            problems += [f"{name}:{number}: {word}"
-                         for word in found_words(text, not code)
-                         if (name, word.split(" ")[0]) not in ALLOWED]
+            problems += [
+                f"{name}:{number}: {word}"
+                for word in found_words(text, not code)
+                if (name, word.split(" ")[0]) not in ALLOWED
+            ]
     assert problems == []
 
 
@@ -220,7 +223,9 @@ def test_found_words() -> None:
     None
     """
     assert found_words("利用者が確かめの窓を開く") == [
-        "利用者 (→ ユーザー)", "確かめ (→ 確認)", "窓 (→ ダイアログ)",
+        "利用者 (→ ユーザー)",
+        "確かめ (→ 確認)",
+        "窓 (→ ダイアログ)",
     ]
     assert found_words("値を確かめる。お知らせ。窓口。文字の誤り率") == []
     assert found_words("ML-EDA の describe_groups で確認します") == [
