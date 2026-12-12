@@ -33,6 +33,13 @@ const nodeTypes = { unit: UnitNode, modelInput: InputNode, modelOutput: OutputNo
 // 左下のボタンで全体に合わせるときの設定 (小さなモデルを大きくしすぎない. 描くたびに作らない定数)
 const WHOLE_FIT = { maxZoom: 1, padding: 0.1 }
 
+// 左下のボタンの名前 (読み上げとマウスを重ねたときの文)
+const ARIA_LABELS = {
+  'controls.zoomIn.ariaLabel': '拡大',
+  'controls.zoomOut.ariaLabel': '縮小',
+  'controls.fitView.ariaLabel': '全体に合わせる',
+}
+
 /** モデルの定義を編集するキャンバス */
 export function Canvas({
   spec,
@@ -195,12 +202,13 @@ export function Canvas({
       // にあるときは消さない
       onBeforeDelete={() => Promise.resolve(!outsideStage(document.activeElement))}
       // 最初に描いたときも, 層の名前が読める倍率で入力の側から見せる
-      onInit={showReadable}
+      onInit={() => showReadable(false)}
       // 長いモデルの全体も見られるように, 小さくする限度を下げる
       minZoom={0.2}
       colorMode={theme}
       proOptions={{ hideAttribution: true }}
       aria-label="モデルのキャンバス"
+      ariaLabelConfig={ARIA_LABELS}
     >
       <Background gap={20} />
       <Controls showInteractive={false} fitViewOptions={WHOLE_FIT} />

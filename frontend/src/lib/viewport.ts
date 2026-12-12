@@ -8,31 +8,62 @@ import { useCallback } from 'react'
  */
 export const READABLE_ZOOM = 1.2
 
-// ノードの幅の見積もり (まだ測っていないノード)
-const NODE_WIDTH = 220
+/** 表示の範囲を合わせるときの余白 (React Flow の fitView の padding. 枠に対する割合) */
+export const READABLE_PADDING = 0.1
 
-/** 位置と, 測った幅 (あれば) を持つノード */
+// まだ測っていないノードの大きさの見積もり (実際より広めにして, 端が欠けないように)
+const NODE_WIDTH = 260
+const NODE_HEIGHT = 120
+
+/** 位置と, 測った大きさ (あれば) を持つノード */
 export interface PlacedNode {
   id: string
   position: { x: number; y: number }
-  measured?: { width?: number }
+  measured?: { width?: number; height?: number }
 }
 
 /**
- * 読める倍率で開いたときに見せるノード. 全体が幅に入るなら undefined (全体を見せる).
- * 入らないなら, 一番左 (入力の側) から幅に収まるノードだけを返す. データは左から
- * 右へ流れるので, 入力から読み始められるようにするため
+ * 読める倍率で開いたときに見せるノード. 全体が枠に入るなら undefined (全体を見せる).
+ * 入らないなら, 入力 (一番左のノード) を基準に, 枠に収まるノードだけを返す. データは
+ * 左から右へ流れるので, 入力から読み始められるようにするため. 横と縦のそれぞれで,
+ * 入らない向きだけを絞る
  */
-export function startNodes(nodes: PlacedNode[], width: number): string[] | undefined {
-  if (nodes.length === 0 || width <= 0) return undefined
+export function startNodes(
+  nodes: PlacedNode[],
+  width: number,
+  height: number,
+): string[] | undefined {
+  if (nodes.length === 0 || width <= 0 || height <= 0) return undefined
   const widthOf = (node: PlacedNode) => node.measured?.width ?? NODE_WIDTH
+  const heightOf = (node: PlacedNode) => node.measured?.height ?? NODE_HEIGHT
+  // 余白を除いて, 読める倍率で見える範囲 (キャンバスの座標)
+  const visibleWidth = width / (1 + READABLE_PADDING) / READABLE_ZOOM
+  const visibleHeight = height / (1 + READABLE_PADDING) / READABLE_ZOOM
   const left = Math.min(...nodes.map((node) => node.position.x))
   const right = Math.max(...nodes.map((node) => node.position.x + widthOf(node)))
-  const visible = width / READABLE_ZOOM
-  if (right - left <= visible) return undefined
-  // 右端まで幅に入るノード (一番左のノードは必ず入れる)
+  const top = Math.min(...nodes.map((node) => node.position.y))
+  const bottom = Math.max(...nodes.map((node) => node.position.y + heightOf(node)))
+  const fitsWidth = right - left <= visibleWidth
+  const fitsHeight = bottom - top <= visibleHeight
+  if (fitsWidth && fitsHeight) return undefined
+
+  // 基準の入力 (一番左. 同じ位置なら上のもの)
+  const anchor = nodes.reduce((best, node) =>
+    node.position.x < best.position.x ||
+    (node.position.x === best.position.x && node.position.y < best.position.y)
+      ? node
+      : best,
+  )
+  // 縦は, 入力の真ん中を中心にした範囲
+  const middle = anchor.position.y + heightOf(anchor) / 2
+  const windowTop = middle - visibleHeight / 2
+  const windowBottom = middle + visibleHeight / 2
   const shown = nodes.filter(
-    (node) => node.position.x === left || node.position.x + widthOf(node) - left <= visible,
+    (node) =>
+      node === anchor ||
+      ((fitsWidth || node.position.x + widthOf(node) - left <= visibleWidth) &&
+        (fitsHeight ||
+          (node.position.y >= windowTop && node.position.y + heightOf(node) <= windowBottom))),
   )
   return shown.map((node) => node.id)
 }
@@ -45,14 +76,20 @@ export function startNodes(nodes: PlacedNode[], width: number): string[] | undef
 export function useReadableView() {
   const flow = useReactFlow()
   const store = useStoreApi()
-  return useCallback(() => {
-    const ids = startNodes(flow.getNodes(), store.getState().width)
-    void flow.fitView({
-      duration: 200,
-      minZoom: READABLE_ZOOM,
-      maxZoom: READABLE_ZOOM,
-      padding: 0.1,
-      nodes: ids?.map((id) => ({ id })),
-    })
-  }, [flow, store])
+  // animate: 動かして合わせるか (最初の表示では動かさない. 動いている間に部品を置くと,
+  // 見えている範囲の外に置くため)
+  return useCallback(
+    (animate = true) => {
+      const { width, height } = store.getState()
+      const ids = startNodes(flow.getNodes(), width, height)
+      void flow.fitView({
+        duration: animate ? 200 : 0,
+        minZoom: READABLE_ZOOM,
+        maxZoom: READABLE_ZOOM,
+        padding: READABLE_PADDING,
+        nodes: ids?.map((id) => ({ id })),
+      })
+    },
+    [flow, store],
+  )
 }

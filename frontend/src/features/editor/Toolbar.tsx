@@ -579,19 +579,29 @@ export function Toolbar({
         >
           データセットと学習のプロジェクト
         </Button>
-        {/* 中身を確認するだけの操作は「…」のメニューにまとめ, 上の操作の幅を空ける */}
-        <MoreMenu
-          actions={[
-            { label: 'YAML を見る', onSelect: () => setDialog('yaml') },
-            {
-              label: 'Python のコードを見る',
-              onSelect: () => {
-                exported.mutate()
-                setDialog('python')
+        {/* 中身を確認するだけの操作は「…」のメニューにまとめ, 上の操作の幅を空ける.
+          共通の部品は目印を受け取らないので, 包んだ要素から「…」のボタンに目印を付ける
+          (上の操作が作り直されても, ダイアログを閉じたら新しい「…」に戻すため) */}
+        <span
+          className="contents"
+          ref={(element) => {
+            const trigger = element?.querySelector<HTMLElement>('button[aria-haspopup="menu"]')
+            if (trigger) trigger.dataset.return = 'more'
+          }}
+        >
+          <MoreMenu
+            actions={[
+              { label: 'YAML を見る', onSelect: () => setDialog('yaml') },
+              {
+                label: 'Python のコードを見る',
+                onSelect: () => {
+                  exported.mutate()
+                  setDialog('python')
+                },
               },
-            },
-          ]}
-        />
+            ]}
+          />
+        </span>
         <span id={`${nameId}-project-hint`} className="sr-only">
           データセットから入力と出力を作り、学習のプロジェクトに保存します。
         </span>

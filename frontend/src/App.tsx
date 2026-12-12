@@ -464,7 +464,7 @@ function Editor() {
         : 'model',
     )
     setSelected(null)
-    window.requestAnimationFrame(showReadable)
+    window.requestAnimationFrame(() => showReadable())
   })
   useEffect(() => {
     const before = lastProject.current
@@ -926,7 +926,7 @@ function Editor() {
             setEditing(null)
             setSaved(JSON.stringify(placed))
             // 開いた定義を, 層の名前が読める倍率で見せる
-            window.requestAnimationFrame(showReadable)
+            window.requestAnimationFrame(() => showReadable())
             setFileName(name)
             setSelected(null)
           }}
@@ -986,10 +986,8 @@ function Editor() {
               : null
             const applied = applyDatasetInputs(current, info, unitsFor(current), adapted)
             setHistory(applied.spec)
-            // 置いた head と出力も見えるように表示の範囲を合わせる
-            window.requestAnimationFrame(
-              () => void flow.fitView({ duration: 200, maxZoom: 1, padding: 0.1 }),
-            )
+            // 入れ直した定義も, 層の名前が読める倍率で入力の側から見せる
+            window.requestAnimationFrame(() => showReadable())
             const lines = [datasetSummary(info), ...applied.notes, ...template.notes]
             notify(lines.join('. '))
             return { lines, applied: true, backToProblem: applied.backToProblem }
@@ -1025,7 +1023,7 @@ function Editor() {
             // まだどこにも保存していないので, 保存していない変更にする (閉じる
             // ときに確かめ, 下書きにも残す)
             setSaved('')
-            window.requestAnimationFrame(showReadable)
+            window.requestAnimationFrame(() => showReadable())
             setSelected(null)
           }}
         />
@@ -1087,7 +1085,7 @@ function Editor() {
                 // 戻した下書きは, この画面のものとして書き直す
                 if (draft.tab !== draftKey(screenScope)) clearDraft(draft.tab)
                 history.reset(placed)
-                window.requestAnimationFrame(showReadable)
+                window.requestAnimationFrame(() => showReadable())
                 setFileName(draft.fileName)
                 setTypedName(draft.saveName ?? null)
                 setNameEpoch((count) => count + 1)

@@ -41,6 +41,46 @@ test('例を開くと, エラー無しで形とパラメータ数が出る', asy
   await expect(page.locator('header')).toContainText('エラー 0 件')
 })
 
+test('例を開くと, 層の名前が読める倍率 (1.2) で入力の側から出る', async ({ page }) => {
+  await page.goto('/')
+  const scale = () =>
+    page
+      .locator('.react-flow__viewport')
+      .evaluate((element) => /scale\(([\d.]+)\)/.exec(element.style.transform)?.[1])
+  // 小さいモデル (全体が枠に入る) と大きいモデル (入らない) のどちらも 1.2
+  for (const [example, input] of [
+    ['mlp', 'x'],
+    ['unet_segmentation', 'image'],
+  ] as const) {
+    await page.getByRole('button', { name: '開く' }).click()
+    await page.getByRole('button', { name: example, exact: true }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect.poll(scale).toBe('1.2')
+    // 入力のノードは, キャンバスの枠の中に収まる
+    await expect
+      .poll(async () => {
+        const canvas = (await page.locator('.react-flow').boundingBox())!
+        const node = (await page.locator(`[data-id="${input}"]`).boundingBox())!
+        return (
+          node.x >= canvas.x &&
+          node.y >= canvas.y &&
+          node.x + node.width <= canvas.x + canvas.width &&
+          node.y + node.height <= canvas.y + canvas.height
+        )
+      })
+      .toBe(true)
+  }
+  // 大きいモデルは全体が入らないので, 枠の外に出るノードがある
+  const outside = await page.evaluate(() => {
+    const canvas = document.querySelector('.react-flow')!.getBoundingClientRect()
+    return Array.from(document.querySelectorAll('.react-flow__node')).filter((node) => {
+      const box = node.getBoundingClientRect()
+      return box.right > canvas.right || box.bottom > canvas.bottom || box.top < canvas.top
+    }).length
+  })
+  expect(outside).toBeGreaterThan(0)
+})
+
 test('部品を置いて選択の欄でつなぎ, 保存して開き直す', async ({ page }) => {
   await page.goto('/')
 
