@@ -12,6 +12,7 @@ export {
   EmptyState,
   ErrorBox,
   FieldError,
+  MoreMenu,
   PageHeader,
   Spinner,
   StatTile,

@@ -41,6 +41,46 @@ test('例を開くと, エラー無しで形とパラメータ数が出る', asy
   await expect(page.locator('header')).toContainText('エラー 0 件')
 })
 
+test('例を開くと, 層の名前が読める倍率 (1.2) で入力の側から出る', async ({ page }) => {
+  await page.goto('/')
+  const scale = () =>
+    page
+      .locator('.react-flow__viewport')
+      .evaluate((element) => /scale\(([\d.]+)\)/.exec(element.style.transform)?.[1])
+  // 小さいモデル (全体が枠に入る) と大きいモデル (入らない) のどちらも 1.2
+  for (const [example, input] of [
+    ['mlp', 'x'],
+    ['unet_segmentation', 'image'],
+  ] as const) {
+    await page.getByRole('button', { name: '開く' }).click()
+    await page.getByRole('button', { name: example, exact: true }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect.poll(scale).toBe('1.2')
+    // 入力のノードは, キャンバスの枠の中に収まる
+    await expect
+      .poll(async () => {
+        const canvas = (await page.locator('.react-flow').boundingBox())!
+        const node = (await page.locator(`[data-id="${input}"]`).boundingBox())!
+        return (
+          node.x >= canvas.x &&
+          node.y >= canvas.y &&
+          node.x + node.width <= canvas.x + canvas.width &&
+          node.y + node.height <= canvas.y + canvas.height
+        )
+      })
+      .toBe(true)
+  }
+  // 大きいモデルは全体が入らないので, 枠の外に出るノードがある
+  const outside = await page.evaluate(() => {
+    const canvas = document.querySelector('.react-flow')!.getBoundingClientRect()
+    return Array.from(document.querySelectorAll('.react-flow__node')).filter((node) => {
+      const box = node.getBoundingClientRect()
+      return box.right > canvas.right || box.bottom > canvas.bottom || box.top < canvas.top
+    }).length
+  })
+  expect(outside).toBeGreaterThan(0)
+})
+
 test('部品を置いて選択の欄でつなぎ, 保存して開き直す', async ({ page }) => {
   await page.goto('/')
 
@@ -149,9 +189,10 @@ test('合わない値はその場で理由を出し, ダイアログを閉じる
   await page.getByRole('dialog').getByRole('button', { name: '閉じる' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(open).toBeFocused()
-  await page.getByRole('button', { name: 'YAML' }).click()
+  await page.getByRole('button', { name: 'その他の操作' }).click()
+  await page.getByRole('menuitem', { name: 'YAML を見る' }).click()
   await page.getByRole('dialog').getByRole('button', { name: '閉じる' }).click()
-  await expect(page.getByRole('button', { name: 'YAML' })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'その他の操作' })).toBeFocused()
   page.once('dialog', (dialog) => void dialog.accept())
   await open.click()
   await page.getByRole('button', { name: /^e2e_model \d/ }).click()
@@ -301,16 +342,13 @@ test('狭い画面では上の操作をアイコンにし, ミニマップを出
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/')
   // 文字は読み上げの名前として残り, 上の操作は 1 行 (高さが見出しの帯と 1 行分)
-  for (const name of [
-    '整列',
-    '入力',
-    '出力',
-    'YAML',
-    'Python',
-    'データセットと学習のプロジェクト',
-  ]) {
+  for (const name of ['整列', '入力', '出力', 'その他の操作']) {
     await expect(page.getByRole('button', { name, exact: true })).toBeVisible()
   }
+  // データセットと学習のプロジェクトは, 狭い画面でも文字で出す
+  await expect(
+    page.getByRole('button', { name: 'データセットと学習のプロジェクト', exact: true }),
+  ).toContainText('データセットと学習のプロジェクト')
   // 見出しの帯 (約 44px) とバー 1 行 (約 48px) で約 92px. バーが 2 行に折り返すと 140px を
   // 超えるので, 間の 110 を上限にする (帯の文字の揺れで落ちず, 折り返しは見つけられる)
   expect((await page.locator('header').boundingBox())!.height).toBeLessThan(110)
@@ -533,7 +571,8 @@ test('部分モデルの中身を編集し, 本体に戻ると使うノードの
   // 中の形は, 本体で使う所に入る形 (例の [8, 16] ではなく本体の [4, 16]) で推定
   await expect(page.locator('[data-id="head"]')).toContainText('[4, 5]', { timeout: 20_000 })
   // YAML は書いたままの入力の形 (推定に使った本体の形ではない)
-  await page.getByRole('button', { name: 'YAML', exact: true }).click()
+  await page.getByRole('button', { name: 'その他の操作' }).click()
+  await page.getByRole('menuitem', { name: 'YAML を見る' }).click()
   await expect(page.getByRole('dialog')).toContainText('shape: [8, 16]')
   await page.getByRole('button', { name: '閉じる' }).click()
   await expect(page.getByRole('complementary', { name: '編集している部分モデル' })).toContainText(
@@ -684,13 +723,17 @@ test('保存すると通知が出て, YAML と Python のコードをファイ�
     page.getByRole('status').filter({ hasText: 'e2e_download に保存しました' }),
   ).toBeVisible()
 
-  await page.getByRole('button', { name: 'Python', exact: true }).click()
+  await page.getByRole('button', { name: 'その他の操作' }).click()
+
+  await page.getByRole('menuitem', { name: 'Python のコードを見る' }).click()
   const python = page.waitForEvent('download')
   await page.getByRole('button', { name: 'e2e_download.py をダウンロード' }).click()
   expect((await python).suggestedFilename()).toBe('e2e_download.py')
   await page.getByRole('button', { name: '閉じる' }).click()
 
-  await page.getByRole('button', { name: 'YAML', exact: true }).click()
+  await page.getByRole('button', { name: 'その他の操作' }).click()
+
+  await page.getByRole('menuitem', { name: 'YAML を見る' }).click()
   const yaml = page.waitForEvent('download')
   await page.getByRole('button', { name: 'e2e_download.yaml をダウンロード' }).click()
   expect((await yaml).suggestedFilename()).toBe('e2e_download.yaml')
@@ -828,7 +871,8 @@ test('真偽値か null の引数は, 「-」と true, false, null から選ぶ'
   const field = page.getByLabel('align_corners')
   await expect(field).toHaveJSProperty('tagName', 'SELECT')
   await field.selectOption('true')
-  await page.getByRole('button', { name: 'YAML', exact: true }).click()
+  await page.getByRole('button', { name: 'その他の操作' }).click()
+  await page.getByRole('menuitem', { name: 'YAML を見る' }).click()
   await expect(page.getByRole('dialog')).toContainText('align_corners: true')
 })
 
@@ -1184,7 +1228,8 @@ test('パラメータの状態: 凍結, 零初期化, 共有, 外部の重みを
   await page.locator('[data-id="linear1"]').click()
   await page.locator('[data-name-field]').fill('base')
   await page.locator('[data-name-field]').press('Enter')
-  await page.getByRole('button', { name: 'YAML', exact: true }).click()
+  await page.getByRole('button', { name: 'その他の操作' }).click()
+  await page.getByRole('menuitem', { name: 'YAML を見る' }).click()
   const yaml = page.getByRole('dialog')
   await expect(yaml).toContainText('format_version: 2')
   await expect(yaml).toContainText('train: false')
@@ -1252,7 +1297,8 @@ test('部品を受け取る引数に部品と引数を書くと, バージョン
     timeout: 20_000,
   })
   await expect(page.locator('header')).toContainText('エラー 0 件')
-  await page.getByRole('button', { name: 'YAML', exact: true }).click()
+  await page.getByRole('button', { name: 'その他の操作' }).click()
+  await page.getByRole('menuitem', { name: 'YAML を見る' }).click()
   const yaml = page.getByRole('dialog')
   await expect(yaml).toContainText('format_version: 3')
   await expect(yaml).toContainText('unit: nn.TransformerEncoderLayer')

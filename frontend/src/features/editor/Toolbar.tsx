@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import {
-  Code2,
   FileText,
   FolderOpen,
   FolderOutput,
@@ -25,6 +24,7 @@ import {
   ErrorBox,
   ExampleButton,
   FieldError,
+  MoreMenu,
   Spinner,
 } from '../../components/ui'
 import { describedBy } from '../../components/common-utils'
@@ -192,7 +192,7 @@ function OpenDialog({
  */
 export type SavedNotice = { text: string; title?: string; warn?: boolean }
 
-/** 画面の上の操作 (新規, 開く, 保存, 入力と出力の追加, YAML とコードの表示) */
+/** 画面の上の操作 (新規, 開く, 保存, 入力と出力の追加, データセットと学習のプロジェクト, YAML とコードの表示) */
 export function Toolbar({
   savedNotice,
   spec,
@@ -451,7 +451,7 @@ export function Toolbar({
         </h1>
         <p className="min-w-0 truncate text-[15px] text-ink-2 max-lg:hidden">{STAGE_SUMMARY}</p>
       </div>
-      <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2 px-3 py-2 max-xl:gap-1">
         {/* 保存の結果が別の定義に反映されないよう, 保存の間は新規と開くを止める */}
         <Button
           variant="secondary"
@@ -465,7 +465,7 @@ export function Toolbar({
           aria-label="新規"
           title="新規"
         >
-          <span className="max-xl:sr-only">新規</span>
+          <span className="max-2xl:sr-only">新規</span>
         </Button>
         <Button
           variant="secondary"
@@ -476,7 +476,7 @@ export function Toolbar({
           aria-label="開く"
           title="開く"
         >
-          <span className="max-xl:sr-only">開く</span>
+          <span className="max-2xl:sr-only">開く</span>
         </Button>
         <label htmlFor={nameId} className="sr-only">
           保存する名前
@@ -490,7 +490,7 @@ export function Toolbar({
           }}
           aria-invalid={!validName}
           aria-describedby={describedBy(!validName && `${nameId}-error`)}
-          className="h-8 w-40 rounded-md border border-line bg-bg px-2 font-mono text-xs max-xl:w-28 aria-[invalid=true]:border-critical"
+          className="h-8 w-40 rounded-md border border-line bg-bg px-2 font-mono text-xs max-2xl:w-28 max-xl:w-24 aria-[invalid=true]:border-critical"
         />
         {!validName && (
           <FieldError id={`${nameId}-error`}>名前は英数字、_、- で、64 文字までです。</FieldError>
@@ -512,7 +512,7 @@ export function Toolbar({
           保存{dirty ? ' *' : ''}
         </Button>
         {inProject && (
-          <span id={`${nameId}-in-project`} className="max-xl:sr-only">
+          <span id={`${nameId}-in-project`} className="max-2xl:sr-only">
             <Badge tone="done">学習のプロジェクトに保存済み</Badge>
           </span>
         )}
@@ -534,7 +534,7 @@ export function Toolbar({
             </>
           )}
         </span>
-        <span className="mx-1 h-6 w-px bg-line" aria-hidden />
+        <span className="mx-1 h-6 w-px bg-line max-xl:hidden" aria-hidden />
         <Button
           variant="ghost"
           icon={Undo2}
@@ -561,52 +561,51 @@ export function Toolbar({
         >
           <span className="max-2xl:sr-only">整列</span>
         </Button>
-        <span className="mx-1 h-6 w-px bg-line" aria-hidden />
+        <span className="mx-1 h-6 w-px bg-line max-xl:hidden" aria-hidden />
         <Button variant="secondary" icon={LogIn} onClick={addInput} title="入力を足す">
           <span className="max-2xl:sr-only">入力</span>
         </Button>
         <Button variant="secondary" icon={LogOut} onClick={addOutput} title="出力を足す">
           <span className="max-2xl:sr-only">出力</span>
         </Button>
-        <span className="mx-1 h-6 w-px bg-line" aria-hidden />
+        <span className="mx-1 h-6 w-px bg-line max-xl:hidden" aria-hidden />
+        {/* 次にすることの入口なので, どの幅でも文字を付ける. 説明は読み上げで添える */}
         <Button
-          variant="ghost"
-          icon={FileText}
-          onClick={() => setDialog('yaml')}
-          data-return="yaml"
-          title="保存する形 (YAML) を見る"
-        >
-          <span className="max-2xl:sr-only">YAML</span>
-        </Button>
-        <Button
-          variant="ghost"
-          icon={Code2}
-          onClick={() => {
-            exported.mutate()
-            setDialog('python')
-          }}
-          data-return="python"
-          title="同じ計算をする Python のコードを見る"
-        >
-          <span className="max-2xl:sr-only">Python</span>
-        </Button>
-        {/* 書き出しの操作に並べる. 上の操作を 1 行に収めるため, 文字は幅 1800 px 以上だけ.
-          アイコンだけでも名前で探せるよう, 浮かぶ文は名前と同じにし, 説明は読み上げで添える */}
-        <Button
-          variant="ghost"
+          variant="secondary"
           icon={FolderOutput}
           onClick={() => setDialog('project')}
           data-return="project"
-          aria-label="データセットと学習のプロジェクト"
           aria-describedby={`${nameId}-project-hint`}
-          title="データセットと学習のプロジェクト"
         >
-          <span className="max-[1800px]:sr-only">データセットと学習のプロジェクト</span>
+          データセットと学習のプロジェクト
         </Button>
+        {/* 中身を確認するだけの操作は「…」のメニューにまとめ, 上の操作の幅を空ける.
+          共通の部品は目印を受け取らないので, 包んだ要素から「…」のボタンに目印を付ける
+          (上の操作が作り直されても, ダイアログを閉じたら新しい「…」に戻すため) */}
+        <span
+          className="contents"
+          ref={(element) => {
+            const trigger = element?.querySelector<HTMLElement>('button[aria-haspopup="menu"]')
+            if (trigger) trigger.dataset.return = 'more'
+          }}
+        >
+          <MoreMenu
+            actions={[
+              { label: 'YAML を見る', onSelect: () => setDialog('yaml') },
+              {
+                label: 'Python のコードを見る',
+                onSelect: () => {
+                  exported.mutate()
+                  setDialog('python')
+                },
+              },
+            ]}
+          />
+        </span>
         <span id={`${nameId}-project-hint`} className="sr-only">
           データセットから入力と出力を作り、学習のプロジェクトに保存します。
         </span>
-        <div className="ml-auto flex items-center gap-3 text-xs" aria-live="polite">
+        <div className="ml-auto flex items-center gap-3 text-xs max-xl:gap-2" aria-live="polite">
           {checking && <span className="text-ink-3">確認しています…</span>}
           {/* 大きすぎて形を推定していない場合は, エラーが無くても知らせる */}
           {!checking && notInferred && (
@@ -615,7 +614,7 @@ export function Toolbar({
             </span>
           )}
           <span>
-            <span className="max-xl:sr-only">
+            <span className="max-2xl:sr-only">
               {editing ? `パラメータ数 (sub.${editing})` : 'パラメータ数'}{' '}
             </span>
             <span
