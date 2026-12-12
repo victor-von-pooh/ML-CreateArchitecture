@@ -137,9 +137,10 @@ function PathField({
 type StepState = 'done' | 'next' | 'todo' | 'optional' | 'blocked'
 
 // 手順の状態のラベルの色と語 (状態の名前は名詞の形)
-const STEP_LABELS: Record<StepState, { tone: BadgeTone; text: string }> = {
+// 「次」は動いている状態でなく次の手順の目印なので, 状態の印を出さない (mark: false)
+const STEP_LABELS: Record<StepState, { tone: BadgeTone; text: string; mark?: boolean }> = {
   done: { tone: 'done', text: '済み' },
-  next: { tone: 'running', text: '次' },
+  next: { tone: 'running', text: '次', mark: false },
   todo: { tone: 'todo', text: '未着手' },
   optional: { tone: 'todo', text: '任意' },
   blocked: { tone: 'warn', text: '選べません' },
@@ -174,7 +175,9 @@ function StepHeading({
       <h3 id={id} className="flex items-center gap-1.5 text-[15px] font-semibold">
         {title}
       </h3>
-      <Badge tone={label.tone}>{label.text}</Badge>
+      <Badge tone={label.tone} mark={label.mark ?? true}>
+        {label.text}
+      </Badge>
     </div>
   )
 }
