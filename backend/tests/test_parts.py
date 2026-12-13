@@ -7,7 +7,11 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
 from ml_createarchitecture.parts import CURRENT_PART, PartMiddleware
-from ml_createarchitecture.project import read_problem
+from ml_createarchitecture.project import (
+    anomaly_score,
+    based_method,
+    read_problem,
+)
 
 
 def chained_file(tmp_path: Path) -> Path:
@@ -63,6 +67,49 @@ def test_read_chosen_part(tmp_path: Path) -> None:
         CURRENT_PART.reset(token)
     assert len(problem["ml"]["parts"]) == 1
     assert problem["ml"]["parts"][0]["task"] == "forecasting"
+
+
+def test_answers_of_chosen_part(tmp_path: Path) -> None:
+    """
+    作り方などの答えを, 最初の段でなく選んだ段から読むことを確かめる関数
+
+    1 段目は一から学ぶ予測で, 2 段目は既製の重みを元に学ぶ異常の検知. 2 段目
+    を選んだときに文の雛形を勧めないよう, 作り方 (based) と度合いの決め方が
+    2 段目の答えになる
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 2 段目に異常の検知と頭だけの作り方を答える
+    name = ml_quest.find_example("scratch", "predict", "forecasting")
+    problem = ml_quest.add_part(ml_quest.example_problem(name), "判定")
+    for key, value in (
+        ("role", "predict"), ("target.kind", "anomaly"),
+        ("anomaly.score", "distance"), ("method", "head")
+    ):
+        problem = ml_quest.answer(problem, f"ml.parts.1.{key}", value)
+    ml_quest.save_problem(problem, tmp_path)
+    path = tmp_path / "problem.yaml"
+
+    # 段ごとに読んだ答え
+    found = {}
+    for part in ("1 段目", "判定"):
+        token = CURRENT_PART.set(part)
+        try:
+            scoped = read_problem(path)
+        finally:
+            CURRENT_PART.reset(token)
+        based = based_method(scoped)
+        found[part] = (
+            None if based is None else based.value, anomaly_score(scoped)
+        )
+    assert found == {"1 段目": (None, None), "判定": ("head", "distance")}
 
 
 def test_middleware() -> None:
