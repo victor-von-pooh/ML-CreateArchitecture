@@ -214,10 +214,10 @@ def task_names() -> dict[str, str]:
     Returns
     ----------
     names: dict[str, str]
-        task から画面の名前 (ML-Quest が入っていないか, 表の無い古い
-        バージョンの場合は空. 画面は task をそのまま出す)
+        task から画面の名前. ML-Quest が入っていない場合や, 表の無い
+        古いバージョンの場合は空 (画面は task をそのまま出す)
     """
-    # 追加の依存 project で入れるので, 無くても他の画面は動かす
+    # 追加の依存 project で入れるので, 無くても他の画面は動くようにする
     try:
         module = importlib.import_module("ml_quest")
     except ImportError:
