@@ -317,7 +317,7 @@ function StoredProblems({
         {list && list.problems.length > 0 && (
           <ul
             aria-label="問題の設定の段階で保存した問題"
-            className="max-h-48 overflow-auto rounded-lg border border-line"
+            className="max-h-48 relative overflow-auto rounded-lg border border-line"
           >
             {list.problems.map((item, index) => (
               <li key={item.path}>
@@ -467,7 +467,7 @@ export function ExperimentCopies({
       {list && list.experiments.length > 0 && (
         <ul
           aria-label="学習のプロジェクトの実験"
-          className="max-h-60 overflow-auto rounded-lg border border-line"
+          className="max-h-60 relative overflow-auto rounded-lg border border-line"
         >
           {list.experiments.map((item, index) => (
             <li key={item.path}>
