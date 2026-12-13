@@ -103,7 +103,7 @@ export function Palette({
           </p>
         </div>
       )}
-      <div className="min-h-0 flex-1 overflow-y-auto p-1">
+      <div className="min-h-0 flex-1 relative overflow-y-auto p-1">
         {groups.map(([source, items]) => {
           // 起動の設定に書いたモジュールのまとまりは, 閉じるまで開いておく
           const expanded = (open[source] ?? isModuleGroup(source)) || query.trim() !== ''

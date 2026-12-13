@@ -80,7 +80,9 @@ function TextView({ text, fileName }: { text: string; fileName?: string }) {
           </Button>
         )}
       </div>
-      <pre className="overflow-auto rounded-md bg-surface-2 p-3 font-mono text-xs">{text}</pre>
+      <pre className="relative overflow-auto rounded-md bg-surface-2 p-3 font-mono text-xs">
+        {text}
+      </pre>
     </div>
   )
 }

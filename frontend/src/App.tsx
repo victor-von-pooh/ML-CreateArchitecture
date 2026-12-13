@@ -1269,7 +1269,7 @@ function Editor() {
           <aside
             aria-label="詳細"
             hidden={!panels.right}
-            className="min-h-0 overflow-y-auto border-l border-line bg-surface"
+            className="min-h-0 relative overflow-y-auto border-l border-line bg-surface"
           >
             {check.error && (
               <div className="p-3">
