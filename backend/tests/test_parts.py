@@ -6,8 +6,10 @@ import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
+from ml_createarchitecture import project as project_module
 from ml_createarchitecture.parts import CURRENT_PART, PartMiddleware
 from ml_createarchitecture.project import (
+    InputsCache,
     anomaly_score,
     based_method,
     read_problem,
@@ -71,10 +73,10 @@ def test_read_chosen_part(tmp_path: Path) -> None:
 
 def test_answers_of_chosen_part(tmp_path: Path) -> None:
     """
-    作り方などの答えを, 最初の段でなく選んだ段から読むことを確かめる関数
+    作り方などの答えを, 最初の段ではなく選んだ段から読むことを確かめる関数
 
     1 段目は一から学ぶ予測で, 2 段目は既製の重みを元に学ぶ異常の検知. 2 段目
-    を選んだときに文の雛形を勧めないよう, 作り方 (based) と度合いの決め方が
+    を選んだときに文の雛形を勧めないよう, 作り方 (based) と異常スコアの決め方が
     2 段目の答えになる
 
     Parameters
@@ -110,6 +112,41 @@ def test_answers_of_chosen_part(tmp_path: Path) -> None:
             None if based is None else based.value, anomaly_score(scoped)
         )
     assert found == {"1 段目": (None, None), "判定": ("head", "distance")}
+
+
+def test_inputs_cache_by_part(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    進みの値のキャッシュが, 段を替えると前の段の値を返さないことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        値の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # 選んだ段の名前をそのまま値にする
+    path = chained_file(tmp_path)
+    monkeypatch.setattr(
+        project_module, "inputs_sha256",
+        lambda dataset, problem_path: str(CURRENT_PART.get())
+    )
+    cache = InputsCache()
+    found = {}
+    for part in ("1 段目", "判定", "1 段目"):
+        token = CURRENT_PART.set(part)
+        try:
+            found[part] = cache.sha256(tmp_path / "data", "0" * 64, path)
+        finally:
+            CURRENT_PART.reset(token)
+    assert found == {"1 段目": "1 段目", "判定": "判定"}
+    assert len(cache.results) == 2
 
 
 def test_middleware() -> None:

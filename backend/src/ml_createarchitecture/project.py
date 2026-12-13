@@ -3078,8 +3078,9 @@ class ShapeCache:
         try:
             if not is_column(problem):
                 return False
+            # 段ごとに答えが違うので, 選んだ段も鍵に入れる
             key = (self.file_key(spec), self.file_key(problem_path),
-                   str(dataset), sha256)
+                   str(dataset), sha256, CURRENT_PART.get())
         except (HTTPException, OSError):
             return False
         with self.lock:
@@ -3119,7 +3120,7 @@ class ShapeCache:
         # 読む間に変わったファイルの結果はキャッシュしない
         try:
             after = (self.file_key(spec), self.file_key(problem_path),
-                     str(dataset), sha256)
+                     str(dataset), sha256, CURRENT_PART.get())
         except OSError:
             return mismatched
         if after == key:
@@ -3258,7 +3259,9 @@ class InputsCache:
             値の sha256 (求められなければ None)
         """
         try:
-            key = (str(dataset), sha256, ShapeCache.file_key(problem_path))
+            # 段ごとに入力と出力が違うので, 選んだ段も鍵に入れる
+            key = (str(dataset), sha256, ShapeCache.file_key(problem_path),
+                   CURRENT_PART.get())
         except OSError:
             return None
         with self.lock:
@@ -3271,7 +3274,8 @@ class InputsCache:
 
         # 読む間に変わった問題の設定の値はキャッシュしない
         try:
-            after = (str(dataset), sha256, ShapeCache.file_key(problem_path))
+            after = (str(dataset), sha256, ShapeCache.file_key(problem_path),
+                     CURRENT_PART.get())
         except OSError:
             return inputs
         if after == key:
