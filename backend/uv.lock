@@ -1200,7 +1200,7 @@ dev = [
 [[package]]
 name = "ml-eda"
 version = "0.1.0"
-source = { git = "https://github.com/victor-von-pooh/ML-EDA.git#60ab3428978eb1f590e1b7489f6bad748614531f" }
+source = { git = "https://github.com/victor-von-pooh/ML-EDA.git#1ccda15431f3f7cba29995c611de4a88940fb033" }
 dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -1287,7 +1287,7 @@ provides-extras = ["geometric", "huggingface", "torchvision", "timm", "torchaudi
 [[package]]
 name = "ml-quest"
 version = "0.1.0"
-source = { git = "https://github.com/victor-von-pooh/ML-Quest.git#6ff13512d035e12a2251fbd6deca2077fae4df40" }
+source = { git = "https://github.com/victor-von-pooh/ML-Quest.git#7547962260f16ad6377e66589b50630ea63b7fd2" }
 dependencies = [
     { name = "pandas" },
     { name = "pyyaml" },

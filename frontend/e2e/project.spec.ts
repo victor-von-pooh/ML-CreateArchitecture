@@ -639,7 +639,7 @@ test('効果の見積もりの問題の設定を新しく始めるときに選�
   await data.getByRole('button', { name: '入力と出力を作る' }).click()
   const result = data.getByRole('status')
   await expect(result).toContainText(
-    'データセットから入れました: 入力 x [4, 2]、タスク 効果を見積もる、目的変数 purchased、出力の値の数 1',
+    'データセットから入れました: 入力 x [4, 2]、タスク 効果を見積もる (uplift)、目的変数 purchased、出力の値の数 1',
   )
   await expect(result).toContainText(
     '問題 e2e のクーポンの効果 は効果の見積もりなので、入力の幅を、学習に使う列の数 2 にしました。' +

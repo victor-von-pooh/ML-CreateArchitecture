@@ -1089,18 +1089,6 @@ function summaryShape(item: DatasetInput): string {
   return `[${sizes.join(', ')}]`
 }
 
-/** データセットのタスクの日本語の名前 (データの分析の段階の画面と同じ. 表に無い値は英字のまま) */
-export const TASK_LABELS: Readonly<Record<string, string>> = {
-  classification: '分類',
-  regression: '回帰',
-  forecasting: '予測 (時系列)',
-  anomaly: '異常の検知',
-  uplift: '効果を見積もる',
-  price: '価格の最適化',
-  demand: '需要の予測と発注',
-  none: '決めない',
-}
-
 /** 正解の項目の種類の日本語の名前 (データの分析の段階の画面と同じ. 表に無い値は英字のまま) */
 export const TARGET_KIND_LABELS: Readonly<Record<string, string>> = {
   image: '画像',
@@ -1117,11 +1105,18 @@ function labelOf(labels: Readonly<Record<string, string>>, value: string): strin
   return Object.hasOwn(labels, value) ? labels[value]! : value
 }
 
-/** 入れた結果の通知の頭 (入力の形, タスク, 目的の列か正解の項目, クラスの数, 出す値の数) */
-export function datasetSummary(info: DatasetInfo): string {
+/**
+ * 入れた結果の通知の頭 (入力の形, タスク, 目的の列か正解の項目, クラスの数, 出す値の数)
+ *
+ * @param tasks - タスクの名前の表 (バックエンドの `/api/names` が ML-Quest から返すもの. 読む前と表に無い値は英字のまま)
+ */
+export function datasetSummary(
+  info: DatasetInfo,
+  tasks: Readonly<Record<string, string>> = {},
+): string {
   const inputs = info.inputs.map((item) => `${item.name} ${summaryShape(item)}`).join('、')
   const parts = [`入力 ${inputs}`]
-  if (info.task) parts.push(`タスク ${labelOf(TASK_LABELS, info.task)}`)
+  if (info.task) parts.push(`タスク ${labelOf(tasks, info.task)}`)
   if (info.target_kind)
     parts.push(`正解 ${info.target ?? ''} (${labelOf(TARGET_KIND_LABELS, info.target_kind)})`)
   else if (info.target) parts.push(`目的変数 ${info.target}`)

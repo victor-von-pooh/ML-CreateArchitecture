@@ -11,6 +11,7 @@ export type NodeResult = Schemas['NodeResult']
 export type CheckResult = Schemas['CheckResult']
 export type ModelSummary = Schemas['ModelSummary']
 export type Info = Schemas['AppInfo']
+export type Names = Schemas['Names']
 export type ModelFile = Schemas['ModelFile']
 export type ExportResult = Schemas['ExportResult']
 export type ExampleSummary = Schemas['ExampleSummary']
@@ -150,6 +151,8 @@ export function createApi(base: string, part: string | null = null) {
   return {
     listUnits: () => call<UnitSpec[]>(`${base}/units`),
     info: () => call<Info>(`${base}/info`),
+    /** 画面に出す名前の表 (タスクの名前は ML-Quest から) */
+    names: () => call<Names>(`${base}/names`),
     /** 起動の設定で読み込んだ自作の部品のモジュール */
     listModules: () => call<ModulesInfo>(`${base}/modules`),
     /** 確認と形の推定 (infer が false なら確認だけ) */
