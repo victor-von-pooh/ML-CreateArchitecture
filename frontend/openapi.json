@@ -48,6 +48,25 @@
         }
       }
     },
+    "/api/names": {
+      "get": {
+        "summary": "Get Names",
+        "description": "画面に出す名前の表を返す関数 (画面は名前の表を持たず, ここから読む)\n\nParameters\n----------\nNone\n\nReturns\n----------\nnames: Names\n    tasks (ML-Quest の TASK_NAMES)",
+        "operationId": "get_names",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Names"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/modules": {
       "get": {
         "summary": "List Custom Modules",
@@ -1880,6 +1899,22 @@
           "modules"
         ],
         "title": "ModulesInfo"
+      },
+      "Names": {
+        "properties": {
+          "tasks": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Tasks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tasks"
+        ],
+        "title": "Names"
       },
       "NodeResult": {
         "properties": {

@@ -82,6 +82,50 @@ def test_info_home_is_the_real_server_home(
     assert client.get("/api/info").json() == {"home": str(real.resolve())}
 
 
+def test_names_are_read_from_ml_quest(client: TestClient) -> None:
+    """
+    /api/names が ML-Quest のタスクの名前をそのまま返すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+
+    Returns
+    ----------
+    None
+    """
+    from ml_quest import TASK_NAMES
+
+    names = client.get("/api/names").json()
+    assert names == {"tasks": TASK_NAMES}
+    assert names["tasks"]["forecasting"] == "時系列の予測"
+
+
+def test_names_without_ml_quest(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    ML-Quest が入っていなければ, /api/names が空の表を返すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    monkeypatch: pytest.MonkeyPatch
+        読み込みの差し替え
+
+    Returns
+    ----------
+    None
+    """
+    def missing(name: str) -> Any:
+        raise ImportError(name)
+
+    monkeypatch.setattr(api_module.importlib, "import_module", missing)
+    assert client.get("/api/names").json() == {"tasks": {}}
+
+
 def test_requires_token(tmp_path: Path) -> None:
     """
     トークンの無い API の呼び出しと, 別のサイトからの書き込みを拒否する

@@ -12,6 +12,16 @@ import {
 } from './dataset'
 import { emptySpec, type Spec, type UnitSpec } from './graph'
 
+/** バックエンドの /api/names が返すタスクの名前 (ML-Quest の表のうちテストで使うもの) */
+const TASKS: Readonly<Record<string, string>> = {
+  classification: '分類',
+  forecasting: '時系列の予測',
+  anomaly: '異常の検知',
+  uplift: '効果を見積もる (uplift)',
+  price: '価格の最適化',
+  demand: '需要の予測と発注',
+}
+
 /** テスト用の部品の定義 (引数の名前だけを持つ) */
 function unit(name: string, params: string[]): UnitSpec {
   return {
@@ -333,7 +343,7 @@ describe('applyDatasetInputs (文の語彙)', () => {
 
 describe('datasetSummary', () => {
   it('入力の形, タスク, クラスの数, 出す値の数を並べる', () => {
-    expect(datasetSummary(table)).toBe(
+    expect(datasetSummary(table, TASKS)).toBe(
       'データセットから入れました: 入力 features [4, 7]、タスク 分類、目的変数 label、クラス 3、出力の値の数 3。',
     )
   })
@@ -455,7 +465,7 @@ describe('applyDatasetInputs (ファイルの組)', () => {
   })
 
   it('正解の種類と項目の名前を知らせる', () => {
-    expect(datasetSummary(masks)).toBe(
+    expect(datasetSummary(masks, TASKS)).toBe(
       'データセットから入れました: 入力 image [4, 1, ?, ?]、正解 mask (領域)、クラス 3、出力の値の数 3。',
     )
   })
@@ -666,7 +676,7 @@ describe('applyDatasetInputs (並べる)', () => {
     expect(notes).toContain(
       '出力 score はユーザーとアイテムの全ての組の点数の表なので、出力の大きさは変えていません。',
     )
-    expect(datasetSummary(reactions)).toBe(
+    expect(datasetSummary(reactions, TASKS)).toBe(
       '反応の表から入れました: 入力 user [4, 6]、item [4, 4]。',
     )
   })
@@ -725,7 +735,9 @@ describe('applyDatasetInputs (まとめる)', () => {
         '(数値の列 2 は 1 列ずつ、カテゴリの列 1 は取りうる値の数の合計で 4 列。クラスタリングする列の数 3 ではありません)。',
     )
     expect(notes.at(-1)).toContain('出力の大きさは変えていません')
-    expect(datasetSummary(customers)).toBe('クラスタリングする表から入れました: 入力 x [4, 6]。')
+    expect(datasetSummary(customers, TASKS)).toBe(
+      'クラスタリングする表から入れました: 入力 x [4, 6]。',
+    )
   })
 
   it('雛形 contrastive_encoder のままなら, features を符号化した行の幅にして今と同じ定義にする', () => {
@@ -777,7 +789,7 @@ describe('applyDatasetInputs (異常の検知)', () => {
         '(オートエンコーダーは入力を作り直すので、出力を入力と同じ幅にします。正解ラベルの列 is_anomaly は数えません)。',
     )
     expect(notes).toContain('dec2 の out_features を 3 にしました。')
-    expect(datasetSummary(readings)).toBe(
+    expect(datasetSummary(readings, TASKS)).toBe(
       'データセットから入れました: 入力 x [4, 3]、タスク 異常の検知、目的変数 is_anomaly、出力の値の数 3。',
     )
   })
@@ -841,7 +853,7 @@ describe('applyDatasetInputs (異常の検知)', () => {
       '問題 機械の異常 の異常スコアの決め方が距離に基づく方法 (学習しない) なので、' +
         'モデルの定義は必要ありません。何も変えていません。',
     ])
-    expect(datasetSummary(distance)).toMatch(/^データセットを読みました: /)
+    expect(datasetSummary(distance, TASKS)).toMatch(/^データセットを読みました: /)
   })
 })
 
@@ -901,8 +913,8 @@ describe('applyDatasetInputs (効果を見積もる)', () => {
     expect(notes).toContain('treated1 の in_features を 5 にしました。')
     expect(notes).toContain('treated2 の out_features を 1 にしました。')
     expect(notes).toContain('control2 の out_features を 1 にしました。')
-    expect(datasetSummary(log)).toBe(
-      'データセットから入れました: 入力 x [4, 5]、タスク 効果を見積もる、目的変数 purchased、出力の値の数 1。',
+    expect(datasetSummary(log, TASKS)).toBe(
+      'データセットから入れました: 入力 x [4, 5]、タスク 効果を見積もる (uplift)、目的変数 purchased、出力の値の数 1。',
     )
   })
 
@@ -993,8 +1005,8 @@ describe('applyDatasetInputs (効果を見積もる)', () => {
     )
     expect(notes).toContain('outcome1 の in_features を 6 にしました。')
     // データセットの要約は書き出した表の幅のまま
-    expect(datasetSummary(sLog)).toBe(
-      'データセットから入れました: 入力 x [4, 5]、タスク 効果を見積もる、目的変数 purchased、出力の値の数 1。',
+    expect(datasetSummary(sLog, TASKS)).toBe(
+      'データセットから入れました: 入力 x [4, 5]、タスク 効果を見積もる (uplift)、目的変数 purchased、出力の値の数 1。',
     )
   })
 
@@ -1068,7 +1080,7 @@ describe('applyDatasetInputs (価格の最適化)', () => {
     )
     expect(notes).toContain('units1 の in_features を 5 にしました。')
     expect(notes.at(-1)).toBe(kept)
-    expect(datasetSummary(record)).toBe(
+    expect(datasetSummary(record, TASKS)).toBe(
       'データセットから入れました: 入力 x [4, 5]、タスク 価格の最適化、目的変数 units、出力の値の数 1。',
     )
   })
@@ -1176,7 +1188,7 @@ describe('applyDatasetInputs (需要の予測と発注)', () => {
         '(問題 発注の見直し の水準。水準ごとに 1 つの値) にしました ' +
         '(demand2 の out_features を 9 から 4 に)。',
     )
-    expect(datasetSummary(record)).toBe(
+    expect(datasetSummary(record, TASKS)).toBe(
       'データセットから入れました: 入力 x [4, 5]、タスク 需要の予測と発注、目的変数 demand、出力の値の数 4。',
     )
   })
@@ -1494,14 +1506,16 @@ describe('sameDefinition', () => {
   })
 })
 
-it('結果の通知に入れるタスクと正解の種類は日本語の名前にし, 表に無い値は英字のまま出す', () => {
+it('結果の通知に入れるタスクはバックエンドの名前に, 正解の種類は日本語の名前にし, 表に無い値は英字のまま出す', () => {
   const info = {
     inputs: [{ name: 'x', shape: [4, 3] }],
     task: 'forecasting',
     target: 'y',
     target_kind: 'point_cloud',
   } as unknown as DatasetInfo
-  expect(datasetSummary(info)).toContain('タスク 予測 (時系列)、正解 y (点群)')
-  const other = { ...info, task: 'my_task', target_kind: 'toString' } as unknown as DatasetInfo
-  expect(datasetSummary(other)).toContain('タスク my_task、正解 y (toString)')
+  expect(datasetSummary(info, TASKS)).toContain('タスク 時系列の予測、正解 y (点群)')
+  // 名前を読む前 (空の表) は英字のまま
+  expect(datasetSummary(info)).toContain('タスク forecasting、正解 y (点群)')
+  const other = { ...info, task: 'toString', target_kind: 'toString' } as unknown as DatasetInfo
+  expect(datasetSummary(other, TASKS)).toContain('タスク toString、正解 y (toString)')
 })

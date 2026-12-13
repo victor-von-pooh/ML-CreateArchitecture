@@ -1,3 +1,4 @@
+import importlib
 import threading
 from pathlib import Path
 from typing import Any, Optional
@@ -195,6 +196,57 @@ def get_info() -> AppInfo:
     info = AppInfo(home=str(Path.home().resolve()))
 
     return info
+
+
+class Names(BaseModel):
+    # 画面に出すタスクの名前 (キーは問題の設定とデータセットの task)
+    tasks: dict[str, str]
+
+
+def task_names() -> dict[str, str]:
+    """
+    ML-Quest のタスクの名前の表を読む関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    names: dict[str, str]
+        task から画面の名前 (ML-Quest が入っていないか, 表の無い古い
+        バージョンの場合は空. 画面は task をそのまま出す)
+    """
+    # 追加の依存 project で入れるので, 無くても他の画面は動かす
+    try:
+        module = importlib.import_module("ml_quest")
+    except ImportError:
+        return {}
+    names = {
+        str(key): str(value)
+        for key, value in getattr(module, "TASK_NAMES", {}).items()
+    }
+
+    return names
+
+
+@router.get("/names")
+def get_names() -> Names:
+    """
+    画面に出す名前の表を返す関数 (画面は名前の表を持たず, ここから読む)
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    names: Names
+        tasks (ML-Quest の TASK_NAMES)
+    """
+    names = Names(tasks=task_names())
+
+    return names
 
 
 class CustomModule(BaseModel):
