@@ -485,7 +485,7 @@ def test_skip(setup: Setup) -> None:
     progress = setup.progress()
     assert progress["state"] == "none"
     assert progress["next"]["label"] == "この場所に保存"
-    assert "上の「データセットと学習のプロジェクト」" in progress["next"]["detail"]
+    assert "「調整する」を開き" in progress["next"]["detail"]
     assert progress["next"]["path"] is None
     save_spec(setup, mark=False)
     progress = setup.progress()

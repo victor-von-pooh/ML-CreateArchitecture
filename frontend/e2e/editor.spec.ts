@@ -3,6 +3,8 @@ import { fileURLToPath } from 'node:url'
 
 import { expect, test } from '@playwright/test'
 
+import { decide, openEditor, openFold, reloadEditor } from './panes.ts'
+
 // 保存と読み込みを含むので, 書いた順に実行
 test.describe.configure({ mode: 'serial' })
 
@@ -27,7 +29,7 @@ test.beforeAll(() => {
 })
 
 test('例を開くと, エラー無しで形とパラメータ数が出る', async ({ page }) => {
-  await page.goto('/')
+  await openEditor(page)
   // 画面の見出し (h1) は段階の名前の 1 つ (狭い画面では見えなくするので名前で合わせる)
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/モデルの作成・選定/)
@@ -37,12 +39,12 @@ test('例を開くと, エラー無しで形とパラメータ数が出る', asy
   // 確認と形の推定の結果がノードと上の欄に出る
   // (エラー 0 件は確認の結果が届く前にも出るので, 例に固有の値を先に待つ)
   await expect(page.locator('[data-id="head"]')).toContainText('[4, 10]', { timeout: 20_000 })
-  await expect(page.locator('header')).toContainText('パラメータ数 5.1K')
-  await expect(page.locator('header')).toContainText('エラー 0 件')
+  await expect(decide(page)).toContainText('パラメータ数 5.1K')
+  await expect(decide(page)).toContainText('エラー 0 件')
 })
 
 test('例を開くと, 層の名前が読める倍率 (1.2) で入力の側から出る', async ({ page }) => {
-  await page.goto('/')
+  await openEditor(page)
   const scale = () =>
     page
       .locator('.react-flow__viewport')
@@ -82,7 +84,7 @@ test('例を開くと, 層の名前が読める倍率 (1.2) で入力の側か�
 })
 
 test('部品を置いて選択の欄でつなぎ, 保存して開き直す', async ({ page }) => {
-  await page.goto('/')
+  await openEditor(page)
 
   // 全結合の層を置いて引数を入れる
   await page.getByPlaceholder('部品を探す').fill('nn.Linear')
@@ -100,8 +102,8 @@ test('部品を置いて選択の欄でつなぎ, 保存して開き直す', asy
   await page.getByRole('button', { name: '出力' }).click()
   await page.getByLabel(/入力元/).selectOption('linear1')
   await expect(page.locator('.react-flow__edge')).toHaveCount(2)
-  await expect(page.locator('header')).toContainText('パラメータ数 68', { timeout: 20_000 })
-  await expect(page.locator('header')).toContainText('エラー 0 件')
+  await expect(decide(page)).toContainText('パラメータ数 68', { timeout: 20_000 })
+  await expect(decide(page)).toContainText('エラー 0 件')
 
   // 名前を付けて保存すると, 保存していない変更の目印が消える
   // (再実行で同じ名前の定義が既にある場合は, 上書きの確認に答える)
@@ -120,7 +122,7 @@ test('部品を置いて選択の欄でつなぎ, 保存して開き直す', asy
 })
 
 test('線を選んで Delete で外すと, エラーが出る', async ({ page }) => {
-  await page.goto('/')
+  await openEditor(page)
   await page.getByRole('button', { name: '開く' }).click()
   await page.getByRole('button', { name: /^e2e_model \d/ }).click()
   await expect(page.locator('.react-flow__edge')).toHaveCount(2)
@@ -149,11 +151,11 @@ test('線を選んで Delete で外すと, エラーが出る', async ({ page })
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   await page.keyboard.press('Delete')
   await expect(page.locator('.react-flow__edge')).toHaveCount(1)
-  await expect(page.locator('header')).toContainText('エラー 1 件', { timeout: 20_000 })
+  await expect(decide(page)).toContainText('エラー 1 件', { timeout: 20_000 })
 })
 
 test('合わない値はその場で理由を出し, ダイアログを閉じると元の所に戻る', async ({ page }) => {
-  await page.goto('/')
+  await openEditor(page)
 
   // 整数の引数に文字, 範囲の外の数を入れると理由が出て, 直すと消える
   await page.getByPlaceholder('部品を探す').fill('nn.Linear')
@@ -189,10 +191,10 @@ test('合わない値はその場で理由を出し, ダイアログを閉じる
   await page.getByRole('dialog').getByRole('button', { name: '閉じる' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(open).toBeFocused()
-  await page.getByRole('button', { name: 'その他の操作' }).click()
-  await page.getByRole('menuitem', { name: 'YAML を見る' }).click()
+  await openFold(page, '詳しく見る')
+  await page.getByRole('button', { name: 'YAML を見る' }).click()
   await page.getByRole('dialog').getByRole('button', { name: '閉じる' }).click()
-  await expect(page.getByRole('button', { name: 'その他の操作' })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'YAML を見る' })).toBeFocused()
   page.once('dialog', (dialog) => void dialog.accept())
   await open.click()
   await page.getByRole('button', { name: /^e2e_model \d/ }).click()
@@ -201,7 +203,7 @@ test('合わない値はその場で理由を出し, ダイアログを閉じる
 })
 
 test('元に戻す・やり直すで, 部品の追加と引数の変更を戻せる', async ({ page }) => {
-  await page.goto('/')
+  await openEditor(page)
   const undo = page.getByRole('button', { name: '元に戻す' })
   const redo = page.getByRole('button', { name: 'やり直す' })
   await expect(undo).toBeDisabled()
@@ -250,7 +252,7 @@ test('元に戻す・やり直すで, 部品の追加と引数の変更を戻せ
 })
 
 test('整列で, つながりの順に左から右へ並べ直し, 元に戻せる', async ({ page }) => {
-  await page.goto('/')
+  await openEditor(page)
   await page.getByRole('button', { name: '開く' }).click()
   await page.getByRole('button', { name: /^residual_mlp/ }).click()
   const box = async (id: string) => (await page.locator(`[data-id="${id}"]`).boundingBox())!
@@ -273,7 +275,7 @@ test('整列で, つながりの順に左から右へ並べ直し, 元に戻せ�
 })
 
 test('ノードを引数ごと複製し, 写して貼れる', async ({ page }) => {
-  await page.goto('/')
+  await openEditor(page)
   await page.getByPlaceholder('部品を探す').fill('nn.Linear')
   await page
     .getByRole('button', { name: /^nn\.Linear/ })
@@ -303,7 +305,7 @@ test('出力を選んだ後も欄が残らず, 形の推定の失敗をエラー
   page,
   request,
 }) => {
-  await page.goto('/')
+  await openEditor(page)
 
   // 出力を選んでから入力を選ぶと, 名前の欄は 1 つ
   await page.getByRole('button', { name: '出力', exact: true }).click()
@@ -318,7 +320,7 @@ test('出力を選んだ後も欄が残らず, 形の推定の失敗をエラー
   await page.locator('[data-id="head"]').click()
   await page.getByLabel('in_features').fill('99')
   await page.getByLabel('in_features').press('Enter')
-  await expect(page.locator('header')).toContainText('エラー 1 件', { timeout: 20_000 })
+  await expect(decide(page)).toContainText('エラー 1 件', { timeout: 20_000 })
   await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } })
   await expect(page.getByRole('region', { name: '形の推定で失敗したもの' })).toContainText('head')
 
@@ -340,25 +342,26 @@ test('出力を選んだ後も欄が残らず, 形の推定の失敗をエラー
 
 test('狭い画面では上の操作をアイコンにし, ミニマップを出さない', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
-  await page.goto('/')
-  // 文字は読み上げの名前として残り, 上の操作は 1 行 (高さが見出しの帯と 1 行分)
-  for (const name of ['整列', '入力', '出力', 'その他の操作']) {
+  await openEditor(page)
+  // 文字は読み上げの名前として残り, ② の上の操作は 1 行
+  for (const name of ['整列', '入力', '出力']) {
     await expect(page.getByRole('button', { name, exact: true })).toBeVisible()
   }
   // データセットと学習のプロジェクトは, 狭い画面でも文字で出す
   await expect(
     page.getByRole('button', { name: 'データセットと学習のプロジェクト', exact: true }),
   ).toContainText('データセットと学習のプロジェクト')
-  // 見出しの帯 (約 44px) とバー 1 行 (約 48px) で約 92px. バーが 2 行に折り返すと 140px を
-  // 超えるので, 間の 110 を上限にする (帯の文字の揺れで落ちず, 折り返しは見つけられる)
-  expect((await page.locator('header').boundingBox())!.height).toBeLessThan(110)
+  // ② の上の操作のバーは 1 行で約 44px (下の余白を含む). 2 行に折り返すと 80px を超えるので,
+  // 間の 64 を上限にする
+  const bar = page.getByRole('button', { name: '新規', exact: true }).locator('..')
+  expect((await bar.boundingBox())!.height).toBeLessThan(64)
   // 新規の直後 (部品が無い) は, エラーの数ではなく始め方
-  await expect(page.locator('header')).toContainText('部品なし')
+  await expect(decide(page)).toContainText('部品なし')
   await expect(page.locator('.react-flow__minimap')).toBeHidden()
 })
 
 test('保存した定義を開くの一覧から消せる', async ({ page }) => {
-  await page.goto('/')
+  await openEditor(page)
   await page.getByRole('button', { name: '開く' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('button', { name: /^e2e_model \d/ })).toBeVisible()
@@ -373,7 +376,7 @@ test('保存した定義を開くの一覧から消せる', async ({ page }) => 
 })
 
 test('組み立ての途中 (出力が無い, つないでいないノードがある) でも形を出す', async ({ page }) => {
-  await page.goto('/')
+  await openEditor(page)
 
   // 出力を置く前でも, つないだノードには形が出る
   await page.getByPlaceholder('部品を探す').fill('nn.Linear')
@@ -393,11 +396,11 @@ test('組み立ての途中 (出力が無い, つないでいないノードが�
   await expect(page.locator('[data-id="linear2"]')).toBeVisible()
   await page.waitForTimeout(1500)
   await expect(page.locator('[data-id="linear1"]')).toContainText('[4, 4]')
-  await expect(page.locator('header')).toContainText('パラメータ数 68')
+  await expect(decide(page)).toContainText('パラメータ数 68')
 })
 
 test('複数つなぐポートの入力元を並べ替えられる', async ({ page }) => {
-  await page.goto('/')
+  await openEditor(page)
   await page.getByPlaceholder('部品を探す').fill('op.Concat')
   await page
     .getByRole('button', { name: /^op\.Concat/ })
@@ -426,18 +429,18 @@ test('複数つなぐポートの入力元を並べ替えられる', async ({ pa
 })
 
 test('大きすぎて形を推定しない場合は, 上の欄で知らせる', async ({ page }) => {
-  await page.goto('/')
+  await openEditor(page)
   await page.locator('[data-id="x"]').click()
   await page.getByLabel('shape').fill('[100000, 100000]')
   await page.getByLabel('shape').press('Enter')
-  await expect(page.locator('header')).toContainText('形は未推定', { timeout: 20_000 })
+  await expect(decide(page)).toContainText('形は未推定', { timeout: 20_000 })
   await page.getByLabel('shape').fill('[4, 16]')
   await page.getByLabel('shape').press('Enter')
-  await expect(page.locator('header')).not.toContainText('形は未推定', { timeout: 20_000 })
+  await expect(decide(page)).not.toContainText('形は未推定', { timeout: 20_000 })
 })
 
 test('キーボードだけで部品を置き, 名前を変えて戻し, Ctrl+S で保存する', async ({ page }) => {
-  await page.goto('/')
+  await openEditor(page)
 
   // 検索欄の Enter で部品を置き, 引数の最初の欄に移る (名前の欄ではなく)
   await page.getByPlaceholder('部品を探す').fill('nn.Linear')
@@ -462,7 +465,7 @@ test('キーボードだけで部品を置き, 名前を変えて戻し, Ctrl+S 
 })
 
 test('保存した定義を部分モデルとして写し, 部品として置いてつなぐ', async ({ page }) => {
-  await page.goto('/')
+  await openEditor(page)
 
   // 同梱の例を部分モデルとして写すと, 部品の一覧の「部分モデル」に出る
   await page.getByRole('button', { name: '別の定義を部品にする' }).click()
@@ -478,7 +481,7 @@ test('保存した定義を部分モデルとして写し, 部品として置い
   await expect(page.locator('[data-id="residual_mlp1"]')).toContainText('[4, 3]', {
     timeout: 20_000,
   })
-  await expect(page.locator('header')).toContainText('エラー 0 件')
+  await expect(decide(page)).toContainText('エラー 0 件')
 
   // 使っている部分モデルは消せず, ノードを消すと消せる
   await page.getByRole('button', { name: '部分モデル sub.residual_mlp を消す' }).click()
@@ -498,7 +501,7 @@ test('保存した定義を部分モデルとして写し, 部品として置い
 
 test('エラーのある定義を部分モデルにする前に確かめる', async ({ page }) => {
   // 必須の引数と入力元の無い層だけの定義を保存
-  await page.goto('/')
+  await openEditor(page)
   await page.getByPlaceholder('部品を探す').fill('nn.Linear')
   await page
     .getByRole('button', { name: /^nn\.Linear/ })
@@ -529,10 +532,10 @@ test('ML-ModelControl が返すエラーと通知の文は, ML-Studio の用語�
   page,
 }) => {
   // エラーのある定義 (必須の引数と入力元の無い層) を開き, 確認のエラーを詳細に出す
-  await page.goto('/')
+  await openEditor(page)
   await page.getByRole('button', { name: '開く' }).click()
   await page.getByRole('button', { name: /^e2e_broken \d/ }).click()
-  await expect(page.locator('header')).toContainText(/エラー [1-9]\d* 件/, { timeout: 20_000 })
+  await expect(decide(page)).toContainText(/エラー [1-9]\d* 件/, { timeout: 20_000 })
   await page.locator('[data-id="linear1"]').click()
   for (const word of AVOIDED) await expect(page.locator('body')).not.toContainText(word)
 
@@ -546,7 +549,7 @@ test('ML-ModelControl が返すエラーと通知の文は, ML-Studio の用語�
 })
 
 test('部分モデルの中身を編集し, 本体に戻ると使うノードの形が変わる', async ({ page }) => {
-  await page.goto('/')
+  await openEditor(page)
   await page.getByRole('button', { name: '別の定義を部品にする' }).click()
   await page.getByRole('button', { name: /^residual_mlp/ }).click()
   await page.getByRole('button', { name: /^sub\.residual_mlp/ }).click()
@@ -571,8 +574,8 @@ test('部分モデルの中身を編集し, 本体に戻ると使うノードの
   // 中の形は, 本体で使う所に入る形 (例の [8, 16] ではなく本体の [4, 16]) で推定
   await expect(page.locator('[data-id="head"]')).toContainText('[4, 5]', { timeout: 20_000 })
   // YAML は書いたままの入力の形 (推定に使った本体の形ではない)
-  await page.getByRole('button', { name: 'その他の操作' }).click()
-  await page.getByRole('menuitem', { name: 'YAML を見る' }).click()
+  await openFold(page, '詳しく見る')
+  await page.getByRole('button', { name: 'YAML を見る' }).click()
   await expect(page.getByRole('dialog')).toContainText('shape: [8, 16]')
   await page.getByRole('button', { name: '閉じる' }).click()
   await expect(page.getByRole('complementary', { name: '編集している部分モデル' })).toContainText(
@@ -593,7 +596,7 @@ test('部分モデルの中身を編集し, 本体に戻ると使うノードの
 test('元の定義を直した後に, 部分モデルを写し直せる', async ({ page }) => {
   page.on('dialog', (dialog) => void dialog.accept())
   // 写す元の定義 (x → 全結合 16 → 4)
-  await page.goto('/')
+  await openEditor(page)
   await page.getByPlaceholder('部品を探す').fill('nn.Linear')
   await page
     .getByRole('button', { name: /^nn\.Linear/ })
@@ -626,7 +629,14 @@ test('元の定義を直した後に, 部分モデルを写し直せる', async 
   // 元の定義の出力を 8 にして保存
   await page.getByRole('button', { name: '開く' }).click()
   await page.getByRole('button', { name: /^e2e_src \d/ }).click()
-  await page.locator('[data-id="linear1"]').click()
+  // 開いた直後は読める倍率へ動く途中で, 押した所がノードから外れることがある
+  await expect(async () => {
+    await page.locator('[data-id="linear1"]').click()
+    await expect(page.getByLabel('名前', { exact: true })).toHaveValue('linear1', {
+      timeout: 2_000,
+    })
+    await expect(page.getByLabel('out_features')).toBeVisible({ timeout: 2_000 })
+  }).toPass()
   await page.getByLabel('out_features').fill('8')
   await page.getByLabel('out_features').press('Enter')
   await page.getByRole('button', { name: /^保存 \*/ }).click()
@@ -645,14 +655,14 @@ test('元の定義を直した後に, 部分モデルを写し直せる', async 
 test('選んでいるものから新しい部品へ線を引き, 出力はつながっていないノードにつなぐ', async ({
   page,
 }) => {
-  await page.goto('/')
+  await openEditor(page)
   await page.locator('[data-id="x"]').click()
   await page.getByPlaceholder('部品を探す').fill('nn.ReLU')
   await page.getByPlaceholder('部品を探す').press('Enter')
   await expect(page.locator('.react-flow__edge')).toHaveCount(1)
   await page.getByRole('button', { name: '出力', exact: true }).click()
   await expect(page.locator('.react-flow__edge')).toHaveCount(2)
-  await expect(page.locator('header')).toContainText('エラー 0 件', { timeout: 20_000 })
+  await expect(decide(page)).toContainText('エラー 0 件', { timeout: 20_000 })
 
   // 詳細に入る形と出る形が出る
   await page.locator('[data-id="relu1"]').click()
@@ -660,7 +670,7 @@ test('選んでいるものから新しい部品へ線を引き, 出力はつな
 })
 
 test('ポートの多いノードも幅を超えず, 例を開いたときにノードが重ならない', async ({ page }) => {
-  await page.goto('/')
+  await openEditor(page)
   await page.getByRole('button', { name: '開く' }).click()
   await page.getByRole('button', { name: /^transformer_encoder/ }).click()
   await expect(page.locator('[data-id="layer1"]')).toContainText('[', { timeout: 20_000 })
@@ -681,7 +691,7 @@ test('ポートの多いノードも幅を超えず, 例を開いたときにノ
 test('部分モデルを 1 つのノードだけのものにし, Esc で本体に戻り, / で部品を探す', async ({
   page,
 }) => {
-  await page.goto('/')
+  await openEditor(page)
   await page.getByRole('button', { name: '開く' }).click()
   await page.getByRole('button', { name: /^stacked_blocks/ }).click()
   await expect(page.locator('[data-id="block2"]')).toContainText('[8, 64]', { timeout: 20_000 })
@@ -712,7 +722,7 @@ test('保存すると通知が出て, YAML と Python のコードをファイ�
   page,
 }) => {
   page.on('dialog', (dialog) => void dialog.accept())
-  await page.goto('/')
+  await openEditor(page)
   await page.getByRole('button', { name: '開く' }).click()
   await page.getByRole('button', { name: /^mlp/ }).click()
   // 開いた定義の名前で上の操作を作り直してから名前を変える
@@ -723,24 +733,22 @@ test('保存すると通知が出て, YAML と Python のコードをファイ�
     page.getByRole('status').filter({ hasText: 'e2e_download に保存しました' }),
   ).toBeVisible()
 
-  await page.getByRole('button', { name: 'その他の操作' }).click()
-
-  await page.getByRole('menuitem', { name: 'Python のコードを見る' }).click()
+  await openFold(page, '詳しく見る')
+  await page.getByRole('button', { name: 'Python のコードを見る' }).click()
   const python = page.waitForEvent('download')
   await page.getByRole('button', { name: 'e2e_download.py をダウンロード' }).click()
   expect((await python).suggestedFilename()).toBe('e2e_download.py')
   await page.getByRole('button', { name: '閉じる' }).click()
 
-  await page.getByRole('button', { name: 'その他の操作' }).click()
-
-  await page.getByRole('menuitem', { name: 'YAML を見る' }).click()
+  await openFold(page, '詳しく見る')
+  await page.getByRole('button', { name: 'YAML を見る' }).click()
   const yaml = page.waitForEvent('download')
   await page.getByRole('button', { name: 'e2e_download.yaml をダウンロード' }).click()
   expect((await yaml).suggestedFilename()).toBe('e2e_download.yaml')
 })
 
 test('部品の一覧からキャンバスにドラッグして置ける', async ({ page }) => {
-  await page.goto('/')
+  await openEditor(page)
   await page.getByPlaceholder('部品を探す').fill('nn.ReLU')
   const source = page.getByRole('button', { name: /^nn\.ReLU/ }).first()
   await source.dragTo(page.locator('.react-flow__pane'), { targetPosition: { x: 500, y: 400 } })
@@ -751,7 +759,7 @@ test('部品の一覧からキャンバスにドラッグして置ける', async
 
 test('狭い画面では左右の欄を畳んで始まり, 開いて使える', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 })
-  await page.goto('/')
+  await openEditor(page)
   await expect(page.locator('[data-id="x"]')).toBeVisible()
   await expect(page.getByRole('complementary', { name: '部品の一覧' })).toBeHidden()
   await expect(page.getByRole('complementary', { name: '詳細' })).toBeHidden()
@@ -769,7 +777,7 @@ test('狭い画面では左右の欄を畳んで始まり, 開いて使える', 
 })
 
 test('部品のノードの出力ポートから線を引け, Delete で消すと 1 回で元に戻る', async ({ page }) => {
-  await page.goto('/')
+  await openEditor(page)
   // x → relu1 (線を引いて置く), 何も選ばずに relu2 を置く
   await page.locator('[data-id="x"]').click()
   await page.getByPlaceholder('部品を探す').fill('nn.ReLU')
@@ -782,7 +790,25 @@ test('部品のノードの出力ポートから線を引け, Delete で消す�
   // relu1 の出力ポートから relu2 の入力ポートへドラッグ
   const from = page.locator('[data-id="relu1"] [data-handleid="out:out"]')
   const to = page.locator('[data-id="relu2"] [data-handleid="in:input"]')
-  await from.dragTo(to)
+  // 画面を送らずに済むよう, 両方のポートが見える所で, 測った位置から位置へマウスで引く
+  // (dragTo は掴む前に画面を送り, 送った後の位置で他の要素に当たることがあるため).
+  // ポートが図の端の近くにあると, 引き始めに図が自動で動くので, 先に全体を余白付きで収める
+  await page.getByRole('button', { name: '全体に合わせる' }).click()
+  await to.scrollIntoViewIfNeeded()
+  await from.scrollIntoViewIfNeeded()
+  // 置いたときの表示の移動が止まってから測る
+  let start = (await from.boundingBox())!
+  await expect(async () => {
+    const now = (await from.boundingBox())!
+    const moved = now.x !== start.x || now.y !== start.y
+    start = now
+    expect(moved).toBe(false)
+  }).toPass({ intervals: [300] })
+  const end = (await to.boundingBox())!
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 5 })
+  await page.mouse.up()
   await expect(page.locator('.react-flow__edge')).toHaveCount(2)
 
   // relu1 を Delete で消し, 1 回の元に戻すで線ごと戻る
@@ -795,7 +821,7 @@ test('部品のノードの出力ポートから線を引け, Delete で消す�
 })
 
 test('注意のあるノードを全体の情報に出し, 別名で部品を探せる', async ({ page }) => {
-  await page.goto('/')
+  await openEditor(page)
   // 出力につながない層は注意 (選ばなくても全体の情報に出る)
   await page.locator('[data-id="x"]').click()
   // (別名 residual で op.Add. 入力元が 1 つだけの注意も出る)
@@ -819,7 +845,7 @@ test('注意のあるノードを全体の情報に出し, 別名で部品を探
 })
 
 test('値を反映した後の欄の中の Ctrl+Z は, 定義を戻して欄にも出す', async ({ page }) => {
-  await page.goto('/')
+  await openEditor(page)
   await page.locator('[data-id="x"]').click()
   await page.getByPlaceholder('部品を探す').fill('nn.Linear')
   await page.getByPlaceholder('部品を探す').press('Enter')
@@ -833,7 +859,7 @@ test('値を反映した後の欄の中の Ctrl+Z は, 定義を戻して欄に�
   // (定義が戻ったことは, 必須の引数が無いエラーの数で確かめる)
   await page.keyboard.press('ControlOrMeta+z')
   await expect(page.getByLabel('out_features')).toHaveValue('')
-  await expect(page.locator('header')).toContainText('エラー 1 件', { timeout: 20_000 })
+  await expect(decide(page)).toContainText('エラー 1 件', { timeout: 20_000 })
   // やり直すと戻る
   await page.keyboard.press('ControlOrMeta+Shift+z')
   await expect(page.getByLabel('out_features')).toHaveValue('4')
@@ -842,10 +868,14 @@ test('値を反映した後の欄の中の Ctrl+Z は, 定義を戻して欄に�
 test('キャンバスへ移るリンク, 欄の Esc でノードに戻る, ノードと線の読み上げの名前', async ({
   page,
 }) => {
-  await page.goto('/')
+  await openEditor(page)
   await expect(page.locator('[data-id="x"]')).toBeVisible()
+  // 「調整する」の見出しの次に, 上の操作と部品の一覧を飛ばしてキャンバスへ移るリンクがある
+  await page.getByRole('button', { name: /^調整する/ }).focus()
   await page.keyboard.press('Tab')
   await expect(page.getByRole('link', { name: 'キャンバスへ移る' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#canvas')).toBeFocused()
 
   await page.locator('[data-id="x"]').click()
   await page.getByPlaceholder('部品を探す').fill('nn.ReLU')
@@ -865,20 +895,20 @@ test('キャンバスへ移るリンク, 欄の Esc でノードに戻る, ノ�
 })
 
 test('真偽値か null の引数は, 「-」と true, false, null から選ぶ', async ({ page }) => {
-  await page.goto('/')
+  await openEditor(page)
   await page.getByPlaceholder('部品を探す').fill('nn.Upsample')
   await page.getByPlaceholder('部品を探す').press('Enter')
   const field = page.getByLabel('align_corners')
   await expect(field).toHaveJSProperty('tagName', 'SELECT')
   await field.selectOption('true')
-  await page.getByRole('button', { name: 'その他の操作' }).click()
-  await page.getByRole('menuitem', { name: 'YAML を見る' }).click()
+  await openFold(page, '詳しく見る')
+  await page.getByRole('button', { name: 'YAML を見る' }).click()
   await expect(page.getByRole('dialog')).toContainText('align_corners: true')
 })
 
 test('保存していない定義は, 読み込み直した後に下書きから戻せる', async ({ page }) => {
   page.on('dialog', (dialog) => void dialog.accept())
-  await page.goto('/')
+  await openEditor(page)
   await page.locator('[data-id="x"]').click()
   await page.getByPlaceholder('部品を探す').fill('nn.ReLU')
   await page.getByPlaceholder('部品を探す').press('Enter')
@@ -886,7 +916,7 @@ test('保存していない定義は, 読み込み直した後に下書きから
   await page.getByLabel('保存する名前').press('Tab')
   // 下書きを残す間を待ってから読み込み直す
   await page.waitForTimeout(1500)
-  await page.reload()
+  await reloadEditor(page)
   await expect(page.locator('[data-id="relu1"]')).toHaveCount(0)
   await expect(page.getByRole('region', { name: '保存していない定義の下書き' })).toBeVisible()
   // 下書きには, まだ保存していない保存する名前も残る
@@ -900,19 +930,19 @@ test('保存していない定義は, 読み込み直した後に下書きから
 
   // 戻した後の下書きにも名前が残り, 捨てると次は聞かない
   await page.waitForTimeout(1500)
-  await page.reload()
+  await reloadEditor(page)
   await expect(page.getByRole('region', { name: '保存していない定義の下書き' })).toContainText(
     'e2e_draft',
   )
   await page.getByRole('button', { name: '下書きを捨てる' }).click()
-  await page.reload()
+  await reloadEditor(page)
   await expect(page.locator('[data-id="x"]')).toBeVisible()
   await expect(page.getByRole('region', { name: '保存していない定義の下書き' })).toHaveCount(0)
 })
 
 test('別の問題の下書きは聞かず, 保存するとこの画面の下書きを消す', async ({ page }) => {
   page.on('dialog', (dialog) => void dialog.accept())
-  await page.goto('/')
+  await openEditor(page)
   // ML-Studio で選んだ問題の下書き (別の画面で書いたもの) の用意
   await page.evaluate(() => {
     const tab = 'other-tab:project:aaaaaaaaaaaa'
@@ -930,7 +960,7 @@ test('別の問題の下書きは聞かず, 保存するとこの画面の下書
       }),
     )
   })
-  await page.reload()
+  await reloadEditor(page)
   await expect(page.locator('[data-id="x"]')).toBeVisible()
   const banner = page.getByRole('region', { name: '保存していない定義の下書き' })
   await expect(banner).toHaveCount(0)
@@ -940,7 +970,7 @@ test('別の問題の下書きは聞かず, 保存するとこの画面の下書
   await page.getByPlaceholder('部品を探す').fill('nn.ReLU')
   await page.getByPlaceholder('部品を探す').press('Enter')
   await page.waitForTimeout(1500)
-  await page.reload()
+  await reloadEditor(page)
   await expect(banner).toContainText('model')
   await expect(banner).not.toContainText('e2e_other_problem')
   await banner.getByRole('button', { name: '下書きを開く' }).click()
@@ -951,7 +981,7 @@ test('別の問題の下書きは聞かず, 保存するとこの画面の下書
   await page.getByRole('button', { name: '保存 *' }).click()
   await expect(page.getByRole('button', { name: '保存', exact: true })).toBeVisible()
   await page.waitForTimeout(1500)
-  await page.reload()
+  await reloadEditor(page)
   await expect(page.locator('[data-id="x"]')).toBeVisible()
   await expect(banner).toHaveCount(0)
   const left = await page.evaluate(() =>
@@ -967,7 +997,7 @@ test('別の問題の下書きは聞かず, 保存するとこの画面の下書
 
 test('新規にすると, 打った保存する名前は下書きにも欄にも残らない', async ({ page }) => {
   page.on('dialog', (dialog) => void dialog.accept())
-  await page.goto('/')
+  await openEditor(page)
   await page.getByLabel('保存する名前').fill('e2e_typed')
   await page.getByRole('button', { name: '新規' }).click()
   await expect(page.getByLabel('保存する名前')).toHaveValue('model')
@@ -976,7 +1006,7 @@ test('新規にすると, 打った保存する名前は下書きにも欄にも
   await page.getByPlaceholder('部品を探す').fill('nn.ReLU')
   await page.getByPlaceholder('部品を探す').press('Enter')
   await page.waitForTimeout(1500)
-  await page.reload()
+  await reloadEditor(page)
   const banner = page.getByRole('region', { name: '保存していない定義の下書き' })
   await expect(banner).toContainText('model')
   await expect(banner).not.toContainText('e2e_typed')
@@ -984,7 +1014,7 @@ test('新規にすると, 打った保存する名前は下書きにも欄にも
 })
 
 test('左右の欄を畳んでもキャンバスが広がる', async ({ page }) => {
-  await page.goto('/')
+  await openEditor(page)
   await expect(page.locator('[data-id="x"]')).toBeVisible()
   const canvas = page.locator('main#canvas')
   const before = (await canvas.boundingBox())!.width
@@ -996,7 +1026,7 @@ test('左右の欄を畳んでもキャンバスが広がる', async ({ page }) 
 
   // 狭い画面で畳んで始めても, キャンバスは画面の幅
   await page.setViewportSize({ width: 1000, height: 700 })
-  await page.reload()
+  await reloadEditor(page)
   await expect(page.locator('[data-id="x"]')).toBeVisible()
   expect((await canvas.boundingBox())!.width).toBeGreaterThan(900)
 })
@@ -1004,7 +1034,7 @@ test('左右の欄を畳んでもキャンバスが広がる', async ({ page }) 
 test('入っていないライブラリの部品を含む例でも線を描き, Enter で置いた後は検索を消す', async ({
   page,
 }) => {
-  await page.goto('/')
+  await openEditor(page)
   await page.getByRole('button', { name: '開く' }).click()
   await page.getByRole('button', { name: /^gcn_graph_classifier/ }).click()
   await expect(page.locator('[data-id="conv1"]')).toBeVisible()
@@ -1019,17 +1049,18 @@ test('入っていないライブラリの部品を含む例でも線を描き, 
 
 test('1024 px の幅でも上の操作は 1 行に収まる', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 750 })
-  await page.goto('/')
+  await openEditor(page)
   await expect(page.locator('[data-id="x"]')).toBeVisible()
-  // 見出しの帯 (約 44px) とバー 1 行 (約 48px) で約 92px. バーが 2 行に折り返すと 140px を
-  // 超えるので, 間の 110 を上限にする (帯の文字の揺れで落ちず, 折り返しは見つけられる)
-  expect((await page.locator('header').boundingBox())!.height).toBeLessThan(110)
+  // ② の上の操作のバーは 1 行で約 44px (下の余白を含む). 2 行に折り返すと 80px を超えるので,
+  // 間の 64 を上限にする
+  const bar = page.getByRole('button', { name: '新規', exact: true }).locator('..')
+  expect((await bar.boundingBox())!.height).toBeLessThan(64)
 })
 
 test('ポートが 2 つの演算 (行列の積, 再パラメータ化) は, ポートごとに点と選択の欄を出す', async ({
   page,
 }) => {
-  await page.goto('/')
+  await openEditor(page)
   await page.getByPlaceholder('部品を探す').fill('op.MatMul')
   await page
     .getByRole('button', { name: /^op\.MatMul/ })
@@ -1043,7 +1074,7 @@ test('ポートが 2 つの演算 (行列の積, 再パラメータ化) は, ポ
 })
 
 test('全結合の出力を等分して, 平均と対数分散から潜在変数を引く', async ({ page }) => {
-  await page.goto('/')
+  await openEditor(page)
 
   // 全結合の層で 8 次元にして, 入力につなぐ
   await page.getByPlaceholder('部品を探す').fill('nn.Linear')
@@ -1092,12 +1123,12 @@ test('全結合の出力を等分して, 平均と対数分散から潜在変数
   await expect(page.locator('.react-flow__edge')).toHaveCount(6)
   await expect(node).toContainText('[4, 4]', { timeout: 20_000 })
   await expect(page.locator('[data-id="chunk2"]')).toContainText('[4, 4]')
-  await expect(page.locator('header')).toContainText('パラメータ数 136')
-  await expect(page.locator('header')).toContainText('エラー 0 件')
+  await expect(decide(page)).toContainText('パラメータ数 136')
+  await expect(decide(page)).toContainText('エラー 0 件')
 })
 
 test('VAE の雛形を開くと, エラー 0 件で形とパラメータ数が出る', async ({ page }) => {
-  await page.goto('/')
+  await openEditor(page)
   await page.getByRole('button', { name: '開く', exact: true }).click()
   // 例のボタンの名前は例の名前だけで, 数行の説明はボタンの説明として読む
   const example = page.getByRole('button', { name: 'vae', exact: true })
@@ -1107,14 +1138,14 @@ test('VAE の雛形を開くと, エラー 0 件で形とパラメータ数が�
   // エラー 0 件は確認の結果が届く前にも出るので, 例に固有の値を先に待つ
   await expect(page.locator('[data-id="z"]')).toContainText('[8, 8]', { timeout: 20_000 })
   await expect(page.locator('[data-id="dec2"]')).toContainText('[8, 16]')
-  await expect(page.locator('header')).toContainText('パラメータ数 1.9K')
-  await expect(page.locator('header')).toContainText('エラー 0 件')
+  await expect(decide(page)).toContainText('パラメータ数 1.9K')
+  await expect(decide(page)).toContainText('エラー 0 件')
 })
 
 test('再パラメータ化のノードは, ポートの説明を詳細の入力元とノードのポートに出す', async ({
   page,
 }) => {
-  await page.goto('/')
+  await openEditor(page)
   await page.getByRole('button', { name: '開く', exact: true }).click()
   await page.getByRole('button', { name: /^vae/ }).click()
   const node = page.locator('[data-id="z"]')
@@ -1140,7 +1171,7 @@ test('学習済みの重みを読むノードは, ライセンスと読めなか
   page,
 }) => {
   // E2E テストはネットワークを使わない設定で起動するので, 配布元は読めない
-  await page.goto('/')
+  await openEditor(page)
   await page.getByRole('button', { name: '開く' }).click()
   await page.getByRole('button', { name: /^bert_classifier/ }).click()
   await page.locator('[data-id="bert"]').click()
@@ -1165,7 +1196,7 @@ test('学習済みの重みを読むノードは, ライセンスと読めなか
 test('パラメータの状態: 凍結, 零初期化, 共有, 外部の重みを欄で書き, 読んだ数を出す', async ({
   page,
 }) => {
-  await page.goto('/')
+  await openEditor(page)
 
   // 全結合 (16 → 4) を置いて入力と出力につなぐ
   await page.getByPlaceholder('部品を探す').fill('nn.Linear')
@@ -1180,7 +1211,7 @@ test('パラメータの状態: 凍結, 零初期化, 共有, 外部の重みを
   await page.getByLabel(/^input/).selectOption('x')
   await page.getByRole('button', { name: '出力' }).click()
   await page.getByLabel(/入力元/).selectOption('linear1')
-  await expect(page.locator('header')).toContainText('エラー 0 件', { timeout: 20_000 })
+  await expect(decide(page)).toContainText('エラー 0 件', { timeout: 20_000 })
 
   // 凍結と零初期化 (名前を選ぶ)
   await page.locator('[data-id="linear1"]').click()
@@ -1222,14 +1253,14 @@ test('パラメータの状態: 凍結, 零初期化, 共有, 外部の重みを
   await expect(second.getByLabel(/共有元のノード/)).toHaveValue('linear1')
   await expect(second.getByLabel('学習する')).toHaveCount(0)
   // (複製で写した凍結と外部の重みは外れ, エラー無し)
-  await expect(page.locator('header')).toContainText('エラー 0 件', { timeout: 20_000 })
+  await expect(decide(page)).toContainText('エラー 0 件', { timeout: 20_000 })
 
   // 共有元の名前を変えると, 共有の値も書き換わり, YAML はバージョン 2
   await page.locator('[data-id="linear1"]').click()
   await page.locator('[data-name-field]').fill('base')
   await page.locator('[data-name-field]').press('Enter')
-  await page.getByRole('button', { name: 'その他の操作' }).click()
-  await page.getByRole('menuitem', { name: 'YAML を見る' }).click()
+  await openFold(page, '詳しく見る')
+  await page.getByRole('button', { name: 'YAML を見る' }).click()
   const yaml = page.getByRole('dialog')
   await expect(yaml).toContainText('format_version: 2')
   await expect(yaml).toContainText('train: false')
@@ -1264,13 +1295,13 @@ test('パラメータの状態: 凍結, 零初期化, 共有, 外部の重みを
   await expect(page.locator('[data-id="e2e_state1"]')).toContainText('[4, 4]', {
     timeout: 20_000,
   })
-  await expect(page.locator('header')).toContainText('エラー 0 件')
+  await expect(decide(page)).toContainText('エラー 0 件')
 })
 
 test('部品を受け取る引数に部品と引数を書くと, バージョン 3 で保存して組み立てられる', async ({
   page,
 }) => {
-  await page.goto('/')
+  await openEditor(page)
   await page.getByPlaceholder('部品を探す').fill('nn.TransformerEncoder')
   await page.getByRole('button', { name: /^nn\.TransformerEncoder(?!Layer)/ }).click()
   await page.getByLabel(/^src( \*)?$/).selectOption('x')
@@ -1296,9 +1327,9 @@ test('部品を受け取る引数に部品と引数を書くと, バージョン
   await expect(page.locator('[data-id="transformerencoder1"]')).toContainText('[4, 16]', {
     timeout: 20_000,
   })
-  await expect(page.locator('header')).toContainText('エラー 0 件')
-  await page.getByRole('button', { name: 'その他の操作' }).click()
-  await page.getByRole('menuitem', { name: 'YAML を見る' }).click()
+  await expect(decide(page)).toContainText('エラー 0 件')
+  await openFold(page, '詳しく見る')
+  await page.getByRole('button', { name: 'YAML を見る' }).click()
   const yaml = page.getByRole('dialog')
   await expect(yaml).toContainText('format_version: 3')
   await expect(yaml).toContainText('unit: nn.TransformerEncoderLayer')

@@ -160,7 +160,7 @@ describe('applyDatasetInputs', () => {
     expect(spec.outputs).toEqual({ out: 'head' })
     expect(notes.join('\n')).toContain('入力 x の名前を features にしました')
     expect(notes.at(-1)).toBe(
-      'このまま保存して学習できます。層を足すときは左の一覧から部品を置いて features と head の間につなぎます。',
+      'このまま保存して学習できます。層を足すときは、「調整する」を開いて左の一覧から部品を置き、features と head の間につなぎます。',
     )
   })
 
