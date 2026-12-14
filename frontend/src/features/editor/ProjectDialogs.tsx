@@ -745,7 +745,7 @@ export function TemplateNote({
       </p>
       {template.opened && folded && (
         <p className="text-[13px] text-ink-2">
-          この雛形がおすすめの形なので、部品の一覧は畳みました。部品を足すときは、キャンバスの左上の「部品の一覧を開く」で開きます。
+          この雛形がおすすめの形なので、部品の一覧は畳みました。部品を足すときは、「調整する」を開き、キャンバスの左上の「部品の一覧を開く」で開きます。
         </p>
       )}
       {!template.opened && (

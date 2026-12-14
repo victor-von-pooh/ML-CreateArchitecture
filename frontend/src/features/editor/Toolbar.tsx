@@ -14,17 +14,18 @@ import {
   Trash2,
   Undo2,
 } from 'lucide-react'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 
 import { useApi, type CheckResult, type DatasetInputs } from '../../api/client'
 import {
   Badge,
   Button,
+  Card,
   Dialog,
   ErrorBox,
   ExampleButton,
   FieldError,
-  MoreMenu,
   Spinner,
 } from '../../components/ui'
 import { describedBy } from '../../components/common-utils'
@@ -41,6 +42,8 @@ import {
   type DatasetApplied,
   type DatasetTemplate,
 } from './ProjectDialogs'
+import { DetailPane } from './Panes'
+import type { NodeLicense } from '../../lib/useLicenses'
 
 /** 文字の内容を表示し, コピーできる枠 */
 function TextView({ text, fileName }: { text: string; fileName?: string }) {
@@ -194,7 +197,11 @@ function OpenDialog({
  */
 export type SavedNotice = { text: string; title?: string; warn?: boolean }
 
-/** 画面の上の操作 (新規, 開く, 保存, 入力と出力の追加, データセットと学習のプロジェクト, YAML とコードの表示) */
+/**
+ * 見出しの帯, ① 決める欄 (始め方とデータセットと学習のプロジェクト), ② 調整する欄の上の操作
+ * (新規, 開く, 保存, 入力と出力の追加. adjustTarget に描く), ③ 詳しく見る欄 (detailTarget に描く)
+ * と, それらが開くダイアログ. ② と ③ は Fold の中なので, 開くまで描く先が無い
+ */
 export function Toolbar({
   savedNotice,
   spec,
@@ -227,7 +234,25 @@ export function Toolbar({
   requestedDialog,
   autoRequested = false,
   onRequestedDialogDone,
+  blocked = false,
+  lead,
+  children,
+  adjustTarget = null,
+  detailTarget = null,
+  licenses = [],
 }: {
+  /** 前提が不足か (① に lead だけを出し, 始め方のボタンを出さない) */
+  blocked?: boolean
+  /** ① の頭に出すもの (残っている決めること, 前提が不足の文など) */
+  lead?: ReactNode
+  /** ① の始め方のボタンの下に出すもの (直すところ, 確認が要るライセンス) */
+  children?: ReactNode
+  /** ② 調整する欄の上の操作を描く先 (たたんで一度も開いていなければ null) */
+  adjustTarget?: HTMLElement | null
+  /** ③ 詳しく見る欄を描く先 (たたんで一度も開いていなければ null) */
+  detailTarget?: HTMLElement | null
+  /** 学習済みの重みを読むノードのライセンス (③ に確認の要らないものを出す) */
+  licenses?: NodeLicense[]
   /** 保存した通知 (保存すると上の操作を作り直すので, 外で持つ. 無ければ null) */
   savedNotice: SavedNotice | null
   /** 画面で編集している定義 (部分モデルを編集している間はその部分モデル) */
@@ -291,7 +316,7 @@ export function Toolbar({
   const nameId = useId()
   const { theme, toggle } = useTheme()
   // ML-Studio に載せたときは, アプリの名前とライトモードとダークモードの切り替えを ML-Studio の上部のバーが持つ
-  const { embedded } = useStage()
+  const { embedded, project } = useStage()
   const [name, setName] = useState(initialName ?? fileName)
   // URL で頼まれた枠 (`?dialog=project`) は開いた状態で始める. 作り直されても開いたまま
   const [dialog, setDialog] = useState<'open' | 'yaml' | 'python' | 'project' | null>(
@@ -438,289 +463,325 @@ export function Toolbar({
     onSelect(`output:${output}`)
   }
 
-  return (
-    <header className="border-b border-line bg-surface">
-      {/* 見出しの帯: 段階の名前の見出し (ML-Studio に載せたときも 1 つの画面に h1 が 1 つ) と
-          1 行の説明. キャンバスの高さを削らないよう 1 行に収める. 単独ではアプリの名前も出す */}
-      <div className="flex min-w-0 items-baseline gap-3 px-4 pt-2">
-        {!embedded && (
-          <span className="text-[13px] font-semibold text-ink-3 max-2xl:hidden">
-            ML-CreateArchitecture
-          </span>
-        )}
-        <h1 className="shrink-0 text-[28px] leading-tight font-bold max-xl:text-xl">
-          {STAGE_NAME}
-        </h1>
-        <p className="min-w-0 truncate text-[15px] text-ink-2 max-lg:hidden">{STAGE_SUMMARY}</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-2 px-3 py-2 max-xl:gap-1">
-        {/* 保存の結果が別の定義に反映されないよう, 保存の間は新規と開くを止める */}
-        <Button
-          variant="secondary"
-          icon={FileText}
-          disabled={save.isPending}
-          onClick={() => {
-            if (!dirty || window.confirm('保存していない変更を捨てて、新しい定義を作りますか。')) {
-              onLoad('model', emptySpec(), 'new')
-            }
-          }}
-          aria-label="新規"
-          title="新規"
-        >
-          <span className="max-2xl:sr-only">新規</span>
-        </Button>
-        <Button
-          variant="secondary"
-          icon={FolderOpen}
-          disabled={save.isPending}
-          onClick={() => setDialog('open')}
-          data-return="open"
-          aria-label="開く"
-          title="開く"
-        >
-          <span className="max-2xl:sr-only">開く</span>
-        </Button>
-        <label htmlFor={nameId} className="sr-only">
-          保存する名前
-        </label>
-        <input
-          id={nameId}
-          value={name}
-          onChange={(event) => {
-            setName(event.target.value)
-            onNameChange?.(event.target.value)
-          }}
-          aria-invalid={!validName}
-          aria-describedby={describedBy(!validName && `${nameId}-error`)}
-          className="h-8 w-40 rounded-md border border-line bg-bg px-2 font-mono text-xs max-2xl:w-28 max-xl:w-24 aria-[invalid=true]:border-critical"
-        />
-        {!validName && (
-          <FieldError id={`${nameId}-error`}>名前は英数字、_、- で、64 文字までです。</FieldError>
-        )}
-        <Button
-          icon={Save}
-          data-save
-          disabled={!validName || save.isPending || asking}
-          onClick={() => void requestSave()}
-          aria-describedby={describedBy(inProject && `${nameId}-in-project`)}
-          title={
-            validName
-              ? inProject
-                ? '今の定義は学習のプロジェクトに保存済みです。「保存」を押すと、アプリの保存場所 (モデルの定義の保存先) にも保存します。'
-                : undefined
-              : '名前は英数字、_、- にしてください。'
+  // 主な操作の強さ (ML-Studio で問題を選んでいる間は, 上部のバーのボタンを緑にするので枠のボタン)
+  const mainVariant = embedded && project !== null ? 'secondary' : 'primary'
+
+  // ② 調整する欄の上の操作 (新規, 開く, 保存, 元に戻す, 整列, 入力と出力の追加)
+  const editBar = (
+    <div className="flex flex-wrap items-center gap-2 pb-3 max-xl:gap-1">
+      {/* 保存の結果が別の定義に反映されないよう, 保存の間は新規と開くを止める */}
+      <Button
+        variant="secondary"
+        icon={FileText}
+        disabled={save.isPending}
+        onClick={() => {
+          if (!dirty || window.confirm('保存していない変更を捨てて、新しい定義を作りますか。')) {
+            onLoad('model', emptySpec(), 'new')
           }
-        >
-          保存{dirty ? ' *' : ''}
-        </Button>
-        {inProject && (
-          <span id={`${nameId}-in-project`} className="max-2xl:sr-only">
-            <Badge tone="done">学習のプロジェクトに保存済み</Badge>
-          </span>
-        )}
-        {/* 保存の通知は, 上の操作をずらさないように画面の右下に出す. 状態のラベルと 1 文 */}
-        <span
-          role="status"
-          title={savedNotice?.title}
-          className={clsx(
-            'fixed right-4 bottom-4 z-50 items-center gap-2 rounded-md border border-line bg-surface px-3 py-2 text-[13px] shadow-md',
-            savedNotice ? 'flex' : 'hidden',
-          )}
-        >
-          {savedNotice && (
-            <>
-              <Badge tone={savedNotice.warn ? 'warn' : 'done'}>
-                {savedNotice.warn ? 'エラーあり' : '保存済み'}
-              </Badge>
-              <span>{savedNotice.text}</span>
-            </>
-          )}
+        }}
+        aria-label="新規"
+        title="新規"
+      >
+        <span className="max-2xl:sr-only">新規</span>
+      </Button>
+      <Button
+        variant="secondary"
+        icon={FolderOpen}
+        disabled={save.isPending}
+        onClick={() => setDialog('open')}
+        data-return="open"
+        aria-label="開く"
+        title="開く"
+      >
+        <span className="max-2xl:sr-only">開く</span>
+      </Button>
+      <label htmlFor={nameId} className="sr-only">
+        保存する名前
+      </label>
+      <input
+        id={nameId}
+        value={name}
+        onChange={(event) => {
+          setName(event.target.value)
+          onNameChange?.(event.target.value)
+        }}
+        aria-invalid={!validName}
+        aria-describedby={describedBy(!validName && `${nameId}-error`)}
+        className="h-8 w-40 rounded-md border border-line bg-bg px-2 font-mono text-xs max-2xl:w-28 max-xl:w-24 aria-[invalid=true]:border-critical"
+      />
+      {!validName && (
+        <FieldError id={`${nameId}-error`}>名前は英数字、_、- で、64 文字までです。</FieldError>
+      )}
+      <Button
+        icon={Save}
+        data-save
+        disabled={!validName || save.isPending || asking}
+        onClick={() => void requestSave()}
+        aria-describedby={describedBy(inProject && `${nameId}-in-project`)}
+        title={
+          validName
+            ? inProject
+              ? '今の定義は学習のプロジェクトに保存済みです。「保存」を押すと、アプリの保存場所 (モデルの定義の保存先) にも保存します。'
+              : undefined
+            : '名前は英数字、_、- にしてください。'
+        }
+      >
+        保存{dirty ? ' *' : ''}
+      </Button>
+      {inProject && (
+        <span id={`${nameId}-in-project`} className="max-2xl:sr-only">
+          <Badge tone="done">学習のプロジェクトに保存済み</Badge>
         </span>
-        <span className="mx-1 h-6 w-px bg-line max-xl:hidden" aria-hidden />
-        <Button
-          variant="ghost"
-          icon={Undo2}
-          disabled={!onUndo}
-          onClick={onUndo}
-          aria-label="元に戻す"
-          title="元に戻す (Ctrl+Z、Mac は Cmd+Z)"
-          aria-keyshortcuts="Control+Z Meta+Z"
-        />
-        <Button
-          variant="ghost"
-          icon={Redo2}
-          disabled={!onRedo}
-          onClick={onRedo}
-          aria-label="やり直す"
-          title="やり直す (Ctrl+Shift+Z、Mac は Cmd+Shift+Z)"
-          aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
-        />
-        <Button
-          variant="ghost"
-          icon={Network}
-          onClick={onArrange}
-          title="つながりの順に左から右へ並べ直す (元に戻すで戻せる)"
-        >
-          <span className="max-2xl:sr-only">整列</span>
-        </Button>
-        <span className="mx-1 h-6 w-px bg-line max-xl:hidden" aria-hidden />
-        <Button variant="secondary" icon={LogIn} onClick={addInput} title="入力を足す">
-          <span className="max-2xl:sr-only">入力</span>
-        </Button>
-        <Button variant="secondary" icon={LogOut} onClick={addOutput} title="出力を足す">
-          <span className="max-2xl:sr-only">出力</span>
-        </Button>
-        <span className="mx-1 h-6 w-px bg-line max-xl:hidden" aria-hidden />
-        {/* 次にすることの入口なので, どの幅でも文字を付ける. 説明は読み上げで添える */}
-        <Button
-          variant="secondary"
-          icon={FolderOutput}
-          onClick={() => setDialog('project')}
-          data-return="project"
-          aria-describedby={`${nameId}-project-hint`}
-        >
-          データセットと学習のプロジェクト
-        </Button>
-        {/* 中身を確認するだけの操作は「…」のメニューにまとめ, 上の操作の幅を空ける.
-          共通の部品は目印を受け取らないので, 包んだ要素から「…」のボタンに目印を付ける
-          (上の操作が作り直されても, ダイアログを閉じたら新しい「…」に戻すため) */}
-        <span
-          className="contents"
-          ref={(element) => {
-            const trigger = element?.querySelector<HTMLElement>('button[aria-haspopup="menu"]')
-            if (trigger) trigger.dataset.return = 'more'
-          }}
-        >
-          <MoreMenu
-            actions={[
-              { label: 'YAML を見る', onSelect: () => setDialog('yaml') },
-              {
-                label: 'Python のコードを見る',
-                onSelect: () => {
-                  exported.mutate()
-                  setDialog('python')
-                },
-              },
-            ]}
-          />
-        </span>
-        <span id={`${nameId}-project-hint`} className="sr-only">
-          データセットから入力と出力を作り、学習のプロジェクトに保存します。
-        </span>
-        <div className="ml-auto flex items-center gap-3 text-xs max-xl:gap-2" aria-live="polite">
-          {checking && <span className="text-ink-3">確認しています…</span>}
-          {/* 大きすぎて形を推定していない場合は, エラーが無くても知らせる */}
-          {!checking && notInferred && (
-            <span title={notInferred}>
-              <Badge tone="warn">形は未推定</Badge>
-            </span>
-          )}
-          <span>
-            <span className="max-2xl:sr-only">
-              {editing ? `パラメータ数 (sub.${editing})` : 'パラメータ数'}{' '}
-            </span>
-            <span
-              className="font-mono"
-              title={check?.params != null ? `${check.params.toLocaleString()} 個` : undefined}
-            >
-              {formatCount(check?.params)}
-            </span>
-          </span>
-          {/* 部品がまだ無い (新規の直後) は, エラーの数ではなく始め方を出す */}
-          {Object.keys(spec.nodes).length === 0 ? (
-            <Badge tone="todo">部品なし</Badge>
-          ) : (
-            <Badge tone={errors > 0 ? 'fail' : 'done'}>エラー {errors} 件</Badge>
-          )}
+      )}
+      <span className="mx-1 h-6 w-px bg-line max-xl:hidden" aria-hidden />
+      <Button
+        variant="ghost"
+        icon={Undo2}
+        disabled={!onUndo}
+        onClick={onUndo}
+        aria-label="元に戻す"
+        title="元に戻す (Ctrl+Z、Mac は Cmd+Z)"
+        aria-keyshortcuts="Control+Z Meta+Z"
+      />
+      <Button
+        variant="ghost"
+        icon={Redo2}
+        disabled={!onRedo}
+        onClick={onRedo}
+        aria-label="やり直す"
+        title="やり直す (Ctrl+Shift+Z、Mac は Cmd+Shift+Z)"
+        aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
+      />
+      <Button
+        variant="ghost"
+        icon={Network}
+        onClick={onArrange}
+        title="つながりの順に左から右へ並べ直す (元に戻すで戻せる)"
+      >
+        <span className="max-2xl:sr-only">整列</span>
+      </Button>
+      <span className="mx-1 h-6 w-px bg-line max-xl:hidden" aria-hidden />
+      <Button variant="secondary" icon={LogIn} onClick={addInput} title="入力を足す">
+        <span className="max-2xl:sr-only">入力</span>
+      </Button>
+      <Button variant="secondary" icon={LogOut} onClick={addOutput} title="出力を足す">
+        <span className="max-2xl:sr-only">出力</span>
+      </Button>
+      {save.error && (
+        <div className="w-full">
+          <ErrorBox error={save.error} />
+        </div>
+      )}
+    </div>
+  )
+
+  return (
+    <>
+      <header className="border-b border-line bg-surface">
+        {/* 見出しの帯: 段階の名前の見出し (ML-Studio に載せたときも 1 つの画面に h1 が 1 つ) と
+            1 行の説明. 単独ではアプリの名前とライトモードとダークモードの切り替えも出す */}
+        <div className="flex min-w-0 items-center gap-3 px-4 py-2">
           {!embedded && (
-            <Button
-              variant="ghost"
-              icon={theme === 'dark' ? Sun : Moon}
-              onClick={toggle}
-              aria-label="ダークモード"
-              aria-pressed={theme === 'dark'}
-              title={theme === 'dark' ? 'ライトモードにする' : 'ダークモードにする'}
-            />
+            <span className="text-[13px] font-semibold text-ink-3 max-2xl:hidden">
+              ML-CreateArchitecture
+            </span>
+          )}
+          <h1 className="shrink-0 text-[28px] leading-tight font-bold max-xl:text-xl">
+            {STAGE_NAME}
+          </h1>
+          <p className="min-w-0 truncate text-[15px] text-ink-2 max-lg:hidden">{STAGE_SUMMARY}</p>
+          {!embedded && (
+            <span className="ml-auto">
+              <Button
+                variant="ghost"
+                icon={theme === 'dark' ? Sun : Moon}
+                onClick={toggle}
+                aria-label="ダークモード"
+                aria-pressed={theme === 'dark'}
+                title={theme === 'dark' ? 'ライトモードにする' : 'ダークモードにする'}
+              />
+            </span>
           )}
         </div>
-        {save.error && (
-          <div className="w-full">
-            <ErrorBox error={save.error} />
-          </div>
-        )}
-        {dialog === 'open' && (
-          <OpenDialog
-            onDeleted={(deleted) => {
-              if (deleted === ownFile) onDeletedOwn()
-            }}
-            onOpen={(source, target) => {
-              if (!dirty || window.confirm('保存していない変更を捨てて、定義を開きますか。')) {
-                open.mutate({ source, target })
-              }
-            }}
-            onOpenExperiment={(project, run, root) => {
-              if (
-                !dirty ||
-                window.confirm('保存していない変更を捨てて、実験の定義を開きますか。')
-              ) {
-                open.mutate({ source: 'experiment', target: run, project, root })
-              }
-            }}
-            opening={open.isPending}
-            // 開けなかったエラーは, 開こうとした欄の中に出す
-            experimentError={open.variables?.source === 'experiment' ? open.error : null}
-            onClose={() => setDialog(null)}
-            openError={open.variables?.source === 'experiment' ? null : open.error}
-          />
-        )}
-        {dialog === 'yaml' && (
-          <Dialog
-            title={editing ? `YAML (部分モデル sub.${editing} の中身)` : 'YAML (保存する形)'}
-            onClose={() => setDialog(null)}
-          >
-            <TextView
-              text={yamlText || '定義を読めないので表示できません。'}
-              fileName={yamlText ? `${editing ? editing : name || 'model'}.yaml` : undefined}
-            />
-          </Dialog>
-        )}
-        {dialog === 'python' && (
-          <Dialog title="Python のコード" onClose={() => setDialog(null)}>
-            {exported.isPending ? (
-              <Spinner />
-            ) : exported.error ? (
-              <ErrorBox error={exported.error} />
-            ) : (
-              <>
-                {failedNodes(check, spec).length > 0 && (
-                  <p className="mb-2 rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-xs text-warning-text">
-                    定義の入力の形では、形の推定に失敗したノードか出力があります。このコードは、そのままでは動かない可能性が高いです。理由は、何も選んでいないときの詳細の一覧で確認してください。
-                  </p>
-                )}
-                <TextView
-                  text={exported.data?.code ?? ''}
-                  fileName={`${(name || 'model').replace(/-/g, '_')}.py`}
-                />
-              </>
+      </header>
+      {/* ① 決める欄: 残っている決めること, 始め方と学習のプロジェクトへの保存, 直すところ */}
+      <div className="px-3 pt-3">
+        <Card title="決めること" name="決めること">
+          <div className="space-y-3">
+            {lead}
+            {!blocked && (
+              <div className="flex flex-wrap items-center gap-2">
+                {/* 次にすることの入口. ML-Studio の次の操作の文にある名前で探せるようにする */}
+                <Button
+                  variant={mainVariant}
+                  icon={FolderOutput}
+                  onClick={() => setDialog('project')}
+                  data-return="project"
+                  aria-describedby={`${nameId}-project-hint`}
+                >
+                  データセットと学習のプロジェクト
+                </Button>
+                <Button
+                  variant="secondary"
+                  icon={FolderOpen}
+                  disabled={save.isPending}
+                  onClick={() => setDialog('open')}
+                  data-return="start"
+                >
+                  同梱の例から始める
+                </Button>
+                <span id={`${nameId}-project-hint`} className="sr-only">
+                  データセットから入力と出力を作り、学習のプロジェクトに保存します。
+                </span>
+                <div
+                  className="ml-auto flex flex-wrap items-center gap-3 text-xs max-xl:gap-2"
+                  aria-live="polite"
+                >
+                  {checking && <span className="text-ink-3">確認しています…</span>}
+                  {/* 大きすぎて形を推定していない場合は, エラーが無くても知らせる */}
+                  {!checking && notInferred && (
+                    <span title={notInferred}>
+                      <Badge tone="warn">形は未推定</Badge>
+                    </span>
+                  )}
+                  <span>
+                    <span>{editing ? `パラメータ数 (sub.${editing})` : 'パラメータ数'} </span>
+                    <span
+                      className="font-mono"
+                      title={
+                        check?.params != null ? `${check.params.toLocaleString()} 個` : undefined
+                      }
+                    >
+                      {formatCount(check?.params)}
+                    </span>
+                  </span>
+                  {/* 部品がまだ無い (新規の直後) は, エラーの数ではなく始め方を出す */}
+                  {Object.keys(spec.nodes).length === 0 ? (
+                    <Badge tone="todo">部品なし</Badge>
+                  ) : (
+                    <Badge tone={errors > 0 ? 'fail' : 'done'}>エラー {errors} 件</Badge>
+                  )}
+                </div>
+              </div>
             )}
-          </Dialog>
-        )}
-        {dialog === 'project' && (
-          <ProjectDialog
-            spec={{ ...whole, name }}
-            editing={editing}
-            fresh={startsFresh(whole, dirty)}
-            dirty={dirty}
-            onApply={onDataset}
-            onSaved={onProjectSaved}
-            foreign={foreign}
-            onForeignAccept={onForeignAccept}
-            onTemplate={onTemplate}
-            onClose={() => setDialog(null)}
-          />
-        )}
-        {open.error && dialog !== 'open' && <ErrorBox error={open.error} />}
+            {!blocked && children}
+            {open.error && dialog !== 'open' && <ErrorBox error={open.error} />}
+          </div>
+        </Card>
       </div>
-    </header>
+      {/* 保存の通知は, 操作をずらさないように画面の右下に出す. 状態のラベルと 1 文 */}
+      <span
+        role="status"
+        title={savedNotice?.title}
+        className={clsx(
+          'fixed right-4 bottom-4 z-50 items-center gap-2 rounded-md border border-line bg-surface px-3 py-2 text-[13px] shadow-md',
+          savedNotice ? 'flex' : 'hidden',
+        )}
+      >
+        {savedNotice && (
+          <>
+            <Badge tone={savedNotice.warn ? 'warn' : 'done'}>
+              {savedNotice.warn ? 'エラーあり' : '保存済み'}
+            </Badge>
+            <span>{savedNotice.text}</span>
+          </>
+        )}
+      </span>
+      {adjustTarget && createPortal(editBar, adjustTarget)}
+      {detailTarget &&
+        createPortal(
+          <DetailPane
+            spec={spec}
+            check={check}
+            licenses={licenses}
+            codeActions={
+              <>
+                <Button variant="secondary" onClick={() => setDialog('yaml')} data-return="yaml">
+                  YAML を見る
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    exported.mutate()
+                    setDialog('python')
+                  }}
+                  data-return="python"
+                >
+                  Python のコードを見る
+                </Button>
+              </>
+            }
+          />,
+          detailTarget,
+        )}
+      {dialog === 'open' && (
+        <OpenDialog
+          onDeleted={(deleted) => {
+            if (deleted === ownFile) onDeletedOwn()
+          }}
+          onOpen={(source, target) => {
+            if (!dirty || window.confirm('保存していない変更を捨てて、定義を開きますか。')) {
+              open.mutate({ source, target })
+            }
+          }}
+          onOpenExperiment={(project, run, root) => {
+            if (!dirty || window.confirm('保存していない変更を捨てて、実験の定義を開きますか。')) {
+              open.mutate({ source: 'experiment', target: run, project, root })
+            }
+          }}
+          opening={open.isPending}
+          // 開けなかったエラーは, 開こうとした欄の中に出す
+          experimentError={open.variables?.source === 'experiment' ? open.error : null}
+          onClose={() => setDialog(null)}
+          openError={open.variables?.source === 'experiment' ? null : open.error}
+        />
+      )}
+      {dialog === 'yaml' && (
+        <Dialog
+          title={editing ? `YAML (部分モデル sub.${editing} の中身)` : 'YAML (保存する形)'}
+          onClose={() => setDialog(null)}
+        >
+          <TextView
+            text={yamlText || '定義を読めないので表示できません。'}
+            fileName={yamlText ? `${editing ? editing : name || 'model'}.yaml` : undefined}
+          />
+        </Dialog>
+      )}
+      {dialog === 'python' && (
+        <Dialog title="Python のコード" onClose={() => setDialog(null)}>
+          {exported.isPending ? (
+            <Spinner />
+          ) : exported.error ? (
+            <ErrorBox error={exported.error} />
+          ) : (
+            <>
+              {failedNodes(check, spec).length > 0 && (
+                <p className="mb-2 rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-xs text-warning-text">
+                  定義の入力の形では、形の推定に失敗したノードか出力があります。このコードは、そのままでは動かない可能性が高いです。理由は、何も選んでいないときの詳細の一覧で確認してください。
+                </p>
+              )}
+              <TextView
+                text={exported.data?.code ?? ''}
+                fileName={`${(name || 'model').replace(/-/g, '_')}.py`}
+              />
+            </>
+          )}
+        </Dialog>
+      )}
+      {dialog === 'project' && (
+        <ProjectDialog
+          spec={{ ...whole, name }}
+          editing={editing}
+          fresh={startsFresh(whole, dirty)}
+          dirty={dirty}
+          onApply={onDataset}
+          onSaved={onProjectSaved}
+          foreign={foreign}
+          onForeignAccept={onForeignAccept}
+          onTemplate={onTemplate}
+          onClose={() => setDialog(null)}
+        />
+      )}
+    </>
   )
 }

@@ -1015,7 +1015,7 @@ export function applyDatasetInputs(
       notes.push(`全結合の head (出力の値 ${outputs} 個) を置き、出力 out につなぎました。`)
       // 置くのは全結合 1 層だけなので, 次にすることを添える (head を置いたときだけ)
       notes.push(
-        `このまま保存して学習できます。層を足すときは左の一覧から部品を置いて ${first.name} と head の間につなぎます。`,
+        `このまま保存して学習できます。層を足すときは、「調整する」を開いて左の一覧から部品を置き、${first.name} と head の間につなぎます。`,
       )
       return { spec: next, notes }
     }

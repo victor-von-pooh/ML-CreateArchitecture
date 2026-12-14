@@ -216,6 +216,11 @@ function renderStage(props: Partial<StageAppProps> = {}) {
   return { ...view, onProjectChange, onProjectsChange }
 }
 
+/** ② 調整する欄 (部品の一覧, キャンバス, 詳細と, 新規, 開く, 保存などの操作) を開く */
+async function openAdjust() {
+  fireEvent.click(await screen.findByRole('button', { name: /^調整する/ }))
+}
+
 /** 「データセットと学習のプロジェクト」のダイアログを開く */
 async function openProjectDialog() {
   fireEvent.click(await screen.findByRole('button', { name: 'データセットと学習のプロジェクト' }))
@@ -343,6 +348,7 @@ describe('ML-Studio で選んだ問題が替わったとき', () => {
     recordedModels = { aaaaaaaaaaaa: RECORDED }
     stubApi('/api/model')
     const view = renderStage({ project: 'aaaaaaaaaaaa' })
+    await openAdjust()
     expect(await screen.findByText(/この問題に記録した定義を開きました/)).toBeInTheDocument()
     expect(screen.getByText('head')).toBeInTheDocument()
     // 記録の無い問題に替えると, 前の問題の定義を残さず白紙にする
@@ -356,6 +362,7 @@ describe('ML-Studio で選んだ問題が替わったとき', () => {
     recordedModels = { bbbbbbbbbbbb: RECORDED }
     stubApi('/api/model', 'tabular_mlp')
     const view = renderStage({ project: 'aaaaaaaaaaaa' })
+    await openAdjust()
     const dialog = await openProjectDialog()
     await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
     fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
@@ -367,6 +374,7 @@ describe('ML-Studio で選んだ問題が替わったとき', () => {
   it('書きかけの定義は前の問題の下書きに残し, 戻ると聞く', async () => {
     stubApi('/api/model', 'tabular_mlp')
     const view = renderStage({ project: 'aaaaaaaaaaaa' })
+    await openAdjust()
     const dialog = await openProjectDialog()
     await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
     fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
@@ -388,6 +396,7 @@ describe('素早い切り替えと編集', () => {
   it('A から B へ替えてすぐ A に戻しても, B の下書きに A の定義を書かない', async () => {
     stubApi('/api/model', 'tabular_mlp')
     const view = renderStage({ project: 'aaaaaaaaaaaa' })
+    await openAdjust()
     const dialog = await openProjectDialog()
     await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
     fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
@@ -412,6 +421,7 @@ describe('素早い切り替えと編集', () => {
     recordedModels = { aaaaaaaaaaaa: RECORDED, bbbbbbbbbbbb: RECORDED }
     const fetchMock = stubApi('/api/model')
     const view = renderStage({ project: 'aaaaaaaaaaaa' })
+    await openAdjust()
     expect(await screen.findByText(/この問題に記録した定義を開きました/)).toBeInTheDocument()
     let open = () => {}
     readGate = new Promise<void>((done) => (open = done))
@@ -459,6 +469,7 @@ describe('素早い切り替えと編集', () => {
   it('問題を選ぶ前の書きかけは, 選んだ問題に確認なしで保存できる', async () => {
     const fetchMock = stubApi('/api/model')
     const view = renderStage()
+    await openAdjust()
     fireEvent.click(await screen.findByRole('button', { name: '入力' }))
     expect(screen.getByText('input1')).toBeInTheDocument()
     switchProject(view, 'aaaaaaaaaaaa')
@@ -513,6 +524,7 @@ describe('段階を開き直したとき', () => {
     putDraft('aaaaaaaaaaaa', DRAFT_NODES)
     stubApi('/api/model')
     renderStage({ project: 'aaaaaaaaaaaa' })
+    await openAdjust()
     expect(await screen.findByText(/この問題に記録した定義を開きました/)).toBeInTheDocument()
     expect(screen.getByText('head')).toBeInTheDocument()
     const band = screen.getByRole('region', BAND)
@@ -567,6 +579,7 @@ describe('段階を開き直したとき', () => {
     )
     stubApi('/api/model')
     const view = renderStage({ project: 'aaaaaaaaaaaa' })
+    await openAdjust()
     expect(await screen.findByRole('region', BAND)).toBeInTheDocument()
     // 帯で聞いている間の編集
     fireEvent.click(await screen.findByRole('button', { name: '入力' }))
@@ -586,6 +599,7 @@ describe('段階を開き直したとき', () => {
     putDraft('aaaaaaaaaaaa', DRAFT_NODES)
     stubApi('/api/model', 'tabular_mlp')
     const first = renderStage({ project: 'aaaaaaaaaaaa' })
+    await openAdjust()
     expect(await screen.findByRole('region', BAND)).toBeInTheDocument()
     const dialog = await openProjectDialog()
     await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
@@ -602,6 +616,7 @@ describe('段階を開き直したとき', () => {
     renderStage({ project: 'aaaaaaaaaaaa' })
     const band = await screen.findByRole('region', BAND)
     fireEvent.click(within(band).getByRole('button', { name: '下書きを開く' }))
+    await openAdjust()
     expect(await screen.findByText('input1')).toBeInTheDocument()
     expect(screen.queryByText('drafted')).toBeNull()
   })
@@ -634,6 +649,7 @@ describe('StageApp', () => {
     expect(screen.queryByRole('button', { name: 'ダークモード' })).not.toBeInTheDocument()
     // ML-Studio が html のクラスを替えると, キャンバスのライトモードとダークモード (React Flow の colorMode) も替わり,
     // 部品は html のクラスを反映しない
+    await openAdjust()
     const canvas = document.querySelector('.react-flow')!
     expect(canvas).toHaveClass('dark')
     document.documentElement.classList.remove('dark')
@@ -715,6 +731,7 @@ describe('StageApp', () => {
     window.history.replaceState(null, '', '/model/?dialog=project')
     try {
       renderStage({ project: 'aaaaaaaaaaaa' })
+      await openAdjust()
       await screen.findByRole('dialog', { name: 'データセットと学習のプロジェクト', hidden: true })
       open()
       expect(await screen.findByText(/この問題に記録した定義を開きました/)).toBeInTheDocument()
@@ -741,6 +758,7 @@ describe('StageApp', () => {
     window.history.replaceState(null, '', '/model/?project=aaaaaaaaaaaa')
     try {
       renderStage({ project: 'aaaaaaaaaaaa' })
+      await openAdjust()
       fireEvent.click(await screen.findByRole('button', { name: '入力' }))
       expect(screen.getByText('input1')).toBeInTheDocument()
       act(() => {
@@ -925,6 +943,7 @@ describe('StageApp', () => {
   it('実験の定義のコピーの場所の欄を, ML-Studio の問題の設定のプロジェクトにする', async () => {
     stubApi()
     renderStage({ project: 'bbbbbbbbbbbb' })
+    await openAdjust()
     fireEvent.click(await screen.findByRole('button', { name: '開く' }))
     const dialog = await screen.findByRole('dialog', { name: '定義を開く', hidden: true })
     await waitFor(() =>
@@ -941,6 +960,7 @@ describe('StageApp', () => {
     try {
       stubApi('/api/model', 'tabular_mlp')
       renderStage({ project: 'aaaaaaaaaaaa' })
+      await openAdjust()
       expect(
         await screen.findByRole('button', { name: '部品の一覧を畳む', hidden: true }),
       ).toBeInTheDocument()
@@ -965,6 +985,7 @@ describe('StageApp', () => {
   it('学習のプロジェクトに保存してから外すと下書きを残さず, 戻すと下書きを聞かない', async () => {
     stubApi('/api/model', 'tabular_mlp')
     const first = renderStage({ project: 'aaaaaaaaaaaa' })
+    await openAdjust()
     const dialog = await openProjectDialog()
     // 新しく始める定義なので, ML-Studio の問題の設定の雛形を開く (保存していない変更になる)
     await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
@@ -1019,6 +1040,7 @@ describe('StageApp', () => {
   it('学習のプロジェクトに保存した後に変えた定義は, 外すときに下書きに書く', async () => {
     stubApi('/api/model', 'tabular_mlp')
     const first = renderStage({ project: 'aaaaaaaaaaaa' })
+    await openAdjust()
     const dialog = await openProjectDialog()
     await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
     const saving = within(dialog).getByRole('region', { name: '学習のプロジェクトに保存' })
@@ -1440,8 +1462,26 @@ describe('StageApp', () => {
       )
     })
 
+    /** 組み直して保存し直す進み (① の頭に次の操作の説明を出す. ダイアログは自動で開かない) */
+    const RECOMPOSE: StageProgress = {
+      state: 'stale',
+      summary: '古い',
+      back: null,
+      next: { label: 'この場所に保存', detail: '部品を組み直したら保存し直します。', path: null },
+    }
+
+    it('前提が不足のときは ② と ③ を出さず, 始め方のボタンも出さない', async () => {
+      stubApi('/api/model', null, DATA)
+      renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn() })
+      const decide = await screen.findByRole('region', { name: '決めること' })
+      expect(await within(decide).findByRole('region', { name: '前提が不足' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^調整する/ })).toBeNull()
+      expect(screen.queryByRole('button', { name: /^詳しく見る/ })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'データセットと学習のプロジェクト' })).toBeNull()
+    })
+
     it('読み直しが失敗したら古い文を消す', async () => {
-      const fetchMock = stubApi('/api/model', 'tabular_mlp', DATA)
+      const fetchMock = stubApi('/api/model', 'tabular_mlp', RECOMPOSE)
       const base = fetchMock.getMockImplementation()!
       let failing = false
       fetchMock.mockImplementation(async (input, init) =>
@@ -1450,18 +1490,18 @@ describe('StageApp', () => {
           : base(input, init),
       )
       renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn() })
-      expect(await screen.findByText(DATA.summary)).toBeInTheDocument()
+      expect(await screen.findByText(RECOMPOSE.next!.detail)).toBeInTheDocument()
       const dialog = await openProjectDialog()
       await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
       failing = true
       const saving = within(dialog).getByRole('region', { name: '学習のプロジェクトに保存' })
       fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
       await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
-      await waitFor(() => expect(screen.queryByText(DATA.summary)).toBeNull())
+      await waitFor(() => expect(screen.queryByText(RECOMPOSE.next!.detail)).toBeNull())
     })
 
     it('学習のプロジェクトに保存すると進みを読み直す', async () => {
-      const fetchMock = stubApi('/api/model', 'tabular_mlp', DATA)
+      const fetchMock = stubApi('/api/model', 'tabular_mlp', RECOMPOSE)
       renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn() })
       const dialog = await openProjectDialog()
       await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
@@ -1607,6 +1647,18 @@ describe('何も作っていないキャンバス', () => {
       return new Response(null, { status: 404 })
     })
     renderStage()
+    // 始め方は ① 決める欄の頭に出し, ② と ③ はたたんで始める
+    const decide = await screen.findByRole('region', { name: '決めること' })
+    expect(within(decide).getByText(/で入力と出力を作るか/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^調整する/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+    expect(screen.getByRole('button', { name: /^詳しく見る/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+    await openAdjust()
     expect(await screen.findByText(/まだ部品がありません/)).toBeInTheDocument()
     await waitFor(() =>
       expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith('/check'))).toBe(true),
@@ -1617,5 +1669,82 @@ describe('何も作っていないキャンバス', () => {
     expect(screen.queryByText('部品を 1 つ以上置いてください')).toBeNull()
     expect(screen.queryByText(/出力を 1 つ以上足してください/)).toBeNull()
     expect(screen.queryByText('入力 x は使われていません')).toBeNull()
+  })
+})
+
+describe('3 つの欄', () => {
+  /** 記録した定義を開き, ノード head にエラーと注意がある確認の結果を返す */
+  function stubWithIssues() {
+    recordedModels = { aaaaaaaaaaaa: RECORDED }
+    const fetchMock = stubApi('/api/model')
+    const base = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation(async (input, init) =>
+      String(input).endsWith('/check')
+        ? Response.json({
+            ...CHECKED,
+            ok: false,
+            params: 34,
+            issues: [
+              {
+                severity: 'error',
+                code: 'missing_param',
+                message: '引数 out_features がありません',
+                node: 'head',
+                location: 'params.out_features',
+              },
+              {
+                severity: 'warning',
+                code: 'unused_input',
+                message: '入力 y は使われていません',
+                node: null,
+                location: 'inputs.y',
+              },
+            ],
+          })
+        : base(input, init),
+    )
+  }
+
+  it('① の直すところのノードを押すと, ② を開いてそのノードを選ぶ', async () => {
+    stubWithIssues()
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    const decide = await screen.findByRole('region', { name: '決めること' })
+    const fixes = await within(decide).findByRole('region', { name: '直すところ' })
+    expect(within(fixes).getByText('引数 out_features がありません')).toBeInTheDocument()
+    // 注意は ① に出さない
+    expect(within(decide).queryByText('入力 y は使われていません')).toBeNull()
+    const adjust = screen.getByRole('button', { name: /^調整する/ })
+    expect(adjust).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(within(fixes).getByRole('button', { name: /^head/ }))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /^調整する/ })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      ),
+    )
+    // 詳細の欄が開き, 選んだノードの名前の欄が出る
+    const detail = await screen.findByRole('complementary', { name: '詳細' })
+    expect(await within(detail).findByDisplayValue('head')).toBeInTheDocument()
+  })
+
+  it('③ に形の推定の結果と注意を出し, YAML を見るボタンを置く', async () => {
+    stubWithIssues()
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    await screen.findByRole('region', { name: '直すところ' })
+    fireEvent.click(screen.getByRole('button', { name: /^詳しく見る/ }))
+    expect(await screen.findByText('入力 y は使われていません')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'YAML を見る' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Python のコードを見る' })).toBeInTheDocument()
+  })
+
+  it('② のたたんだ行に, 始めた定義から変えた項目の数を出す', async () => {
+    recordedModels = { aaaaaaaaaaaa: RECORDED }
+    stubApi('/api/model')
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    await screen.findByText(/この問題に記録した定義を開きました/)
+    expect(screen.getByRole('button', { name: /^調整する/ })).toHaveTextContent('既定のまま')
+    await openAdjust()
+    fireEvent.click(screen.getByRole('button', { name: '入力' }))
+    expect(screen.getByRole('button', { name: /^調整する/ })).toHaveTextContent('1 項目を変えた')
   })
 })

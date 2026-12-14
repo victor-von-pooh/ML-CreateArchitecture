@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url'
 
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
+import { decide, openEditor, reloadEditor } from './panes.ts'
+
 // e2e/serve.sh が ML-EDA と ML-Quest で作った, 書き出したデータセット (3 列の
 // 3 クラスの分類) と学習のプロジェクトの骨組み
 const dataset = fileURLToPath(new URL('.work/dataset', import.meta.url))
@@ -33,9 +35,13 @@ test.describe.configure({ mode: 'serial' })
 
 // このファイルのテストがプロジェクトに書くモデルの定義
 const written = [
-  ...['model.yaml', 'e2e_candidate.yaml', 'e2e_picked.yaml', 'e2e_from_run.yaml'].map(
-    (name) => `${project}/models/${name}`,
-  ),
+  ...[
+    'model.yaml',
+    'e2e_candidate.yaml',
+    'e2e_picked.yaml',
+    'e2e_from_run.yaml',
+    'e2e_narrow.yaml',
+  ].map((name) => `${project}/models/${name}`),
   ...[anomalyProject, upliftProject, priceProject, demandProject, rankProject].map(
     (place) => `${place}/models/model.yaml`,
   ),
@@ -100,7 +106,7 @@ async function expectSaved(page: Page, dialog: Locator, file: string, overwrite 
 }
 
 test('データセットから入力と出力を作ると, エラー無しで形が出る', async ({ page }) => {
-  await page.goto('/')
+  await openEditor(page)
   const dialog = await openDialog(page)
   const section = dialog.getByRole('region', { name: 'データセットから入力と出力を作る' })
   await section.getByLabel('データセットのフォルダ').fill(dataset)
@@ -112,13 +118,13 @@ test('データセットから入力と出力を作ると, エラー無しで形
   await expect(result).toContainText('クラス 3、出力の値の数 3')
   await expect(result).toContainText('全結合の head (出力の値 3 個) を置き')
   await expect(result).toContainText(
-    'このまま保存して学習できます。層を足すときは左の一覧から部品を置いて',
+    'このまま保存して学習できます。層を足すときは、「調整する」を開いて左の一覧から部品を置き',
   )
   await dialog.getByRole('button', { name: '閉じる' }).click()
 
   // 部品の無い定義に head が置かれ, 形の推定で [4, 3] が出る
   await expect(page.locator('[data-id="head"]')).toContainText('[4, 3]', { timeout: 20_000 })
-  await expect(page.locator('header')).toContainText('エラー 0 件')
+  await expect(decide(page)).toContainText('エラー 0 件')
 
   // 元に戻すで, 入れる前 (部品の無い定義) に戻る
   await page.getByRole('button', { name: '元に戻す' }).click()
@@ -129,7 +135,7 @@ test('表の分類の雛形 mlp に表のデータセットを入れると, fc1 
   page,
 }) => {
   // 同梱の mlp (入力 16 列, 3 クラス) を開き, 3 列の 3 クラスの表を入れる
-  await page.goto('/')
+  await openEditor(page)
   await page.getByRole('button', { name: '開く' }).click()
   await page.getByRole('button', { name: /^mlp/ }).click()
   await expect(page.locator('[data-id="fc1"]')).toBeVisible()
@@ -142,7 +148,7 @@ test('表の分類の雛形 mlp に表のデータセットを入れると, fc1 
 
   // 入力に直につながる fc1 は列の数, 出力の手前の head はクラスの数になる
   await expect(page.locator('[data-id="head"]')).toContainText('[4, 3]', { timeout: 20_000 })
-  await expect(page.locator('header')).toContainText('エラー 0 件')
+  await expect(decide(page)).toContainText('エラー 0 件')
   await page.locator('[data-id="fc1"]').click()
   await expect(page.getByLabel('in_features')).toHaveValue('3')
   await page.locator('[data-id="head"]').click()
@@ -152,7 +158,7 @@ test('表の分類の雛形 mlp に表のデータセットを入れると, fc1 
 test('同梱の U-Net の例を, ファイルの組のデータセットのチャンネルとクラスの数に合わせる', async ({
   page,
 }) => {
-  await page.goto('/')
+  await openEditor(page)
   await page.getByRole('button', { name: '開く', exact: true }).click()
   await page.getByRole('button', { name: 'unet_segmentation', exact: true }).click()
   await expect(page.locator('[data-id="head"]')).toContainText('[4, 2, 32, 32]', {
@@ -181,13 +187,13 @@ test('同梱の U-Net の例を, ファイルの組のデータセットのチ�
   await expect(page.locator('[data-id="head"]')).toContainText('[4, 3, 32, 32]', {
     timeout: 20_000,
   })
-  await expect(page.locator('header')).toContainText('エラー 0 件')
+  await expect(decide(page)).toContainText('エラー 0 件')
 })
 
 test('同梱の点群の例を, ファイルの組のデータセットの入力の点の数と出す点の数に合わせる', async ({
   page,
 }) => {
-  await page.goto('/')
+  await openEditor(page)
   await page.getByRole('button', { name: '開く', exact: true }).click()
   await page.getByRole('button', { name: 'point_cloud_predictor', exact: true }).click()
   await expect(page.locator('[data-id="cloud"]')).toContainText('[4, 256, 3]', {
@@ -215,7 +221,7 @@ test('同梱の点群の例を, ファイルの組のデータセットの入力
   await expect(page.locator('[data-id="cloud"]')).toContainText('[4, 64, 3]', {
     timeout: 20_000,
   })
-  await expect(page.locator('header')).toContainText('エラー 0 件')
+  await expect(decide(page)).toContainText('エラー 0 件')
 
   // 入れた後の雛形にも, 入れ直せる (今の値を雛形の引数として読む)
   const again = await openDialog(page)
@@ -231,7 +237,7 @@ test('同梱の点群の例を, ファイルの組のデータセットの入力
 test('同梱の拡散の例に表のデータセットを入れると, 残す時刻の入力のバッチをそろえて形が出る', async ({
   page,
 }) => {
-  await page.goto('/')
+  await openEditor(page)
   await page.getByRole('button', { name: '開く', exact: true }).click()
   await page.getByRole('button', { name: 'diffusion_denoiser', exact: true }).click()
   await expect(page.locator('[data-id="head"]')).toContainText('[8, 16]', { timeout: 20_000 })
@@ -260,11 +266,11 @@ test('同梱の拡散の例に表のデータセットを入れると, 残す時
 
   // x_fc と t_act の和 (add) が通り, 出力 noise のつなぎ元 head が [4, 3] になる
   await expect(page.locator('[data-id="head"]')).toContainText('[4, 3]', { timeout: 20_000 })
-  await expect(page.locator('header')).toContainText('エラー 0 件')
+  await expect(decide(page)).toContainText('エラー 0 件')
 })
 
 test('データセットでない場所は, 理由を出して定義を変えない', async ({ page }) => {
-  await page.goto('/')
+  await openEditor(page)
   const dialog = await openDialog(page)
   const section = dialog.getByRole('region', { name: 'データセットから入力と出力を作る' })
   await section.getByLabel('データセットのフォルダ').fill(project)
@@ -275,7 +281,7 @@ test('データセットでない場所は, 理由を出して定義を変えな
 test('学習のプロジェクトに保存すると, 学習のスクリプトが読む場所に書き, 2 回目は上書きを確かめる', async ({
   page,
 }) => {
-  await page.goto('/')
+  await openEditor(page)
   let dialog = await openDialog(page)
   const data = dialog.getByRole('region', { name: 'データセットから入力と出力を作る' })
   await data.getByLabel('データセットのフォルダ').fill(dataset)
@@ -325,7 +331,7 @@ test('名前を変えて学習のプロジェクトに保存すると, models/ �
   const config = `${project}/configs/default/train.yaml`
   const configBefore = readFileSync(config, 'utf-8')
   const modelBefore = readFileSync(modelFile, 'utf-8')
-  await page.goto('/')
+  await openEditor(page)
   const dialog = await openDialog(page)
   const save = dialog.getByRole('region', { name: '学習のプロジェクトに保存' })
   await save.getByLabel('学習のプロジェクトか問題').fill(project)
@@ -389,7 +395,7 @@ test('名前を変えて学習のプロジェクトに保存すると, models/ �
 test('記録の無いプロジェクトでも, 保存先を確かめると config のデータセットの場所が入る', async ({
   page,
 }) => {
-  await page.goto('/')
+  await openEditor(page)
   const dialog = await openDialog(page)
   const save = dialog.getByRole('region', { name: '学習のプロジェクトに保存' })
   await save.getByLabel('学習のプロジェクトか問題').fill(project)
@@ -406,7 +412,7 @@ test('記録の無いプロジェクトでも, 保存先を確かめると confi
 test('問題の設定を一覧から選ぶと, 記録のデータセットと保存先が入り, そのまま保存できる', async ({
   page,
 }) => {
-  await page.goto('/')
+  await openEditor(page)
   const dialog = await openDialog(page)
   const list = dialog.getByRole('list', { name: '問題の設定の段階で保存した問題' })
 
@@ -454,7 +460,7 @@ test('問題の設定を一覧から選ぶと, 記録のデータセットと保
   await expect(page.getByRole('button', { name: '保存', exact: true })).toBeVisible()
   await expect(page.getByText('学習のプロジェクトに保存済み')).toBeVisible()
   await page.waitForTimeout(1500)
-  await page.reload()
+  await reloadEditor(page)
   await expect(page.locator('.react-flow')).toBeVisible()
   await expect(page.getByRole('region', { name: '保存していない定義の下書き' })).toHaveCount(0)
 })
@@ -462,7 +468,7 @@ test('問題の設定を一覧から選ぶと, 記録のデータセットと保
 test('雛形のある問題の設定を新しく始めるときに選ぶと雛形を開き, 定義があるときは選べるようにする', async ({
   page,
 }) => {
-  await page.goto('/')
+  await openEditor(page)
   let dialog = await openDialog(page)
   let rank = dialog
     .getByRole('list', { name: '問題の設定の段階で保存した問題' })
@@ -487,7 +493,7 @@ test('雛形のある問題の設定を新しく始めるときに選ぶと雛�
   await expect(page.getByText('雛形 two_tower_retrieval を開きました')).toHaveCount(0)
 
   // 既に定義がある場合は上書きせず, 「雛形を開く」で選ぶ
-  await page.goto('/')
+  await openEditor(page)
   await page.getByRole('button', { name: '開く', exact: true }).click()
   await page.getByRole('button', { name: 'mlp', exact: true }).click()
   await expect(page.locator('[data-id="fc1"]')).toBeVisible({ timeout: 20_000 })
@@ -526,7 +532,7 @@ test('雛形のある問題の設定を新しく始めるときに選ぶと雛�
 test('異常の検知の問題の設定を新しく始めるときに選ぶと自己符号化器の雛形を開き, 入力と出力の幅を学習に使う列の数にする', async ({
   page,
 }) => {
-  await page.goto('/')
+  await openEditor(page)
   const dialog = await openDialog(page)
   const problems = dialog.getByRole('list', { name: '問題の設定の段階で保存した問題' })
   const anomaly = problems.getByRole('button', { name: /e2e の異常の検知/ })
@@ -595,7 +601,7 @@ test('異常の検知の問題の設定を新しく始めるときに選ぶと�
   // 入れた後の形を先に待つ)
   await expect(page.locator('[data-id="dec2"]')).toContainText('[4, 3]', { timeout: 20_000 })
   await expect(page.locator('[data-id="enc2"]')).toContainText('[4, 4]')
-  await expect(page.locator('header')).toContainText('エラー 0 件')
+  await expect(decide(page)).toContainText('エラー 0 件')
   // 学習のプロジェクトに書いた定義なので, 保存の目印 (*) は出さず, 保存済みと出す
   await expect(page.getByRole('button', { name: '保存', exact: true })).toBeVisible()
   await expect(page.getByText('学習のプロジェクトに保存済み')).toBeVisible()
@@ -604,7 +610,7 @@ test('異常の検知の問題の設定を新しく始めるときに選ぶと�
 test('効果の見積もりの問題の設定を新しく始めるときに選ぶと効果の雛形を開き, 入力の幅を処置の列を除いた列の数にする', async ({
   page,
 }) => {
-  await page.goto('/')
+  await openEditor(page)
   const dialog = await openDialog(page)
   const uplift = dialog
     .getByRole('list', { name: '問題の設定の段階で保存した問題' })
@@ -668,7 +674,7 @@ test('効果の見積もりの問題の設定を新しく始めるときに選�
   })
   await expect(page.locator('[data-id="treated2"]')).toContainText('[4, 1]')
   await expect(page.locator('[data-id="control2"]')).toContainText('[4, 1]')
-  await expect(page.locator('header')).toContainText('エラー 0 件')
+  await expect(decide(page)).toContainText('エラー 0 件')
   // 学習のプロジェクトに書いた定義なので, 保存の目印 (*) は出さず, 保存済みと出す
   await expect(page.getByRole('button', { name: '保存', exact: true })).toBeVisible()
   await expect(page.getByText('学習のプロジェクトに保存済み')).toBeVisible()
@@ -677,7 +683,7 @@ test('効果の見積もりの問題の設定を新しく始めるときに選�
 test('価格の最適化の問題の設定を新しく始めるときに選ぶと売れ行きの雛形を開き, 入力の幅を特徴の列と値段の列の数にする', async ({
   page,
 }) => {
-  await page.goto('/')
+  await openEditor(page)
   const dialog = await openDialog(page)
   const price = dialog
     .getByRole('list', { name: '問題の設定の段階で保存した問題' })
@@ -742,7 +748,7 @@ test('価格の最適化の問題の設定を新しく始めるときに選ぶ�
     timeout: 20_000,
   })
   await expect(page.locator('[data-id="units_softplus"]')).toContainText('[4, 1]')
-  await expect(page.locator('header')).toContainText('エラー 0 件')
+  await expect(decide(page)).toContainText('エラー 0 件')
   // 学習のプロジェクトに書いた定義なので, 保存の目印 (*) は出さず, 保存済みと出す
   await expect(page.getByRole('button', { name: '保存', exact: true })).toBeVisible()
   await expect(page.getByText('学習のプロジェクトに保存済み')).toBeVisible()
@@ -751,7 +757,7 @@ test('価格の最適化の問題の設定を新しく始めるときに選ぶ�
 test('需要の予測と発注の問題の設定を新しく始めるときに選ぶと需要の雛形を開き, 入力の幅と出力の値の数を学ぶ水準の数にする', async ({
   page,
 }) => {
-  await page.goto('/')
+  await openEditor(page)
   const dialog = await openDialog(page)
   const demand = dialog
     .getByRole('list', { name: '問題の設定の段階で保存した問題' })
@@ -820,7 +826,7 @@ test('需要の予測と発注の問題の設定を新しく始めるときに�
     timeout: 20_000,
   })
   await expect(page.locator('[data-id="demand_cumsum"]')).toContainText('[4, 4]')
-  await expect(page.locator('header')).toContainText('エラー 0 件')
+  await expect(decide(page)).toContainText('エラー 0 件')
   // 学習のプロジェクトに書いた定義なので, 保存の目印 (*) は出さず, 保存済みと出す
   await expect(page.getByRole('button', { name: '保存', exact: true })).toBeVisible()
   await expect(page.getByText('学習のプロジェクトに保存済み')).toBeVisible()
@@ -829,7 +835,7 @@ test('需要の予測と発注の問題の設定を新しく始めるときに�
 test('ランキングの問題の設定を選んで入力と出力を作ると, 入力の大きさを学習用のユーザーと品物の数にし, 決め方を出す', async ({
   page,
 }) => {
-  await page.goto('/')
+  await openEditor(page)
   const dialog = await openDialog(page)
   await dialog
     .getByRole('list', { name: '問題の設定の段階で保存した問題' })
@@ -878,13 +884,13 @@ test('ランキングの問題の設定を選んで入力と出力を作ると, 
   await expectSaved(page, dialog, file)
   await dialog.getByRole('button', { name: '閉じる' }).click()
   await expect(page.locator('[data-id="user_fc1"]')).toBeVisible({ timeout: 20_000 })
-  await expect(page.locator('header')).toContainText('エラー 0 件', { timeout: 20_000 })
+  await expect(decide(page)).toContainText('エラー 0 件', { timeout: 20_000 })
 })
 
 test('名前を書いてから問題の設定を一覧から選ぶと, 記録のプロジェクトの models/ の下の名前が保存先になる', async ({
   page,
 }) => {
-  await page.goto('/')
+  await openEditor(page)
   const dialog = await openDialog(page)
   const save = dialog.getByRole('region', { name: '学習のプロジェクトに保存' })
   await save.getByLabel('models/ の下の名前').fill('e2e_picked')
@@ -900,7 +906,7 @@ test('名前を書いてから問題の設定を一覧から選ぶと, 記録の
 test('確認が重なった場合は最後の確認の結果だけを出し, 確認に失敗すると一覧の選択を外す', async ({
   page,
 }) => {
-  await page.goto('/')
+  await openEditor(page)
   const dialog = await openDialog(page)
   const list = dialog.getByRole('list', { name: '問題の設定の段階で保存した問題' })
   const recorded = list.getByRole('button', { name: /e2e の売上/ })
@@ -967,7 +973,7 @@ test('確認が重なった場合は最後の確認の結果だけを出し, 確
 test('実験の定義のコピーを開き, 名前を付けてプロジェクトの models/ に保存する', async ({
   page,
 }) => {
-  await page.goto('/')
+  await openEditor(page)
   await page.getByRole('button', { name: '開く', exact: true }).click()
   const open = page.getByRole('dialog', { name: '定義を開く' })
   const copies = open.getByRole('region', { name: '学習の実験の定義のコピー' })
@@ -994,4 +1000,43 @@ test('実験の定義のコピーを開き, 名前を付けてプロジェクト
   await target.getByRole('button', { name: 'この場所に保存' }).click()
   await expect(save.getByRole('status')).toContainText('models/e2e_from_run.yaml に保存しました')
   expect(readFileSync(`${project}/models/e2e_from_run.yaml`, 'utf-8')).toContain('e2e_fc')
+})
+
+test('幅 390 でも, ② と ③ を開かずに ① だけで入力と出力を作って学習のプロジェクトに保存できる', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  // ② と ③ はたたんで始まり, ① は画面の幅に収まる
+  for (const title of [/^調整する/, /^詳しく見る/]) {
+    await expect(page.getByRole('button', { name: title })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+  }
+  const main = decide(page).getByRole('button', { name: 'データセットと学習のプロジェクト' })
+  await expect(main).toBeInViewport()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  const dialog = await openDialog(page)
+  const section = dialog.getByRole('region', { name: 'データセットから入力と出力を作る' })
+  await section.getByLabel('データセットのフォルダ').fill(dataset)
+  await section.getByRole('button', { name: '入力と出力を作る' }).click()
+  await expect(section.getByRole('status')).toContainText('入力 x [4, 3]')
+  const save = dialog.getByRole('region', { name: '学習のプロジェクトに保存' })
+  await save.getByLabel('学習のプロジェクトか問題').fill(project)
+  await save.getByLabel('models/ の下の名前').fill('e2e_narrow')
+  await save.getByRole('button', { name: '保存先を確認する' }).click()
+  await save
+    .getByRole('group', { name: '保存先' })
+    .getByRole('button', { name: 'この場所に保存' })
+    .click()
+  await expect(save.getByRole('status')).toContainText('models/e2e_narrow.yaml に保存しました')
+  expect(readFileSync(`${project}/models/e2e_narrow.yaml`, 'utf-8')).toContain('head')
+  await dialog.getByRole('button', { name: '閉じる' }).click()
+  // ① にエラーの数が出て, ② と ③ はたたんだまま
+  await expect(decide(page)).toContainText('エラー 0 件', { timeout: 20_000 })
+  await expect(page.getByRole('button', { name: /^調整する/ })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  )
 })

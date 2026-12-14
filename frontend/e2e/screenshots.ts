@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url'
 
 import { chromium, type Page } from '@playwright/test'
 
+import { decide, openFold } from './panes.ts'
+
 const port = Number(process.env.E2E_PORT ?? 8792)
 const work = fileURLToPath(new URL('.work', import.meta.url))
 const images = fileURLToPath(new URL('../../docs/images', import.meta.url))
@@ -84,6 +86,7 @@ async function fresh() {
   const page = await context.newPage()
   page.on('dialog', (dialog) => void dialog.accept())
   await page.goto('/')
+  await openFold(page, '調整する')
   return page
 }
 
@@ -244,13 +247,12 @@ page = await fresh()
 await openExample(page, 'cnn_classifier', 'head', '[4, 10]')
 await arrange(page, 2)
 await shoot(page, 'cnn', guide)
-await page.getByRole('button', { name: 'その他の操作' }).click()
-await page.getByRole('menuitem', { name: 'YAML を見る' }).click()
+await openFold(page, '詳しく見る')
+await page.getByRole('button', { name: 'YAML を見る' }).click()
 await page.getByRole('dialog').waitFor()
 await shoot(page, 'yaml', guide)
 await page.keyboard.press('Escape')
-await page.getByRole('button', { name: 'その他の操作' }).click()
-await page.getByRole('menuitem', { name: 'Python のコードを見る' }).click()
+await page.getByRole('button', { name: 'Python のコードを見る' }).click()
 await page.getByRole('dialog').waitFor()
 await shoot(page, 'python', guide)
 await page.keyboard.press('Escape')
@@ -289,8 +291,8 @@ await page
   .getByRole('button', { name: /^sub\.first_mlp/ })
   .first()
   .click()
-await page.locator('header').getByRole('button', { name: '出力' }).click()
-await page.locator('header').getByText('パラメータ数 68').waitFor({ timeout: 20_000 })
+await page.getByRole('button', { name: '出力', exact: true }).click()
+await decide(page).getByText('パラメータ数 68').waitFor({ timeout: 20_000 })
 await arrange(page, 0)
 await shoot(page, 'subgraph_use', guide)
 await page.waitForTimeout(2500)

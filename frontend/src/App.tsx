@@ -4,10 +4,12 @@ import { PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from '
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 
 import { ApiError, useApi, type ProblemList } from './api/client'
-import { Badge, Button, ErrorBox, PageHeader, Spinner } from './components/ui'
+import { Badge, Button, ErrorBox, Fold, PageHeader, Spinner } from './components/ui'
 import { Canvas } from './features/editor/Canvas'
 import { Inspector } from './features/editor/Inspector'
 import { Palette } from './features/editor/Palette'
+import { DecideIssues, RemainingMark } from './features/editor/Panes'
+import { useLicenses } from './lib/useLicenses'
 import { Toolbar, type SavedNotice } from './features/editor/Toolbar'
 import { SubgraphDialog } from './features/editor/SubgraphDialog'
 import {
@@ -53,7 +55,8 @@ import {
 } from './lib/draft'
 import { useHistory } from './lib/history'
 import { useDatasetMismatch } from './lib/datasetMismatch'
-import { withoutUnstarted } from './lib/issues'
+import { isUnstarted, withoutUnstarted } from './lib/issues'
+import { adjustSummary } from './lib/changes'
 import { backStage, useProgress } from './lib/progress'
 import {
   outsideStage,
@@ -94,6 +97,13 @@ function Editor() {
   // 保存する定義 (whole) と, 画面で編集している定義 (spec. 部分モデルを
   // 編集している間はその部分モデル)
   const whole = history.value
+  // 始めた定義 (開いた定義, 雛形, 下書き, データセットから作った定義). 「調整する」のたたんだ行に,
+  // ここから変えた項目の数を出す
+  const [baseline, setBaseline] = useState<Spec>(() => withStateVersion(emptySpec()))
+  const resetTo = (placed: Spec) => {
+    history.reset(placed)
+    setBaseline(placed)
+  }
   // 最新の定義 (読み込みを待つ操作が, 待った後の定義を使うため)
   const latest = useRef(whole)
   useEffect(() => {
@@ -172,6 +182,8 @@ function Editor() {
     () => new Map((units.data ?? []).map((unit) => [unit.name, unit])),
     [units.data],
   )
+  // 学習済みの重みを読むノードのライセンス (確認が要るものを ① に, 他を ③ に出す)
+  const licenses = useLicenses(whole, baseUnits)
   // (使えない部品と登録されていない部品は, 定義からポートを推し量って線を描く)
   const unitsFor = useCallback(
     (target: Spec) => {
@@ -264,6 +276,16 @@ function Editor() {
     const wide = typeof window === 'undefined' || window.innerWidth >= 1200
     return { left: wide, right: wide }
   })
+  // ② 調整する欄と ③ 詳しく見る欄の中身を描く先 (Fold を開くまでは null)
+  const [adjustTarget, setAdjustTarget] = useState<HTMLElement | null>(null)
+  const [detailTarget, setDetailTarget] = useState<HTMLElement | null>(null)
+  // ② を開き直した回数 (① の直すところを押したときなどに, たたんでいれば開いて作り直す)
+  const [adjustKey, setAdjustKey] = useState(0)
+  const openAdjust = () => {
+    // 開いていれば作り直さない (部品の一覧の検索の文字などを残すため)
+    if (adjustTarget?.isConnected && !adjustTarget.closest('[hidden]')) return
+    setAdjustKey((count) => count + 1)
+  }
   // 保存した通知 (少しの間だけ上の操作に出す)
   const [savedNotice, setSavedNotice] = useState<SavedNotice | null>(null)
   // URL で頼まれた枠 (`?dialog=project`. ML-Studio の進みの次の操作). 上の操作が作り直されても
@@ -288,6 +310,8 @@ function Editor() {
   }, [])
   // 部品の一覧に出す, 部分モデルの操作の結果の通知
   const [notice, setNotice] = useState<{ text: string; title?: string } | null>(null)
+  // 定義を開いた結果の通知 (問題に記録した定義を開いた, 開かなかった, 実験のコピーを開いた). ① に出す
+  const [startNotice, setStartNotice] = useState<{ text: string; title?: string } | null>(null)
   const notify = (text: string) => setNotice({ text })
   const dirty = useMemo(() => JSON.stringify(whole) !== saved, [whole, saved])
   // 前提が足りない文と戻るボタンの元 (読めないときは何も出さない)
@@ -379,7 +403,7 @@ function Editor() {
     // unwritten でなく dirty で見る. 学習のプロジェクトに書いた後の定義も, アプリの保存場所と
     // 違えば画面の書きかけとして残し, 記録した定義で置き換えない
     if (mounting ? dirty : before === null && dirty) {
-      if (!mounting) setNotice({ text: NOT_OPENED })
+      if (!mounting) setStartNotice({ text: NOT_OPENED })
       // 問題を選ぶ前の書きかけは, 選んだ問題の物として扱う (その問題に保存できるように)
       if (!mounting) setOwner(after)
       return
@@ -422,7 +446,7 @@ function Editor() {
     if (seq !== switchSeq.current) return
     if (JSON.stringify(latest.current) !== base) {
       const from = onScreen.current
-      setNotice({
+      setStartNotice({
         text:
           typeof from === 'string' && from !== after
             ? `${NOT_OPENED}画面の定義は問題「${problemName(from)}」で作ったものです。`
@@ -443,7 +467,7 @@ function Editor() {
     // 閉じる. 名前が同じなら閉じない)
     if (typedName !== null) setNameEpoch((count) => count + 1)
     setOwnFile(null)
-    setNotice(
+    setStartNotice(
       recorded
         ? {
             text: `この問題に記録した定義を開きました (${short(recorded.path)})。`,
@@ -455,7 +479,7 @@ function Editor() {
             }
           : null,
     )
-    history.reset(placed)
+    resetTo(placed)
     setEditing(null)
     setSaved(JSON.stringify(placed))
     setFileName(
@@ -760,6 +784,7 @@ function Editor() {
     }
     if (key === '/') {
       // 畳んでいる場合は開いてから (開いた後の描画で) 移る
+      openAdjust()
       setPanels((current) => ({ ...current, left: true }))
       setSearchRequest((count) => count + 1)
       return true
@@ -877,17 +902,139 @@ function Editor() {
     )
   }
 
+  // 前提が不足 (R16) の間は, ① に前提が不足の文と戻るボタンだけを出し, ② と ③ は出さない
+  const blocked = progress?.state === 'blocked'
+  // ① の頭に出す, 残っている決めること (ML-Studio の進捗の次の操作か, 始め方の案内)
+  const remaining =
+    blocked || progress?.state === 'skip'
+      ? null
+      : progress?.next && (progress.state === 'none' || progress.state === 'stale')
+        ? progress.next.detail
+        : progress?.state === 'done'
+          ? progress.summary
+          : isUnstarted(whole)
+            ? '「データセットと学習のプロジェクト」で入力と出力を作るか、「同梱の例から始める」で例を開きます。部品を 1 つずつ並べるときは、下の「調整する」を開きます。'
+            : '組み立てたら、「データセットと学習のプロジェクト」の「この場所に保存」で、学習のプロジェクトに保存します。'
+  const lead = (
+    <>
+      {startNotice && (
+        <p role="status" title={startNotice.title} className="text-[13px] text-ink-2">
+          {startNotice.text}
+        </p>
+      )}
+      {progress?.state === 'skip' && (
+        <p role="status" className="text-[15px] text-ink-2">
+          {progress.summary}
+        </p>
+      )}
+      {progress?.state === 'blocked' && (
+        <section
+          aria-label="前提が不足"
+          className="flex flex-wrap items-center gap-3 text-[15px] text-warning-text"
+        >
+          <span role="status">{progress.summary}</span>
+          {onStageChange && back && (
+            <Button variant="secondary" onClick={() => onStageChange(back)}>
+              {STAGE_NAMES[back]}の段階へ戻る
+            </Button>
+          )}
+        </section>
+      )}
+      {mismatch && (
+        <p role="status" className="flex flex-wrap items-center gap-2 text-[13px]">
+          <Badge tone="warn">形の食い違い</Badge>
+          <span>{mismatch}</span>
+        </p>
+      )}
+      {draft && (
+        <section
+          aria-label="保存していない定義の下書き"
+          className="flex flex-wrap items-center gap-2 rounded-md bg-accent-soft px-3 py-1.5 text-xs"
+        >
+          <span>
+            保存していない定義 <span className="font-mono">{draft.saveName ?? draft.fileName}</span>{' '}
+            ({formatTime(draft.time)}) の下書きがあります。
+          </span>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => {
+              if (
+                unwritten &&
+                !window.confirm('保存していない今の変更を捨てて、下書きを戻しますか。')
+              ) {
+                return
+              }
+              let placed: Spec
+              try {
+                placed = withStateVersion(placeMissing(draft.spec, unitsFor(draft.spec)))
+              } catch {
+                clearDraft(draft.tab)
+                setDraft(null)
+                return
+              }
+              // 戻した下書きは, この画面のものとして書き直す
+              if (draft.tab !== draftKey(screenScope)) clearDraft(draft.tab)
+              resetTo(placed)
+              window.requestAnimationFrame(() => showReadable())
+              setFileName(draft.fileName)
+              setTypedName(draft.saveName ?? null)
+              setNameEpoch((count) => count + 1)
+              setOwnFile(draft.ownFile)
+              // 保存していない変更として戻す
+              setSaved('')
+              setProjectSaved(null)
+              setEditPath([])
+              setSelected(null)
+              setDraft(null)
+            }}
+            className="rounded border border-line bg-surface px-2 py-0.5 font-medium hover:bg-surface-2"
+          >
+            下書きを開く
+          </button>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => {
+              // 同じ問題のそれより古い下書きも削除 (次に開いたときに出てこないように)
+              clearScopeDrafts(
+                { project: draft.project ?? null, part: draft.part ?? null },
+                draft.time,
+              )
+              setDraft(null)
+            }}
+            className="rounded px-2 py-0.5 text-ink-2 hover:bg-surface-2"
+          >
+            下書きを捨てる
+          </button>
+        </section>
+      )}
+      {remaining && (
+        <p className="flex gap-2 text-[15px]">
+          <RemainingMark error={false} />
+          <span>{remaining}</span>
+        </p>
+      )}
+    </>
+  )
+  // ① の直すところとライセンスから, ノードか出力を選んで ② の詳細で開く
+  const pick = (id: string, sub: string | null) => {
+    openAdjust()
+    if (sub !== null) openPath([sub])
+    else if (validPath.length > 0 && !(id in spec.nodes) && !id.startsWith('output:')) openPath([])
+    setPanels((current) => ({ ...current, right: true }))
+    window.requestAnimationFrame(() => setSelected(id))
+  }
+
   return (
     <>
-      <div className="flex h-full flex-col bg-bg text-ink">
-        {/* キーボードで, 上の操作と部品の一覧を飛ばしてキャンバスへ移る */}
-        <a
-          href="#canvas"
-          className="sr-only z-50 rounded-md border border-accent bg-surface text-sm focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:px-3 focus:py-2"
-        >
-          キャンバスへ移る
-        </a>
+      <div className="h-full overflow-y-auto bg-bg pb-3 text-ink">
         <Toolbar
+          blocked={blocked}
+          lead={lead}
+          adjustTarget={adjustTarget}
+          detailTarget={detailTarget}
+          licenses={licenses}
           // 開いた定義が変わったか下書きを戻したら, 保存する名前の欄を作り直す
           key={`${fileName}:${nameEpoch}`}
           initialName={typedName ?? undefined}
@@ -914,7 +1061,8 @@ function Editor() {
             setTypedName(null)
             setNameEpoch((count) => count + 1)
             // 前の定義の部分モデルの通知は消す. 実験のコピーは, 保存の仕方を知らせる
-            setNotice(
+            setNotice(null)
+            setStartNotice(
               source === 'experiment'
                 ? {
                     text: `実験の定義のコピーを開きました。「データセットと学習のプロジェクト」の「学習のプロジェクトに保存」で、models/ の下の名前（例: ${name}）を付けて保存できます。`,
@@ -925,7 +1073,7 @@ function Editor() {
             // 位置の無いもの (手で書いた定義など) は, 開いたときに一度だけ
             // 段に分けた位置を書く (後の編集で動かないように)
             const placed = withStateVersion(placeMissing(loaded, unitsFor(loaded)))
-            history.reset(placed)
+            resetTo(placed)
             setEditing(null)
             setSaved(JSON.stringify(placed))
             // 開いた定義を, 層の名前が読める倍率で見せる
@@ -989,6 +1137,7 @@ function Editor() {
               : null
             const applied = applyDatasetInputs(current, info, unitsFor(current), adapted)
             setHistory(applied.spec)
+            setBaseline(withStateVersion(applied.spec))
             // 入れ直した定義も, 層の名前が読める倍率で入力の側から見せる
             window.requestAnimationFrame(() => showReadable())
             const lines = [
@@ -1019,13 +1168,14 @@ function Editor() {
             // ダイアログを閉じずに, 続けて入力と出力を作って保存できるように).
             // 開いた通知はダイアログの中に出す. 前の定義の通知は消す
             setNotice(null)
+            setStartNotice(null)
             setOwnFile(null)
             setProjectSaved(null)
             // ML-Studio で問題を選んでいれば, 雛形をおすすめの形として示すため部品の一覧を
             // 畳む (左上のボタンか / で 1 回で開ける)
             if (project !== null) setPanels((current) => ({ ...current, left: false }))
             const placed = withStateVersion(placeMissing(loaded, unitsFor(loaded)))
-            history.reset(placed)
+            resetTo(placed)
             setEditing(null)
             // まだどこにも保存していないので, 保存していない変更にする (閉じる
             // ときに確かめ, 下書きにも残す)
@@ -1033,278 +1183,214 @@ function Editor() {
             window.requestAnimationFrame(() => showReadable())
             setSelected(null)
           }}
-        />
-        {progress?.state === 'skip' && (
-          <p role="status" className="border-b border-line bg-surface-2 px-3 py-1.5 text-xs">
-            {progress.summary}
-          </p>
-        )}
-        {progress?.state === 'blocked' && (
-          <section
-            aria-label="前提が不足"
-            className="flex flex-wrap items-center gap-2 border-b border-line bg-surface-2 px-3 py-1.5 text-xs text-warning-text"
-          >
-            <span role="status">{progress.summary}</span>
-            {onStageChange && back && (
-              <Button variant="secondary" onClick={() => onStageChange(back)}>
-                {STAGE_NAMES[back]}の段階へ戻る
-              </Button>
-            )}
-          </section>
-        )}
-        {mismatch && (
-          <p
-            role="status"
-            className="flex flex-wrap items-center gap-2 border-b border-line bg-surface-2 px-3 py-1.5 text-[13px]"
-          >
-            <Badge tone="warn">形の食い違い</Badge>
-            <span>{mismatch}</span>
-          </p>
-        )}
-        {draft && (
-          <section
-            aria-label="保存していない定義の下書き"
-            className="flex flex-wrap items-center gap-2 border-b border-line bg-accent-soft px-3 py-1.5 text-xs"
-          >
-            <span>
-              保存していない定義{' '}
-              <span className="font-mono">{draft.saveName ?? draft.fileName}</span> (
-              {formatTime(draft.time)}) の下書きがあります。
-            </span>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => {
-                if (
-                  unwritten &&
-                  !window.confirm('保存していない今の変更を捨てて、下書きを戻しますか。')
-                ) {
-                  return
-                }
-                let placed: Spec
-                try {
-                  placed = withStateVersion(placeMissing(draft.spec, unitsFor(draft.spec)))
-                } catch {
-                  clearDraft(draft.tab)
-                  setDraft(null)
-                  return
-                }
-                // 戻した下書きは, この画面のものとして書き直す
-                if (draft.tab !== draftKey(screenScope)) clearDraft(draft.tab)
-                history.reset(placed)
-                window.requestAnimationFrame(() => showReadable())
-                setFileName(draft.fileName)
-                setTypedName(draft.saveName ?? null)
-                setNameEpoch((count) => count + 1)
-                setOwnFile(draft.ownFile)
-                // 保存していない変更として戻す
-                setSaved('')
-                setProjectSaved(null)
-                setEditPath([])
-                setSelected(null)
-                setDraft(null)
-              }}
-              className="rounded border border-line bg-surface px-2 py-0.5 font-medium hover:bg-surface-2"
-            >
-              下書きを開く
-            </button>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => {
-                // 同じ問題のそれより古い下書きも削除 (次に開いたときに出てこないように)
-                clearScopeDrafts(
-                  { project: draft.project ?? null, part: draft.part ?? null },
-                  draft.time,
-                )
-                setDraft(null)
-              }}
-              className="rounded px-2 py-0.5 text-ink-2 hover:bg-surface-2"
-            >
-              下書きを捨てる
-            </button>
-          </section>
-        )}
-        <div
-          className="grid min-h-0 flex-1"
-          style={{
-            // 畳んだ欄 (hidden) は格子に並ばないので, その列も作らない
-            gridTemplateColumns: [
-              panels.left ? '16rem' : null,
-              'minmax(0,1fr)',
-              panels.right ? '20rem' : null,
-            ]
-              .filter(Boolean)
-              .join(' '),
-          }}
         >
-          <aside
-            aria-label="部品の一覧"
-            hidden={!panels.left}
-            className="min-h-0 border-r border-line bg-surface"
-          >
-            <Palette
-              units={paletteUnits}
-              notice={notice}
-              onAdd={add}
-              onImport={() => setImporting(true)}
-              refreshable={refreshable}
-              onRefresh={(unit) => void refresh(unit.name.slice(SUBGRAPH_PREFIX.length))}
-              onRemove={(unit) => {
-                // 使っているノードがある部分モデルは消さない
-                const name = unit.name.slice(SUBGRAPH_PREFIX.length)
-                const users = subgraphUsers(whole, name)
-                if (users.nodes.length > 0) {
-                  notify(
-                    `部分モデル sub.${name} はノード ${users.nodes.join('、')} で使っているので消せません。先にそのノードを消してください。`,
-                  )
-                  return
-                }
-                if (users.subgraphs.length > 0) {
-                  notify(
-                    `部分モデル sub.${name} は部分モデル ${users.subgraphs.map((item) => `sub.${item}`).join('、')} の中で使っているので消せません。先にそちらを消してください。`,
-                  )
-                  return
-                }
-                setHistory(removeSubgraph(whole, name))
-                notify(`部分モデル sub.${name} を消しました。`)
-              }}
-            />
-          </aside>
-          <main id="canvas" tabIndex={-1} className="relative min-h-0 outline-none">
-            {/* 左右の欄を畳む (狭い画面でキャンバスを広く使う) */}
-            <button
-              type="button"
-              onClick={() => setPanels((current) => ({ ...current, left: !current.left }))}
-              aria-expanded={panels.left}
-              aria-label={panels.left ? '部品の一覧を畳む' : '部品の一覧を開く'}
-              title={panels.left ? '部品の一覧を畳む' : '部品の一覧を開く'}
-              className="absolute top-2 left-2 z-10 flex size-7 items-center justify-center rounded-md border border-line bg-surface text-ink-2 shadow-sm hover:bg-surface-2"
+          <DecideIssues spec={spec} check={checkData} licenses={licenses} onPick={pick} />
+        </Toolbar>
+        {!blocked && (
+          <div className="space-y-3 px-3 pt-3">
+            <Fold
+              title="調整する"
+              summary={adjustSummary(baseline, whole)}
+              key={adjustKey}
+              defaultOpen={adjustKey > 0}
             >
-              {panels.left ? (
-                <PanelLeftClose className="size-4" aria-hidden />
-              ) : (
-                <PanelLeftOpen className="size-4" aria-hidden />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => setPanels((current) => ({ ...current, right: !current.right }))}
-              aria-expanded={panels.right}
-              aria-label={panels.right ? '詳細を畳む' : '詳細を開く'}
-              title={panels.right ? '詳細を畳む' : '詳細を開く'}
-              className="absolute top-2 right-2 z-10 flex size-7 items-center justify-center rounded-md border border-line bg-surface text-ink-2 shadow-sm hover:bg-surface-2"
-            >
-              {panels.right ? (
-                <PanelRightClose className="size-4" aria-hidden />
-              ) : (
-                <PanelRightOpen className="size-4" aria-hidden />
-              )}
-            </button>
-            {editingName && (
-              <aside
-                aria-label="編集している部分モデル"
-                className="absolute top-2 left-1/2 z-10 flex max-w-[calc(100%-1rem)] -translate-x-1/2 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-accent bg-surface px-3 py-1.5 text-xs shadow-sm"
+              {/* キーボードで, 上の操作と部品の一覧を飛ばしてキャンバスへ移る */}
+              <a
+                href="#canvas"
+                className="sr-only rounded-md border border-accent bg-surface text-sm focus:not-sr-only focus:mb-2 focus:inline-block focus:px-3 focus:py-2"
               >
-                <nav aria-label="部分モデルの階層" className="flex flex-wrap items-center gap-1">
+                キャンバスへ移る
+              </a>
+              <div ref={setAdjustTarget} />
+              <div
+                className="grid h-[min(75vh,760px)] min-h-[420px] overflow-hidden rounded-md border border-line"
+                style={{
+                  // 畳んだ欄 (hidden) は格子に並ばないので, その列も作らない
+                  gridTemplateColumns: [
+                    panels.left ? '16rem' : null,
+                    'minmax(0,1fr)',
+                    panels.right ? '20rem' : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' '),
+                }}
+              >
+                <aside
+                  aria-label="部品の一覧"
+                  hidden={!panels.left}
+                  className="min-h-0 border-r border-line bg-surface"
+                >
+                  <Palette
+                    units={paletteUnits}
+                    notice={notice}
+                    onAdd={add}
+                    onImport={() => setImporting(true)}
+                    refreshable={refreshable}
+                    onRefresh={(unit) => void refresh(unit.name.slice(SUBGRAPH_PREFIX.length))}
+                    onRemove={(unit) => {
+                      // 使っているノードがある部分モデルは消さない
+                      const name = unit.name.slice(SUBGRAPH_PREFIX.length)
+                      const users = subgraphUsers(whole, name)
+                      if (users.nodes.length > 0) {
+                        notify(
+                          `部分モデル sub.${name} はノード ${users.nodes.join('、')} で使っているので消せません。先にそのノードを消してください。`,
+                        )
+                        return
+                      }
+                      if (users.subgraphs.length > 0) {
+                        notify(
+                          `部分モデル sub.${name} は部分モデル ${users.subgraphs.map((item) => `sub.${item}`).join('、')} の中で使っているので消せません。先にそちらを消してください。`,
+                        )
+                        return
+                      }
+                      setHistory(removeSubgraph(whole, name))
+                      notify(`部分モデル sub.${name} を消しました。`)
+                    }}
+                  />
+                </aside>
+                <main id="canvas" tabIndex={-1} className="relative min-h-0 outline-none">
+                  {/* 左右の欄を畳む (狭い画面でキャンバスを広く使う) */}
                   <button
                     type="button"
-                    data-edit-back
-                    onClick={() => openPath([])}
-                    className="rounded px-1 whitespace-nowrap text-accent-text hover:bg-surface-2"
+                    onClick={() => setPanels((current) => ({ ...current, left: !current.left }))}
+                    aria-expanded={panels.left}
+                    aria-label={panels.left ? '部品の一覧を畳む' : '部品の一覧を開く'}
+                    title={panels.left ? '部品の一覧を畳む' : '部品の一覧を開く'}
+                    className="absolute top-2 left-2 z-10 flex size-7 items-center justify-center rounded-md border border-line bg-surface text-ink-2 shadow-sm hover:bg-surface-2"
                   >
-                    本体
+                    {panels.left ? (
+                      <PanelLeftClose className="size-4" aria-hidden />
+                    ) : (
+                      <PanelLeftOpen className="size-4" aria-hidden />
+                    )}
                   </button>
-                  {validPath.map((name, index) => (
-                    <span key={name} className="flex items-center gap-1">
-                      <span aria-hidden className="text-ink-3">
-                        ›
-                      </span>
-                      {index === validPath.length - 1 ? (
-                        <span aria-current="page" className="font-mono">
-                          sub.{name}
-                        </span>
-                      ) : (
+                  <button
+                    type="button"
+                    onClick={() => setPanels((current) => ({ ...current, right: !current.right }))}
+                    aria-expanded={panels.right}
+                    aria-label={panels.right ? '詳細を畳む' : '詳細を開く'}
+                    title={panels.right ? '詳細を畳む' : '詳細を開く'}
+                    className="absolute top-2 right-2 z-10 flex size-7 items-center justify-center rounded-md border border-line bg-surface text-ink-2 shadow-sm hover:bg-surface-2"
+                  >
+                    {panels.right ? (
+                      <PanelRightClose className="size-4" aria-hidden />
+                    ) : (
+                      <PanelRightOpen className="size-4" aria-hidden />
+                    )}
+                  </button>
+                  {editingName && (
+                    <aside
+                      aria-label="編集している部分モデル"
+                      className="absolute top-2 left-1/2 z-10 flex max-w-[calc(100%-1rem)] -translate-x-1/2 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-accent bg-surface px-3 py-1.5 text-xs shadow-sm"
+                    >
+                      <nav
+                        aria-label="部分モデルの階層"
+                        className="flex flex-wrap items-center gap-1"
+                      >
                         <button
                           type="button"
-                          onClick={() => openPath(validPath.slice(0, index + 1))}
-                          className="rounded px-1 font-mono whitespace-nowrap text-accent-text hover:bg-surface-2"
+                          data-edit-back
+                          onClick={() => openPath([])}
+                          className="rounded px-1 whitespace-nowrap text-accent-text hover:bg-surface-2"
                         >
-                          sub.{name}
+                          本体
                         </button>
+                        {validPath.map((name, index) => (
+                          <span key={name} className="flex items-center gap-1">
+                            <span aria-hidden className="text-ink-3">
+                              ›
+                            </span>
+                            {index === validPath.length - 1 ? (
+                              <span aria-current="page" className="font-mono">
+                                sub.{name}
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => openPath(validPath.slice(0, index + 1))}
+                                className="rounded px-1 font-mono whitespace-nowrap text-accent-text hover:bg-surface-2"
+                              >
+                                sub.{name}
+                              </button>
+                            )}
+                          </span>
+                        ))}
+                      </nav>
+                      <span
+                        className="text-ink-3"
+                        title="変更はこの定義の中の部分モデルに入り、それを使う全てのノードに反映されます。"
+                      >
+                        を編集中 (変更は使っているノード{' '}
+                        {subgraphUsers(whole, editingName).nodes.length} 個すべてに反映)
+                      </span>
+                      {usage && Object.keys(usage.shapes).length > 0 && (
+                        <span
+                          className="text-ink-3"
+                          title="形の推定は本体でこの部分モデルを使う最初のノードに入る形で行います (保存する入力の形は変えません)。"
+                        >
+                          形はノード {usage.node} に入る形で推定
+                        </span>
                       )}
-                    </span>
-                  ))}
-                </nav>
-                <span
-                  className="text-ink-3"
-                  title="変更はこの定義の中の部分モデルに入り、それを使う全てのノードに反映されます。"
+                      {wholeErrors > 0 && (
+                        <span className="text-critical-text">本体にエラー {wholeErrors} 件</span>
+                      )}
+                      <span role="status" className="sr-only">
+                        sub.{editingName} を編集中
+                      </span>
+                    </aside>
+                  )}
+                  <Canvas
+                    onDropUnit={(name, position) => {
+                      const unit = unitMap.get(name)
+                      if (unit?.available) add(unit, false, position)
+                    }}
+                    onOpenSubgraph={(name) => openPath([...validPath, name])}
+                    spec={spec}
+                    units={unitMap}
+                    check={checkData}
+                    selected={current}
+                    onChange={setSpec}
+                    onSelect={setSelected}
+                  />
+                </main>
+                <aside
+                  aria-label="詳細"
+                  hidden={!panels.right}
+                  className="min-h-0 relative overflow-y-auto border-l border-line bg-surface"
                 >
-                  を編集中 (変更は使っているノード {subgraphUsers(whole, editingName).nodes.length}{' '}
-                  個すべてに反映)
-                </span>
-                {usage && Object.keys(usage.shapes).length > 0 && (
-                  <span
-                    className="text-ink-3"
-                    title="形の推定は本体でこの部分モデルを使う最初のノードに入る形で行います (保存する入力の形は変えません)。"
-                  >
-                    形はノード {usage.node} に入る形で推定
-                  </span>
-                )}
-                {wholeErrors > 0 && (
-                  <span className="text-critical-text">本体にエラー {wholeErrors} 件</span>
-                )}
-                <span role="status" className="sr-only">
-                  sub.{editingName} を編集中
-                </span>
-              </aside>
-            )}
-            <Canvas
-              onDropUnit={(name, position) => {
-                const unit = unitMap.get(name)
-                if (unit?.available) add(unit, false, position)
-              }}
-              onOpenSubgraph={(name) => openPath([...validPath, name])}
-              spec={spec}
-              units={unitMap}
-              check={checkData}
-              selected={current}
-              onChange={setSpec}
-              onSelect={setSelected}
-            />
-          </main>
-          <aside
-            aria-label="詳細"
-            hidden={!panels.right}
-            className="min-h-0 relative overflow-y-auto border-l border-line bg-surface"
-          >
-            {check.error && (
-              <div className="p-3">
-                <ErrorBox error={check.error} live={false} />
+                  {check.error && (
+                    <div className="p-3">
+                      <ErrorBox error={check.error} live={false} />
+                    </div>
+                  )}
+                  <Inspector
+                    spec={spec}
+                    units={unitMap}
+                    check={checkData}
+                    selected={current}
+                    onChange={setSpec}
+                    onSelect={setSelected}
+                    onDuplicate={duplicate}
+                    onEditSubgraph={(name) => openPath([...validPath, name])}
+                    forkable={forkable}
+                    onReadWeights={() => api.weights(latest.current)}
+                    onForkSubgraph={(node) => {
+                      const forked = forkSubgraph(whole, node, editingName)
+                      if (!forked) return
+                      setHistory(forked.spec)
+                      notify(
+                        `ノード ${node} は sub.${forked.name} (コピーしたもの) を使うようにしました。中身を変えても他のノードは変わりません。`,
+                      )
+                    }}
+                  />
+                </aside>
               </div>
-            )}
-            <Inspector
-              spec={spec}
-              units={unitMap}
-              check={checkData}
-              selected={current}
-              onChange={setSpec}
-              onSelect={setSelected}
-              onDuplicate={duplicate}
-              onEditSubgraph={(name) => openPath([...validPath, name])}
-              forkable={forkable}
-              onReadWeights={() => api.weights(latest.current)}
-              onForkSubgraph={(node) => {
-                const forked = forkSubgraph(whole, node, editingName)
-                if (!forked) return
-                setHistory(forked.spec)
-                notify(
-                  `ノード ${node} は sub.${forked.name} (コピーしたもの) を使うようにしました。中身を変えても他のノードは変わりません。`,
-                )
-              }}
-            />
-          </aside>
-        </div>
+            </Fold>
+            <Fold title="詳しく見る">
+              <div ref={setDetailTarget} />
+            </Fold>
+          </div>
+        )}
       </div>
       {importing && (
         <SubgraphDialog
