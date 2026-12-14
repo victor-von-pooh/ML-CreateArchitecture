@@ -228,10 +228,12 @@ async function openProjectDialog() {
 }
 
 beforeEach(() => {
-  // jsdom はダイアログを開けず, 大きさの変化も見られないので, 開いた目印と空の見張りを置く
+  // jsdom はダイアログを開けず, 大きさの変化も見られず, 画面を送れないので, 開いた目印,
+  // 空の見張り, 何もしない送りを置く
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
     this.open = true
   }
+  Element.prototype.scrollIntoView ??= () => undefined
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -1735,6 +1737,160 @@ describe('3 つの欄', () => {
     expect(await screen.findByText('入力 y は使われていません')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'YAML を見る' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Python のコードを見る' })).toBeInTheDocument()
+  })
+
+  it('直すところがある間は, ① の頭に直してから保存することを出す', async () => {
+    stubWithIssues()
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    const decide = await screen.findByRole('region', { name: '決めること' })
+    expect(
+      await within(decide).findByText(
+        /「直すところ」を直してから、.*「この場所に保存」で保存します。/,
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('② を開いてからたたんでも, ① の直すところを押すと開き直す', async () => {
+    stubWithIssues()
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    const fixes = await screen.findByRole('region', { name: '直すところ' })
+    await openAdjust()
+    fireEvent.click(screen.getByRole('button', { name: /^調整する/ }))
+    expect(screen.getByRole('button', { name: /^調整する/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+    fireEvent.click(within(fixes).getByRole('button', { name: /^head/ }))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /^調整する/ })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      ),
+    )
+    const detail = await screen.findByRole('complementary', { name: '詳細' })
+    expect(await within(detail).findByDisplayValue('head')).toBeInTheDocument()
+  })
+
+  it('② を開いている間に ① の直すところを押しても, ② を作り直さず検索の文字が残る', async () => {
+    stubWithIssues()
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    const fixes = await screen.findByRole('region', { name: '直すところ' })
+    await openAdjust()
+    const search = screen.getByPlaceholderText(/^部品を探す/)
+    fireEvent.change(search, { target: { value: 'Linear' } })
+    fireEvent.click(within(fixes).getByRole('button', { name: /^head/ }))
+    const detail = await screen.findByRole('complementary', { name: '詳細' })
+    expect(await within(detail).findByDisplayValue('head')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText(/^部品を探す/)).toBe(search)
+    expect(search).toHaveValue('Linear')
+  })
+
+  it('② と ③ の中には主なボタン (primary) を置かない', async () => {
+    stubWithIssues()
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    await screen.findByRole('region', { name: '直すところ' })
+    await openAdjust()
+    fireEvent.click(screen.getByRole('button', { name: /^詳しく見る/ }))
+    await screen.findByRole('button', { name: 'YAML を見る' })
+    for (const title of [/^調整する/, /^詳しく見る/]) {
+      const section = screen.getByRole('button', { name: title }).closest('section')!
+      expect(section.querySelector('.bg-primary-bg')).toBeNull()
+    }
+  })
+
+  it('一度も ② を開いていない間の Ctrl+S は, 保存せずに押す所を案内する', async () => {
+    recordedModels = { aaaaaaaaaaaa: RECORDED }
+    const fetchMock = stubApi('/api/model')
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    await screen.findByText(/この問題に記録した定義を開きました/)
+    fireEvent.keyDown(screen.getByRole('region', { name: '決めること' }), {
+      key: 's',
+      ctrlKey: true,
+    })
+    expect(
+      await screen.findByText('保存するときは、「調整する」を開き、上の「保存」を押します。'),
+    ).toBeInTheDocument()
+    expect(
+      fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === 'PUT'),
+    ).toBe(false)
+  })
+
+  it('本体のノードのライセンスの行を押すと, 部分モデルに同じ名前があっても本体で選ぶ', async () => {
+    const port = { description: '', optional: false, variadic: false }
+    const unit = {
+      name: 'hf.Enc',
+      category: 'hf',
+      source: '',
+      description: '',
+      params: [
+        {
+          name: 'name',
+          kind: 'str',
+          default: null,
+          required: true,
+          description: '',
+          minimum: null,
+          maximum: null,
+          choices: null,
+        },
+      ],
+      inputs: [{ name: 'input', ...port }],
+      outputs: [{ name: 'out', ...port }],
+      forward_params: [],
+      extra_params: false,
+      available: true,
+      reason: '',
+      weights_params: ['name'],
+    }
+    recordedModels = {
+      aaaaaaaaaaaa: {
+        format_version: 1,
+        name: 'licensed',
+        inputs: { x: { shape: [4, 16], ui: { x: 40, y: 160 } } },
+        nodes: {
+          enc: { unit: 'hf.Enc', params: { name: 'body-model' }, inputs: 'x' },
+          blk1: { unit: 'sub.blk', inputs: 'enc' },
+        },
+        outputs: { y: 'blk1' },
+        subgraphs: {
+          blk: {
+            inputs: { h: { shape: [4, 16] } },
+            nodes: { enc: { unit: 'hf.Enc', params: { name: 'sub-model' }, inputs: 'h' } },
+            outputs: { o: 'enc' },
+          },
+        },
+      },
+    }
+    const fetchMock = stubApi('/api/model')
+    const base = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.endsWith('/units')) return Response.json([unit])
+      if (url.endsWith('/pretrained')) {
+        const { params } = JSON.parse(String(init?.body)) as { params: { name: string } }
+        return Response.json({
+          unit: 'hf.Enc',
+          library: 'transformers',
+          model: params.name,
+          licenses: [],
+          confirmed: false,
+          status: 'unknown',
+          redistributable: false,
+          gated: false,
+          alert: true,
+          message: `${params.name} のライセンスを確認してください。`,
+        })
+      }
+      return base(input, init)
+    })
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    const licenses = await screen.findByRole('region', { name: '確認が要るライセンス' })
+    // 部分モデルの中のノードを選んで部分モデルを開いた後に, 本体のノードの行を押す
+    fireEvent.click(await within(licenses).findByRole('button', { name: /^sub\.blk の enc/ }))
+    const detail = await screen.findByRole('complementary', { name: '詳細' })
+    expect(await within(detail).findByDisplayValue('sub-model')).toBeInTheDocument()
+    fireEvent.click(within(licenses).getByRole('button', { name: /^enc/ }))
+    expect(await within(detail).findByDisplayValue('body-model')).toBeInTheDocument()
   })
 
   it('② のたたんだ行に, 始めた定義から変えた項目の数を出す', async () => {

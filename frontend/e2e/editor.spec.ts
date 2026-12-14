@@ -632,6 +632,9 @@ test('元の定義を直した後に, 部分モデルを写し直せる', async 
   // 開いた直後は読める倍率へ動く途中で, 押した所がノードから外れることがある
   await expect(async () => {
     await page.locator('[data-id="linear1"]').click()
+    await expect(page.getByLabel('名前', { exact: true })).toHaveValue('linear1', {
+      timeout: 2_000,
+    })
     await expect(page.getByLabel('out_features')).toBeVisible({ timeout: 2_000 })
   }).toPass()
   await page.getByLabel('out_features').fill('8')

@@ -69,7 +69,7 @@ function writeResidual() {
 }
 
 async function shoot(page: Page, name: string, dir = images) {
-  await page.mouse.move(1590, 890)
+  await page.mouse.move(1590, 1190)
   await page.waitForTimeout(800)
   await page.screenshot({ path: `${dir}/${name}.png` })
 }
@@ -78,7 +78,8 @@ async function shoot(page: Page, name: string, dir = images) {
 async function fresh() {
   const context = await browser.newContext({
     baseURL: `http://127.0.0.1:${port}`,
-    viewport: { width: 1600, height: 900 },
+    // ① 決める欄と, 開いた ② 調整する欄の全体が 1 枚に入る高さ
+    viewport: { width: 1600, height: 1200 },
     colorScheme: 'light',
     extraHTTPHeaders: { 'x-createarchitecture-token': 'e2e-token' },
   })
@@ -161,7 +162,7 @@ await arrange(page, -3)
 await page.locator('[data-id="linear1"]').click()
 await page.getByLabel('in_features').fill('8')
 await page.getByLabel('in_features').press('Enter')
-await page.locator('header').getByText('エラー 1 件').waitFor({ timeout: 20_000 })
+await decide(page).getByText('エラー 1 件').waitFor({ timeout: 20_000 })
 await page.locator('[data-id="linear1"]').click()
 await shoot(page, 'error')
 
@@ -187,7 +188,7 @@ await shoot(page, 'dataset')
 page = await fresh()
 await placeLinear(page, '4')
 await arrange(page, -3)
-await page.locator('header').getByText('エラー 0 件').waitFor({ timeout: 20_000 })
+await decide(page).getByText('エラー 0 件').waitFor({ timeout: 20_000 })
 await page.locator('[data-id="linear1"]').click()
 const state = page.getByRole('group', { name: 'パラメータの状態' })
 await state.getByLabel('学習する').uncheck()
@@ -217,10 +218,10 @@ await shoot(page, 'residual', guide)
 await page.locator('[data-id="linear2"]').getByText('linear2', { exact: true }).click()
 await page.getByLabel('in_features').fill('15')
 await page.getByLabel('in_features').press('Enter')
-await page.locator('header').getByText('エラー 1 件').waitFor({ timeout: 20_000 })
+await decide(page).getByText('エラー 1 件').waitFor({ timeout: 20_000 })
 await page.locator('[data-id="linear2"]').getByText('linear2', { exact: true }).click()
 await shoot(page, 'error', guide)
-await page.locator('.react-flow__pane').click({ position: { x: 200, y: 700 } })
+await page.locator('.react-flow__pane').click({ position: { x: 200, y: 500 } })
 await page.getByText('形の推定で失敗したもの').waitFor()
 await shoot(page, 'overview', guide)
 

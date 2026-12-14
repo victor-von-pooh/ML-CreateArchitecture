@@ -40,7 +40,7 @@ import {
 } from './lib/subgraph'
 import { applyDatasetInputs, datasetSummary, sameDefinition } from './lib/dataset'
 import { useDebounced } from './lib/debounce'
-import { formatTime, withoutEnd } from './lib/format'
+import { failedNodes, formatTime, withoutEnd } from './lib/format'
 import {
   clearDraft,
   clearScopeDrafts,
@@ -806,6 +806,12 @@ function Editor() {
       if (modifier && event.key.toLowerCase() === 's' && !event.shiftKey) {
         event.preventDefault()
         if (target?.closest('dialog[open]')) return
+        // 保存のボタンは「調整する」の中にあり, 一度開けば, たたんでも描いたまま残るので押せる.
+        // 一度も開いていなければ, 押す所を ① で案内する
+        if (!document.querySelector('[data-save]')) {
+          setStartNotice({ text: '保存するときは、「調整する」を開き、上の「保存」を押します。' })
+          return
+        }
         // 保存の後は, 前にいた所に戻る (focus を失わない)
         const before = document.activeElement instanceof HTMLElement ? document.activeElement : null
         before?.blur()
@@ -904,20 +910,29 @@ function Editor() {
 
   // 前提が不足 (R16) の間は, ① に前提が不足の文と戻るボタンだけを出し, ② と ③ は出さない
   const blocked = progress?.state === 'blocked'
-  // ① の頭に出す, 残っている決めること (ML-Studio の進捗の次の操作か, 始め方の案内)
+  // 直すところ (定義のエラーと, 形の推定で失敗したノード) があるか
+  const hasErrors =
+    !isUnstarted(whole) &&
+    ((checkData?.issues ?? []).some((issue) => issue.severity === 'error') ||
+      failedNodes(checkData, spec).length > 0 ||
+      wholeErrors > 0)
+  // ① の頭に出す, 残っている決めること (直すところ, ML-Studio の進捗の次の操作, 始め方の案内)
   const remaining =
     blocked || progress?.state === 'skip'
       ? null
-      : progress?.next && (progress.state === 'none' || progress.state === 'stale')
-        ? progress.next.detail
-        : progress?.state === 'done'
-          ? progress.summary
-          : isUnstarted(whole)
-            ? '「データセットと学習のプロジェクト」で入力と出力を作るか、「同梱の例から始める」で例を開きます。部品を 1 つずつ並べるときは、下の「調整する」を開きます。'
-            : '組み立てたら、「データセットと学習のプロジェクト」の「この場所に保存」で、学習のプロジェクトに保存します。'
+      : hasErrors
+        ? '下の「直すところ」を直してから、「データセットと学習のプロジェクト」の「この場所に保存」で保存します。'
+        : progress?.next && (progress.state === 'none' || progress.state === 'stale')
+          ? progress.next.detail
+          : progress?.state === 'done'
+            ? progress.summary
+            : isUnstarted(whole)
+              ? '「データセットと学習のプロジェクト」で入力と出力を作るか、「同梱の例から始める」で例を開きます。部品を 1 つずつ並べるときは、下の「調整する」を開きます。'
+              : '組み立てたら、「データセットと学習のプロジェクト」の「この場所に保存」で、学習のプロジェクトに保存します。'
   const lead = (
     <>
-      {startNotice && (
+      {/* 前提が不足の間は, 前提が不足の文と戻るボタンだけを出す (R32) */}
+      {startNotice && !blocked && (
         <p role="status" title={startNotice.title} className="text-[13px] text-ink-2">
           {startNotice.text}
         </p>
@@ -940,13 +955,13 @@ function Editor() {
           )}
         </section>
       )}
-      {mismatch && (
+      {mismatch && !blocked && (
         <p role="status" className="flex flex-wrap items-center gap-2 text-[13px]">
           <Badge tone="warn">形の食い違い</Badge>
           <span>{mismatch}</span>
         </p>
       )}
-      {draft && (
+      {draft && !blocked && (
         <section
           aria-label="保存していない定義の下書き"
           className="flex flex-wrap items-center gap-2 rounded-md bg-accent-soft px-3 py-1.5 text-xs"
@@ -1011,19 +1026,35 @@ function Editor() {
       )}
       {remaining && (
         <p className="flex gap-2 text-[15px]">
-          <RemainingMark error={false} />
+          <RemainingMark error={hasErrors} />
           <span>{remaining}</span>
         </p>
       )}
     </>
   )
-  // ① の直すところとライセンスから, ノードか出力を選んで ② の詳細で開く
-  const pick = (id: string, sub: string | null) => {
+  // ① の直すところとライセンスの行から, ノードか出力を「調整する」の欄で選ぶ. sub が文字列ならその部分モデル, null なら本体,
+  // undefined なら今編集している定義 (直すところは, 画面で編集している定義のノードを指すため)
+  const pick = (id: string, sub?: string | null) => {
     openAdjust()
-    if (sub !== null) openPath([sub])
-    else if (validPath.length > 0 && !(id in spec.nodes) && !id.startsWith('output:')) openPath([])
+    if (typeof sub === 'string') openPath([sub])
+    // 本体のノード (ライセンスの行) は, 部分モデルの中に同じ名前があっても本体に戻って選ぶ
+    else if (sub === null) {
+      if (validPath.length > 0) openPath([])
+    } else if (validPath.length > 0 && !(id in spec.nodes) && !id.startsWith('output:'))
+      openPath([])
     setPanels((current) => ({ ...current, right: true }))
-    window.requestAnimationFrame(() => setSelected(id))
+    window.requestAnimationFrame(() => {
+      setSelected(id)
+      // 選んだ後に描いた詳細の欄を見える所へ送り, 最初の欄 (無ければ欄そのもの) に移る
+      window.requestAnimationFrame(() => {
+        const panel = document.querySelector<HTMLElement>('aside[aria-label="詳細"]')
+        if (!panel) return
+        panel.scrollIntoView({ block: 'nearest' })
+        ;(panel.querySelector<HTMLElement>('[data-first-field] :is(input, select)') ?? panel).focus(
+          { preventScroll: true },
+        )
+      })
+    })
   }
 
   return (
@@ -1356,7 +1387,8 @@ function Editor() {
                 <aside
                   aria-label="詳細"
                   hidden={!panels.right}
-                  className="min-h-0 relative overflow-y-auto border-l border-line bg-surface"
+                  tabIndex={-1}
+                  className="min-h-0 relative overflow-y-auto border-l border-line bg-surface outline-none"
                 >
                   {check.error && (
                     <div className="p-3">

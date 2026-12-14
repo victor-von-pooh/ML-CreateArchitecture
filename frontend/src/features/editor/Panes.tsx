@@ -63,8 +63,8 @@ export function DecideIssues({
   spec: Spec
   check: CheckResult | undefined
   licenses: NodeLicense[]
-  /** ノードか出力を選んで「調整する」の欄で開く */
-  onPick: (id: string, sub: string | null) => void
+  /** ノードか出力を選んで「調整する」の欄で開く (sub が null なら本体, 省けば今編集している定義) */
+  onPick: (id: string, sub?: string | null) => void
 }) {
   const issues = check?.issues ?? []
   const errors = issues.filter((issue) => issue.severity === 'error')
@@ -93,12 +93,12 @@ export function DecideIssues({
           <IssueList issues={global} />
           <ul className="space-y-0.5">
             {nodes.map(([node, messages]) => (
-              <PickRow key={node} label={node} onPick={() => onPick(node, null)} error>
+              <PickRow key={node} label={node} onPick={() => onPick(node)} error>
                 {messages.join(' ')}
               </PickRow>
             ))}
             {failed.map(({ id, label, error }) => (
-              <PickRow key={id} label={label} onPick={() => onPick(id, null)} error>
+              <PickRow key={id} label={label} onPick={() => onPick(id)} error>
                 {error}
               </PickRow>
             ))}
