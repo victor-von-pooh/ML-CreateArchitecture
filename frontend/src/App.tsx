@@ -310,8 +310,18 @@ function Editor() {
   }, [])
   // 部品の一覧に出す, 部分モデルの操作の結果の通知
   const [notice, setNotice] = useState<{ text: string; title?: string } | null>(null)
-  // 定義を開いた結果の通知 (問題に記録した定義を開いた, 開かなかった, 実験のコピーを開いた). ① に出す
-  const [startNotice, setStartNotice] = useState<{ text: string; title?: string } | null>(null)
+  // 定義を開いた結果の通知 (問題に記録した定義を開いた, 開かなかった, 実験のコピーを開いた). ① に出す.
+  // kind は, 消すときに見分ける目印 (save-hint: ② を開く前の Ctrl+S の案内)
+  const [startNotice, setStartNotice] = useState<{
+    text: string
+    title?: string
+    kind?: 'save-hint'
+  } | null>(null)
+  // ② の中身を描く先. 開いて描く先ができたら, Ctrl+S の案内だけを消す (案内した操作が済んだため)
+  const attachAdjust = useCallback((element: HTMLElement | null) => {
+    setAdjustTarget(element)
+    if (element) setStartNotice((current) => (current?.kind === 'save-hint' ? null : current))
+  }, [])
   const notify = (text: string) => setNotice({ text })
   const dirty = useMemo(() => JSON.stringify(whole) !== saved, [whole, saved])
   // 前提が足りない文と戻るボタンの元 (読めないときは何も出さない)
@@ -809,7 +819,10 @@ function Editor() {
         // 保存のボタンは「調整する」の中にあり, 一度開けば, たたんでも描いたまま残るので押せる.
         // 一度も開いていなければ, 押す所を ① で案内する
         if (!document.querySelector('[data-save]')) {
-          setStartNotice({ text: '保存するときは、「調整する」を開き、上の「保存」を押します。' })
+          setStartNotice({
+            text: '保存するときは、「調整する」を開き、上の「保存」を押します。',
+            kind: 'save-hint',
+          })
           return
         }
         // 保存の後は, 前にいた所に戻る (focus を失わない)
@@ -1232,7 +1245,7 @@ function Editor() {
               >
                 キャンバスへ移る
               </a>
-              <div ref={setAdjustTarget} />
+              <div ref={attachAdjust} />
               <div
                 className="grid h-[min(75vh,760px)] min-h-[420px] overflow-hidden rounded-md border border-line"
                 style={{
