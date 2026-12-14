@@ -1089,17 +1089,6 @@ function summaryShape(item: DatasetInput): string {
   return `[${sizes.join(', ')}]`
 }
 
-/** 正解の項目の種類の日本語の名前 (データの分析の段階の画面と同じ. 表に無い値は英字のまま) */
-export const TARGET_KIND_LABELS: Readonly<Record<string, string>> = {
-  image: '画像',
-  mask: '領域',
-  point_cloud: '点群',
-  capture: '多視点の撮影',
-  boxes: '物の箱',
-  value: '数の値',
-  class: '種類の値',
-}
-
 /** 表から日本語の名前を引く (表に無い値と Object の持つ名前は値のまま) */
 function labelOf(labels: Readonly<Record<string, string>>, value: string): string {
   return Object.hasOwn(labels, value) ? labels[value]! : value
@@ -1109,16 +1098,18 @@ function labelOf(labels: Readonly<Record<string, string>>, value: string): strin
  * 入れた結果の通知の頭 (入力の形, タスク, 目的の列か正解の項目, クラスの数, 出す値の数)
  *
  * @param tasks - タスクの名前の表 (バックエンドの `/api/names` が ML-Quest から返すもの. 読む前と表に無い値は英字のまま)
+ * @param entries - 項目の種類の名前の表 (バックエンドの `/api/names` が ML-EDA から返すもの. 読む前と表に無い値は英字のまま)
  */
 export function datasetSummary(
   info: DatasetInfo,
   tasks: Readonly<Record<string, string>> = {},
+  entries: Readonly<Record<string, string>> = {},
 ): string {
   const inputs = info.inputs.map((item) => `${item.name} ${summaryShape(item)}`).join('、')
   const parts = [`入力 ${inputs}`]
   if (info.task) parts.push(`タスク ${labelOf(tasks, info.task)}`)
   if (info.target_kind)
-    parts.push(`正解 ${info.target ?? ''} (${labelOf(TARGET_KIND_LABELS, info.target_kind)})`)
+    parts.push(`正解 ${info.target ?? ''} (${labelOf(entries, info.target_kind)})`)
   else if (info.target) parts.push(`目的変数 ${info.target}`)
   if (info.classes) parts.push(`クラス ${info.classes.length}`)
   if (info.outputs != null) parts.push(`出力の値の数 ${info.outputs}`)

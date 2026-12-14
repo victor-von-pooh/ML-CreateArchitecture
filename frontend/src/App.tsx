@@ -67,7 +67,7 @@ import { withStateVersion } from './lib/state'
 import { clearUrlDialog, pathDialog, readUrlDialog } from './lib/urlDialog'
 import { arrangeSpec, freeSpot, placeMissing, unitSize } from './lib/layout'
 import { useShortPath } from './lib/useShortPath'
-import { useTaskNames } from './lib/useNames'
+import { useEntryNames, useTaskNames } from './lib/useNames'
 import { useReadableView } from './lib/viewport'
 
 /** 記録した定義を開かなかった通知 */
@@ -86,6 +86,7 @@ export function App() {
 function Editor() {
   const short = useShortPath()
   const taskNames = useTaskNames()
+  const entryNames = useEntryNames()
   const api = useApi()
   const units = useQuery({ queryKey: ['units'], queryFn: api.listUnits, staleTime: Infinity })
   // 定義は元に戻す・やり直すができる値で持つ
@@ -990,7 +991,11 @@ function Editor() {
             setHistory(applied.spec)
             // 入れ直した定義も, 層の名前が読める倍率で入力の側から見せる
             window.requestAnimationFrame(() => showReadable())
-            const lines = [datasetSummary(info, taskNames), ...applied.notes, ...template.notes]
+            const lines = [
+              datasetSummary(info, taskNames, entryNames),
+              ...applied.notes,
+              ...template.notes,
+            ]
             notify(lines.join('. '))
             return { lines, applied: true, backToProblem: applied.backToProblem }
           }}

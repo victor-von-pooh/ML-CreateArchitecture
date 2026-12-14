@@ -22,6 +22,13 @@ const TASKS: Readonly<Record<string, string>> = {
   demand: '需要の予測と発注',
 }
 
+/** バックエンドの /api/names が返す項目の種類の名前 (ML-EDA の表のうちテストで使うもの) */
+const ENTRIES: Readonly<Record<string, string>> = {
+  image: '画像',
+  mask: '領域',
+  point_cloud: '点群',
+}
+
 /** テスト用の部品の定義 (引数の名前だけを持つ) */
 function unit(name: string, params: string[]): UnitSpec {
   return {
@@ -465,7 +472,7 @@ describe('applyDatasetInputs (ファイルの組)', () => {
   })
 
   it('正解の種類と項目の名前を知らせる', () => {
-    expect(datasetSummary(masks, TASKS)).toBe(
+    expect(datasetSummary(masks, TASKS, ENTRIES)).toBe(
       'データセットから入れました: 入力 image [4, 1, ?, ?]、正解 mask (領域)、クラス 3、出力の値の数 3。',
     )
   })
@@ -1506,16 +1513,16 @@ describe('sameDefinition', () => {
   })
 })
 
-it('結果の通知のタスクはバックエンドの名前にし, 正解の種類は日本語の名前にする. 表に無い値は英字のまま出す', () => {
+it('結果の通知のタスクと正解の種類はバックエンドの名前にする. 表に無い値は英字のまま出す', () => {
   const info = {
     inputs: [{ name: 'x', shape: [4, 3] }],
     task: 'forecasting',
     target: 'y',
     target_kind: 'point_cloud',
   } as unknown as DatasetInfo
-  expect(datasetSummary(info, TASKS)).toContain('タスク 時系列の予測、正解 y (点群)')
+  expect(datasetSummary(info, TASKS, ENTRIES)).toContain('タスク 時系列の予測、正解 y (点群)')
   // 名前を読む前 (空の表) は英字のまま
-  expect(datasetSummary(info)).toContain('タスク forecasting、正解 y (点群)')
+  expect(datasetSummary(info)).toContain('タスク forecasting、正解 y (point_cloud)')
   const other = { ...info, task: 'toString', target_kind: 'toString' } as unknown as DatasetInfo
-  expect(datasetSummary(other, TASKS)).toContain('タスク toString、正解 y (toString)')
+  expect(datasetSummary(other, TASKS, ENTRIES)).toContain('タスク toString、正解 y (toString)')
 })
