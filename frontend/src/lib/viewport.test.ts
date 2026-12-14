@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { READABLE_PADDING, READABLE_ZOOM, startNodes } from './viewport'
+import { READABLE_PADDING, READABLE_ZOOM, readyToFit, startNodes } from './viewport'
 
 /** 横に 300 ずつ並べたノード (幅 200, 高さ 100 を測ってある) */
 function row(count: number, y = 0) {
@@ -44,5 +44,43 @@ describe('startNodes', () => {
     const nodes = row(3).map(({ id, position }) => ({ id, position }))
     // 見積もりの幅 260 では, 300 + 260 = 560 の n1 は見える幅 550 に入らない
     expect(startNodes(nodes, frame(550), frame(500))).toEqual(['n0'])
+  })
+})
+
+describe('readyToFit', () => {
+  const measured = (width?: number, height?: number) => ({ measured: { width, height } })
+
+  it('今のノードが全て測ってあり, 枠に大きさがあれば合わせる', () => {
+    const lookup = new Map([
+      ['x', measured(140, 49)],
+      ['fc1', measured(190, 78)],
+    ])
+    expect(readyToFit(['x', 'fc1'], lookup, 948, 673)).toBe(true)
+  })
+
+  it('React Flow がまだ前のノードを持っている間は合わせない', () => {
+    // 白紙の定義の入力だけが入っていて, 開いた例のノードはまだ無い
+    const lookup = new Map([['x', measured(140, 49)]])
+    expect(readyToFit(['x', 'fc1', 'head'], lookup, 948, 673)).toBe(false)
+    // 前の定義のノードが残っている
+    const stale = new Map([
+      ['x', measured(140, 49)],
+      ['old', measured(190, 78)],
+    ])
+    expect(readyToFit(['x'], stale, 948, 673)).toBe(false)
+  })
+
+  it('測っていないノードがあれば合わせない', () => {
+    const lookup = new Map([
+      ['x', measured(140, 49)],
+      ['fc1', measured()],
+    ])
+    expect(readyToFit(['x', 'fc1'], lookup, 948, 673)).toBe(false)
+  })
+
+  it('枠に大きさが無い (② がたたまれている) 間は合わせない', () => {
+    const lookup = new Map([['x', measured(140, 49)]])
+    expect(readyToFit(['x'], lookup, 0, 673)).toBe(false)
+    expect(readyToFit(['x'], lookup, 948, 0)).toBe(false)
   })
 })

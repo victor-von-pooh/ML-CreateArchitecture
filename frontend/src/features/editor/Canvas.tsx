@@ -3,13 +3,15 @@ import {
   Controls,
   MiniMap,
   ReactFlow,
+  useNodesInitialized,
   useReactFlow,
+  useStoreApi,
   type Connection,
   type Edge,
   type EdgeChange,
   type NodeChange,
 } from '@xyflow/react'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import type { CheckResult } from '../../api/client'
 import { flowEdges, flowNodes, moveItem, UNIT_DRAG_TYPE } from '../../lib/flow'
@@ -24,7 +26,7 @@ import {
   type UnitSpec,
 } from '../../lib/graph'
 import { outsideStage } from '../../lib/stage'
-import { useReadableView } from '../../lib/viewport'
+import { readyToFit, useReadableView } from '../../lib/viewport'
 import { InputNode, OutputNode, UnitNode } from './nodes'
 
 // キャンバスのノードの種類と表示
@@ -50,6 +52,7 @@ export function Canvas({
   onSelect,
   onOpenSubgraph,
   onDropUnit,
+  fitRequest,
 }: {
   spec: Spec
   units: Map<string, UnitSpec>
@@ -66,6 +69,11 @@ export function Canvas({
   onOpenSubgraph?: (name: string) => void
   /** 部品の一覧から落とした部品を, キャンバスの座標の位置に置く */
   onDropUnit?: (unit: string, position: { x: number; y: number }) => void
+  /**
+   * 層の名前が読める倍率で入力の側から見せる頼みの回数 (定義を開くたびに 1 増やす). 新しい
+   * ノードを描いて大きさを測ってから合わせる. ② がたたまれている間は合わせず, 開いたときに合わせる
+   */
+  fitRequest: number
 }) {
   // 計測したノードの大きさ (線の位置の計算に使うので, 作り直しても保持)
   const flow = useReactFlow()
@@ -85,6 +93,43 @@ export function Canvas({
   const activeEdge = selected === null ? selectedEdge : null
   const edges = useMemo(() => flowEdges(spec, units, activeEdge), [spec, units, activeEdge])
   const { theme } = useTheme()
+
+  // 読める倍率に合わせる頼みのうち, 合わせ終えたもの (null は最初に描いたときの分がまだ)
+  const store = useStoreApi()
+  const fitted = useRef<number | null>(null)
+  // キャンバスが画面に出ているか (② がたたまれている間は false). React Flow は隠れている間の
+  // 枠の大きさを更新しないので, 自分で見る
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    const element = store.getState().domNode
+    if (!element || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => {
+      const box = element.getBoundingClientRect()
+      setVisible(box.width > 0 && box.height > 0)
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [store])
+  // 測り終えたときに, 下で確認し直すための値
+  const initialized = useNodesInitialized()
+  useEffect(() => {
+    if (fitted.current === fitRequest || !visible) return
+    // React Flow が今のノードを持ち, 全て測ってあるかは, 描いた時点の値でなくストアで確認する
+    // (定義を開いた直後の描画では, React Flow はまだ前のノードを持っている)
+    const { nodeLookup, width, height } = store.getState()
+    if (
+      !readyToFit(
+        nodes.map((node) => node.id),
+        nodeLookup,
+        width,
+        height,
+      )
+    )
+      return
+    // 最初に描いたときは動かさない (動いている間に部品を置くと, 見えている範囲の外に置くため)
+    showReadable(fitted.current !== null)
+    fitted.current = fitRequest
+  }, [fitRequest, nodes, initialized, visible, store, showReadable])
 
   // Delete キーで消すと, キャンバスは線とノードの削除を別々に知らせるので,
   // 同じ操作の中の削除を元に戻す 1 回分にまとめる目印
@@ -201,8 +246,6 @@ export function Canvas({
       // React Flow は Delete を document で聞くので, focus が部品の範囲の外 (ML-Studio の上部のバーなど)
       // にあるときは消さない
       onBeforeDelete={() => Promise.resolve(!outsideStage(document.activeElement))}
-      // 最初に描いたときも, 層の名前が読める倍率で入力の側から見せる
-      onInit={() => showReadable(false)}
       // 長いモデルの全体も見られるように, 小さくする限度を下げる
       minZoom={0.2}
       colorMode={theme}

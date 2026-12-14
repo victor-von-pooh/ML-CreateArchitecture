@@ -69,9 +69,29 @@ export function startNodes(
 }
 
 /**
+ * 読める倍率に合わせてよいか. 画面のノード (ids) が全て React Flow に入って大きさが測れ, 枠にも
+ * 大きさがあるときだけ true. 定義を開いた直後は, React Flow がまだ前のノードを持っていたり,
+ * 新しいノードを測っていなかったりする. ② がたたまれている間は枠の幅が 0 になる (React Flow は
+ * 幅 0 を 500 として扱う). そのまま合わせると, 入らないモデルでも全体の真ん中に合わせてしまい,
+ * 入力の側が枠の外に出る
+ */
+export function readyToFit(
+  ids: string[],
+  lookup: ReadonlyMap<string, { measured: { width?: number; height?: number } }>,
+  width: number,
+  height: number,
+): boolean {
+  if (width <= 0 || height <= 0 || lookup.size !== ids.length) return false
+  return ids.every((id) => {
+    const measured = lookup.get(id)?.measured
+    return Boolean(measured?.width && measured.height)
+  })
+}
+
+/**
  * キャンバスを読める倍率で開く関数を返す. 全体が入れば全体を真ん中に, 入らなければ
- * 入力の側を見せる. まだ測っていないノードがあれば, 測った後に合わせる (React Flow の
- * fitView の待ち合わせ)
+ * 入力の側を見せる. ノードを測ってから呼ぶ (readyToFit. 測る前に呼ぶと, 見せるノードを
+ * 前のノードや見積もりの大きさで選んでしまう)
  */
 export function useReadableView() {
   const flow = useReactFlow()
