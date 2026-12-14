@@ -201,6 +201,38 @@ def get_info() -> AppInfo:
 class Names(BaseModel):
     # 画面に出すタスクの名前 (キーは問題の設定とデータセットの task)
     tasks: dict[str, str]
+    # 画面に出す項目の種類の名前 (キーはデータセットの target_kind など)
+    entries: dict[str, str]
+
+
+def library_names(module_name: str, table: str) -> dict[str, str]:
+    """
+    ライブラリの名前の表を読む関数
+
+    Parameters
+    ----------
+    module_name: str
+        表を持つライブラリ (ml_quest か ml_eda)
+    table: str
+        表の名前 (TASK_NAMES など)
+
+    Returns
+    ----------
+    names: dict[str, str]
+        キーから画面の名前. ライブラリが入っていない場合や, 表の無い
+        古いバージョンの場合は空 (画面はキーをそのまま出す)
+    """
+    # 追加の依存 project で入れるので, 無くても他の画面は動くようにする
+    try:
+        module = importlib.import_module(module_name)
+    except ImportError:
+        return {}
+    names = {
+        str(key): str(value)
+        for key, value in getattr(module, table, {}).items()
+    }
+
+    return names
 
 
 def task_names() -> dict[str, str]:
@@ -217,15 +249,7 @@ def task_names() -> dict[str, str]:
         task から画面の名前. ML-Quest が入っていない場合や, 表の無い
         古いバージョンの場合は空 (画面は task をそのまま出す)
     """
-    # 追加の依存 project で入れるので, 無くても他の画面は動くようにする
-    try:
-        module = importlib.import_module("ml_quest")
-    except ImportError:
-        return {}
-    names = {
-        str(key): str(value)
-        for key, value in getattr(module, "TASK_NAMES", {}).items()
-    }
+    names = library_names("ml_quest", "TASK_NAMES")
 
     return names
 
@@ -242,9 +266,13 @@ def get_names() -> Names:
     Returns
     ----------
     names: Names
-        tasks (ML-Quest の TASK_NAMES)
+        tasks (ML-Quest の TASK_NAMES) と entries (ML-EDA の
+        ENTRY_KIND_NAMES)
     """
-    names = Names(tasks=task_names())
+    names = Names(
+        tasks=task_names(),
+        entries=library_names("ml_eda", "ENTRY_KIND_NAMES"),
+    )
 
     return names
 

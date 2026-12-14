@@ -82,9 +82,10 @@ def test_info_home_is_the_real_server_home(
     assert client.get("/api/info").json() == {"home": str(real.resolve())}
 
 
-def test_names_are_read_from_ml_quest(client: TestClient) -> None:
+def test_names_are_read_from_libraries(client: TestClient) -> None:
     """
-    /api/names が ML-Quest のタスクの名前をそのまま返すことを確かめる関数
+    /api/names が, ML-Quest のタスクの名前と ML-EDA の項目の種類の名前を
+    そのまま返すことを確かめる関数
 
     Parameters
     ----------
@@ -95,18 +96,21 @@ def test_names_are_read_from_ml_quest(client: TestClient) -> None:
     ----------
     None
     """
+    from ml_eda import ENTRY_KIND_NAMES
     from ml_quest import TASK_NAMES
 
     names = client.get("/api/names").json()
-    assert names == {"tasks": TASK_NAMES}
+    assert names == {"tasks": TASK_NAMES, "entries": ENTRY_KIND_NAMES}
     assert names["tasks"]["forecasting"] == "時系列の予測"
+    assert names["entries"]["capture"] == "多視点の撮影"
 
 
-def test_names_without_ml_quest(
+def test_names_without_libraries(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    ML-Quest が入っていなければ, /api/names が空の表を返すことを確かめる関数
+    ML-Quest と ML-EDA が入っていなければ, /api/names が空の表を返すことを
+    確かめる関数
 
     Parameters
     ----------
@@ -123,7 +127,7 @@ def test_names_without_ml_quest(
         raise ImportError(name)
 
     monkeypatch.setattr(api_module.importlib, "import_module", missing)
-    assert client.get("/api/names").json() == {"tasks": {}}
+    assert client.get("/api/names").json() == {"tasks": {}, "entries": {}}
 
 
 def test_requires_token(tmp_path: Path) -> None:

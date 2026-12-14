@@ -16,3 +16,15 @@ export function useTaskNames(): Readonly<Record<string, string>> {
   const names = useQuery({ queryKey: ['names'], queryFn: api.names, staleTime: Infinity })
   return names.data?.tasks ?? NO_NAMES
 }
+
+/**
+ * 項目の種類 (正解の種類) の名前の表を返す
+ *
+ * タスクの名前と同じく `/api/names` から 1 回だけ読む (ML-EDA の表). 読むまでと読めないときは
+ * 空の表で, 画面は種類の値をそのまま出す
+ */
+export function useEntryNames(): Readonly<Record<string, string>> {
+  const api = useApi()
+  const names = useQuery({ queryKey: ['names'], queryFn: api.names, staleTime: Infinity })
+  return names.data?.entries ?? NO_NAMES
+}

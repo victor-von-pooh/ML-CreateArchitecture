@@ -82,7 +82,8 @@ export interface paths {
          *     Returns
          *     ----------
          *     names: Names
-         *         tasks (ML-Quest の TASK_NAMES)
+         *         tasks (ML-Quest の TASK_NAMES) と entries (ML-EDA の
+         *         ENTRY_KIND_NAMES)
          */
         get: operations["get_names"];
         put?: never;
@@ -1234,6 +1235,10 @@ export interface components {
         Names: {
             /** Tasks */
             tasks: {
+                [key: string]: string;
+            };
+            /** Entries */
+            entries: {
                 [key: string]: string;
             };
         };
