@@ -6,8 +6,10 @@ from typing import Any, Optional
 import pytest
 import yaml
 from fastapi.testclient import TestClient
+from ml_found.experiment import SKIP_REASONS
 
 from ml_createarchitecture.app import create_app
+from ml_createarchitecture.experiments import copy_reason
 
 # 学習に使った定義 (バージョン 1)
 SPEC: dict[str, Any] = {
@@ -174,7 +176,9 @@ def test_unusable_copies(client: TestClient, tmp_path: Path) -> None:
     ).json()
     reasons = {item["run"]: item for item in body["experiments"]}
     assert all(not item["usable"] for item in reasons.values())
-    assert "定義が無かった" in reasons["a/d/1"]["reason"]
+    assert reasons["a/d/1"]["reason"] == (
+        "学習を始めたときに定義のファイルが無かったので、コピーしていません。"
+    )
     assert "違います" in reasons["a/d/2"]["reason"]
     assert "シンボリックリンク" in reasons["a/d/3"]["reason"]
     for run in reasons:
@@ -364,6 +368,14 @@ def test_copy_status_reasons(client: TestClient, tmp_path: Path) -> None:
     assert "16 MiB" in reasons["a/d/large"]
     assert reasons["a/d/new"] == "定義をコピーしていません。"
     assert reasons["a/d/old"] == "定義のコピーの記録がありません。"
+
+
+def test_copy_reason_default() -> None:
+    # ML-Found の SKIP_REASONS に無い status は, 既定の文を出す. 有る status は, その文をそのまま出す
+    assert "future_value" not in SKIP_REASONS
+    assert copy_reason({"status": "future_value"}) == "定義をコピーしていません。"
+    for status, text in SKIP_REASONS.items():
+        assert copy_reason({"status": status}) == text
 
 
 def test_copy_too_large(client: TestClient, tmp_path: Path) -> None:

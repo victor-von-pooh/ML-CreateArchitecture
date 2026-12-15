@@ -19,6 +19,7 @@ from typing import Any, Optional
 
 import yaml
 from fastapi import APIRouter, HTTPException
+from ml_found.experiment import SKIP_REASONS
 from ml_modelcontrol import load_spec
 from pydantic import BaseModel, Field
 
@@ -68,27 +69,6 @@ RUN_DEPTH = 3
 FILE_FLAGS = (
     os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
 )
-
-# ML-Found の source.yaml の model_spec.status ごとの, 写していない理由
-COPY_REASONS = {
-    "missing": "学習を始めたときに config の model.spec の定義が"
-    "無かったため、コピーしていません。",
-    "outside": "config の model.spec が学習のプロジェクトの外を指して"
-    "いたため、コピーしていません。",
-    "link": "config の model.spec のパスの途中か本体がシンボリックリンク"
-    "だったため、コピーしていません。",
-    "not_file": "config の model.spec が通常のファイルでなかったため、"
-    "コピーしていません。",
-    "unreadable": "学習を始めたときに config の model.spec の定義を"
-    "読めなかったため、コピーしていません。",
-    "too_large": "config の model.spec の定義が 16 MiB を超えていたため、"
-    "コピーしていません。",
-    "invalid": "config の model.spec がパスとして解釈できない書き方"
-    "だったため、コピーしていません。",
-    "write_failed": "実験のフォルダに書き込めなかったため、コピーしていま"
-    "せん。",
-}
-
 
 class ExperimentBody(BaseModel):
     path: str = Field(
@@ -420,7 +400,8 @@ def copy_reason(record: dict[str, Any]) -> Optional[str]:
         return "定義のコピーの記録がありません。"
     if status == "copied" and isinstance(record.get("sha256"), str):
         return None
-    reason = COPY_REASONS.get(str(status), "定義をコピーしていません。")
+    # 理由の文は ML-Found の SKIP_REASONS から読む (文を写さないため)
+    reason = str(SKIP_REASONS.get(str(status), "定義をコピーしていません。"))
 
     return reason
 
