@@ -698,6 +698,8 @@ test('部分モデルを 1 つのノードだけのものにし, Esc で本体�
   await page.getByRole('button', { name: '開く' }).click()
   await page.getByRole('button', { name: /^stacked_blocks/ }).click()
   await expect(page.locator('[data-id="block2"]')).toContainText('[8, 64]', { timeout: 20_000 })
+  // stacked_blocks は読める倍率では全体が入らず, block2 は枠の右端にかかるので, 全体に合わせてから押す
+  await page.getByRole('button', { name: '全体に合わせる' }).click()
 
   // block2 だけの部分モデルにして中身を変えても, 他のブロックは変わらない
   await page.locator('[data-id="block2"]').click()
@@ -708,6 +710,8 @@ test('部分モデルを 1 つのノードだけのものにし, Esc で本体�
   await page.locator('[data-id="act"]').click()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('complementary', { name: '編集している部分モデル' })).toHaveCount(0)
+  // 本体に戻ると読める倍率に戻るので, もう一度全体に合わせる
+  await page.getByRole('button', { name: '全体に合わせる' }).click()
   // 1 つのノードだけが使う部分モデルには, 写す操作を出さない
   await page.locator('[data-id="block2"]').click()
   await expect(page.getByRole('button', { name: 'このノードだけの部分モデルにする' })).toHaveCount(
