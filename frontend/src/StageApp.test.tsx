@@ -1405,6 +1405,7 @@ describe('StageApp', () => {
             section: 1,
             section_title: '課題',
             title: '何に困っていますか',
+            answered: false,
             message: '',
           },
           {
@@ -1412,9 +1413,17 @@ describe('StageApp', () => {
             section: 5,
             section_title: '機械学習の役割',
             title: 'まとめる列',
+            answered: false,
             message: '',
           },
-          { id: 'data', section: null, section_title: null, title: null, message: 'データ' },
+          {
+            id: 'data',
+            section: null,
+            section_title: null,
+            title: null,
+            answered: null,
+            message: 'データ',
+          },
         ],
       })
       const onStageChange = vi.fn()
@@ -1440,6 +1449,7 @@ describe('StageApp', () => {
             section: 1,
             section_title: '課題',
             title: '何に困っていますか',
+            answered: false,
             message: '',
           },
         ],

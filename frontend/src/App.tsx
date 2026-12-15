@@ -924,7 +924,7 @@ function Editor() {
   // 前提が不足 (R16) の間は, ① に前提が不足の文と戻るボタンだけを出し, ② と ③ は出さない
   const blocked = progress?.state === 'blocked'
   // 問題の設定が完了していないときの, 答える問い (名前は API が ML-Quest から返す値). 戻るボタンは
-  // 最初の問いの節を開く (問題の設定の段階の検索の引数 `section`)
+  // 最初の問いの節を開く (問題の設定の段階のクエリパラメータ `section`)
   const questions = blocked
     ? (progress.missing ?? []).filter((item) => item.title !== null && item.section !== null)
     : []

@@ -3560,11 +3560,11 @@ def answers_progress(
 
 def missing_questions(quest: Any, problem: Any) -> list[dict[str, Any]]:
     """
-    問題の設定で, 直す所 (確認の error) が残る問いを並べる関数
+    問題の設定で, 直すところ (確認の error) が残る問いを並べる関数
 
     問いの題と節の名前は ML-Quest の questions と SECTIONS から取る (この
-    リポジトリに写しを持たないため). 機械学習を使うかに答えていない問題は,
-    その問いも並べる
+    リポジトリにコピーを持たないため). ml.use が真でない問題は, その問いも
+    並べる
 
     Parameters
     ----------
@@ -3576,14 +3576,17 @@ def missing_questions(quest: Any, problem: Any) -> list[dict[str, Any]]:
     Returns
     ----------
     missing: list[dict[str, Any]]
-        問いの並びの順の id, section, section_title, title, message.
-        問いに結べない直す所は section と title を None にする
+        問いの並びの順の id, section, section_title, title, answered,
+        message. 問いに結べない直すところは section, title, answered を
+        None にする
     """
-    # 問いの識別子ごとの最初の直す所 (同じ問いの 2 つ目からは数えない)
+    # 問いの識別子ごとの最初の直すところ (同じ問いの 2 つ目からは数えない)
     errors: dict[str, str] = {}
     for item in quest.check(problem):
         if item["level"] == "error":
             errors.setdefault(str(item["id"]), str(item["message"]))
+    # ml.use が真でない (答えていないか, 使わないと決めた) 問題は, その問いも
+    # 並べる
     if quest.get_value(problem, "ml.use") is not True:
         errors.setdefault("ml.use", "")
     missing: list[dict[str, Any]] = []
@@ -3595,12 +3598,13 @@ def missing_questions(quest: Any, problem: Any) -> list[dict[str, Any]]:
             "id": question["id"], "section": section,
             "section_title": quest.SECTIONS.get(section),
             "title": question["title"],
+            "answered": bool(question.get("answered")),
             "message": errors.pop(question["id"]),
         })
-    # 問いに結べない直す所 (手元のデータの確認など) は後ろに
+    # 問いに結べない直すところ (手元のデータの確認など) は後ろに
     missing += [
         {"id": key, "section": None, "section_title": None, "title": None,
-         "message": message}
+         "answered": None, "message": message}
         for key, message in errors.items()
     ]
 
@@ -3609,7 +3613,7 @@ def missing_questions(quest: Any, problem: Any) -> list[dict[str, Any]]:
 
 def missing_summary(missing: list[dict[str, Any]]) -> str:
     """
-    問題の設定で直す所が残るときの, 進みの短い文を作る関数
+    問題の設定で直すところが残るときの, 進みの短い文を作る関数
 
     Parameters
     ----------
@@ -3619,23 +3623,35 @@ def missing_summary(missing: list[dict[str, Any]]) -> str:
     Returns
     ----------
     summary: str
-        最初の問いの節と題, 問いに結べる直す所の数を書いた文
+        最初の問いの節と題と, 直すところの数を書いた文. 答えていない問い
+        だけなら「答えてください」, 答えた問いのエラーと問いに結べない
+        直すところだけなら「直してください」, 両方なら「答えるか直して
+        ください」で結ぶ
     """
-    # 問いに結べる最初の直す所を名前で書く (ML-Studio のバーにも出るため)
+    # 問いに結べる最初の直すところを名前で書く (ML-Studio のバーにも出るため)
     named = [item for item in missing if item["title"] is not None]
     head = "問題の設定が完了していません。"
     if not named:
-        summary = (head + "問題の設定の段階で、確認で「直す」と出た所を"
+        summary = (head + "問題の設定の段階の確認で「直す」と出ているところを"
                    "直してください。")
         return summary
     first = named[0]
     place = (f"「{first['section']}. {first['section_title']}」の"
              f"「{first['title']}」")
-    if len(named) > 1:
-        summary = (head + f"{place}など {len(named)} 件の問いに"
-                   "答えてください。")
+    # 答えていない問いか, 答えた値のエラー (範囲の外など) か
+    unanswered = [item["answered"] is False for item in missing]
+    if all(unanswered):
+        verb = "に答えてください。"
+    elif not any(unanswered):
+        verb = "を直してください。"
     else:
-        summary = head + f"{place}に答えてください。"
+        verb = "に、答えるか直してください。"
+    # 件数は問いに結べない直すところも数える (そのときは「問い」と呼ばない)
+    noun = "件の問い" if len(named) == len(missing) else "件"
+    if len(missing) > 1:
+        summary = head + f"{place}など {len(missing)} {noun}{verb}"
+    else:
+        summary = head + f"{place}{verb}"
 
     return summary
 

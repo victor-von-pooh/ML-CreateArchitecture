@@ -22,8 +22,8 @@ export interface StageAppProps {
   /** ML-Studio に載せたか (アプリの名前とライトモードとダークモードの切り替えを出さず, ライトモードかダークモードかは読むだけにする) */
   embedded: boolean
   /**
-   * 段階をまたいで移ってほしいときに呼ぶ (単独では無い). path はその段階の中の行き先 (段階のパスの頭からの
-   * 相対). ML-Studio が受け取らなければ段階の頭を開く
+   * 段階をまたいで移ってほしいときに呼ぶ (単独では無い). path はその段階の中の行き先 (段階の URL の後ろに
+   * 付ける部分). ML-Studio が受け取らなければ段階の頭を開く
    */
   onStageChange?: (stage: StageKey, path?: string) => void
   /** 次の段階の行き先 (null は後ろに要る段階が無い. 単独では無い) */

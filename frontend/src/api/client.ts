@@ -47,16 +47,18 @@ export interface StageProgress {
   summary: string
   back: string | null
   next?: StageNext | null
-  /** 問題の設定が完了していないときの, 直す所が残る問い (名前は ML-Quest の値) */
+  /** 問題の設定が完了していないときの, 直すところが残る問い (名前は ML-Quest の値) */
   missing?: MissingQuestion[]
 }
 
-/** 問題の設定で直す所が残る問い (問いに結べない直す所は section と title が null) */
+/** 問題の設定で直すところが残る問い (問いに結べない直すところは section, title, answered が null) */
 export interface MissingQuestion {
   id: string
   section: number | null
   section_title: string | null
   title: string | null
+  /** 答えたか (答えていない問いか, 答えた値のエラーか) */
+  answered: boolean | null
   message: string
 }
 

@@ -21,7 +21,7 @@ class StubQuest:
         # 書きかけの判定の値 (ml.use の答えと確認の結果)
         self.use: Any = True
         self.items: list[dict[str, Any]] = []
-        # 問いの並びと節の名前 (直す所の名前に使う)
+        # 問いの並びと節の名前 (直すところの名前に使う)
         self.asked: list[dict[str, Any]] = []
         self.SECTIONS: dict[int, str] = {}
 
@@ -727,24 +727,27 @@ def test_unfinished_problem(
     progress = setup.progress()
     assert progress["state"] == "blocked" and progress["back"] == "problem"
 
-    # 確認に error が残る. 問いに結べない直す所は名前を書かずに数える
+    # 確認に error が残る. 問いに結べない直すところは名前を書かない
     stub.use = True
     stub.items = [{"level": "error", "id": "data", "message": "データ"}]
     progress = setup.progress()
     assert progress["state"] == "blocked" and progress["back"] == "problem"
     assert progress["missing"] == [{
         "id": "data", "section": None, "section_title": None,
-        "title": None, "message": "データ",
+        "title": None, "answered": None, "message": "データ",
     }]
     assert progress["summary"] == (
-        "問題の設定が完了していません。問題の設定の段階で、確認で「直す」と"
-        "出た所を直してください。")
+        "問題の設定が完了していません。問題の設定の段階の確認で「直す」と"
+        "出ているところを直してください。")
 
-    # 問いに結べる直す所は, 問いの並びの順に節と題を書く
+    # 問いに結べる直すところは, 問いの並びの順に節と題を書く. 答えていない
+    # 問いだけなら「答えてください」
     stub.SECTIONS = {1: "課題", 5: "機械学習の役割"}
     stub.asked = [
-        {"id": "issue.pain", "section": 1, "title": "何に困っていますか"},
-        {"id": "ml.group", "section": 5, "title": "まとめる列はどれですか"},
+        {"id": "issue.pain", "section": 1, "title": "何に困っていますか",
+         "answered": False},
+        {"id": "ml.group", "section": 5, "title": "まとめる列はどれですか",
+         "answered": False},
     ]
     stub.items = [
         {"level": "error", "id": "ml.group", "message": "答えてください"},
@@ -759,6 +762,30 @@ def test_unfinished_problem(
     assert progress["summary"] == (
         "問題の設定が完了していません。「1. 課題」の「何に困っていますか」"
         "など 2 件の問いに答えてください。")
+
+    # 答えた値のエラー (範囲の外など) だけなら「直してください」
+    for item in stub.asked:
+        item["answered"] = True
+    assert setup.progress()["summary"] == (
+        "問題の設定が完了していません。「1. 課題」の「何に困っていますか」"
+        "など 2 件の問いを直してください。")
+
+    # 問いに結べない直すところも件数に入れ, 答えていない問いと混ざれば
+    # 「答えるか直してください」
+    stub.asked[0]["answered"] = False
+    stub.items.append({"level": "error", "id": "data", "message": "データ"})
+    progress = setup.progress()
+    assert progress["missing"][-1]["id"] == "data"
+    assert progress["summary"] == (
+        "問題の設定が完了していません。「1. 課題」の「何に困っていますか」"
+        "など 3 件に、答えるか直してください。")
+
+    # 答えていない問いが 1 つだけなら件数を書かない
+    stub.items = [
+        {"level": "error", "id": "issue.pain", "message": "答えてください"}]
+    assert setup.progress()["summary"] == (
+        "問題の設定が完了していません。「1. 課題」の「何に困っていますか」"
+        "に答えてください。")
 
     # 書きかけでない handoff の ValueError は固定の文の 422
     stub.items = [{"level": "warning"}]
@@ -1072,7 +1099,7 @@ def test_real_quest_missing(
     assert body["missing"][0] == {
         "id": "issue.pain", "section": pain["section"],
         "section_title": quest.SECTIONS[pain["section"]],
-        "title": pain["title"],
+        "title": pain["title"], "answered": False,
         "message": f"「{pain['title']}」に答えてください。",
     }
     assert f"「{pain['title']}」" in body["summary"]
