@@ -2,7 +2,7 @@ import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Dialog, type Locator, type Page } from '@playwright/test'
 
 import { decide, openEditor, reloadEditor } from './panes.ts'
 
@@ -85,12 +85,18 @@ async function expectContract(dialog: Locator, file: string, places: string[]) {
  */
 async function expectSaved(page: Page, dialog: Locator, file: string, overwrite = false) {
   const save = dialog.getByRole('region', { name: '学習のプロジェクトに保存' })
+  // 上書きは画面の注意で知らせるので, ブラウザの確認ダイアログは出さない (確認は 1 回)
   let asked = ''
+  const ask = (confirm: Dialog) => {
+    asked = confirm.message()
+    void confirm.dismiss()
+  }
+  page.once('dialog', ask)
+  // 上書きすることは保存先の下の注意で知らせる (今保存したファイルなら, その旨の文)
   if (overwrite) {
-    page.once('dialog', (confirm) => {
-      asked = confirm.message()
-      void confirm.accept()
-    })
+    await expect(save.getByRole('group', { name: '保存先' })).toContainText(
+      /既にファイルがあります|今保存したファイルがあります/,
+    )
   }
   await save
     .getByRole('group', { name: '保存先' })
@@ -102,7 +108,8 @@ async function expectSaved(page: Page, dialog: Locator, file: string, overwrite 
   await expect(save.getByRole('region', { name: '学習スクリプトの雛形に合わない所' })).toHaveCount(
     0,
   )
-  if (overwrite) expect(asked).toContain('上書きしますか')
+  page.off('dialog', ask)
+  expect(asked).toBe('')
 }
 
 test('データセットから入力と出力を作ると, エラー無しで形が出る', async ({ page }) => {
@@ -315,14 +322,17 @@ test('学習のプロジェクトに保存すると, 学習のスクリプトが
   await save.getByRole('button', { name: '保存先を確認する' }).click()
   target = save.getByRole('group', { name: '保存先' })
   await expect(target).toContainText('既にファイルがあります')
+  // 画面の注意で知らせたので, ブラウザの確認ダイアログは出さずに保存する
   let asked = ''
-  page.once('dialog', (confirm) => {
+  const ask = (confirm: Dialog) => {
     asked = confirm.message()
-    void confirm.accept()
-  })
+    void confirm.dismiss()
+  }
+  page.once('dialog', ask)
   await target.getByRole('button', { name: 'この場所に保存' }).click()
   await expect(save.getByRole('status')).toContainText('に保存しました')
-  expect(asked).toContain('上書きしますか')
+  page.off('dialog', ask)
+  expect(asked).toBe('')
 })
 
 test('名前を変えて学習のプロジェクトに保存すると, models/ の下に候補を並べ, config と既定の定義は変えない', async ({

@@ -1044,9 +1044,8 @@ function ProjectSaveSection({
         return
       }
     }
-    if (checked.exists && !window.confirm(`${checked.path} は既にあります。上書きしますか。`)) {
-      return
-    }
+    // 既にあるファイルの上書きは, ボタンの上の注意で知らせているので, ここでは確認ダイアログを出さない
+    // (同じことを 2 回確認させないため). 画面で知らせていない, 別の問題への保存だけを上で確認する
     if (foreign) onForeignAccept()
     setWritten(null)
     setContract(null)
@@ -1134,7 +1133,7 @@ function ProjectSaveSection({
           {checked.exists &&
             (written?.path === checked.path ? (
               <p className="text-xs text-ink-3">
-                今保存したファイルがあります。もう一度保存すると、確認してから上書きします。
+                今保存したファイルがあります。もう一度保存すると上書きします。
               </p>
             ) : (
               <p className="rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-xs text-warning-text">
