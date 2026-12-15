@@ -5,6 +5,7 @@ import {
   ReactFlow,
   useNodesInitialized,
   useReactFlow,
+  useStore,
   useStoreApi,
   type Connection,
   type Edge,
@@ -26,7 +27,7 @@ import {
   type UnitSpec,
 } from '../../lib/graph'
 import { outsideStage } from '../../lib/stage'
-import { readyToFit, useReadableView } from '../../lib/viewport'
+import { frameShown, readyToFit, useReadableView, type Size } from '../../lib/viewport'
 import { InputNode, OutputNode, UnitNode } from './nodes'
 
 // キャンバスのノードの種類と表示
@@ -94,42 +95,63 @@ export function Canvas({
   const edges = useMemo(() => flowEdges(spec, units, activeEdge), [spec, units, activeEdge])
   const { theme } = useTheme()
 
-  // 読める倍率に合わせる頼みのうち, 合わせ終えたもの (null は最初に描いたときの分がまだ)
+  // 読める倍率に合わせる頼みのうち, 合わせ終えたか取り下げたもの (null は最初に描いたときの分がまだ)
   const store = useStoreApi()
   const fitted = useRef<number | null>(null)
-  // キャンバスが画面に出ているか (② がたたまれている間は false). React Flow は隠れている間の
-  // 枠の大きさを更新しないので, 自分で見る
-  const [visible, setVisible] = useState(false)
+  // キャンバスの枠 (ReactFlow の外側の要素) と, その大きさ (② がたたまれている間は 0). React Flow は
+  // 隠れている間の枠の大きさを更新しないので, 自分で測る
+  const [frameElement, setFrameElement] = useState<HTMLDivElement | null>(null)
+  const [frame, setFrame] = useState<Size | undefined>(undefined)
+  const observable = typeof ResizeObserver !== 'undefined'
   useEffect(() => {
-    const element = store.getState().domNode
-    if (!element || typeof ResizeObserver === 'undefined') return
+    if (!frameElement || !observable) return
     const observer = new ResizeObserver(() => {
-      const box = element.getBoundingClientRect()
-      setVisible(box.width > 0 && box.height > 0)
+      const box = frameElement.getBoundingClientRect()
+      setFrame({ width: box.width, height: box.height })
     })
-    observer.observe(element)
+    observer.observe(frameElement)
     return () => observer.disconnect()
-  }, [store])
-  // 測り終えたときに, 下で確認し直すための値
+  }, [frameElement, observable])
+  // 測り終えたときと, React Flow が枠の大きさを更新したときに, 下で確認し直すための値
   const initialized = useNodesInitialized()
+  const storeSize = useStore((state) => `${state.width}x${state.height}`)
   useEffect(() => {
-    if (fitted.current === fitRequest || !visible) return
+    if (fitted.current === fitRequest || !frameShown(frame, observable)) return
     // React Flow が今のノードを持ち, 全て測ってあるかは, 描いた時点の値でなくストアで確認する
     // (定義を開いた直後の描画では, React Flow はまだ前のノードを持っている)
+    const ids = nodes.map((node) => node.id)
     const { nodeLookup, width, height } = store.getState()
-    if (
-      !readyToFit(
-        nodes.map((node) => node.id),
-        nodeLookup,
-        width,
-        height,
-      )
-    )
-      return
-    // 最初に描いたときは動かさない (動いている間に部品を置くと, 見えている範囲の外に置くため)
-    showReadable(fitted.current !== null)
+    if (!readyToFit(ids, nodeLookup, width, height)) return
+    // 次の描画の前に, 今の DOM のノードの大きさが測った大きさと同じかも確認する (前の定義と同じ
+    // 名前のノードは, 前に測った大きさが残っているため. 違えば測り直した後にもう一度ここに来る)
+    const request = fitRequest
+    const frameId = window.requestAnimationFrame(() => {
+      if (fitted.current === request) return
+      const state = store.getState()
+      const root = state.domNode
+      const domSize =
+        root && observable
+          ? (id: string) => {
+              const element = root.querySelector<HTMLElement>(
+                `.react-flow__node[data-id="${CSS.escape(id)}"]`,
+              )
+              return element
+                ? { width: element.offsetWidth, height: element.offsetHeight }
+                : undefined
+            }
+          : undefined
+      if (!readyToFit(ids, state.nodeLookup, state.width, state.height, domSize)) return
+      // 最初に描いたときは動かさない (動いている間に部品を置くと, 見えている範囲の外に置くため)
+      showReadable(fitted.current !== null)
+      fitted.current = request
+    })
+    return () => window.cancelAnimationFrame(frameId)
+  }, [fitRequest, nodes, initialized, storeSize, frame, observable, store, showReadable])
+  // 合わせる前にユーザーが表示を動かすか, ノードをドラッグするか, 全体に合わせたら, 頼みを
+  // 取り下げる (後から急に表示が飛ばないように)
+  const dropFitRequest = () => {
     fitted.current = fitRequest
-  }, [fitRequest, nodes, initialized, visible, store, showReadable])
+  }
 
   // Delete キーで消すと, キャンバスは線とノードの削除を別々に知らせるので,
   // 同じ操作の中の削除を元に戻す 1 回分にまとめる目印
@@ -213,6 +235,12 @@ export function Canvas({
 
   return (
     <ReactFlow
+      ref={setFrameElement}
+      onMoveStart={(event) => {
+        // 自分で合わせたとき (event が無い) は取り下げない
+        if (event) dropFitRequest()
+      }}
+      onNodeDragStart={dropFitRequest}
       // 部品の一覧からのドラッグを受け付け, 落とした位置に置く
       onDragOver={(event) => {
         if (event.dataTransfer.types.includes(UNIT_DRAG_TYPE)) {
@@ -254,7 +282,12 @@ export function Canvas({
       ariaLabelConfig={ARIA_LABELS}
     >
       <Background gap={20} />
-      <Controls showInteractive={false} fitViewOptions={WHOLE_FIT} />
+      <Controls
+        showInteractive={false}
+        fitViewOptions={WHOLE_FIT}
+        // 左下のボタンで全体に合わせたら, 保留の頼みは取り下げる (後から読める倍率に戻さない)
+        onFitView={dropFitRequest}
+      />
       {/* 狭い画面ではノードを隠すので出さない */}
       <MiniMap pannable zoomable className="max-2xl:!hidden" />
     </ReactFlow>

@@ -317,6 +317,9 @@ test('出力を選んだ後も欄が残らず, 形の推定の失敗をエラー
   await page.getByRole('button', { name: '開く' }).click()
   page.once('dialog', (dialog) => void dialog.accept())
   await page.getByRole('button', { name: /^cnn_classifier/ }).click()
+  // cnn_classifier は読める倍率では全体が入らず, head は枠の外にあるので, 全体に合わせてから押す
+  await expect(page.locator('[data-id="head"]')).toBeVisible()
+  await page.getByRole('button', { name: '全体に合わせる' }).click()
   await page.locator('[data-id="head"]').click()
   await page.getByLabel('in_features').fill('99')
   await page.getByLabel('in_features').press('Enter')

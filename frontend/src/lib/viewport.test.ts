@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { READABLE_PADDING, READABLE_ZOOM, readyToFit, startNodes } from './viewport'
+import { frameShown, READABLE_PADDING, READABLE_ZOOM, readyToFit, startNodes } from './viewport'
 
 /** 横に 300 ずつ並べたノード (幅 200, 高さ 100 を測ってある) */
 function row(count: number, y = 0) {
@@ -78,9 +78,40 @@ describe('readyToFit', () => {
     expect(readyToFit(['x', 'fc1'], lookup, 948, 673)).toBe(false)
   })
 
+  it('今の DOM のノードの大きさが測った大きさと違えば合わせない (前の定義の大きさが残っている)', () => {
+    const lookup = new Map([
+      ['x', measured(140, 49)],
+      ['fc1', measured(190, 78)],
+    ])
+    const dom = new Map([
+      ['x', { width: 140, height: 49 }],
+      ['fc1', { width: 220, height: 96 }],
+    ])
+    expect(readyToFit(['x', 'fc1'], lookup, 948, 673, (id) => dom.get(id))).toBe(false)
+    // まだ描いていないノードがある
+    expect(
+      readyToFit(['x', 'fc1'], lookup, 948, 673, (id) => (id === 'x' ? dom.get(id) : undefined)),
+    ).toBe(false)
+    dom.set('fc1', { width: 190, height: 78 })
+    expect(readyToFit(['x', 'fc1'], lookup, 948, 673, (id) => dom.get(id))).toBe(true)
+  })
+
   it('枠に大きさが無い (② がたたまれている) 間は合わせない', () => {
     const lookup = new Map([['x', measured(140, 49)]])
     expect(readyToFit(['x'], lookup, 0, 673)).toBe(false)
     expect(readyToFit(['x'], lookup, 948, 0)).toBe(false)
+  })
+})
+
+describe('frameShown', () => {
+  it('枠を測るまでと, 大きさが 0 (② がたたまれている) の間は出ていないとみなす', () => {
+    expect(frameShown(undefined, true)).toBe(false)
+    expect(frameShown({ width: 0, height: 0 }, true)).toBe(false)
+    expect(frameShown({ width: 948, height: 0 }, true)).toBe(false)
+    expect(frameShown({ width: 948, height: 673 }, true)).toBe(true)
+  })
+
+  it('ResizeObserver が無い環境では, 出ているとみなす (合わせが止まらないように)', () => {
+    expect(frameShown(undefined, false)).toBe(true)
   })
 })

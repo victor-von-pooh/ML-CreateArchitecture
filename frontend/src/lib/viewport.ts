@@ -68,23 +68,47 @@ export function startNodes(
   return shown.map((node) => node.id)
 }
 
+/** 大きさ (幅と高さ) */
+export interface Size {
+  width: number
+  height: number
+}
+
+/**
+ * キャンバスの枠が画面に出ているか. ② がたたまれている間は枠の大きさが 0 になる. frame は
+ * 自分で測った枠の大きさ (undefined はまだ測っていない). ResizeObserver が無い環境 (テストの
+ * jsdom) では測れないので, 出ているとみなす (合わせが止まらないように)
+ */
+export function frameShown(frame: Size | undefined, observable: boolean): boolean {
+  if (!observable) return true
+  return frame !== undefined && frame.width > 0 && frame.height > 0
+}
+
 /**
  * 読める倍率に合わせてよいか. 画面のノード (ids) が全て React Flow に入って大きさが測れ, 枠にも
  * 大きさがあるときだけ true. 定義を開いた直後は, React Flow がまだ前のノードを持っていたり,
- * 新しいノードを測っていなかったりする. ② がたたまれている間は枠の幅が 0 になる (React Flow は
- * 幅 0 を 500 として扱う). そのまま合わせると, 入らないモデルでも全体の真ん中に合わせてしまい,
- * 入力の側が枠の外に出る
+ * 新しいノードを測っていなかったりする. そのまま合わせると, 入らないモデルでも全体の真ん中に
+ * 合わせてしまい, 入力の側が枠の外に出る. domSize を渡すと, 今の DOM のノードの大きさが測った
+ * 大きさと同じかも見る (前の定義と同じ名前のノードは, 前に測った大きさが残っているため)
  */
 export function readyToFit(
   ids: string[],
   lookup: ReadonlyMap<string, { measured: { width?: number; height?: number } }>,
   width: number,
   height: number,
+  domSize?: (id: string) => Size | undefined,
 ): boolean {
   if (width <= 0 || height <= 0 || lookup.size !== ids.length) return false
   return ids.every((id) => {
     const measured = lookup.get(id)?.measured
-    return Boolean(measured?.width && measured.height)
+    if (!measured?.width || !measured.height) return false
+    if (!domSize) return true
+    const actual = domSize(id)
+    return (
+      actual !== undefined &&
+      Math.abs(actual.width - measured.width) < 1 &&
+      Math.abs(actual.height - measured.height) < 1
+    )
   })
 }
 
