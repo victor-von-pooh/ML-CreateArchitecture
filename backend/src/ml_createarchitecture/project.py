@@ -3558,6 +3558,88 @@ def answers_progress(
     return progress
 
 
+def missing_questions(quest: Any, problem: Any) -> list[dict[str, Any]]:
+    """
+    問題の設定で, 直す所 (確認の error) が残る問いを並べる関数
+
+    問いの題と節の名前は ML-Quest の questions と SECTIONS から取る (この
+    リポジトリに写しを持たないため). 機械学習を使うかに答えていない問題は,
+    その問いも並べる
+
+    Parameters
+    ----------
+    quest: Any
+        ML-Quest のモジュール
+    problem: Any
+        バージョンを移した問題の設定
+
+    Returns
+    ----------
+    missing: list[dict[str, Any]]
+        問いの並びの順の id, section, section_title, title, message.
+        問いに結べない直す所は section と title を None にする
+    """
+    # 問いの識別子ごとの最初の直す所 (同じ問いの 2 つ目からは数えない)
+    errors: dict[str, str] = {}
+    for item in quest.check(problem):
+        if item["level"] == "error":
+            errors.setdefault(str(item["id"]), str(item["message"]))
+    if quest.get_value(problem, "ml.use") is not True:
+        errors.setdefault("ml.use", "")
+    missing: list[dict[str, Any]] = []
+    for question in quest.questions(problem):
+        if question["id"] not in errors:
+            continue
+        section = question["section"]
+        missing.append({
+            "id": question["id"], "section": section,
+            "section_title": quest.SECTIONS.get(section),
+            "title": question["title"],
+            "message": errors.pop(question["id"]),
+        })
+    # 問いに結べない直す所 (手元のデータの確認など) は後ろに
+    missing += [
+        {"id": key, "section": None, "section_title": None, "title": None,
+         "message": message}
+        for key, message in errors.items()
+    ]
+
+    return missing
+
+
+def missing_summary(missing: list[dict[str, Any]]) -> str:
+    """
+    問題の設定で直す所が残るときの, 進みの短い文を作る関数
+
+    Parameters
+    ----------
+    missing: list[dict[str, Any]]
+        missing_questions の結果
+
+    Returns
+    ----------
+    summary: str
+        最初の問いの節と題, 問いに結べる直す所の数を書いた文
+    """
+    # 問いに結べる最初の直す所を名前で書く (ML-Studio のバーにも出るため)
+    named = [item for item in missing if item["title"] is not None]
+    head = "問題の設定が完了していません。"
+    if not named:
+        summary = (head + "問題の設定の段階で、確認で「直す」と出た所を"
+                   "直してください。")
+        return summary
+    first = named[0]
+    place = (f"「{first['section']}. {first['section_title']}」の"
+             f"「{first['title']}」")
+    if len(named) > 1:
+        summary = (head + f"{place}など {len(named)} 件の問いに"
+                   "答えてください。")
+    else:
+        summary = head + f"{place}に答えてください。"
+
+    return summary
+
+
 def progress_of(
     problem: Any, problem_path: Optional[Path] = None
 ) -> dict[str, Any]:
@@ -3607,10 +3689,11 @@ def progress_of(
         item["level"] == "error" for item in quest.check(upgraded)
     )
     if unfinished:
+        missing = missing_questions(quest, upgraded)
         progress = progress_state(
-            "blocked", "問題の設定が完了していません (問題の設定の段階で"
-            "完了させてください)。", "problem"
+            "blocked", missing_summary(missing), "problem"
         )
+        progress["missing"] = missing
         return progress
 
     # 受け渡しの値を作れない問題 (時刻の分け方で反応が空など) は 422.

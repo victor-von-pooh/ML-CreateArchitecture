@@ -923,6 +923,15 @@ function Editor() {
 
   // 前提が不足 (R16) の間は, ① に前提が不足の文と戻るボタンだけを出し, ② と ③ は出さない
   const blocked = progress?.state === 'blocked'
+  // 問題の設定が完了していないときの, 答える問い (名前は API が ML-Quest から返す値). 戻るボタンは
+  // 最初の問いの節を開く (問題の設定の段階の検索の引数 `section`)
+  const questions = blocked
+    ? (progress.missing ?? []).filter((item) => item.title !== null && item.section !== null)
+    : []
+  const answerPath =
+    back === 'problem' && project !== null && questions[0]
+      ? `/problems/${encodeURIComponent(project)}?section=${questions[0].section}`
+      : undefined
   // 直すところ (定義のエラーと, 形の推定で失敗したノード) があるか
   const hasErrors =
     !isUnstarted(whole) &&
@@ -961,8 +970,22 @@ function Editor() {
           className="flex flex-wrap items-center gap-3 text-[15px] text-warning-text"
         >
           <span role="status">{progress.summary}</span>
+          {questions.length > 1 && (
+            <ul aria-label="答える問い" className="w-full list-disc pl-5 text-[13px] text-ink-2">
+              {questions.map((item) => (
+                <li key={item.id}>
+                  「{item.section}. {item.section_title}」の「{item.title}」
+                </li>
+              ))}
+            </ul>
+          )}
           {onStageChange && back && (
-            <Button variant="secondary" onClick={() => onStageChange(back)}>
+            <Button
+              variant="secondary"
+              onClick={() =>
+                answerPath !== undefined ? onStageChange(back, answerPath) : onStageChange(back)
+              }
+            >
               {STAGE_NAMES[back]}の段階へ戻る
             </Button>
           )}

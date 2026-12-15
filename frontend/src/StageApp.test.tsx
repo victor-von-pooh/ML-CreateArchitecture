@@ -1394,6 +1394,61 @@ describe('StageApp', () => {
       expect(onStageChange).toHaveBeenCalledWith('problem')
     })
 
+    it('問題の設定が完了していなければ, 答える問いを並べ, 戻るボタンで最初の問いの節を開く', async () => {
+      stubApi('/api/model', null, {
+        state: 'blocked',
+        summary: '問題の設定が完了していません。',
+        back: 'problem',
+        missing: [
+          {
+            id: 'issue.pain',
+            section: 1,
+            section_title: '課題',
+            title: '何に困っていますか',
+            message: '',
+          },
+          {
+            id: 'ml.group',
+            section: 5,
+            section_title: '機械学習の役割',
+            title: 'まとめる列',
+            message: '',
+          },
+          { id: 'data', section: null, section_title: null, title: null, message: 'データ' },
+        ],
+      })
+      const onStageChange = vi.fn()
+      renderStage({ project: 'aaaaaaaaaaaa', onStageChange })
+      const list = await screen.findByRole('list', { name: '答える問い' })
+      expect(
+        within(list)
+          .getAllByRole('listitem')
+          .map((item) => item.textContent),
+      ).toEqual(['「1. 課題」の「何に困っていますか」', '「5. 機械学習の役割」の「まとめる列」'])
+      fireEvent.click(screen.getByRole('button', { name: '問題の設定の段階へ戻る' }))
+      expect(onStageChange).toHaveBeenCalledWith('problem', '/problems/aaaaaaaaaaaa?section=1')
+    })
+
+    it('答える問いが 1 つなら, 文に名前があるので並べない', async () => {
+      stubApi('/api/model', null, {
+        state: 'blocked',
+        summary: '問題の設定が完了していません。',
+        back: 'problem',
+        missing: [
+          {
+            id: 'issue.pain',
+            section: 1,
+            section_title: '課題',
+            title: '何に困っていますか',
+            message: '',
+          },
+        ],
+      })
+      renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn() })
+      await screen.findByRole('button', { name: '問題の設定の段階へ戻る' })
+      expect(screen.queryByRole('list', { name: '答える問い' })).toBeNull()
+    })
+
     it('知らない鍵ならボタンを出さず文だけを出す', async () => {
       stubApi('/api/model', null, { state: 'blocked', summary: '足りません', back: 'unknown' })
       renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn() })

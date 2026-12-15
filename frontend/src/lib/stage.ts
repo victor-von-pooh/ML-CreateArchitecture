@@ -41,8 +41,11 @@ export interface StageValue {
   onProjectChange: (project: string | null) => void
   /** ML-Studio に載せたか (アプリの名前とライトモードとダークモードの切り替えを出さない) */
   embedded: boolean
-  /** 段階をまたいで移ってほしいときに呼ぶ (単独では無い) */
-  onStageChange?: (stage: StageKey) => void
+  /**
+   * 段階をまたいで移ってほしいときに呼ぶ (単独では無い). path はその段階の中の行き先 (段階のパスの頭からの
+   * 相対). ML-Studio が受け取らなければ段階の頭を開く
+   */
+  onStageChange?: (stage: StageKey, path?: string) => void
   /** 次の段階の行き先 (null は後ろに要る段階が無い. 単独では無い) */
   nextStage?: StageKey | null
   /** 段階の物が変わったときに呼ぶ (単独では何もしない) */
