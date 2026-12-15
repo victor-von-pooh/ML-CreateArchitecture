@@ -11,6 +11,8 @@ license = "MIT"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115",
+    # 定義をコピーしなかった理由の文 (SKIP_REASONS) を読む
+    "ml-found",
     "ml-modelcontrol",
     # PyTorch が読み込むときに無いと警告を出すので入れる
     "numpy>=1.26",
@@ -56,6 +58,7 @@ required-version = ">=0.13.10"
 
 [tool.uv.sources]
 ml-modelcontrol = { path = "../ML-ModelControl", editable = true }
+ml-found = { git = "https://github.com/victor-von-pooh/ML-Found.git" }
 # 任意の依存 project のライブラリ (main のバージョンを uv.lock で決める)
 ml-eda = { git = "https://github.com/victor-von-pooh/ML-EDA.git" }
 ml-quest = { git = "https://github.com/victor-von-pooh/ML-Quest.git" }

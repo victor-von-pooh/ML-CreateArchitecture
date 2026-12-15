@@ -174,7 +174,9 @@ def test_unusable_copies(client: TestClient, tmp_path: Path) -> None:
     ).json()
     reasons = {item["run"]: item for item in body["experiments"]}
     assert all(not item["usable"] for item in reasons.values())
-    assert "定義が無かった" in reasons["a/d/1"]["reason"]
+    assert reasons["a/d/1"]["reason"] == (
+        "学習を始めたときに定義のファイルが無かったので、コピーしていません。"
+    )
     assert "違います" in reasons["a/d/2"]["reason"]
     assert "シンボリックリンク" in reasons["a/d/3"]["reason"]
     for run in reasons:
