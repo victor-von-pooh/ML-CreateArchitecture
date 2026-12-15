@@ -19,6 +19,7 @@ from typing import Any, Optional
 
 import yaml
 from fastapi import APIRouter, HTTPException
+from ml_found.experiment import SKIP_REASONS
 from ml_modelcontrol import load_spec
 from pydantic import BaseModel, Field
 
@@ -399,10 +400,7 @@ def copy_reason(record: dict[str, Any]) -> Optional[str]:
         return "定義のコピーの記録がありません。"
     if status == "copied" and isinstance(record.get("sha256"), str):
         return None
-    # 理由の文は ML-Found の SKIP_REASONS から読む (名前を写さないため).
-    # ml_found は torch を読むので, 使うときに読み込む
-    from ml_found.experiment import SKIP_REASONS
-
+    # 理由の文は ML-Found の SKIP_REASONS から読む (文を写さないため)
     reason = str(SKIP_REASONS.get(str(status), "定義をコピーしていません。"))
 
     return reason
