@@ -104,6 +104,9 @@ export function Canvas({
   // 読める倍率に合わせる頼みのうち, 合わせ終えたか取り下げたもの (null は最初に描いたときの分がまだ)
   const store = useStoreApi()
   const fitted = useRef<number | null>(null)
+  // 測り終える前に時間の上限で合わせた頼み (測り終えたら一度だけ合わせ直す. ユーザーが表示を
+  // 動かしたら取り下げる)
+  const provisional = useRef<number | null>(null)
   // キャンバスの枠 (ReactFlow の外側の要素) と, その大きさ (② がたたまれている間は 0). React Flow は
   // 隠れている間の枠の大きさを更新しないので, 自分で測る
   const [frameElement, setFrameElement] = useState<HTMLDivElement | null>(null)
@@ -122,20 +125,27 @@ export function Canvas({
   const initialized = useNodesInitialized()
   const storeSize = useStore((state) => `${state.width}x${state.height}`)
   useEffect(() => {
-    if (fitted.current === fitRequest || !frameShown(frame, observable)) return
+    // 上限で合わせた後で, まだ合わせ直していない頼みは, 続きの確認だけをする
+    const late = fitted.current === fitRequest
+    if (late && provisional.current !== fitRequest) return
+    if (!frameShown(frame, observable)) return
     // React Flow が今のノードを持ち, 全て測ってあるかは, 描いた時点の値でなくストアで確認する
     // (定義を開いた直後の描画では, React Flow はまだ前のノードを持っている)
     const ids = nodes.map((node) => node.id)
-    const { nodeLookup, width, height } = store.getState()
-    if (!readyToFit(ids, nodeLookup, width, height)) return
+    if (!late) {
+      const { nodeLookup, width, height } = store.getState()
+      if (!readyToFit(ids, nodeLookup, width, height)) return
+    }
     // 次の描画の前に, 今の DOM のノードの大きさが測った大きさと同じかも確認する (前の定義と同じ
     // 名前のノードは, 前に測った大きさが残っているため)
     // 違えば, 次の描画でもう一度確認する (React Flow が測り直しても, ここに来るきっかけが無い
-    // ことがあるため. 60 回を超えたら今の大きさで合わせる)
+    // ことがあるため). 2 秒たっても測り終えなければ今の大きさで合わせ, 後で測り終えたら, ユーザーが
+    // 表示を動かしていなければ一度だけ合わせ直す (負荷が高い PC で, 小さい大きさのまま合わせないため)
     const request = fitRequest
     return checkEachFrame(
-      () => {
-        if (fitted.current === request) return 'cancel'
+      (afterLimit) => {
+        if (afterLimit ? provisional.current !== request : fitted.current === request)
+          return 'cancel'
         const state = store.getState()
         const root = state.domNode
         const domSize =
@@ -153,10 +163,19 @@ export function Canvas({
           ? 'ready'
           : 'wait'
       },
-      () => {
+      (timedOut) => {
         // 最初に描いたときは動かさない (動いている間に部品を置くと, 見えている範囲の外に置くため)
         showReadable(fitted.current !== null)
         fitted.current = request
+        // 上限で合わせたときだけ, 測り終えた後の合わせ直しを待つ
+        provisional.current = timedOut ? request : null
+      },
+      {
+        late,
+        refit: () => {
+          provisional.current = null
+          showReadable(false)
+        },
       },
     )
   }, [fitRequest, nodes, initialized, storeSize, frame, observable, store, showReadable])
@@ -164,6 +183,7 @@ export function Canvas({
   // 取り下げる (後から急に表示が飛ばないように)
   const dropFitRequest = () => {
     fitted.current = fitRequest
+    provisional.current = null
   }
 
   // Delete キーで消すと, キャンバスは線とノードの削除を別々に知らせるので,
