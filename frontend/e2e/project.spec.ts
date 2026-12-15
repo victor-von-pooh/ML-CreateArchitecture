@@ -92,9 +92,10 @@ async function expectSaved(page: Page, dialog: Locator, file: string, overwrite 
     void confirm.dismiss()
   }
   page.once('dialog', ask)
+  // 上書きすることは保存先の下の注意で知らせる (今保存したファイルなら, その旨の文)
   if (overwrite) {
     await expect(save.getByRole('group', { name: '保存先' })).toContainText(
-      '既にファイルがあります',
+      /既にファイルがあります|今保存したファイルがあります/,
     )
   }
   await save
