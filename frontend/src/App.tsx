@@ -75,7 +75,6 @@ import { useEntryNames, useTaskNames } from './lib/useNames'
 /** 記録した定義を開かなかった通知 */
 const NOT_OPENED = 'この問題に記録した定義は開いていません (編集中の定義を残しました)。'
 
-/** モデルの定義を部品の一覧, キャンバス, 詳細で編集する画面 */
 // ② の 3 列の幅がこれより狭いときは, 左右の欄をキャンバスの上に重ねて出す (両側の欄の
 // 16rem と 20rem を並べても, キャンバスに 320px 以上を残すため)
 const OVERLAY_WIDTH = 896
@@ -83,6 +82,7 @@ const OVERLAY_WIDTH = 896
 const OVERLAY_PANEL =
   'absolute top-10 bottom-0 z-20 min-h-0 border-t border-line bg-surface shadow-lg'
 
+/** モデルの定義を部品の一覧, キャンバス, 詳細で編集する画面 */
 export function App() {
   return (
     <ReactFlowProvider>
@@ -285,7 +285,7 @@ function Editor() {
     return { left: wide, right: wide }
   })
   // 左右の欄をキャンバスの上に重ねて出すか (② の 3 列の幅が OVERLAY_WIDTH より狭いとき.
-  // null はまだ測っていない). 重ねる間は, 一度に開く欄を 1 つにする
+  // 測る前は false). 重ねる間は, 一度に開く欄を 1 つにする
   const [overlay, setOverlay] = useState(false)
   // 開く操作の中で読む写し (測ったときに overlay と一緒に書く)
   const overlayRef = useRef(false)

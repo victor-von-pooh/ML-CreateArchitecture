@@ -845,6 +845,12 @@ test('幅 390 では左右の欄を図の上に 1 つずつ重ね, 図が潰れ�
     (await palette.boundingBox())!.x + (await palette.boundingBox())!.width,
   ).toBeLessThanOrEqual(wide.x + 1)
   expect((await detail.boundingBox())!.x).toBeGreaterThanOrEqual(wide.x + wide.width - 1)
+
+  // 並べる幅から重ねる幅まで狭めると, 開いていた欄を両方とも畳む (図を覆わないため)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(palette).toBeHidden()
+  await expect(detail).toBeHidden()
+  expect(await pageWidth()).toBeLessThanOrEqual(390)
 })
 
 test('部品のノードの出力ポートから線を引け, Delete で消すと 1 回で元に戻る', async ({ page }) => {
