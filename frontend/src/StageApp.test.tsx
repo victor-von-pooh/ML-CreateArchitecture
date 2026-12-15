@@ -1028,14 +1028,14 @@ describe('StageApp', () => {
     const dialog = await openProjectDialog()
     const saving = await within(dialog).findByRole('group', { name: '保存先' })
     expect(within(saving).getByText(/既にファイルがあります/)).toBeInTheDocument()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    // 上書きは画面の注意で知らせたので, ブラウザの確認ダイアログは出さない (確認は 1 回)
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
     await within(dialog).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
+    expect(confirm).not.toHaveBeenCalled()
     expect(within(saving).queryByText(/既にファイルがあります/)).toBeNull()
     expect(
-      within(saving).getByText(
-        '今保存したファイルがあります。もう一度保存すると、確認してから上書きします。',
-      ),
+      within(saving).getByText('今保存したファイルがあります。もう一度保存すると上書きします。'),
     ).toBeInTheDocument()
   })
 
