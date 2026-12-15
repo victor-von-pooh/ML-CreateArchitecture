@@ -112,6 +112,37 @@ export function readyToFit(
   })
 }
 
+/** 描画ごとの確認の結果 (ready: 合わせる, wait: 次の描画でもう一度, cancel: 合わせずにやめる) */
+export type FrameCheck = 'ready' | 'wait' | 'cancel'
+
+/**
+ * check を次の描画ごとに呼び, ready になるか, limit 回 wait が続いたら fit を呼ぶ (上限を超えたら
+ * 今の大きさで合わせる. 測り直しが知らされずに止まらないように). cancel なら何もしない. 返す
+ * 関数で, 続けて取った分も含めて止める
+ */
+export function checkEachFrame(
+  check: () => FrameCheck,
+  fit: () => void,
+  limit = 60,
+  schedule: (callback: () => void) => number = (callback) => window.requestAnimationFrame(callback),
+  cancel: (id: number) => void = (id) => window.cancelAnimationFrame(id),
+): () => void {
+  let count = 0
+  let id = 0
+  const step = () => {
+    const result = check()
+    if (result === 'cancel') return
+    count += 1
+    if (result === 'ready' || count >= limit) {
+      fit()
+      return
+    }
+    id = schedule(step)
+  }
+  id = schedule(step)
+  return () => cancel(id)
+}
+
 /**
  * キャンバスを読める倍率で開く関数を返す. 全体が入れば全体を真ん中に, 入らなければ
  * 入力の側を見せる. ノードを測ってから呼ぶ (readyToFit. 測る前に呼ぶと, 見せるノードを

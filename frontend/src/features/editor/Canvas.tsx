@@ -27,7 +27,13 @@ import {
   type UnitSpec,
 } from '../../lib/graph'
 import { outsideStage } from '../../lib/stage'
-import { frameShown, readyToFit, useReadableView, type Size } from '../../lib/viewport'
+import {
+  checkEachFrame,
+  frameShown,
+  readyToFit,
+  useReadableView,
+  type Size,
+} from '../../lib/viewport'
 import { InputNode, OutputNode, UnitNode } from './nodes'
 
 // キャンバスのノードの種類と表示
@@ -123,29 +129,36 @@ export function Canvas({
     const { nodeLookup, width, height } = store.getState()
     if (!readyToFit(ids, nodeLookup, width, height)) return
     // 次の描画の前に, 今の DOM のノードの大きさが測った大きさと同じかも確認する (前の定義と同じ
-    // 名前のノードは, 前に測った大きさが残っているため. 違えば測り直した後にもう一度ここに来る)
+    // 名前のノードは, 前に測った大きさが残っているため)
+    // 違えば, 次の描画でもう一度確認する (React Flow が測り直しても, ここに来るきっかけが無い
+    // ことがあるため. 60 回を超えたら今の大きさで合わせる)
     const request = fitRequest
-    const frameId = window.requestAnimationFrame(() => {
-      if (fitted.current === request) return
-      const state = store.getState()
-      const root = state.domNode
-      const domSize =
-        root && observable
-          ? (id: string) => {
-              const element = root.querySelector<HTMLElement>(
-                `.react-flow__node[data-id="${CSS.escape(id)}"]`,
-              )
-              return element
-                ? { width: element.offsetWidth, height: element.offsetHeight }
-                : undefined
-            }
-          : undefined
-      if (!readyToFit(ids, state.nodeLookup, state.width, state.height, domSize)) return
-      // 最初に描いたときは動かさない (動いている間に部品を置くと, 見えている範囲の外に置くため)
-      showReadable(fitted.current !== null)
-      fitted.current = request
-    })
-    return () => window.cancelAnimationFrame(frameId)
+    return checkEachFrame(
+      () => {
+        if (fitted.current === request) return 'cancel'
+        const state = store.getState()
+        const root = state.domNode
+        const domSize =
+          root && observable
+            ? (id: string) => {
+                const element = root.querySelector<HTMLElement>(
+                  `.react-flow__node[data-id="${CSS.escape(id)}"]`,
+                )
+                return element
+                  ? { width: element.offsetWidth, height: element.offsetHeight }
+                  : undefined
+              }
+            : undefined
+        return readyToFit(ids, state.nodeLookup, state.width, state.height, domSize)
+          ? 'ready'
+          : 'wait'
+      },
+      () => {
+        // 最初に描いたときは動かさない (動いている間に部品を置くと, 見えている範囲の外に置くため)
+        showReadable(fitted.current !== null)
+        fitted.current = request
+      },
+    )
   }, [fitRequest, nodes, initialized, storeSize, frame, observable, store, showReadable])
   // 合わせる前にユーザーが表示を動かすか, ノードをドラッグするか, 全体に合わせたら, 頼みを
   // 取り下げる (後から急に表示が飛ばないように)

@@ -1,6 +1,14 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { frameShown, READABLE_PADDING, READABLE_ZOOM, readyToFit, startNodes } from './viewport'
+import {
+  checkEachFrame,
+  frameShown,
+  READABLE_PADDING,
+  READABLE_ZOOM,
+  readyToFit,
+  startNodes,
+  type FrameCheck,
+} from './viewport'
 
 /** 横に 300 ずつ並べたノード (幅 200, 高さ 100 を測ってある) */
 function row(count: number, y = 0) {
@@ -113,5 +121,70 @@ describe('frameShown', () => {
 
   it('ResizeObserver が無い環境では, 出ているとみなす (合わせが止まらないように)', () => {
     expect(frameShown(undefined, false)).toBe(true)
+  })
+})
+
+describe('checkEachFrame', () => {
+  // 描画を手で進める予定表
+  function frames() {
+    const queue = new Map<number, () => void>()
+    let next = 1
+    return {
+      schedule: (callback: () => void) => {
+        queue.set(next, callback)
+        return next++
+      },
+      cancel: (id: number) => void queue.delete(id),
+      run() {
+        const pending = [...queue.entries()]
+        queue.clear()
+        for (const [, callback] of pending) callback()
+      },
+      get size() {
+        return queue.size
+      },
+    }
+  }
+
+  it('大きさが食い違う間は次の描画でもう一度確認し, 合ったら合わせる', () => {
+    const clock = frames()
+    const results: FrameCheck[] = ['wait', 'wait', 'ready']
+    const fit = vi.fn()
+    checkEachFrame(() => results.shift()!, fit, 60, clock.schedule, clock.cancel)
+    clock.run()
+    clock.run()
+    expect(fit).not.toHaveBeenCalled()
+    clock.run()
+    expect(fit).toHaveBeenCalledTimes(1)
+    expect(clock.size).toBe(0)
+  })
+
+  it('上限まで食い違ったままなら, 今の大きさで合わせる', () => {
+    const clock = frames()
+    const fit = vi.fn()
+    checkEachFrame(() => 'wait', fit, 3, clock.schedule, clock.cancel)
+    clock.run()
+    clock.run()
+    expect(fit).not.toHaveBeenCalled()
+    clock.run()
+    expect(fit).toHaveBeenCalledTimes(1)
+    expect(clock.size).toBe(0)
+  })
+
+  it('取り下げたら合わせない. 止めると, 続けて取った分も消す', () => {
+    const clock = frames()
+    const fit = vi.fn()
+    checkEachFrame(() => 'cancel', fit, 60, clock.schedule, clock.cancel)
+    clock.run()
+    expect(fit).not.toHaveBeenCalled()
+    expect(clock.size).toBe(0)
+
+    const stop = checkEachFrame(() => 'wait', fit, 60, clock.schedule, clock.cancel)
+    clock.run()
+    clock.run()
+    expect(clock.size).toBe(1)
+    stop()
+    expect(clock.size).toBe(0)
+    expect(fit).not.toHaveBeenCalled()
   })
 })
