@@ -1832,6 +1832,40 @@ describe('3 つの欄', () => {
     expect(screen.queryByText(hint)).toBeNull()
   })
 
+  it('Ctrl+S の案内は, ③ の見出しを押しても残る', async () => {
+    recordedModels = { aaaaaaaaaaaa: RECORDED }
+    stubApi('/api/model')
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    await screen.findByText(/この問題に記録した定義を開きました/)
+    const decide = screen.getByRole('region', { name: '決めること' })
+    fireEvent.keyDown(decide, { key: 's', ctrlKey: true })
+    const hint = '保存するときは、「調整する」を開き、上の「保存」を押します。'
+    expect(await screen.findByText(hint)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^詳しく見る/ }))
+    await screen.findByRole('button', { name: /^詳しく見る/, expanded: true })
+    expect(screen.getByText(hint)).toBeInTheDocument()
+  })
+
+  it('Ctrl+S の案内は, ② を閉じるときには消さない', async () => {
+    recordedModels = { aaaaaaaaaaaa: RECORDED }
+    stubApi('/api/model')
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    await screen.findByText(/この問題に記録した定義を開きました/)
+    await openAdjust()
+    const adjust = await screen.findByRole('button', { name: /^調整する/, expanded: true })
+    // ② を開いた後は保存のボタンがあり, Ctrl+S は保存する. ② を開いたまま案内が出ている所を
+    // 作るため, 保存のボタンの目印を外してから押す
+    await waitFor(() => expect(document.querySelector('[data-save]')).not.toBeNull())
+    document.querySelector('[data-save]')!.removeAttribute('data-save')
+    const decide = screen.getByRole('region', { name: '決めること' })
+    fireEvent.keyDown(decide, { key: 's', ctrlKey: true })
+    const hint = '保存するときは、「調整する」を開き、上の「保存」を押します。'
+    expect(await screen.findByText(hint)).toBeInTheDocument()
+    fireEvent.click(adjust)
+    await screen.findByRole('button', { name: /^調整する/, expanded: false })
+    expect(screen.getByText(hint)).toBeInTheDocument()
+  })
+
   it('Ctrl+S の案内は, / で ② を開いても消える', async () => {
     recordedModels = { aaaaaaaaaaaa: RECORDED }
     stubApi('/api/model')

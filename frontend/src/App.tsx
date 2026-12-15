@@ -1236,6 +1236,7 @@ function Editor() {
             // ② を見出しのボタンで開くときに, Ctrl+S の案内を消す (Fold は ML-Studio と共通の部品
             // なので, 包む要素で押したことを受ける. 直すところや / で開くときは openAdjust で消す)
             onClickCapture={(event) => {
+              // ② は, この要素の最初の section (③ はその後ろ) という前提で見分ける
               const heading = event.currentTarget.querySelector(
                 ':scope > section:first-child > h2 > button',
               )

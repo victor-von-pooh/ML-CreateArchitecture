@@ -83,6 +83,18 @@ test('例を開くと, 層の名前が読める倍率 (1.2) で入力の側か�
   expect(outside).toBeGreaterThan(0)
 })
 
+test('② を開く前の Ctrl+S の案内は, キーボード (Enter) で ② を開くと消える', async ({ page }) => {
+  await page.goto('/')
+  const adjust = page.getByRole('button', { name: /^調整する/ })
+  await adjust.focus()
+  await page.keyboard.press('Control+s')
+  const hint = page.getByText('保存するときは、「調整する」を開き、上の「保存」を押します。')
+  await expect(hint).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(adjust).toHaveAttribute('aria-expanded', 'true')
+  await expect(hint).toHaveCount(0)
+})
+
 test('部品を置いて選択の欄でつなぎ, 保存して開き直す', async ({ page }) => {
   await openEditor(page)
 
