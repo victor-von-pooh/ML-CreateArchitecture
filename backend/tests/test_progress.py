@@ -21,6 +21,9 @@ class StubQuest:
         # 書きかけの判定の値 (ml.use の答えと確認の結果)
         self.use: Any = True
         self.items: list[dict[str, Any]] = []
+        # 問いの並びと節の名前 (直すところの名前に使う)
+        self.asked: list[dict[str, Any]] = []
+        self.SECTIONS: dict[int, str] = {}
 
     def upgrade_problem(self, problem: dict[str, Any]) -> dict[str, Any]:
         """
@@ -73,6 +76,22 @@ class StubQuest:
             確認の結果
         """
         return self.items
+
+    def questions(self, problem: dict[str, Any]) -> list[dict[str, Any]]:
+        """
+        保存した問いの並びを返す関数
+
+        Parameters
+        ----------
+        problem: dict[str, Any]
+            問題の設定 (使わない)
+
+        Returns
+        ----------
+        items: list[dict[str, Any]]
+            問いの並び
+        """
+        return self.asked
 
     def load_problem(self, path: Any) -> dict[str, Any]:
         """
@@ -708,11 +727,65 @@ def test_unfinished_problem(
     progress = setup.progress()
     assert progress["state"] == "blocked" and progress["back"] == "problem"
 
-    # 確認に error が残る
+    # 確認に error が残る. 問いに結べない直すところは名前を書かない
     stub.use = True
-    stub.items = [{"level": "error"}]
+    stub.items = [{"level": "error", "id": "data", "message": "データ"}]
     progress = setup.progress()
     assert progress["state"] == "blocked" and progress["back"] == "problem"
+    assert progress["missing"] == [{
+        "id": "data", "section": None, "section_title": None,
+        "title": None, "answered": None, "message": "データ",
+    }]
+    assert progress["summary"] == (
+        "問題の設定が完了していません。問題の設定の段階の確認で「直す」と"
+        "出ているところを直してください。")
+
+    # 問いに結べる直すところは, 問いの並びの順に節と題を書く. 答えていない
+    # 問いだけなら「答えてください」
+    stub.SECTIONS = {1: "課題", 5: "機械学習の役割"}
+    stub.asked = [
+        {"id": "issue.pain", "section": 1, "title": "何に困っていますか",
+         "answered": False},
+        {"id": "ml.group", "section": 5, "title": "まとめる列はどれですか",
+         "answered": False},
+    ]
+    stub.items = [
+        {"level": "error", "id": "ml.group", "message": "答えてください"},
+        {"level": "warning", "id": "issue.pain", "message": "注意"},
+        {"level": "error", "id": "issue.pain", "message": "答えてください"},
+        {"level": "error", "id": "issue.pain", "message": "2 つ目"},
+    ]
+    progress = setup.progress()
+    assert [item["id"] for item in progress["missing"]] == [
+        "issue.pain", "ml.group"]
+    assert progress["missing"][0]["section_title"] == "課題"
+    assert progress["summary"] == (
+        "問題の設定が完了していません。「1. 課題」の「何に困っていますか」"
+        "など 2 件の問いに答えてください。")
+
+    # 答えた値のエラー (範囲の外など) だけなら「直してください」
+    for item in stub.asked:
+        item["answered"] = True
+    assert setup.progress()["summary"] == (
+        "問題の設定が完了していません。「1. 課題」の「何に困っていますか」"
+        "など 2 件の問いを直してください。")
+
+    # 問いに結べない直すところも件数に入れ, 答えていない問いと混ざれば
+    # 「答えるか直してください」
+    stub.asked[0]["answered"] = False
+    stub.items.append({"level": "error", "id": "data", "message": "データ"})
+    progress = setup.progress()
+    assert progress["missing"][-1]["id"] == "data"
+    assert progress["summary"] == (
+        "問題の設定が完了していません。「1. 課題」の「何に困っていますか」"
+        "など 3 件に、答えるか直してください。")
+
+    # 答えていない問いが 1 つだけなら件数を書かない
+    stub.items = [
+        {"level": "error", "id": "issue.pain", "message": "答えてください"}]
+    assert setup.progress()["summary"] == (
+        "問題の設定が完了していません。「1. 課題」の「何に困っていますか」"
+        "に答えてください。")
 
     # 書きかけでない handoff の ValueError は固定の文の 422
     stub.items = [{"level": "warning"}]
@@ -991,6 +1064,45 @@ def test_real_quest_blocked(client: TestClient, pathfinder_home: Path) -> None:
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["state"] == "blocked" and body["back"] == "problem"
+
+
+def test_real_quest_missing(
+    client: TestClient, pathfinder_home: Path
+) -> None:
+    """
+    実物の ML-Quest で, 答えていない必須の問いが残る問題が blocked になり,
+    その問いの節と題を ML-Quest の値で返すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    pathfinder_home: Path
+        問題の保存場所の元
+
+    Returns
+    ----------
+    None
+    """
+    quest = pytest.importorskip("ml_quest")
+
+    def blank(problem: dict[str, Any]) -> None:
+        problem["issue"]["pain"] = None
+
+    real_problem(pathfinder_home, blank)
+    response = client.get("/api/progress", params={"problem": IDENT})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["state"] == "blocked" and body["back"] == "problem"
+    pain = next(item for item in quest.QUESTIONS
+                if item["id"] == "issue.pain")
+    assert body["missing"][0] == {
+        "id": "issue.pain", "section": pain["section"],
+        "section_title": quest.SECTIONS[pain["section"]],
+        "title": pain["title"], "answered": False,
+        "message": f"「{pain['title']}」に答えてください。",
+    }
+    assert f"「{pain['title']}」" in body["summary"]
 
 
 def count_hashes(monkeypatch: pytest.MonkeyPatch) -> list[Path]:

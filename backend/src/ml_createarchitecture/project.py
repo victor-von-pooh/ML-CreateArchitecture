@@ -3558,6 +3558,104 @@ def answers_progress(
     return progress
 
 
+def missing_questions(quest: Any, problem: Any) -> list[dict[str, Any]]:
+    """
+    問題の設定で, 直すところ (確認の error) が残る問いを並べる関数
+
+    問いの題と節の名前は ML-Quest の questions と SECTIONS から取る (この
+    リポジトリにコピーを持たないため). ml.use が真でない問題は, その問いも
+    並べる
+
+    Parameters
+    ----------
+    quest: Any
+        ML-Quest のモジュール
+    problem: Any
+        バージョンを移した問題の設定
+
+    Returns
+    ----------
+    missing: list[dict[str, Any]]
+        問いの並びの順の id, section, section_title, title, answered,
+        message. 問いに結べない直すところは section, title, answered を
+        None にする
+    """
+    # 問いの識別子ごとの最初の直すところ (同じ問いの 2 つ目からは数えない)
+    errors: dict[str, str] = {}
+    for item in quest.check(problem):
+        if item["level"] == "error":
+            errors.setdefault(str(item["id"]), str(item["message"]))
+    # ml.use が真でない (答えていないか, 使わないと決めた) 問題は, その問いも
+    # 並べる
+    if quest.get_value(problem, "ml.use") is not True:
+        errors.setdefault("ml.use", "")
+    missing: list[dict[str, Any]] = []
+    for question in quest.questions(problem):
+        if question["id"] not in errors:
+            continue
+        section = question["section"]
+        missing.append({
+            "id": question["id"], "section": section,
+            "section_title": quest.SECTIONS.get(section),
+            "title": question["title"],
+            "answered": bool(question.get("answered")),
+            "message": errors.pop(question["id"]),
+        })
+    # 問いに結べない直すところ (手元のデータの確認など) は後ろに
+    missing += [
+        {"id": key, "section": None, "section_title": None, "title": None,
+         "answered": None, "message": message}
+        for key, message in errors.items()
+    ]
+
+    return missing
+
+
+def missing_summary(missing: list[dict[str, Any]]) -> str:
+    """
+    問題の設定で直すところが残るときの, 進みの短い文を作る関数
+
+    Parameters
+    ----------
+    missing: list[dict[str, Any]]
+        missing_questions の結果
+
+    Returns
+    ----------
+    summary: str
+        最初の問いの節と題と, 直すところの数を書いた文. 答えていない問い
+        だけなら「答えてください」, 答えた問いのエラーと問いに結べない
+        直すところだけなら「直してください」, 両方なら「答えるか直して
+        ください」で結ぶ
+    """
+    # 問いに結べる最初の直すところを名前で書く (ML-Studio のバーにも出るため)
+    named = [item for item in missing if item["title"] is not None]
+    head = "問題の設定が完了していません。"
+    if not named:
+        summary = (head + "問題の設定の段階の確認で「直す」と出ているところを"
+                   "直してください。")
+        return summary
+    first = named[0]
+    place = (f"「{first['section']}. {first['section_title']}」の"
+             f"「{first['title']}」")
+    # 答えていない問いか, 答えた値のエラー (範囲の外など) か
+    unanswered = [item["answered"] is False for item in missing]
+    if all(unanswered):
+        verb = "に答えてください。"
+    elif not any(unanswered):
+        verb = "を直してください。"
+    else:
+        verb = "に、答えるか直してください。"
+    # 件数は問いに結べない直すところも数える (そのときは「問い」と呼ばない)
+    noun = "件の問い" if len(named) == len(missing) else "件"
+    if len(missing) > 1:
+        summary = head + f"{place}など {len(missing)} {noun}{verb}"
+    else:
+        summary = head + f"{place}{verb}"
+
+    return summary
+
+
 def progress_of(
     problem: Any, problem_path: Optional[Path] = None
 ) -> dict[str, Any]:
@@ -3607,10 +3705,11 @@ def progress_of(
         item["level"] == "error" for item in quest.check(upgraded)
     )
     if unfinished:
+        missing = missing_questions(quest, upgraded)
         progress = progress_state(
-            "blocked", "問題の設定が完了していません (問題の設定の段階で"
-            "完了させてください)。", "problem"
+            "blocked", missing_summary(missing), "problem"
         )
+        progress["missing"] = missing
         return progress
 
     # 受け渡しの値を作れない問題 (時刻の分け方で反応が空など) は 422.
