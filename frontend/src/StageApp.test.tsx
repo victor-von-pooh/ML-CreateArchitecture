@@ -684,6 +684,8 @@ describe('StageApp', () => {
     const dialog = await openProjectDialog()
     const note = await within(dialog).findByRole('region', { name: '選んだ問題' })
     expect(within(note).getByText(/総菜を作る量/)).toBeInTheDocument()
+    // 問題の識別子は画面の文に出さない
+    expect(note).not.toHaveTextContent('aaaaaaaaaaaa')
     await waitFor(() =>
       expect(within(dialog).getByRole('textbox', { name: 'データセットのフォルダ' })).toHaveValue(
         '/work/aaaaaaaaaaaa/outputs/dataset',
@@ -1608,7 +1610,13 @@ describe('進捗の次の操作がダイアログのときに自動で開く', (
         '/work/aaaaaaaaaaaa/outputs/dataset',
       ),
     )
-    expect(await within(dialog).findByText('/work/aaaaaaaaaaaa/models/model.yaml')).toBeVisible()
+    // 保存先の本文は短い形で, 全体のパスはたたんだ「場所」の中に出す
+    const target = await within(dialog).findByRole('group', { name: '保存先' })
+    expect(within(target).getByText('保存先: 学習のプロジェクトの models/model.yaml')).toBeVisible()
+    const place = within(target).getByText('/work/aaaaaaaaaaaa/models/model.yaml')
+    expect(place).not.toBeVisible()
+    fireEvent.click(within(target).getByText('場所'))
+    expect(place).toBeVisible()
     // 保存先の確認は 1 回だけ (「保存先を確認する」を自動で済む)
     expect(
       fetchMock.mock.calls.filter(([input]) => String(input) === '/api/model/project/target'),

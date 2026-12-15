@@ -15,6 +15,7 @@ import {
   type ProblemList,
   type ProjectTarget,
 } from '../../api/client'
+import { PlaceDetails } from '../../components/PlaceDetails'
 import { Badge, Button, Dialog, ErrorBox, Spinner, type BadgeTone } from '../../components/ui'
 import { useProgressChange } from '../../lib/progress'
 import { templateValues, type TemplateApplied } from '../../lib/dataset'
@@ -227,6 +228,7 @@ function useStageProblem(): StageProblem | null {
   const list = problems.data
   const entry = list.problems.find((item) => problemIdOf(item.path) === project) ?? null
   if (!entry) {
+    // 一覧に無い問題は名前が分からないので, 見分けるために識別子のまま出す
     return {
       ...base,
       reason: list.error ?? `問題の保存場所（${list.root}）に問題 ${project} はありません。`,
@@ -248,12 +250,8 @@ function StageProblemNote({ stage }: { stage: StageProblem }) {
         選んだ問題
       </h3>
       {stage.pending && <Spinner />}
-      {stage.entry && (
-        <p className="text-sm">
-          {stage.entry.name}{' '}
-          <span className="font-mono text-xs break-all text-ink-3">({stage.project})</span>
-        </p>
-      )}
+      {/* 識別子は使う人には意味が無いので, 名前だけを出す */}
+      {stage.entry && <p className="text-sm">{stage.entry.name}</p>}
       {stage.reason ? (
         <p role="alert" className="flex flex-wrap items-center gap-2 text-[13px]">
           <Badge tone="warn">使えません</Badge>
@@ -759,6 +757,18 @@ export function TemplateNote({
 }
 
 /** 保存先の決め方の説明 */
+/**
+ * 保存先を画面の文に出す短い形. 学習のプロジェクトの下なら「学習のプロジェクトの models/model.yaml」,
+ * そうでなければファイルの名前だけ (全体のパスはたたんだ「場所」の中に出す)
+ */
+function targetLabel(target: Pick<ProjectTarget, 'path' | 'project'>): string {
+  const project = target.project?.replace(/\/+$/, '')
+  if (project && target.path.startsWith(`${project}/`)) {
+    return `学習のプロジェクトの ${target.path.slice(project.length + 1)}`
+  }
+  return target.path.split('/').pop() || target.path
+}
+
 function targetSource(target: ProjectTarget): string {
   if (target.source === 'name') {
     return 'models/ の下の名前で決めた保存先です。config の model.spec は変えません。学習・評価の段階で、学習を起動するときに「モデルの定義の候補」から選べます。'
@@ -1115,9 +1125,8 @@ function ProjectSaveSection({
       )}
       {checked && (
         <div role="group" aria-label="保存先" className="space-y-2 text-sm">
-          <p>
-            保存先: <span className="font-mono break-all">{checked.path}</span>
-          </p>
+          <p>保存先: {targetLabel(checked)}</p>
+          <PlaceDetails path={checked.path} />
           <p className="text-xs text-ink-3">{targetSource(checked)}</p>
           {checked.source === 'name' && checked.default && (
             <p className="rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-xs text-warning-text">
