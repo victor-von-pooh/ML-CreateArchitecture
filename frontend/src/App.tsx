@@ -280,12 +280,23 @@ function Editor() {
   // ② 調整する欄と ③ 詳しく見る欄の中身を描く先 (Fold を開くまでは null)
   const [adjustTarget, setAdjustTarget] = useState<HTMLElement | null>(null)
   const [detailTarget, setDetailTarget] = useState<HTMLElement | null>(null)
+  // 定義を開いた結果の通知 (問題に記録した定義を開いた, 開かなかった, 実験のコピーを開いた). ① に出す.
+  // kind は, 消すときに見分ける目印 (save-hint: ② を開く前の Ctrl+S の案内)
+  const [startNotice, setStartNotice] = useState<{
+    text: string
+    title?: string
+    kind?: 'save-hint'
+  } | null>(null)
+  // ② を開いたら, Ctrl+S の案内だけを消す (案内した操作が済んだため. 他の通知は残す)
+  const dropSaveHint = () =>
+    setStartNotice((current) => (current?.kind === 'save-hint' ? null : current))
   // ② を開き直した回数 (① の直すところを押したときなどに, たたんでいれば開いて作り直す)
   const [adjustKey, setAdjustKey] = useState(0)
   const openAdjust = () => {
     // 開いていれば作り直さない (部品の一覧の検索の文字などを残すため)
     if (adjustTarget?.isConnected && !adjustTarget.closest('[hidden]')) return
     setAdjustKey((count) => count + 1)
+    dropSaveHint()
   }
   // 保存した通知 (少しの間だけ上の操作に出す)
   const [savedNotice, setSavedNotice] = useState<SavedNotice | null>(null)
@@ -311,8 +322,6 @@ function Editor() {
   }, [])
   // 部品の一覧に出す, 部分モデルの操作の結果の通知
   const [notice, setNotice] = useState<{ text: string; title?: string } | null>(null)
-  // 定義を開いた結果の通知 (問題に記録した定義を開いた, 開かなかった, 実験のコピーを開いた). ① に出す
-  const [startNotice, setStartNotice] = useState<{ text: string; title?: string } | null>(null)
   const notify = (text: string) => setNotice({ text })
   const dirty = useMemo(() => JSON.stringify(whole) !== saved, [whole, saved])
   // 前提が足りない文と戻るボタンの元 (読めないときは何も出さない)
@@ -810,7 +819,10 @@ function Editor() {
         // 保存のボタンは「調整する」の中にあり, 一度開けば, たたんでも描いたまま残るので押せる.
         // 一度も開いていなければ, 押す所を ① で案内する
         if (!document.querySelector('[data-save]')) {
-          setStartNotice({ text: '保存するときは、「調整する」を開き、上の「保存」を押します。' })
+          setStartNotice({
+            text: '保存するときは、「調整する」を開き、上の「保存」を押します。',
+            kind: 'save-hint',
+          })
           return
         }
         // 保存の後は, 前にいた所に戻る (focus を失わない)
@@ -1219,7 +1231,22 @@ function Editor() {
           <DecideIssues spec={spec} check={checkData} licenses={licenses} onPick={pick} />
         </Toolbar>
         {!blocked && (
-          <div className="space-y-3 px-3 pt-3">
+          <div
+            className="space-y-3 px-3 pt-3"
+            // ② を見出しのボタンで開くときに, Ctrl+S の案内を消す (Fold は ML-Studio と共通の部品
+            // なので, 包む要素で押したことを受ける. 直すところや / で開くときは openAdjust で消す)
+            onClickCapture={(event) => {
+              // ② は, この要素の最初の section (③ はその後ろ) という前提で見分ける
+              const heading = event.currentTarget.querySelector(
+                ':scope > section:first-child > h2 > button',
+              )
+              if (
+                heading?.getAttribute('aria-expanded') === 'false' &&
+                heading.contains(event.target as Node)
+              )
+                dropSaveHint()
+            }}
+          >
             <Fold
               title="調整する"
               summary={adjustSummary(baseline, whole)}

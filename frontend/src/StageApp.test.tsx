@@ -1815,6 +1815,81 @@ describe('3 つの欄', () => {
     ).toBe(false)
   })
 
+  it('Ctrl+S の案内は, ② を見出しから開くと消える', async () => {
+    recordedModels = { aaaaaaaaaaaa: RECORDED }
+    stubApi('/api/model')
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    await screen.findByText(/この問題に記録した定義を開きました/)
+    const decide = screen.getByRole('region', { name: '決めること' })
+    fireEvent.keyDown(decide, { key: 's', ctrlKey: true })
+    const hint = '保存するときは、「調整する」を開き、上の「保存」を押します。'
+    expect(await screen.findByText(hint)).toBeInTheDocument()
+    await openAdjust()
+    await screen.findByRole('button', { name: /^調整する/, expanded: true })
+    expect(screen.queryByText(hint)).toBeNull()
+    // たたんでも, 案内は出し直さない
+    fireEvent.click(screen.getByRole('button', { name: /^調整する/ }))
+    expect(screen.queryByText(hint)).toBeNull()
+  })
+
+  it('Ctrl+S の案内は, ③ の見出しを押しても残る', async () => {
+    recordedModels = { aaaaaaaaaaaa: RECORDED }
+    stubApi('/api/model')
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    await screen.findByText(/この問題に記録した定義を開きました/)
+    const decide = screen.getByRole('region', { name: '決めること' })
+    fireEvent.keyDown(decide, { key: 's', ctrlKey: true })
+    const hint = '保存するときは、「調整する」を開き、上の「保存」を押します。'
+    expect(await screen.findByText(hint)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^詳しく見る/ }))
+    await screen.findByRole('button', { name: /^詳しく見る/, expanded: true })
+    expect(screen.getByText(hint)).toBeInTheDocument()
+  })
+
+  it('Ctrl+S の案内は, ② を閉じるときには消さない', async () => {
+    recordedModels = { aaaaaaaaaaaa: RECORDED }
+    stubApi('/api/model')
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    await screen.findByText(/この問題に記録した定義を開きました/)
+    await openAdjust()
+    const adjust = await screen.findByRole('button', { name: /^調整する/, expanded: true })
+    // ② を開いた後は保存のボタンがあり, Ctrl+S は保存する. ② を開いたまま案内が出ている所を
+    // 作るため, 保存のボタンの目印を外してから押す
+    await waitFor(() => expect(document.querySelector('[data-save]')).not.toBeNull())
+    document.querySelector('[data-save]')!.removeAttribute('data-save')
+    const decide = screen.getByRole('region', { name: '決めること' })
+    fireEvent.keyDown(decide, { key: 's', ctrlKey: true })
+    const hint = '保存するときは、「調整する」を開き、上の「保存」を押します。'
+    expect(await screen.findByText(hint)).toBeInTheDocument()
+    fireEvent.click(adjust)
+    await screen.findByRole('button', { name: /^調整する/, expanded: false })
+    expect(screen.getByText(hint)).toBeInTheDocument()
+  })
+
+  it('Ctrl+S の案内は, / で ② を開いても消える', async () => {
+    recordedModels = { aaaaaaaaaaaa: RECORDED }
+    stubApi('/api/model')
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    await screen.findByText(/この問題に記録した定義を開きました/)
+    const decide = screen.getByRole('region', { name: '決めること' })
+    fireEvent.keyDown(decide, { key: 's', ctrlKey: true })
+    const hint = '保存するときは、「調整する」を開き、上の「保存」を押します。'
+    expect(await screen.findByText(hint)).toBeInTheDocument()
+    fireEvent.keyDown(decide, { key: '/' })
+    await screen.findByRole('button', { name: /^調整する/, expanded: true })
+    expect(screen.queryByText(hint)).toBeNull()
+  })
+
+  it('② を開いても, Ctrl+S の案内でない通知は消さない', async () => {
+    recordedModels = { aaaaaaaaaaaa: RECORDED }
+    stubApi('/api/model')
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    await screen.findByText(/この問題に記録した定義を開きました/)
+    await openAdjust()
+    await screen.findByRole('button', { name: /^調整する/, expanded: true })
+    expect(screen.getByText(/この問題に記録した定義を開きました/)).toBeInTheDocument()
+  })
+
   it('本体のノードのライセンスの行を押すと, 部分モデルに同じ名前があっても本体で選ぶ', async () => {
     const port = { description: '', optional: false, variadic: false }
     const unit = {
