@@ -5,6 +5,7 @@ from typing import Any, Optional
 
 from fastapi import APIRouter, HTTPException, Request
 from ml_modelcontrol import (
+    LICENSE_STATUS_NAMES,
     SpecError,
     build_model,
     describe_units,
@@ -203,6 +204,9 @@ class Names(BaseModel):
     tasks: dict[str, str]
     # 画面に出す項目の種類の名前 (キーはデータセットの target_kind など)
     entries: dict[str, str]
+    # 画面に出す学習済みの重みのライセンスの分類の名前 (キーは
+    # pretrained_info の status)
+    licenses: dict[str, str]
 
 
 def library_names(module_name: str, table: str) -> dict[str, str]:
@@ -266,12 +270,14 @@ def get_names() -> Names:
     Returns
     ----------
     names: Names
-        tasks (ML-Quest の TASK_NAMES) と entries (ML-EDA の
-        ENTRY_KIND_NAMES)
+        tasks (ML-Quest の TASK_NAMES), entries (ML-EDA の
+        ENTRY_KIND_NAMES), licenses (ML-ModelControl の
+        LICENSE_STATUS_NAMES)
     """
     names = Names(
         tasks=task_names(),
         entries=library_names("ml_eda", "ENTRY_KIND_NAMES"),
+        licenses=dict(LICENSE_STATUS_NAMES),
     )
 
     return names

@@ -6,18 +6,14 @@ import { useApi, type PretrainedInfo } from '../../api/client'
 import { ErrorBox } from '../../components/ui'
 import { useDebounced } from '../../lib/debounce'
 import { formatBytes, licenseParams } from '../../lib/license'
+import { useLicenseNames } from '../../lib/useNames'
 
-// 分類ごとの見出しと色 (商用で使えないものはエラー, 分からないものは注意の色)
-const STATUS_STYLE: Record<string, { label: string; className: string }> = {
-  commercial: { label: '商用で使える', className: 'border-accent/30 bg-accent/5' },
-  noncommercial: {
-    label: '警告: 商用で使えない',
-    className: 'border-critical/40 bg-critical/5 text-critical-text',
-  },
-  unknown: {
-    label: '警告: 商用で使えるか分からない',
-    className: 'border-warning/50 bg-warning/10 text-warning-text',
-  },
+// 分類ごとの色と, 見出しに「警告: 」を付けるか (商用で使えないものはエラー, 分からないものは注意の色).
+// 分類の名前は画面に持たず, ML-ModelControl の表 (`/api/names` の licenses) から引く
+const STATUS_STYLE: Record<string, { warn: boolean; className: string }> = {
+  commercial: { warn: false, className: 'border-accent/30 bg-accent/5' },
+  noncommercial: { warn: true, className: 'border-critical/40 bg-critical/5 text-critical-text' },
+  unknown: { warn: true, className: 'border-warning/50 bg-warning/10 text-warning-text' },
 }
 
 /** 学習済みの重みのライセンス (配布元から読んだもの) と警告. 重みを読む部品のノードの詳細に出す
@@ -67,7 +63,12 @@ export function PretrainedLicense({
 /** ライセンスの分類, 説明, どこから読んだか, 推論パッケージでの扱い, 表示の義務, 出どころの表記, 重みの大きさ
  * (値の無いものは出さない) */
 export function LicenseCard({ info }: { info: PretrainedInfo }) {
-  const style = STATUS_STYLE[info.status] ?? STATUS_STYLE.unknown!
+  const licenseNames = useLicenseNames()
+  // 知らない分類は分からないものとして出す
+  const status = Object.hasOwn(STATUS_STYLE, info.status) ? info.status : 'unknown'
+  const style = STATUS_STYLE[status]!
+  const name = Object.hasOwn(licenseNames, status) ? licenseNames[status]! : status
+  const label = style.warn ? `警告: ${name}` : name
   // 読めない大きさ (負の値など) は行ごと出さない
   const size = info.size_bytes == null ? null : formatBytes(info.size_bytes)
   return (
@@ -82,7 +83,7 @@ export function LicenseCard({ info }: { info: PretrainedInfo }) {
         ) : (
           <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-accent-text" aria-hidden />
         )}
-        {style.label}
+        {label}
       </p>
       <p className="[overflow-wrap:anywhere]">{info.message}</p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-ink-2">

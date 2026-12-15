@@ -1,7 +1,10 @@
-import { render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render as baseRender, screen } from '@testing-library/react'
+import type { ReactElement } from 'react'
 import { describe, expect, it } from 'vitest'
 
-import type { PretrainedInfo } from '../../api/client'
+import { ApiContext, createApi } from '../../api/client'
+import type { Names, PretrainedInfo } from '../../api/client'
 import { WeightsError } from './NodeState'
 import { LicenseCard } from './PretrainedLicense'
 
@@ -31,7 +34,41 @@ const info = (extra: Partial<PretrainedInfo> = {}): PretrainedInfo => ({
   ...extra,
 })
 
+// ML-ModelControl の LICENSE_STATUS_NAMES と同じ名前 (/api/names の licenses)
+const LICENSE_NAMES = {
+  commercial: '商用で使える',
+  noncommercial: '商用で使えない',
+  unknown: '商用で使えるか分からない',
+}
+
+/** /api/names の応答を差し替えた API の下で描く (licenses を渡さなければ名前の表は空) */
+function render(ui: ReactElement, licenses: Record<string, string> = LICENSE_NAMES) {
+  const names: Names = { tasks: {}, entries: {}, licenses }
+  const api = { ...createApi('/api'), names: () => Promise.resolve(names) }
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return baseRender(
+    <QueryClientProvider client={client}>
+      <ApiContext.Provider value={api}>{ui}</ApiContext.Provider>
+    </QueryClientProvider>,
+  )
+}
+
 describe('LicenseCard', () => {
+  it('分類の名前は ML-ModelControl の表 (/api/names の licenses) から引き, 商用で使えないものは警告にする', async () => {
+    render(<LicenseCard info={info()} />)
+    expect(await screen.findByText('商用で使える')).toBeInTheDocument()
+    render(<LicenseCard info={info({ status: 'noncommercial', alert: true })} />)
+    expect(await screen.findByText('警告: 商用で使えない')).toBeInTheDocument()
+    // 知らない分類は分からないものとして出す
+    render(<LicenseCard info={info({ status: 'other', alert: true })} />)
+    expect(await screen.findByText('警告: 商用で使えるか分からない')).toBeInTheDocument()
+  })
+
+  it('名前の表が空なら, 分類の値をそのまま出す', async () => {
+    render(<LicenseCard info={info({ status: 'unknown', alert: true })} />, {})
+    expect(await screen.findByText('警告: unknown')).toBeInTheDocument()
+  })
+
   it('表示の義務, 出どころの表記, 重みの大きさを出す', () => {
     render(<LicenseCard info={info()} />)
     expect(screen.getByText('表示の義務').nextElementSibling).toHaveTextContent(
