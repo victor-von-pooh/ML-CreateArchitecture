@@ -125,17 +125,20 @@ describe('frameShown', () => {
 })
 
 describe('checkEachFrame', () => {
-  // 描画を手で進める予定表
-  function frames() {
+  // 描画を手で進める予定表と時計 (1 回の描画で step ミリ秒進む)
+  function frames(step = 16) {
     const queue = new Map<number, () => void>()
     let next = 1
+    let time = 0
     return {
       schedule: (callback: () => void) => {
         queue.set(next, callback)
         return next++
       },
       cancel: (id: number) => void queue.delete(id),
+      now: () => time,
       run() {
+        time += step
         const pending = [...queue.entries()]
         queue.clear()
         for (const [, callback] of pending) callback()
@@ -150,36 +153,111 @@ describe('checkEachFrame', () => {
     const clock = frames()
     const results: FrameCheck[] = ['wait', 'wait', 'ready']
     const fit = vi.fn()
-    checkEachFrame(() => results.shift()!, fit, 60, clock.schedule, clock.cancel)
+    checkEachFrame(() => results.shift()!, fit, clock)
     clock.run()
     clock.run()
     expect(fit).not.toHaveBeenCalled()
     clock.run()
     expect(fit).toHaveBeenCalledTimes(1)
+    expect(fit).toHaveBeenCalledWith(false)
     expect(clock.size).toBe(0)
   })
 
-  it('上限まで食い違ったままなら, 今の大きさで合わせる', () => {
-    const clock = frames()
+  it('回数でなく時間で区切る. 描画の間が長くても, 上限の時間までは待つ', () => {
+    // 負荷が高く 1 回の描画に 500ms かかる場合. 2 秒までの 3 回は待つ
+    const clock = frames(500)
     const fit = vi.fn()
-    checkEachFrame(() => 'wait', fit, 3, clock.schedule, clock.cancel)
+    checkEachFrame(() => 'wait', fit, { ...clock, limitMs: 2000 })
+    clock.run()
     clock.run()
     clock.run()
     expect(fit).not.toHaveBeenCalled()
     clock.run()
+    expect(fit).toHaveBeenCalledWith(true)
+    expect(clock.size).toBe(0)
+  })
+
+  it('描画が速くても, 上限の時間までは合わせない (60 回を超えても待つ)', () => {
+    const clock = frames(16)
+    const fit = vi.fn()
+    checkEachFrame(() => 'wait', fit, { ...clock, limitMs: 2000 })
+    for (let index = 0; index < 100; index += 1) clock.run()
+    expect(fit).not.toHaveBeenCalled()
+    for (let index = 0; index < 30; index += 1) clock.run()
+    expect(fit).toHaveBeenCalledTimes(1)
+    expect(fit).toHaveBeenCalledWith(true)
+  })
+
+  it('上限で合わせた後に測り終えたら, 一度だけ合わせ直す', () => {
+    const clock = frames(500)
+    const results: FrameCheck[] = ['wait', 'wait', 'wait', 'wait', 'wait', 'ready']
+    const seen: boolean[] = []
+    const fit = vi.fn()
+    const refit = vi.fn()
+    checkEachFrame(
+      (late) => {
+        seen.push(late)
+        return results.shift() ?? 'ready'
+      },
+      fit,
+      { ...clock, limitMs: 2000, refit },
+    )
+    for (let index = 0; index < 4; index += 1) clock.run()
+    expect(fit).toHaveBeenCalledWith(true)
+    expect(refit).not.toHaveBeenCalled()
+    clock.run()
+    clock.run()
+    expect(refit).toHaveBeenCalledTimes(1)
     expect(fit).toHaveBeenCalledTimes(1)
     expect(clock.size).toBe(0)
+    // 上限で合わせた後の確認には, その印を渡す
+    expect(seen).toEqual([false, false, false, false, true, true])
+  })
+
+  it('上限で合わせた後にユーザーが動かしたら (cancel) 合わせ直さない. 待つ時間を過ぎたらやめる', () => {
+    const clock = frames(500)
+    const fit = vi.fn()
+    const refit = vi.fn()
+    let moved = false
+    checkEachFrame((late) => (late && moved ? 'cancel' : 'wait'), fit, {
+      ...clock,
+      limitMs: 2000,
+      refit,
+    })
+    for (let index = 0; index < 4; index += 1) clock.run()
+    expect(fit).toHaveBeenCalledWith(true)
+    moved = true
+    clock.run()
+    expect(clock.size).toBe(0)
+    expect(refit).not.toHaveBeenCalled()
+
+    // 測り終えないまま待つ時間を過ぎたら, 合わせ直さずにやめる
+    const again = frames(1000)
+    checkEachFrame(() => 'wait', fit, { ...again, limitMs: 2000, settleMs: 3000, refit })
+    for (let index = 0; index < 10; index += 1) again.run()
+    expect(again.size).toBe(0)
+    expect(refit).not.toHaveBeenCalled()
+  })
+
+  it('上限で合わせた後から始めると, 測り終えたときに合わせ直すだけにする', () => {
+    const clock = frames()
+    const fit = vi.fn()
+    const refit = vi.fn()
+    checkEachFrame(() => 'ready', fit, { ...clock, late: true, refit })
+    clock.run()
+    expect(refit).toHaveBeenCalledTimes(1)
+    expect(fit).not.toHaveBeenCalled()
   })
 
   it('取り下げたら合わせない. 止めると, 続けて取った分も消す', () => {
     const clock = frames()
     const fit = vi.fn()
-    checkEachFrame(() => 'cancel', fit, 60, clock.schedule, clock.cancel)
+    checkEachFrame(() => 'cancel', fit, clock)
     clock.run()
     expect(fit).not.toHaveBeenCalled()
     expect(clock.size).toBe(0)
 
-    const stop = checkEachFrame(() => 'wait', fit, 60, clock.schedule, clock.cancel)
+    const stop = checkEachFrame(() => 'wait', fit, clock)
     clock.run()
     clock.run()
     expect(clock.size).toBe(1)

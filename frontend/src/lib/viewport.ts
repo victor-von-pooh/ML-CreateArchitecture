@@ -115,26 +115,66 @@ export function readyToFit(
 /** 描画ごとの確認の結果 (ready: 合わせる, wait: 次の描画でもう一度, cancel: 合わせずにやめる) */
 export type FrameCheck = 'ready' | 'wait' | 'cancel'
 
+/** 描画ごとの確認の時間の区切りと, 描画の予定の取り方 */
+export interface FrameOptions {
+  /** 測り終えるのを待つ時間 (ミリ秒). 過ぎたら今の大きさで合わせる */
+  limitMs?: number
+  /** 上限で合わせた後に, 測り終えるのを待つ時間 (ミリ秒). 過ぎたら合わせ直さない */
+  settleMs?: number
+  /** 上限で合わせた後に測り終えたら, 一度だけ呼ぶ (無ければ上限で合わせて終える) */
+  refit?: () => void
+  /** 上限で合わせた後から始めるか (描き直しで確認が止まった後に, 続きを確かめる場合) */
+  late?: boolean
+  now?: () => number
+  schedule?: (callback: () => void) => number
+  cancel?: (id: number) => void
+}
+
+/** 測り終えるのを待つ時間の既定 (ミリ秒). 負荷が高い PC でも測り終える長さにする */
+export const FIT_LIMIT_MS = 2000
+
+/** 上限で合わせた後に, 測り終えるのを待つ時間の既定 (ミリ秒) */
+export const REFIT_LIMIT_MS = 10000
+
 /**
- * check を次の描画ごとに呼び, ready になるか, limit 回 wait が続いたら fit を呼ぶ (上限を超えたら
- * 今の大きさで合わせる. 測り直しが知らされずに止まらないように). cancel なら何もしない. 返す
- * 関数で, 続けて取った分も含めて止める
+ * check を次の描画ごとに呼び, ready になれば fit を呼ぶ (引数は false). limitMs を過ぎても wait が
+ * 続いたら, 今の大きさで fit を呼ぶ (引数は true) (測り直しが知らされずに止まらないように). 回数でなく時間で区切るのは, 負荷が
+ * 高い PC では描画の間が長く, 回数では測り終える前に合わせてしまうため.
+ * refit を渡すと, 上限で合わせた後も settleMs の間は確認を続け, ready になったら refit を一度だけ
+ * 呼ぶ (測り終えた大きさで合わせ直す). check の引数は上限で合わせた後か. cancel なら何もしない.
+ * 返す関数で, 続けて取った分も含めて止める
  */
 export function checkEachFrame(
-  check: () => FrameCheck,
-  fit: () => void,
-  limit = 60,
-  schedule: (callback: () => void) => number = (callback) => window.requestAnimationFrame(callback),
-  cancel: (id: number) => void = (id) => window.cancelAnimationFrame(id),
+  check: (late: boolean) => FrameCheck,
+  fit: (timedOut: boolean) => void,
+  {
+    limitMs = FIT_LIMIT_MS,
+    settleMs = REFIT_LIMIT_MS,
+    refit,
+    late: startLate = false,
+    now = () => performance.now(),
+    schedule = (callback) => window.requestAnimationFrame(callback),
+    cancel = (id) => window.cancelAnimationFrame(id),
+  }: FrameOptions = {},
 ): () => void {
-  let count = 0
+  let late = startLate
+  let started = now()
   let id = 0
   const step = () => {
-    const result = check()
+    const result = check(late)
     if (result === 'cancel') return
-    count += 1
-    if (result === 'ready' || count >= limit) {
-      fit()
+    if (result === 'ready') {
+      if (late) refit?.()
+      else fit(false)
+      return
+    }
+    const elapsed = now() - started
+    if (!late && elapsed >= limitMs) {
+      fit(true)
+      if (!refit) return
+      late = true
+      started = now()
+    } else if (late && elapsed >= settleMs) {
       return
     }
     id = schedule(step)
