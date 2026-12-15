@@ -71,7 +71,6 @@ import { clearUrlDialog, pathDialog, readUrlDialog } from './lib/urlDialog'
 import { arrangeSpec, freeSpot, placeMissing, unitSize } from './lib/layout'
 import { useShortPath } from './lib/useShortPath'
 import { useEntryNames, useTaskNames } from './lib/useNames'
-import { useReadableView } from './lib/viewport'
 
 /** 記録した定義を開かなかった通知 */
 const NOT_OPENED = 'この問題に記録した定義は開いていません (編集中の定義を残しました)。'
@@ -174,8 +173,10 @@ function Editor() {
   const [saving, setSaving] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
   const flow = useReactFlow()
-  // 定義を開いたときは, 層の名前が読める倍率で入力の側から見せる
-  const showReadable = useReadableView()
+  // 定義を開いたときは, 層の名前が読める倍率で入力の側から見せる (頼んだ回数. キャンバスが
+  // 新しいノードを描いて測ってから合わせる)
+  const [fitRequest, setFitRequest] = useState(0)
+  const showReadable = () => setFitRequest((count) => count + 1)
 
   // 登録簿の部品に, 定義ごとの部分モデルの部品 (sub.<名前>) を加えたもの
   const baseUnits = useMemo(
@@ -491,7 +492,7 @@ function Editor() {
         : 'model',
     )
     setSelected(null)
-    window.requestAnimationFrame(() => showReadable())
+    showReadable()
   })
   useEffect(() => {
     const before = lastProject.current
@@ -759,8 +760,8 @@ function Editor() {
         }
       }
     }
+    showReadable()
     window.requestAnimationFrame(() => {
-      showReadable()
       // 編集を始めたら戻る操作に, 戻ったらキャンバスに
       document
         .querySelector<HTMLElement>(path.length > 0 ? '[data-edit-back]' : '.react-flow')
@@ -991,7 +992,7 @@ function Editor() {
               // 戻した下書きは, この画面のものとして書き直す
               if (draft.tab !== draftKey(screenScope)) clearDraft(draft.tab)
               resetTo(placed)
-              window.requestAnimationFrame(() => showReadable())
+              showReadable()
               setFileName(draft.fileName)
               setTypedName(draft.saveName ?? null)
               setNameEpoch((count) => count + 1)
@@ -1108,7 +1109,7 @@ function Editor() {
             setEditing(null)
             setSaved(JSON.stringify(placed))
             // 開いた定義を, 層の名前が読める倍率で見せる
-            window.requestAnimationFrame(() => showReadable())
+            showReadable()
             setFileName(name)
             setSelected(null)
           }}
@@ -1170,7 +1171,7 @@ function Editor() {
             setHistory(applied.spec)
             setBaseline(withStateVersion(applied.spec))
             // 入れ直した定義も, 層の名前が読める倍率で入力の側から見せる
-            window.requestAnimationFrame(() => showReadable())
+            showReadable()
             const lines = [
               datasetSummary(info, taskNames, entryNames),
               ...applied.notes,
@@ -1211,7 +1212,7 @@ function Editor() {
             // まだどこにも保存していないので, 保存していない変更にする (閉じる
             // ときに確かめ, 下書きにも残す)
             setSaved('')
-            window.requestAnimationFrame(() => showReadable())
+            showReadable()
             setSelected(null)
           }}
         >
@@ -1382,6 +1383,7 @@ function Editor() {
                     selected={current}
                     onChange={setSpec}
                     onSelect={setSelected}
+                    fitRequest={fitRequest}
                   />
                 </main>
                 <aside

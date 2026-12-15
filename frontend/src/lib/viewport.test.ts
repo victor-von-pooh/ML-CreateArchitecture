@@ -1,6 +1,14 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { READABLE_PADDING, READABLE_ZOOM, startNodes } from './viewport'
+import {
+  checkEachFrame,
+  frameShown,
+  READABLE_PADDING,
+  READABLE_ZOOM,
+  readyToFit,
+  startNodes,
+  type FrameCheck,
+} from './viewport'
 
 /** 横に 300 ずつ並べたノード (幅 200, 高さ 100 を測ってある) */
 function row(count: number, y = 0) {
@@ -44,5 +52,139 @@ describe('startNodes', () => {
     const nodes = row(3).map(({ id, position }) => ({ id, position }))
     // 見積もりの幅 260 では, 300 + 260 = 560 の n1 は見える幅 550 に入らない
     expect(startNodes(nodes, frame(550), frame(500))).toEqual(['n0'])
+  })
+})
+
+describe('readyToFit', () => {
+  const measured = (width?: number, height?: number) => ({ measured: { width, height } })
+
+  it('今のノードが全て測ってあり, 枠に大きさがあれば合わせる', () => {
+    const lookup = new Map([
+      ['x', measured(140, 49)],
+      ['fc1', measured(190, 78)],
+    ])
+    expect(readyToFit(['x', 'fc1'], lookup, 948, 673)).toBe(true)
+  })
+
+  it('React Flow がまだ前のノードを持っている間は合わせない', () => {
+    // 白紙の定義の入力だけが入っていて, 開いた例のノードはまだ無い
+    const lookup = new Map([['x', measured(140, 49)]])
+    expect(readyToFit(['x', 'fc1', 'head'], lookup, 948, 673)).toBe(false)
+    // 前の定義のノードが残っている
+    const stale = new Map([
+      ['x', measured(140, 49)],
+      ['old', measured(190, 78)],
+    ])
+    expect(readyToFit(['x'], stale, 948, 673)).toBe(false)
+  })
+
+  it('測っていないノードがあれば合わせない', () => {
+    const lookup = new Map([
+      ['x', measured(140, 49)],
+      ['fc1', measured()],
+    ])
+    expect(readyToFit(['x', 'fc1'], lookup, 948, 673)).toBe(false)
+  })
+
+  it('今の DOM のノードの大きさが測った大きさと違えば合わせない (前の定義の大きさが残っている)', () => {
+    const lookup = new Map([
+      ['x', measured(140, 49)],
+      ['fc1', measured(190, 78)],
+    ])
+    const dom = new Map([
+      ['x', { width: 140, height: 49 }],
+      ['fc1', { width: 220, height: 96 }],
+    ])
+    expect(readyToFit(['x', 'fc1'], lookup, 948, 673, (id) => dom.get(id))).toBe(false)
+    // まだ描いていないノードがある
+    expect(
+      readyToFit(['x', 'fc1'], lookup, 948, 673, (id) => (id === 'x' ? dom.get(id) : undefined)),
+    ).toBe(false)
+    dom.set('fc1', { width: 190, height: 78 })
+    expect(readyToFit(['x', 'fc1'], lookup, 948, 673, (id) => dom.get(id))).toBe(true)
+  })
+
+  it('枠に大きさが無い (② がたたまれている) 間は合わせない', () => {
+    const lookup = new Map([['x', measured(140, 49)]])
+    expect(readyToFit(['x'], lookup, 0, 673)).toBe(false)
+    expect(readyToFit(['x'], lookup, 948, 0)).toBe(false)
+  })
+})
+
+describe('frameShown', () => {
+  it('枠を測るまでと, 大きさが 0 (② がたたまれている) の間は出ていないとみなす', () => {
+    expect(frameShown(undefined, true)).toBe(false)
+    expect(frameShown({ width: 0, height: 0 }, true)).toBe(false)
+    expect(frameShown({ width: 948, height: 0 }, true)).toBe(false)
+    expect(frameShown({ width: 948, height: 673 }, true)).toBe(true)
+  })
+
+  it('ResizeObserver が無い環境では, 出ているとみなす (合わせが止まらないように)', () => {
+    expect(frameShown(undefined, false)).toBe(true)
+  })
+})
+
+describe('checkEachFrame', () => {
+  // 描画を手で進める予定表
+  function frames() {
+    const queue = new Map<number, () => void>()
+    let next = 1
+    return {
+      schedule: (callback: () => void) => {
+        queue.set(next, callback)
+        return next++
+      },
+      cancel: (id: number) => void queue.delete(id),
+      run() {
+        const pending = [...queue.entries()]
+        queue.clear()
+        for (const [, callback] of pending) callback()
+      },
+      get size() {
+        return queue.size
+      },
+    }
+  }
+
+  it('大きさが食い違う間は次の描画でもう一度確認し, 合ったら合わせる', () => {
+    const clock = frames()
+    const results: FrameCheck[] = ['wait', 'wait', 'ready']
+    const fit = vi.fn()
+    checkEachFrame(() => results.shift()!, fit, 60, clock.schedule, clock.cancel)
+    clock.run()
+    clock.run()
+    expect(fit).not.toHaveBeenCalled()
+    clock.run()
+    expect(fit).toHaveBeenCalledTimes(1)
+    expect(clock.size).toBe(0)
+  })
+
+  it('上限まで食い違ったままなら, 今の大きさで合わせる', () => {
+    const clock = frames()
+    const fit = vi.fn()
+    checkEachFrame(() => 'wait', fit, 3, clock.schedule, clock.cancel)
+    clock.run()
+    clock.run()
+    expect(fit).not.toHaveBeenCalled()
+    clock.run()
+    expect(fit).toHaveBeenCalledTimes(1)
+    expect(clock.size).toBe(0)
+  })
+
+  it('取り下げたら合わせない. 止めると, 続けて取った分も消す', () => {
+    const clock = frames()
+    const fit = vi.fn()
+    checkEachFrame(() => 'cancel', fit, 60, clock.schedule, clock.cancel)
+    clock.run()
+    expect(fit).not.toHaveBeenCalled()
+    expect(clock.size).toBe(0)
+
+    const stop = checkEachFrame(() => 'wait', fit, 60, clock.schedule, clock.cancel)
+    clock.run()
+    clock.run()
+    expect(clock.size).toBe(1)
+    stop()
+    expect(clock.size).toBe(0)
+    expect(fit).not.toHaveBeenCalled()
   })
 })

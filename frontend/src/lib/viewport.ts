@@ -68,10 +68,85 @@ export function startNodes(
   return shown.map((node) => node.id)
 }
 
+/** 大きさ (幅と高さ) */
+export interface Size {
+  width: number
+  height: number
+}
+
+/**
+ * キャンバスの枠が画面に出ているか. ② がたたまれている間は枠の大きさが 0 になる. frame は
+ * 自分で測った枠の大きさ (undefined はまだ測っていない). ResizeObserver が無い環境 (テストの
+ * jsdom) では測れないので, 出ているとみなす (合わせが止まらないように)
+ */
+export function frameShown(frame: Size | undefined, observable: boolean): boolean {
+  if (!observable) return true
+  return frame !== undefined && frame.width > 0 && frame.height > 0
+}
+
+/**
+ * 読める倍率に合わせてよいか. 画面のノード (ids) が全て React Flow に入って大きさが測れ, 枠にも
+ * 大きさがあるときだけ true. 定義を開いた直後は, React Flow がまだ前のノードを持っていたり,
+ * 新しいノードを測っていなかったりする. そのまま合わせると, 入らないモデルでも全体の真ん中に
+ * 合わせてしまい, 入力の側が枠の外に出る. domSize を渡すと, 今の DOM のノードの大きさが測った
+ * 大きさと同じかも見る (前の定義と同じ名前のノードは, 前に測った大きさが残っているため)
+ */
+export function readyToFit(
+  ids: string[],
+  lookup: ReadonlyMap<string, { measured: { width?: number; height?: number } }>,
+  width: number,
+  height: number,
+  domSize?: (id: string) => Size | undefined,
+): boolean {
+  if (width <= 0 || height <= 0 || lookup.size !== ids.length) return false
+  return ids.every((id) => {
+    const measured = lookup.get(id)?.measured
+    if (!measured?.width || !measured.height) return false
+    if (!domSize) return true
+    const actual = domSize(id)
+    return (
+      actual !== undefined &&
+      Math.abs(actual.width - measured.width) < 1 &&
+      Math.abs(actual.height - measured.height) < 1
+    )
+  })
+}
+
+/** 描画ごとの確認の結果 (ready: 合わせる, wait: 次の描画でもう一度, cancel: 合わせずにやめる) */
+export type FrameCheck = 'ready' | 'wait' | 'cancel'
+
+/**
+ * check を次の描画ごとに呼び, ready になるか, limit 回 wait が続いたら fit を呼ぶ (上限を超えたら
+ * 今の大きさで合わせる. 測り直しが知らされずに止まらないように). cancel なら何もしない. 返す
+ * 関数で, 続けて取った分も含めて止める
+ */
+export function checkEachFrame(
+  check: () => FrameCheck,
+  fit: () => void,
+  limit = 60,
+  schedule: (callback: () => void) => number = (callback) => window.requestAnimationFrame(callback),
+  cancel: (id: number) => void = (id) => window.cancelAnimationFrame(id),
+): () => void {
+  let count = 0
+  let id = 0
+  const step = () => {
+    const result = check()
+    if (result === 'cancel') return
+    count += 1
+    if (result === 'ready' || count >= limit) {
+      fit()
+      return
+    }
+    id = schedule(step)
+  }
+  id = schedule(step)
+  return () => cancel(id)
+}
+
 /**
  * キャンバスを読める倍率で開く関数を返す. 全体が入れば全体を真ん中に, 入らなければ
- * 入力の側を見せる. まだ測っていないノードがあれば, 測った後に合わせる (React Flow の
- * fitView の待ち合わせ)
+ * 入力の側を見せる. ノードを測ってから呼ぶ (readyToFit. 測る前に呼ぶと, 見せるノードを
+ * 前のノードや見積もりの大きさで選んでしまう)
  */
 export function useReadableView() {
   const flow = useReactFlow()
