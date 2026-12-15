@@ -75,6 +75,13 @@ import { useEntryNames, useTaskNames } from './lib/useNames'
 /** 記録した定義を開かなかった通知 */
 const NOT_OPENED = 'この問題に記録した定義は開いていません (編集中の定義を残しました)。'
 
+// ② の 3 列の幅がこれより狭いときは, 左右の欄をキャンバスの上に重ねて出す (両側の欄の
+// 16rem と 20rem を並べても, キャンバスに 320px 以上を残すため)
+const OVERLAY_WIDTH = 896
+// 重ねて出す欄の形 (左右のボタンの下から始め, ボタンを覆わない)
+const OVERLAY_PANEL =
+  'absolute top-10 bottom-0 z-20 min-h-0 border-t border-line bg-surface shadow-lg'
+
 /** モデルの定義を部品の一覧, キャンバス, 詳細で編集する画面 */
 export function App() {
   return (
@@ -273,10 +280,56 @@ function Editor() {
     search?.select()
   }, [searchRequest, units.isPending])
   // 左右の欄を開いているか (狭い画面では最初から畳む)
-  const [panels, setPanels] = useState(() => {
+  const [panels, setPanelsRaw] = useState(() => {
     const wide = typeof window === 'undefined' || window.innerWidth >= 1200
     return { left: wide, right: wide }
   })
+  // 左右の欄をキャンバスの上に重ねて出すか (② の 3 列の幅が OVERLAY_WIDTH より狭いとき.
+  // 測る前は false). 重ねる間は, 一度に開く欄を 1 つにする
+  const [overlay, setOverlay] = useState(false)
+  // 開く操作の中で読む写し (測ったときに overlay と一緒に書く)
+  const overlayRef = useRef(false)
+  const setPanels = useCallback(
+    (update: (current: { left: boolean; right: boolean }) => { left: boolean; right: boolean }) =>
+      setPanelsRaw((current) => {
+        const next = update(current)
+        if (!overlayRef.current || !next.left || !next.right) return next
+        // 重ねる間に両方が開くときは, 新しく開いた方だけを残す
+        return next.left && !current.left
+          ? { left: true, right: false }
+          : { left: false, right: true }
+      }),
+    [],
+  )
+  // ② の 3 列を測る (② を開くたびに作り直すので, ref の関数で受ける)
+  const [panesElement, setPanesElement] = useState<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (!panesElement) return
+    // 前に測った結果 (null はまだ測っていない)
+    let previous: boolean | null = null
+    const measure = () => {
+      const width = panesElement.clientWidth
+      // 描いていない間 (幅 0) は決めない
+      if (width === 0) return
+      const narrow = width < OVERLAY_WIDTH
+      if (narrow && previous !== true) {
+        // 重ねる幅で開いたときに両方を開いていれば畳む (開いたままの欄が図を覆わないため).
+        // 並べる幅から狭めたときは, 1 つでも畳む
+        const shrunk = previous === false
+        setPanelsRaw((current) =>
+          shrunk || (current.left && current.right) ? { left: false, right: false } : current,
+        )
+      }
+      previous = narrow
+      overlayRef.current = narrow
+      setOverlay(narrow)
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(panesElement)
+    return () => observer.disconnect()
+  }, [panesElement])
   // ② 調整する欄と ③ 詳しく見る欄の中身を描く先 (Fold を開くまでは null)
   const [adjustTarget, setAdjustTarget] = useState<HTMLElement | null>(null)
   const [detailTarget, setDetailTarget] = useState<HTMLElement | null>(null)
@@ -1285,13 +1338,15 @@ function Editor() {
               </a>
               <div ref={setAdjustTarget} />
               <div
-                className="grid h-[min(75vh,760px)] min-h-[420px] overflow-hidden rounded-md border border-line"
+                ref={setPanesElement}
+                data-overlay={overlay ? '' : undefined}
+                className="relative grid h-[min(75vh,760px)] min-h-[420px] overflow-hidden rounded-md border border-line"
                 style={{
-                  // 畳んだ欄 (hidden) は格子に並ばないので, その列も作らない
+                  // 畳んだ欄 (hidden) と重ねて出す欄は格子に並ばないので, その列も作らない
                   gridTemplateColumns: [
-                    panels.left ? '16rem' : null,
+                    panels.left && !overlay ? '16rem' : null,
                     'minmax(0,1fr)',
-                    panels.right ? '20rem' : null,
+                    panels.right && !overlay ? '20rem' : null,
                   ]
                     .filter(Boolean)
                     .join(' '),
@@ -1300,7 +1355,11 @@ function Editor() {
                 <aside
                   aria-label="部品の一覧"
                   hidden={!panels.left}
-                  className="min-h-0 border-r border-line bg-surface"
+                  className={
+                    overlay
+                      ? `${OVERLAY_PANEL} left-0 w-[min(16rem,calc(100%-3rem))] border-r`
+                      : 'min-h-0 border-r border-line bg-surface'
+                  }
                 >
                   <Palette
                     units={paletteUnits}
@@ -1440,7 +1499,11 @@ function Editor() {
                   aria-label="詳細"
                   hidden={!panels.right}
                   tabIndex={-1}
-                  className="min-h-0 relative overflow-y-auto border-l border-line bg-surface outline-none"
+                  className={
+                    overlay
+                      ? `${OVERLAY_PANEL} right-0 w-[min(20rem,calc(100%-3rem))] overflow-y-auto border-l outline-none`
+                      : 'min-h-0 relative overflow-y-auto border-l border-line bg-surface outline-none'
+                  }
                 >
                   {check.error && (
                     <div className="p-3">

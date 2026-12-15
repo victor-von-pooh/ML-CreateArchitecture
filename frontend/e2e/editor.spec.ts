@@ -795,6 +795,64 @@ test('狭い画面では左右の欄を畳んで始まり, 開いて使える', 
   await expect(page.getByRole('complementary', { name: '部品の一覧' })).toBeHidden()
 })
 
+test('幅 390 では左右の欄を図の上に 1 つずつ重ね, 図が潰れずページも横に広がらない', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openEditor(page)
+  const palette = page.getByRole('complementary', { name: '部品の一覧' })
+  const detail = page.getByRole('complementary', { name: '詳細' })
+  const canvas = page.locator('main#canvas')
+  const pageWidth = () => page.evaluate(() => document.documentElement.scrollWidth)
+  await expect(page.locator('[data-id="x"]')).toBeVisible()
+  await expect(palette).toBeHidden()
+  await expect(detail).toBeHidden()
+  const full = (await canvas.boundingBox())!.width
+  expect(full).toBeGreaterThan(300)
+
+  // 部品の一覧を開いても, 図の幅は変わらず, 一覧は画面の中に収まる
+  await page.getByRole('button', { name: '部品の一覧を開く' }).click()
+  await expect(palette).toBeVisible()
+  expect(await pageWidth()).toBeLessThanOrEqual(390)
+  expect((await canvas.boundingBox())!.width).toBe(full)
+  expect((await palette.boundingBox())!.width).toBeLessThan(full)
+
+  // 一覧から置くと詳細が開き, 一覧は畳む (一度に開く欄は 1 つ)
+  await page.getByPlaceholder('部品を探す').fill('nn.ReLU')
+  await page.getByPlaceholder('部品を探す').press('Enter')
+  await expect(detail).toBeVisible()
+  await expect(palette).toBeHidden()
+  expect(await pageWidth()).toBeLessThanOrEqual(390)
+  expect((await canvas.boundingBox())!.width).toBe(full)
+  const box = (await detail.boundingBox())!
+  expect(box.x + box.width).toBeLessThanOrEqual(390)
+  // 開いた欄の畳むボタンは覆わない
+  await expect(page.getByRole('button', { name: '詳細を畳む' })).toBeVisible()
+
+  // 詳細を畳むと, 図は全て見える
+  await page.getByRole('button', { name: '詳細を畳む' }).click()
+  await expect(detail).toBeHidden()
+  await expect(page.locator('[data-id="relu1"]')).toBeVisible()
+
+  // 広い画面に戻すと, 左右の欄は図の横に並ぶ
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.getByRole('button', { name: '部品の一覧を開く' }).click()
+  await page.getByRole('button', { name: '詳細を開く' }).click()
+  await expect(palette).toBeVisible()
+  await expect(detail).toBeVisible()
+  const wide = (await canvas.boundingBox())!
+  expect(
+    (await palette.boundingBox())!.x + (await palette.boundingBox())!.width,
+  ).toBeLessThanOrEqual(wide.x + 1)
+  expect((await detail.boundingBox())!.x).toBeGreaterThanOrEqual(wide.x + wide.width - 1)
+
+  // 並べる幅から重ねる幅まで狭めると, 開いていた欄を両方とも畳む (図を覆わないため)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(palette).toBeHidden()
+  await expect(detail).toBeHidden()
+  expect(await pageWidth()).toBeLessThanOrEqual(390)
+})
+
 test('部品のノードの出力ポートから線を引け, Delete で消すと 1 回で元に戻る', async ({ page }) => {
   await openEditor(page)
   // x → relu1 (線を引いて置く), 何も選ばずに relu2 を置く
