@@ -51,7 +51,7 @@
     "/api/names": {
       "get": {
         "summary": "Get Names",
-        "description": "画面に出す名前の表を返す関数 (画面は名前の表を持たず, ここから読む)\n\nParameters\n----------\nNone\n\nReturns\n----------\nnames: Names\n    tasks (ML-Quest の TASK_NAMES) と entries (ML-EDA の\n    ENTRY_KIND_NAMES)",
+        "description": "画面に出す名前の表を返す関数 (画面は名前の表を持たず, ここから読む)\n\nParameters\n----------\nNone\n\nReturns\n----------\nnames: Names\n    tasks (ML-Quest の TASK_NAMES), entries (ML-EDA の\n    ENTRY_KIND_NAMES), licenses (ML-ModelControl の\n    LICENSE_STATUS_NAMES)",
         "operationId": "get_names",
         "responses": {
           "200": {
@@ -1915,12 +1915,20 @@
             },
             "type": "object",
             "title": "Entries"
+          },
+          "licenses": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Licenses"
           }
         },
         "type": "object",
         "required": [
           "tasks",
-          "entries"
+          "entries",
+          "licenses"
         ],
         "title": "Names"
       },
