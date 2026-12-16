@@ -3256,7 +3256,7 @@ def test_dataset_inputs_other_import_error(
     Parameters
     ----------
     client: TestClient
-        API を呼ぶクライアント (サーバーの例外をそのまま出す)
+        API を呼ぶクライアント
     tmp_path: Path
         pytest が用意する一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
@@ -3268,14 +3268,16 @@ def test_dataset_inputs_other_import_error(
     ----------
     None
     """
-    # API は同じ例外で止まり (応答は 500), dataset_section も空にしない
+    # API は同じ例外で止まり, 一番外のミドルウェアが 500 と例外の文にする
+    # (ImportError はユーザーの環境を指す想定どおりの例外). dataset_section
+    # も空にしない
     dataset, place = missing_reader_case(tmp_path, monkeypatch, error)
-    with pytest.raises(type(error)) as caught:
-        client.post(
-            "/api/dataset/inputs",
-            json={"path": str(dataset), "problem": str(place)}
-        )
-    assert caught.value is error
+    response = client.post(
+        "/api/dataset/inputs",
+        json={"path": str(dataset), "problem": str(place)}
+    )
+    assert response.status_code == 500
+    assert response.json() == {"detail": str(error)}
     with pytest.raises(type(error)) as caught:
         project_module.dataset_section(dataset, "uplift")
     assert caught.value is error

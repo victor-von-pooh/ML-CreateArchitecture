@@ -35,6 +35,7 @@ from ml_createarchitecture.project import (
     section,
 )
 from ml_createarchitecture.store import NAME_PATTERN
+from ml_createarchitecture.unexpected import message_of
 
 router = APIRouter()
 
@@ -521,7 +522,9 @@ def parse_copy(data: bytes) -> dict[str, Any]:
     try:
         spec: dict[str, Any] = load_spec(raw)
     except (TypeError, KeyError, RecursionError) as error:
-        raise ValueError(str(error)) from error
+        raise ValueError(
+            message_of(error, "定義の読み込みに失敗しました")
+        ) from error
     check_plain(spec)
     for key in ("inputs", "nodes", "outputs"):
         if key in spec and not isinstance(spec[key], dict):
