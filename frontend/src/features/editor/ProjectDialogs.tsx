@@ -23,7 +23,7 @@ import type { Spec } from '../../lib/graph'
 import { withoutEnd } from '../../lib/format'
 import { nextStepText, problemIdOf, STAGE_NAMES, useStage } from '../../lib/stage'
 import { templateAction, templateConfirm, templateReason } from '../../lib/template'
-import { useStateNames } from '../../lib/useNames'
+import { stateName, useStateNames } from '../../lib/useNames'
 import { useShortPath } from '../../lib/useShortPath'
 
 // 最後に確かめたプロジェクトとデータセットの場所を, ブラウザに保存する鍵
@@ -50,9 +50,15 @@ function remember(key: string, value: string): void {
 
 /**
  * データセットを入れる前の準備: 読んだときの定義 (入れる前に今の定義と照らすため), 雛形のままの
- * 定義を書き換えた結果 (雛形でなければ null) と, 雛形を照らせなかった通知
+ * 定義を書き換えた結果 (雛形でなければ null), 雛形を照らせなかった通知と, 通知に出す雛形の引数の
+ * 名前の表 (読んだときに読めた表. 定義に入れる通知も同じ表で作り, 名前の有無が混ざらないように)
  */
-export type DatasetTemplate = { base: Spec; applied: TemplateApplied | null; notes: string[] }
+export type DatasetTemplate = {
+  base: Spec
+  applied: TemplateApplied | null
+  notes: string[]
+  argNames: ArgNames
+}
 
 /**
  * データセットから読んだ結果を定義に入れた結果: 知らせる文, 定義に入れたか,
@@ -72,10 +78,10 @@ async function adaptToDataset(
   info: DatasetInputs,
   argNames: ArgNames,
 ): Promise<DatasetTemplate> {
-  if (info.anomaly?.score === 'distance') return { base: spec, applied: null, notes: [] }
+  if (info.anomaly?.score === 'distance') return { base: spec, applied: null, notes: [], argNames }
   try {
     const match = await api.matchTemplate(spec)
-    if (!match) return { base: spec, applied: null, notes: [] }
+    if (!match) return { base: spec, applied: null, notes: [], argNames }
     const { values, notes } = templateValues(match, spec, info, argNames)
     const adapted = await api.adaptTemplate(spec, match.name, values)
     const applied = {
@@ -84,7 +90,7 @@ async function adaptToDataset(
       args: adapted.args,
       notes,
     }
-    return { base: spec, applied, notes: [] }
+    return { base: spec, applied, notes: [], argNames }
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error)
     return {
@@ -93,6 +99,7 @@ async function adaptToDataset(
       notes: [
         `雛形のままかを確認できなかったので、雛形でない定義の決め方で入れました (${withoutEnd(reason)})。`,
       ],
+      argNames,
     }
   }
 }
@@ -373,15 +380,6 @@ function StoredProblems({
       </section>
     </details>
   )
-}
-
-/**
- * 実験の状態 (run.json の status) の名前. 名前は ML-Found の表を `/api/names` の states で受け取り,
- * 表に無い状態は unknown の名前 (読む前は状態の値のまま)
- */
-function stateName(states: Readonly<Record<string, string>>, status: string): string {
-  if (Object.hasOwn(states, status)) return states[status]!
-  return Object.hasOwn(states, 'unknown') ? states.unknown! : status
 }
 
 /**

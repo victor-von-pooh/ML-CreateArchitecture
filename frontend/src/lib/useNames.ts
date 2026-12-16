@@ -54,13 +54,10 @@ export function useStateNames(): Readonly<Record<string, string>> {
 }
 
 /**
- * 雛形の書き換える引数の名前の表を返す
- *
- * タスクの名前と同じく `/api/names` から 1 回だけ読む (ML-ModelControl の ARG_NAMES). 読むまでと
- * 読めないときは空の表で, 通知は引数の名前 (users など) だけを出す
+ * 実験の状態 (run.json の status) の名前 (useStateNames の表から引く). 表に無い状態は unknown の
+ * 名前で, 表を読む前 (空の表) は状態の値のまま
  */
-export function useArgNames(): Readonly<Record<string, string>> {
-  const api = useApi()
-  const names = useQuery({ queryKey: ['names'], queryFn: api.names, staleTime: Infinity })
-  return names.data?.args ?? NO_NAMES
+export function stateName(states: Readonly<Record<string, string>>, status: string): string {
+  if (Object.hasOwn(states, status)) return states[status]!
+  return Object.hasOwn(states, 'unknown') ? states.unknown! : status
 }
