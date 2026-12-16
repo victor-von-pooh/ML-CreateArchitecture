@@ -1255,7 +1255,13 @@ function Editor() {
             const adapted = template.applied
               ? { ...template.applied, spec: { ...template.applied.spec, name: current.name } }
               : null
-            const applied = applyDatasetInputs(current, info, unitsFor(current), adapted)
+            const applied = applyDatasetInputs(
+              current,
+              info,
+              unitsFor(current),
+              adapted,
+              template.argNames,
+            )
             setHistory(applied.spec)
             setBaseline(withStateVersion(applied.spec))
             // 入れ直した定義も, 層の名前が読める倍率で入力の側から見せる

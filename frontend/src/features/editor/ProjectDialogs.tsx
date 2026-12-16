@@ -18,11 +18,12 @@ import {
 import { PlaceDetails } from '../../components/PlaceDetails'
 import { Badge, Button, Dialog, ErrorBox, Spinner, type BadgeTone } from '../../components/ui'
 import { useProgressChange } from '../../lib/progress'
-import { templateValues, type TemplateApplied } from '../../lib/dataset'
+import { templateValues, type ArgNames, type TemplateApplied } from '../../lib/dataset'
 import type { Spec } from '../../lib/graph'
 import { withoutEnd } from '../../lib/format'
 import { nextStepText, problemIdOf, STAGE_NAMES, useStage } from '../../lib/stage'
 import { templateAction, templateConfirm, templateReason } from '../../lib/template'
+import { stateName, useStateNames } from '../../lib/useNames'
 import { useShortPath } from '../../lib/useShortPath'
 
 // 最後に確かめたプロジェクトとデータセットの場所を, ブラウザに保存する鍵
@@ -49,9 +50,15 @@ function remember(key: string, value: string): void {
 
 /**
  * データセットを入れる前の準備: 読んだときの定義 (入れる前に今の定義と照らすため), 雛形のままの
- * 定義を書き換えた結果 (雛形でなければ null) と, 雛形を照らせなかった通知
+ * 定義を書き換えた結果 (雛形でなければ null), 雛形を照らせなかった通知と, 通知に出す雛形の引数の
+ * 名前の表 (読んだときに読めた表. 定義に入れる通知も同じ表で作り, 名前の有無が混ざらないように)
  */
-export type DatasetTemplate = { base: Spec; applied: TemplateApplied | null; notes: string[] }
+export type DatasetTemplate = {
+  base: Spec
+  applied: TemplateApplied | null
+  notes: string[]
+  argNames: ArgNames
+}
 
 /**
  * データセットから読んだ結果を定義に入れた結果: 知らせる文, 定義に入れたか,
@@ -65,12 +72,17 @@ export type DatasetApplied = { lines: string[]; applied: boolean; backToProblem?
  * null). 照らすか書き換えるのに失敗した場合も, 雛形でない定義の決め方で入れられるよう applied を
  * null にして理由を知らせる (データセットを読んだ結果を捨てないため)
  */
-async function adaptToDataset(api: Api, spec: Spec, info: DatasetInputs): Promise<DatasetTemplate> {
-  if (info.anomaly?.score === 'distance') return { base: spec, applied: null, notes: [] }
+async function adaptToDataset(
+  api: Api,
+  spec: Spec,
+  info: DatasetInputs,
+  argNames: ArgNames,
+): Promise<DatasetTemplate> {
+  if (info.anomaly?.score === 'distance') return { base: spec, applied: null, notes: [], argNames }
   try {
     const match = await api.matchTemplate(spec)
-    if (!match) return { base: spec, applied: null, notes: [] }
-    const { values, notes } = templateValues(match, spec, info)
+    if (!match) return { base: spec, applied: null, notes: [], argNames }
+    const { values, notes } = templateValues(match, spec, info, argNames)
     const adapted = await api.adaptTemplate(spec, match.name, values)
     const applied = {
       name: adapted.name,
@@ -78,7 +90,7 @@ async function adaptToDataset(api: Api, spec: Spec, info: DatasetInputs): Promis
       args: adapted.args,
       notes,
     }
-    return { base: spec, applied, notes: [] }
+    return { base: spec, applied, notes: [], argNames }
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error)
     return {
@@ -87,6 +99,7 @@ async function adaptToDataset(api: Api, spec: Spec, info: DatasetInputs): Promis
       notes: [
         `雛形のままかを確認できなかったので、雛形でない定義の決め方で入れました (${withoutEnd(reason)})。`,
       ],
+      argNames,
     }
   }
 }
@@ -369,14 +382,6 @@ function StoredProblems({
   )
 }
 
-// 実験の状態 (run.json) の表示 (ML-Dashboard の実験の一覧と同じ言葉)
-const RUN_STATUS: Record<string, string> = {
-  completed: '完了',
-  running: '実行中',
-  stopped: '中断',
-  failed: '失敗',
-}
-
 /**
  * 学習の実験に残った定義のコピー (model_spec.yaml) を選んで開く欄 (「定義を開く」のダイアログの中)
  *
@@ -397,6 +402,7 @@ export function ExperimentCopies({
 }) {
   const short = useShortPath()
   const api = useApi()
+  const states = useStateNames()
   const [path, setPath] = useState(() => remembered(PROJECT_KEY))
   // ML-Studio で選んだ問題の設定のプロジェクトの場所 (この欄に打つ前だけ欄に入れる)
   const stagePath = useStageProblem()?.entry?.project ?? null
@@ -482,7 +488,7 @@ export function ExperimentCopies({
                   <span className="block truncate font-mono">{item.run}</span>
                   <span className="block truncate text-xs text-ink-3" title={item.spec ?? ''}>
                     定義: {item.spec ?? '-'}
-                    {item.status ? ` · ${RUN_STATUS[item.status] ?? '未完了'}` : ''}
+                    {item.status ? ` · ${stateName(states, item.status)}` : ''}
                   </span>
                   {item.reason && (
                     <span id={`${reasonId}-${index}`} className="block text-xs text-warning-text">
@@ -567,10 +573,15 @@ function DatasetSection({
   const state: StepState = disabled ? 'blocked' : done ? 'done' : primary ? 'next' : 'todo'
   // 定義に入れるのは mutate に渡した onSuccess (読んでいる間にダイアログを
   // 閉じた場合は入れない)
+  const queryClient = useQueryClient()
   const read = useMutation({
     mutationFn: async ({ target, from }: { target: string; from: string | null }) => {
       const info = await api.datasetInputs(target, from)
-      return { info, template: await adaptToDataset(api, spec, info) }
+      // 通知に出す雛形の引数の名前 (読めなければ引数の名前だけで通知する)
+      const names = await queryClient
+        .fetchQuery({ queryKey: ['names'], queryFn: api.names, staleTime: Infinity })
+        .catch(() => null)
+      return { info, template: await adaptToDataset(api, spec, info, names?.args ?? {}) }
     },
   })
   return (

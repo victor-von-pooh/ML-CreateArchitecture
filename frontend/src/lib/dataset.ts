@@ -245,27 +245,12 @@ const OUTPUT_RULES: Record<string, string> = {
 const GROUP_OUTPUT_NOTE =
   '出力 embedding は埋め込みの幅 (定義で決める) で、similarity は行どうしの類似度の表なので、出力の大きさは変えていません。'
 
-/** 通知に添える, 雛形の引数の意味 (ML-ModelControl の docs/DESIGN.md の 9 節の表の記号) */
-const ARG_LABELS: Record<string, string> = {
-  features: '特徴の数',
-  latent: '潜在の幅',
-  noise: 'ノイズの幅',
-  users: 'ユーザーの数',
-  items: 'アイテムの数',
-  observations: '観測の数',
-  actions: '行動の数',
-  bottleneck: '縮めた幅',
-  levels: '水準の数',
-  channels: 'チャンネル数',
-  classes: 'クラス数',
-  points: '点の数',
-  points_in: '入力の点の数',
-  points_out: '出す点の数',
-}
+/** 雛形の引数の名前の表 (ML-ModelControl の ARG_NAMES を /api/names の args で受け取る) */
+export type ArgNames = Readonly<Record<string, string>>
 
-/** 通知に出す引数の名前と意味 */
-function argText(name: string): string {
-  return ARG_LABELS[name] ? `${name} (${ARG_LABELS[name]})` : name
+/** 通知に出す引数の名前と意味 (名前の表に無い引数は名前だけ) */
+function argText(name: string, argNames: ArgNames): string {
+  return Object.hasOwn(argNames, name) ? `${name} (${argNames[name]})` : name
 }
 
 /** 入力の最後の次元に足す数 (骨組みの約束の入力の offset. 無ければ 0) */
@@ -317,6 +302,7 @@ export function templateValues(
   match: TemplateMatch,
   spec: Spec,
   given: DatasetInfo,
+  argNames: ArgNames = {},
 ): TemplateValues {
   const info = contractInputs(given)
   const values: Record<string, number> = {}
@@ -329,7 +315,7 @@ export function templateValues(
     const place = arg.places.find((found) => found.kind === 'input')
     if (NOT_DATA_ARGS[match.name]?.includes(arg.name)) {
       notes.push(
-        `雛形の引数 ${argText(arg.name)} はデータの幅でないので、データセットから決めずに今の ${arg.value} のままです。`,
+        `雛形の引数 ${argText(arg.name, argNames)} はデータの幅でないので、データセットから決めずに今の ${arg.value} のままです。`,
       )
       continue
     }
@@ -340,7 +326,7 @@ export function templateValues(
       if (item && rank !== undefined && item.shape.length !== rank) {
         notes.push(
           `データセットの入力 ${item.name} ${shapeText(item.shape)} は雛形の入力 ${place.owner} と次元の数が違うので、` +
-            `雛形の引数 ${argText(arg.name)} は今の ${arg.value} のままです。`,
+            `雛形の引数 ${argText(arg.name, argNames)} は今の ${arg.value} のままです。`,
         )
         continue
       }
@@ -353,7 +339,7 @@ export function templateValues(
       if (row && row.shape.length === 2 && positive(row.shape[1])) values[arg.name] = row.shape[1]
       else {
         notes.push(
-          `データセットの入力が 2 次元の 1 つでないので、雛形の引数 ${argText(arg.name)} は今の ${arg.value} のままです。`,
+          `データセットの入力が 2 次元の 1 つでないので、雛形の引数 ${argText(arg.name, argNames)} は今の ${arg.value} のままです。`,
         )
       }
     }
@@ -383,7 +369,7 @@ function placeText(place: TemplatePlace): string {
 }
 
 /** 雛形を書き換えた通知 (書き換えたことと, 渡した引数ごとの前と後の値と場所. 決まらなかった値と変えない出力の通知) */
-function templateNotes(template: TemplateApplied, info: DatasetInfo): string[] {
+function templateNotes(template: TemplateApplied, info: DatasetInfo, argNames: ArgNames): string[] {
   const notes = [
     `定義が雛形 ${template.name} のままなので、データに合わせる引数を雛形の書き換え ` +
       '(adapt_example) で書き換えました。関わるノードの引数と入力の形をそろえています。',
@@ -407,8 +393,8 @@ function templateNotes(template: TemplateApplied, info: DatasetInfo): string[] {
     }
     notes.push(
       arg.before === arg.after
-        ? `雛形の引数 ${argText(arg.name)} は ${arg.after} のままです (${places})。`
-        : `雛形の引数 ${argText(arg.name)} を ${arg.before} から ${arg.after} にしました (${places})。`,
+        ? `雛形の引数 ${argText(arg.name, argNames)} は ${arg.after} のままです (${places})。`
+        : `雛形の引数 ${argText(arg.name, argNames)} を ${arg.before} から ${arg.after} にしました (${places})。`,
     )
   }
   notes.push(...(template.notes ?? []))
@@ -827,6 +813,7 @@ export function applyDatasetInputs(
   raw: DatasetInfo,
   units: Map<string, UnitSpec>,
   template: TemplateApplied | null = null,
+  argNames: ArgNames = {},
 ): DatasetApplied {
   // 入力の形は骨組みが読む形 (約束の入力の offset を最後の次元に足す)
   const given = contractInputs(raw)
@@ -933,7 +920,8 @@ export function applyDatasetInputs(
   next = { ...next, inputs }
 
   // 雛形のままの定義は, ノードをたどって引数を決めない (ML-ModelControl で書き換え済み)
-  if (template) return { spec: next, notes: [...notes, ...templateNotes(template, given)] }
+  if (template)
+    return { spec: next, notes: [...notes, ...templateNotes(template, given, argNames)] }
 
   // 入力に直につながる in_features を入力の最後の次元に, in_channels を
   // チャンネル (3 次元以上の入力の 2 番目の次元) に, num_embeddings を

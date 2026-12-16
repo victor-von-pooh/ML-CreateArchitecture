@@ -84,7 +84,9 @@ export interface paths {
          *     names: Names
          *         tasks (ML-Quest の TASK_NAMES), entries (ML-EDA の
          *         ENTRY_KIND_NAMES), licenses (ML-ModelControl の
-         *         LICENSE_STATUS_NAMES)
+         *         LICENSE_STATUS_NAMES), states (ML-Found の RUN_STATUS_NAMES と,
+         *         unknown に UNKNOWN_RUN_STATUS_NAME), args (ML-ModelControl の
+         *         ARG_NAMES)
          */
         get: operations["get_names"];
         put?: never;
@@ -1244,6 +1246,14 @@ export interface components {
             };
             /** Licenses */
             licenses: {
+                [key: string]: string;
+            };
+            /** States */
+            states: {
+                [key: string]: string;
+            };
+            /** Args */
+            args: {
                 [key: string]: string;
             };
         };
