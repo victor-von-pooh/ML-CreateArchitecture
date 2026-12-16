@@ -60,7 +60,7 @@ export function PretrainedLicense({
   )
 }
 
-/** ライセンスの分類, 説明, どこから読んだか, 推論パッケージでの扱い, 表示の義務, 出どころの表記, 重みの大きさ
+/** ライセンスの分類 (分類の元が使う人の記載なら印を付ける), 説明, どこから読んだか, 推論パッケージでの扱い, 表示の義務, 出どころの表記, 重みの大きさ
  * (値の無いものは出さない) */
 export function LicenseCard({ info }: { info: PretrainedInfo }) {
   const licenseNames = useLicenseNames()
@@ -69,13 +69,21 @@ export function LicenseCard({ info }: { info: PretrainedInfo }) {
   const style = STATUS_STYLE[status]!
   const name = Object.hasOwn(licenseNames, status) ? licenseNames[status]! : status
   const label = style.warn ? `警告: ${name}` : name
+  // 使う人が定義に書いたライセンスによる分類 (配布元の記載による分類と見た目で分ける.
+  // 書いていない手元のファイルの重みも basis は user なので, ライセンスがあるものだけ)
+  const byUser = info.basis === 'user' && info.licenses.length > 0
   // 読めない大きさ (負の値など) は行ごと出さない
   const size = info.size_bytes == null ? null : formatBytes(info.size_bytes)
   return (
     <div
       // 結果は控えめに読み上げる (ノードを選ぶたびに割り込まないように)
       role="status"
-      className={clsx('space-y-1 rounded-md border p-2', style.className)}
+      className={clsx(
+        'space-y-1 rounded-md border p-2',
+        style.className,
+        byUser && 'border-dashed',
+      )}
+      data-basis={byUser ? 'user' : 'source'}
     >
       <p className="flex items-start gap-1.5 font-semibold">
         {info.alert ? (
@@ -84,6 +92,11 @@ export function LicenseCard({ info }: { info: PretrainedInfo }) {
           <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-accent-text" aria-hidden />
         )}
         {label}
+        {byUser && (
+          <span className="ml-auto shrink-0 rounded border border-dashed border-current px-1 text-[11px] font-normal">
+            使う人の記載による
+          </span>
+        )}
       </p>
       <p className="[overflow-wrap:anywhere]">{info.message}</p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-ink-2">

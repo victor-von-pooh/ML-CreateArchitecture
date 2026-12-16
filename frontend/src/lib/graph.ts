@@ -77,6 +77,8 @@ export interface WeightsDef {
   state_key?: string
   remap?: RemapRule[]
   strict?: boolean
+  /** path の重みのライセンス (使う人が配布元で確認して書く識別子. 複数はカンマで区切る) */
+  license?: string
 }
 
 export interface NodeDef {

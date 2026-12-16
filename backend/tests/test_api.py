@@ -718,7 +718,24 @@ def test_weights_report(client: TestClient, tmp_path: Path) -> None:
     assert (report["loaded"], report["mismatched"], report["new"],
             report["unused"]) == (1, 0, 1, 1)
     assert report["new_keys"] == ["bias"]
-    assert report["license"] is None
+    assert report["license"]["unknown_reason"] == "local_file"
+    assert report["license"]["basis"] == "user"
+
+    # 書いたライセンスは保存して読み直しても残る. 報告は使う人の記載による
+    # 分類になる
+    spec["nodes"]["fc"]["weights"]["license"] = "apache-2.0"
+    assert client.put(
+        "/api/models/licensed", json={"spec": spec}
+    ).status_code == 200
+    loaded = client.get("/api/models/licensed").json()["spec"]
+    assert loaded["nodes"]["fc"]["weights"]["license"] == "apache-2.0"
+    body = client.post("/api/weights", json={"spec": loaded}).json()
+    assert body["ok"]
+    info = body["reports"][0]["license"]
+    assert (info["license"], info["status"]) == ("apache-2.0", "commercial")
+    assert info["basis"] == "user" and info["unknown_reason"] is None
+    assert "配布元の記載とは照合していない" in info["message"]
+    del spec["nodes"]["fc"]["weights"]["license"]
 
     # 確認は重みを読まず, 凍結を学習するパラメータ数に反映し, YAML はバージョン
     # 2

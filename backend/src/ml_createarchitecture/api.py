@@ -452,7 +452,8 @@ class PretrainedInfo(BaseModel):
     # 学習済みの重みのライセンスの情報 (ML-ModelControl の pretrained_info).
     # 分類 (commercial, noncommercial, unknown), 警告するか, 画面に出す説明,
     # どこから読んだか, 推論パッケージに写せるか, 読んだバージョン, 作者, 表示の
-    # 義務, 出どころの表記の例, 重みの大きさ (バイト数)
+    # 義務, 出どころの表記の例, 重みの大きさ (バイト数), 分からない理由の印,
+    # 分類の元 (配布元の記載なら source, 使う人の記載なら user)
     unit: str
     library: str
     model: str
@@ -473,6 +474,8 @@ class PretrainedInfo(BaseModel):
     attribution: str = ""
     credit: Optional[str] = None
     size_bytes: Optional[int] = None
+    unknown_reason: Optional[str] = None
+    basis: str = "source"
 
 
 @router.post("/pretrained")

@@ -31,6 +31,8 @@ const info = (extra: Partial<PretrainedInfo> = {}): PretrainedInfo => ({
   credit:
     'org の org/model (リビジョン aaaaaaaaaaaa), https://huggingface.co/org/model, ライセンス apache-2.0',
   size_bytes: 440 * 1024 * 1024,
+  unknown_reason: null,
+  basis: 'source',
   ...extra,
 })
 
@@ -90,6 +92,44 @@ describe('LicenseCard', () => {
   it('読めない大きさ (負の値) は出さない', () => {
     render(<LicenseCard info={info({ size_bytes: -1 })} />)
     expect(screen.queryByText('重みの大きさ')).toBeNull()
+  })
+})
+
+describe('LicenseCard の分類の元', () => {
+  it('使う人の記載による分類は印を付けて枠を破線にする', async () => {
+    render(<LicenseCard info={info({ basis: 'user', confirmed: false, redistributable: false })} />)
+    expect(await screen.findByText('使う人の記載による')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveAttribute('data-basis', 'user')
+    expect(screen.getByRole('status')).toHaveClass('border-dashed')
+  })
+
+  it('ライセンスを書いていない手元のファイルの重みには印を付けない', async () => {
+    render(
+      <LicenseCard
+        info={info({
+          basis: 'user',
+          licenses: [],
+          license: null,
+          status: 'unknown',
+          unknown_reason: 'local_file',
+          confirmed: false,
+          redistributable: false,
+          alert: true,
+        })}
+      />,
+    )
+    expect(await screen.findByText('警告: 商用で使えるか分からない')).toBeInTheDocument()
+    expect(screen.queryByText('使う人の記載による')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveAttribute('data-basis', 'source')
+    expect(screen.getByRole('status')).not.toHaveClass('border-dashed')
+  })
+
+  it('配布元の記載による分類には印を付けない', async () => {
+    render(<LicenseCard info={info()} />)
+    expect(await screen.findByText('商用で使える')).toBeInTheDocument()
+    expect(screen.queryByText('使う人の記載による')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveAttribute('data-basis', 'source')
+    expect(screen.getByRole('status')).not.toHaveClass('border-dashed')
   })
 })
 

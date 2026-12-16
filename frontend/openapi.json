@@ -2172,6 +2172,22 @@
               }
             ],
             "title": "Size Bytes"
+          },
+          "unknown_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unknown Reason"
+          },
+          "basis": {
+            "type": "string",
+            "title": "Basis",
+            "default": "source"
           }
         },
         "type": "object",
@@ -3199,6 +3215,22 @@
               }
             ],
             "title": "Size Bytes"
+          },
+          "unknown_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unknown Reason"
+          },
+          "basis": {
+            "type": "string",
+            "title": "Basis",
+            "default": "source"
           }
         },
         "type": "object",
