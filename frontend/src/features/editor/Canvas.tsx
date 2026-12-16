@@ -179,8 +179,8 @@ export function Canvas({
       },
     )
   }, [fitRequest, nodes, initialized, storeSize, frame, observable, store, showReadable])
-  // 合わせる前にユーザーが表示を動かすか, ノードをドラッグするか, 全体に合わせたら, 頼みを
-  // 取り下げる (後から急に表示が飛ばないように)
+  // 合わせる前にユーザーが表示を動かすか, ノードをドラッグするか, 部品を置くか, 全体に合わせたら,
+  // 頼みを取り下げる (後から急に表示が飛ばないように)
   const dropFitRequest = () => {
     fitted.current = fitRequest
     provisional.current = null
@@ -285,6 +285,8 @@ export function Canvas({
         const unit = event.dataTransfer.getData(UNIT_DRAG_TYPE)
         if (!unit || !onDropUnit) return
         event.preventDefault()
+        // 置いた部品が見えたままになるよう, 保留の頼みは取り下げる (後から入力の側へ戻さない)
+        dropFitRequest()
         const point = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY })
         onDropUnit(unit, { x: Math.round(point.x - 100), y: Math.round(point.y - 30) })
       }}
