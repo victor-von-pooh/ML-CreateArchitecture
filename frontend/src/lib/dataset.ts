@@ -1,6 +1,7 @@
 // データセット (ML-EDA の model_inputs) の入力と出す値の数を, 定義に入れる
 
 import { parseRef, renameItem, specWires, type InputDef, type Spec, type UnitSpec } from './graph'
+import { STAGE_NAMES } from './stage'
 
 /** データセットの入力 (形はバッチの次元を例の大きさにしたもの. dataset_shape は決まらない次元が null の形) */
 
@@ -15,7 +16,7 @@ export const TEXT_HEAD_NOTE =
  * @param label - 作り方の名前 (ML-Quest の作り方の選択肢の名前)
  */
 export function textBasedNote(label: string): string {
-  return `作り方が「${label}」なので、既製の重みを読む部品が要ります。文を読む既製のモデルは、まだ最後まで学習できません。問題の設定で作り方を「一から学習」に変えてください。`
+  return `作り方が「${label}」なので、既製の重みを読む部品が要ります。文を読む既製のモデルは、まだ最後まで学習できません。${STAGE_NAMES.problem}で作り方を「一から学習」に変えてください。`
 }
 
 export interface DatasetInput {

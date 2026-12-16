@@ -311,7 +311,8 @@ function StoredProblems({
       </summary>
       <section aria-labelledby={titleId} className="mt-2 space-y-2">
         <p className="text-[13px] text-ink-3">
-          問題の設定の段階で、学習のプロジェクトを書き出した問題を選べます。選ぶと、記録のデータセットと保存先を下の欄に入れます。役割に合う雛形は、新しく始めるときに開きます。
+          {STAGE_NAMES.problem}
+          の段階で、学習のプロジェクトを書き出した問題を選べます。選ぶと、記録のデータセットと保存先を下の欄に入れます。役割に合う雛形は、新しく始めるときに開きます。
         </p>
         {problems.isPending && <Spinner />}
         {problems.error && <ErrorBox error={problems.error} />}
@@ -327,7 +328,7 @@ function StoredProblems({
         )}
         {list && list.problems.length > 0 && (
           <ul
-            aria-label="問題の設定の段階で保存した問題"
+            aria-label={`${STAGE_NAMES.problem}の段階で保存した問題`}
             className="max-h-48 relative overflow-auto rounded-lg border border-line"
           >
             {list.problems.map((item, index) => (
@@ -655,7 +656,7 @@ function DatasetSection({
       )}
       <More>
         <p id={hintId}>
-          データの分析の段階で書き出したフォルダ（dataset.yaml
+          {STAGE_NAMES.data}の段階で書き出したフォルダ（dataset.yaml
           があるもの）の絶対パスです。ランキングの問題では、学習のスクリプトが読む反応の表のファイルです。入力の名前、形、型と、出力の大きさを定義に入れます。元に戻すで戻せます。
         </p>
         {problem && (
@@ -782,7 +783,7 @@ function targetLabel(target: Pick<ProjectTarget, 'path' | 'project'>): string {
 
 function targetSource(target: ProjectTarget): string {
   if (target.source === 'name') {
-    return 'models/ の下の名前で決めた保存先です。config の model.spec は変えません。学習・評価の段階で、学習を起動するときに「モデルの定義の候補」から選べます。'
+    return `models/ の下の名前で決めた保存先です。config の model.spec は変えません。${STAGE_NAMES.train}の段階で、学習を起動するときに「モデルの定義の候補」から選べます。`
   }
   if (target.source === 'problem') {
     return `問題${target.problem ? ` ${target.problem}` : ''} の記録の保存先です。`
@@ -1206,7 +1207,8 @@ function ProjectSaveSection({
       )}
       <More>
         <p id={pathHintId}>
-          問題の設定の段階で書き出した学習のプロジェクトのフォルダか、問題のファイル（problem.yaml
+          {STAGE_NAMES.problem}
+          の段階で書き出した学習のプロジェクトのフォルダか、問題のファイル（problem.yaml
           など）の絶対パスです。定義全体を、学習のスクリプトが読む場所に書きます。下の名前を書いた場合は、この学習のプロジェクトの
           models/&lt;名前&gt;.yaml に書きます。
         </p>
@@ -1215,7 +1217,8 @@ function ProjectSaveSection({
           に書きます。名前は英数字、_、- で、64 文字までです。先頭に -
           は使えません。拡張子は書きません。同じ名前の .yml
           があればそこに書きます。空なら上の既定の保存先に書きます。config の model.spec
-          は変えません。学習・評価の段階で、学習を起動するときに「モデルの定義の候補」から選びます。
+          は変えません。{STAGE_NAMES.train}
+          の段階で、学習を起動するときに「モデルの定義の候補」から選びます。
         </p>
       </More>
     </section>
