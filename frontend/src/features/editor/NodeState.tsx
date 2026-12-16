@@ -32,18 +32,22 @@ function TextField({
   label,
   value,
   placeholder,
+  hint,
   check,
   onCommit,
 }: {
   label: string
   value: string
   placeholder?: string
+  /** 欄の下に出す説明 (読み上げでは欄の説明にする) */
+  hint?: string
   /** 合わない文字の理由 (合わなければ反映しない) */
   check?: (text: string) => string | null
   onCommit: (text: string) => void
 }) {
   const id = useId()
   const errorId = `${id}-error`
+  const hintId = `${id}-hint`
   const [error, setError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   // 欄の外で値が変わったら (元に戻すなど), 前のエラーを消し, 打ちかけの文字が
@@ -80,9 +84,14 @@ function TextField({
         onBlur={(event) => commit(event.target.value)}
         onKeyDown={(event) => event.key === 'Enter' && commit(event.currentTarget.value)}
         aria-invalid={error !== null}
-        aria-describedby={describedBy(error !== null && errorId)}
+        aria-describedby={describedBy(hint !== undefined && hintId, error !== null && errorId)}
         className={INPUT}
       />
+      {hint && (
+        <p id={hintId} className="text-[11px] text-ink-3">
+          {hint}
+        </p>
+      )}
       {error && <FieldError id={errorId}>{error}</FieldError>}
     </div>
   )
@@ -414,7 +423,7 @@ function ShareLines({
   )
 }
 
-/** 外部の重みの欄 (出どころ, 入れ物のキー, キーの付け替え, strict, 読んで確かめる) */
+/** 外部の重みの欄 (出どころ, ファイルの重みのライセンス, 入れ物のキー, キーの付け替え, strict, 読んで確かめる) */
 function WeightsField({
   weights,
   onChange,
@@ -456,6 +465,20 @@ function WeightsField({
               value={weights.path ?? ''}
               placeholder="weights/base.pt"
               onCommit={(text) => onChange({ ...weights, path: text })}
+            />
+          )}
+          {source === 'path' && (
+            <TextField
+              label="ライセンス (license、省略可)"
+              value={weights.license ?? ''}
+              placeholder="apache-2.0"
+              hint="配布元で確認したライセンスの識別子を書きます。複数あればカンマで区切ります。書いた値は配布元の記載と照合しません。"
+              check={(text) =>
+                text !== '' && text.replaceAll(',', '').trim() === ''
+                  ? 'ライセンスの識別子を書いてください (例: apache-2.0)。'
+                  : null
+              }
+              onCommit={(text) => update({ license: text.trim() })}
             />
           )}
           {source === 'hub' && (

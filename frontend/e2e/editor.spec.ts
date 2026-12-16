@@ -1321,6 +1321,13 @@ test('パラメータの状態: 凍結, 零初期化, 共有, 外部の重みを
   await expect(report.locator('[data-count="ファイルに無い"]')).toHaveText('1')
   await expect(report.locator('[data-count="未使用"]')).toHaveText('1')
 
+  // 手元のファイルの重みに書いたライセンスは, 使う人の記載による分類として出す
+  await state.getByLabel(/^ライセンス/).fill('apache-2.0')
+  await state.getByLabel(/^ライセンス/).press('Enter')
+  await state.getByRole('button', { name: '重みを読んで確認する' }).click()
+  await expect(report).toContainText('使う人の記載による', { timeout: 20_000 })
+  await expect(report).toContainText('ライセンス: apache-2.0')
+
   // 2 つ目の全結合でノード全体を共有すると, 他の状態の欄は出さない
   await page.locator('[data-id="linear1"]').click()
   await page.keyboard.press('Control+d')
@@ -1343,6 +1350,7 @@ test('パラメータの状態: 凍結, 零初期化, 共有, 外部の重みを
   await expect(yaml).toContainText('train: false')
   await expect(yaml).toContainText('zero_init:')
   await expect(yaml).toContainText('share: base')
+  await expect(yaml).toContainText('license: apache-2.0')
   await page.keyboard.press('Escape')
 
   // つないでいない複製を消して保存し, 新規 (バージョン 1) の定義に部分モデルと

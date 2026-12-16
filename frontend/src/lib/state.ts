@@ -107,7 +107,8 @@ export function weightsSource(weights: NodeDef['weights']): WeightsSource {
   return 'path'
 }
 
-/** 出どころの種類を変えた外部の重み (付け替え, 入れ物のキー, strict は残す) */
+/** 出どころの種類を変えた外部の重み (付け替え, 入れ物のキー, strict は残す.
+ * ライセンスは path にだけ書けるので, path のまま選び直したときだけ残す) */
 export function switchWeightsSource(
   weights: NodeDef['weights'],
   source: WeightsSource,
@@ -119,7 +120,10 @@ export function switchWeightsSource(
     ...(state_key ? { state_key } : {}),
     ...(strict === false ? { strict } : {}),
   }
-  if (source === 'path') return { path: weights?.path ?? '', ...kept }
+  if (source === 'path') {
+    const license = weights?.license
+    return { path: weights?.path ?? '', ...kept, ...(license ? { license } : {}) }
+  }
   if (source === 'hub') return { hub: weights?.hub ?? '', file: weights?.file ?? '', ...kept }
   return { unit: weights?.unit ?? '', params: weights?.params ?? {}, ...kept }
 }

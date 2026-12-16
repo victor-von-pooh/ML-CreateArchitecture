@@ -1356,6 +1356,13 @@ export interface components {
             credit?: string | null;
             /** Size Bytes */
             size_bytes?: number | null;
+            /** Unknown Reason */
+            unknown_reason?: string | null;
+            /**
+             * Basis
+             * @default source
+             */
+            basis: string;
         };
         /** PriceWidth */
         PriceWidth: {
@@ -1784,6 +1791,13 @@ export interface components {
             credit?: string | null;
             /** Size Bytes */
             size_bytes?: number | null;
+            /** Unknown Reason */
+            unknown_reason?: string | null;
+            /**
+             * Basis
+             * @default source
+             */
+            basis: string;
         };
         /** WeightsReport */
         WeightsReport: {

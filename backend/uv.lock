@@ -1715,6 +1715,8 @@ all = [
     { name = "monai" },
     { name = "segmentation-models-pytorch" },
     { name = "timm" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux'" },
+    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'linux'" },
     { name = "torch-geometric" },
     { name = "torchaudio" },
     { name = "torchvision" },
@@ -1724,6 +1726,8 @@ einops = [
     { name = "einops" },
 ]
 geometric = [
+    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux'" },
+    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'linux'" },
     { name = "torch-geometric" },
 ]
 huggingface = [
@@ -1734,6 +1738,8 @@ kornia = [
 ]
 monai = [
     { name = "monai" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux'" },
+    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'linux'" },
 ]
 smp = [
     { name = "segmentation-models-pytorch" },
@@ -1760,6 +1766,8 @@ requires-dist = [
     { name = "segmentation-models-pytorch", marker = "extra == 'smp'", specifier = ">=0.3" },
     { name = "timm", marker = "extra == 'timm'", specifier = ">=1.0" },
     { name = "torch", specifier = ">=2.6" },
+    { name = "torch", marker = "extra == 'geometric'", specifier = ">=2.6,<2.16" },
+    { name = "torch", marker = "extra == 'monai'", specifier = ">=2.6,<2.16" },
     { name = "torch-geometric", marker = "extra == 'geometric'", specifier = ">=2.4" },
     { name = "torchaudio", marker = "extra == 'torchaudio'", specifier = ">=2.3" },
     { name = "torchvision", marker = "extra == 'torchvision'", specifier = ">=0.18" },
