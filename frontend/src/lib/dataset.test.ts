@@ -55,6 +55,11 @@ const ENTRIES: Readonly<Record<string, string>> = {
   point_cloud: '点群',
 }
 
+/** バックエンドの /api/names が返すデータの種類の名前 (ML-EDA の表のうちテストで使うもの) */
+const KINDS: Readonly<Record<string, string>> = {
+  reactions: '反応の表',
+}
+
 /** テスト用の部品の定義 (引数の名前だけを持つ) */
 function unit(name: string, params: string[]): UnitSpec {
   return {
@@ -709,8 +714,12 @@ describe('applyDatasetInputs (並べる)', () => {
     expect(notes).toContain(
       '出力 score はユーザーとアイテムの全ての組の点数の表なので、出力の大きさは変えていません。',
     )
-    expect(datasetSummary(reactions, TASKS)).toBe(
+    expect(datasetSummary(reactions, TASKS, {}, KINDS)).toBe(
       '反応の表から入れました: 入力 user [4, 6]、item [4, 4]。',
+    )
+    // 名前の表を読む前は, データの種類のキーのまま出す
+    expect(datasetSummary(reactions, TASKS)).toBe(
+      'reactionsから入れました: 入力 user [4, 6]、item [4, 4]。',
     )
   })
 

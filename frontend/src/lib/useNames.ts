@@ -30,6 +30,18 @@ export function useEntryNames(): Readonly<Record<string, string>> {
 }
 
 /**
+ * データの種類 (反応の表など) の名前の表を返す
+ *
+ * タスクの名前と同じく `/api/names` から 1 回だけ読む (ML-EDA の表). 読むまでと読めないときは
+ * 空の表で, 画面は種類の値 (reactions など) をそのまま出す
+ */
+export function useKindNames(): Readonly<Record<string, string>> {
+  const api = useApi()
+  const names = useQuery({ queryKey: ['names'], queryFn: api.names, staleTime: Infinity })
+  return names.data?.kinds ?? NO_NAMES
+}
+
+/**
  * 学習済みの重みのライセンスの分類の名前の表を返す
  *
  * タスクの名前と同じく `/api/names` から 1 回だけ読む (ML-ModelControl の表). 読むまでと読めない

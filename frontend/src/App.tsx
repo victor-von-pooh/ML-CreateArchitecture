@@ -64,13 +64,14 @@ import {
   STAGE_NAME,
   STAGE_NAMES,
   STAGE_SUMMARY,
+  STATE_NAMES,
   useStage,
 } from './lib/stage'
 import { withStateVersion } from './lib/state'
 import { clearUrlDialog, pathDialog, readUrlDialog } from './lib/urlDialog'
 import { arrangeSpec, freeSpot, placeMissing, unitSize } from './lib/layout'
 import { useShortPath } from './lib/useShortPath'
-import { useEntryNames, useTaskNames } from './lib/useNames'
+import { useEntryNames, useKindNames, useTaskNames } from './lib/useNames'
 
 /** 記録した定義を開かなかった通知 */
 const NOT_OPENED = 'この問題に記録した定義は開いていません (編集中の定義を残しました)。'
@@ -96,6 +97,7 @@ function Editor() {
   const short = useShortPath()
   const taskNames = useTaskNames()
   const entryNames = useEntryNames()
+  const kindNames = useKindNames()
   const api = useApi()
   const units = useQuery({ queryKey: ['units'], queryFn: api.listUnits, staleTime: Infinity })
   // 定義は元に戻す・やり直すができる値で持つ
@@ -1019,7 +1021,7 @@ function Editor() {
       )}
       {progress?.state === 'blocked' && (
         <section
-          aria-label="前提が不足"
+          aria-label={STATE_NAMES.blocked}
           className="flex flex-wrap items-center gap-3 text-[15px] text-warning-text"
         >
           <span role="status">{progress.summary}</span>
@@ -1267,7 +1269,7 @@ function Editor() {
             // 入れ直した定義も, 層の名前が読める倍率で入力の側から見せる
             showReadable()
             const lines = [
-              datasetSummary(info, taskNames, entryNames),
+              datasetSummary(info, taskNames, entryNames, kindNames),
               ...applied.notes,
               ...template.notes,
             ]

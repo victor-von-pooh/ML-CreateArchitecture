@@ -1088,11 +1088,13 @@ function labelOf(labels: Readonly<Record<string, string>>, value: string): strin
  *
  * @param tasks - タスクの名前の表 (バックエンドの `/api/names` が ML-Quest から返すもの. 読む前と表に無い値は英字のまま)
  * @param entries - 項目の種類の名前の表 (バックエンドの `/api/names` が ML-EDA から返すもの. 読む前と表に無い値は英字のまま)
+ * @param kinds - データの種類の名前の表 (バックエンドの `/api/names` が ML-EDA から返すもの. 読む前と表に無い値は英字のまま)
  */
 export function datasetSummary(
   info: DatasetInfo,
   tasks: Readonly<Record<string, string>> = {},
   entries: Readonly<Record<string, string>> = {},
+  kinds: Readonly<Record<string, string>> = {},
 ): string {
   const inputs = info.inputs.map((item) => `${item.name} ${summaryShape(item)}`).join('、')
   const parts = [`入力 ${inputs}`]
@@ -1102,7 +1104,11 @@ export function datasetSummary(
   else if (info.target) parts.push(`目的変数 ${info.target}`)
   if (info.classes) parts.push(`クラス ${info.classes.length}`)
   if (info.outputs != null) parts.push(`出力の値の数 ${info.outputs}`)
-  const from = info.rank ? '反応の表' : info.group ? 'クラスタリングする表' : 'データセット'
+  const from = info.rank
+    ? labelOf(kinds, 'reactions')
+    : info.group
+      ? 'クラスタリングする表'
+      : 'データセット'
   // 距離に基づく度合いは何も入れないので, 読んだことだけを出す
   const done = info.anomaly?.score === 'distance' ? 'を読みました' : 'から入れました'
   return `${from}${done}: ${parts.join('、')}。`

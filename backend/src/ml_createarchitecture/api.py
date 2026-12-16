@@ -206,6 +206,8 @@ class Names(BaseModel):
     tasks: dict[str, str]
     # 画面に出す項目の種類の名前 (キーはデータセットの target_kind など)
     entries: dict[str, str]
+    # 画面に出すデータの種類の名前 (キーはデータの kind. reactions など)
+    kinds: dict[str, str]
     # 画面に出す学習済みの重みのライセンスの分類の名前 (キーは
     # pretrained_info の status)
     licenses: dict[str, str]
@@ -278,14 +280,15 @@ def get_names() -> Names:
     ----------
     names: Names
         tasks (ML-Quest の TASK_NAMES), entries (ML-EDA の
-        ENTRY_KIND_NAMES), licenses (ML-ModelControl の
-        LICENSE_STATUS_NAMES), states (ML-Found の RUN_STATUS_NAMES と,
-        unknown に UNKNOWN_RUN_STATUS_NAME), args (ML-ModelControl の
-        ARG_NAMES)
+        ENTRY_KIND_NAMES), kinds (ML-EDA の KIND_NAMES), licenses
+        (ML-ModelControl の LICENSE_STATUS_NAMES), states (ML-Found の
+        RUN_STATUS_NAMES と, unknown に UNKNOWN_RUN_STATUS_NAME), args
+        (ML-ModelControl の ARG_NAMES)
     """
     names = Names(
         tasks=task_names(),
         entries=library_names("ml_eda", "ENTRY_KIND_NAMES"),
+        kinds=library_names("ml_eda", "KIND_NAMES"),
         licenses=dict(LICENSE_STATUS_NAMES),
         states={**RUN_STATUS_NAMES, "unknown": UNKNOWN_RUN_STATUS_NAME},
         args=dict(ARG_NAMES),
