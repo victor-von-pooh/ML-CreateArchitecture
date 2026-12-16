@@ -42,6 +42,41 @@ export function datasetMismatch(spec: Spec, raw: DatasetInputs): string | null {
   return null
 }
 
+/** 定義の入力とデータセットの入力の形を比べた結果 */
+export type DatasetMatch =
+  /** 比べていない (データセットが無い, 読めない, 定義の入力が空) */
+  | { status: 'none' }
+  /** データセットを読んでいる */
+  | { status: 'loading' }
+  /** 形が合う */
+  | { status: 'match' }
+  /** 形が違う (text は通知の文) */
+  | { status: 'mismatch'; text: string }
+
+/**
+ * データセットの入力の形を読み, 定義の入力と比べる. dataset はデータセットの場所,
+ * problem は問題の設定のファイル (読み方を問題から決めるため. 無ければ null)
+ */
+export function useDatasetMatch(
+  dataset: string | null,
+  problem: string | null,
+  spec: Spec,
+): DatasetMatch {
+  const api = useApi()
+  const inputs = useQuery({
+    queryKey: ['dataset-inputs', dataset, problem],
+    queryFn: () => api.datasetInputs(dataset ?? '', problem),
+    enabled: dataset !== null,
+    retry: false,
+  })
+  if (dataset === null || inputs.isError) return { status: 'none' }
+  // 読み直している間も比べない (データセットを作り直した後に, 前の形で食い違いを出さないため)
+  if (!inputs.data || inputs.isFetching) return { status: 'loading' }
+  if (Object.keys(spec.inputs).length === 0) return { status: 'none' }
+  const text = datasetMismatch(spec, inputs.data)
+  return text === null ? { status: 'match' } : { status: 'mismatch', text }
+}
+
 /**
  * ML-Studio で選んだ問題に記録したデータセットの入力の形を読み, 開いている定義の入力と違うときの
  * 通知の文を返す. 問題を選んでいない間, 読み込み中, 読めなかった間は null
@@ -56,12 +91,6 @@ export function useDatasetMismatch(project: string | null, spec: Spec): string |
   })
   const entry = problems.data?.problems.find((item) => problemIdOf(item.path) === project)
   const dataset = entry?.usable ? (entry.dataset ?? null) : null
-  const inputs = useQuery({
-    queryKey: ['dataset-inputs', dataset, entry?.path],
-    queryFn: () => api.datasetInputs(dataset ?? '', entry?.path ?? null),
-    enabled: dataset !== null,
-    retry: false,
-  })
-  if (inputs.isError || !inputs.data) return null
-  return datasetMismatch(spec, inputs.data)
+  const match = useDatasetMatch(dataset, entry?.path ?? null, spec)
+  return match.status === 'mismatch' ? match.text : null
 }

@@ -60,23 +60,24 @@ async function openDialog(page: Page) {
 }
 
 /**
- * 今の定義を学習のプロジェクトに保存すると, 骨組みの入力と出力に合わない所 (直す場所と文) が出て,
- * 書かないことを確かめ, 合わない所の欄を返す
+ * データセットと入力の形が合わない定義は, 「この場所に保存」を押せず, 理由を出して書かないことを確かめる
+ * (学習が失敗すると分かっている定義を保存させないため)
  */
-async function expectContract(dialog: Locator, file: string, places: string[]) {
-  const save = dialog.getByRole('region', { name: '学習のプロジェクトに保存' })
-  await save
+async function expectBlocked(dialog: Locator, file: string) {
+  const button = dialog
+    .getByRole('region', { name: '学習のプロジェクトに保存' })
     .getByRole('group', { name: '保存先' })
     .getByRole('button', { name: 'この場所に保存' })
-    .click()
-  const findings = save.getByRole('region', { name: '学習スクリプトの雛形に合わない所' })
-  await expect(findings.getByRole('alert')).toContainText(
-    `モデルの入力と出力に、学習スクリプトの雛形が読む形と合わない所が ${places.length} 件あります`,
+  // データセットの入力を読んでから比べるので, 読み込みを待つ
+  await expect(button).toBeDisabled({ timeout: 20_000 })
+  await expect(button).toHaveAccessibleDescription(
+    'データセットと入力の形が合わないので、このまま保存すると学習が失敗します。先に「入力と出力を作る」を押してください。',
   )
-  for (const place of places) await expect(findings).toContainText(place)
-  await expect(findings.getByRole('listitem')).toHaveCount(places.length)
+  // 入力と出力を作る手順に, 合わないことを出す
+  await expect(
+    dialog.getByRole('region', { name: 'データセットから入力と出力を作る' }),
+  ).toContainText('今の定義の入力の形が、データセットと合いません。')
   expect(existsSync(file)).toBe(false)
-  return findings
 }
 
 /**
@@ -566,20 +567,9 @@ test('異常の検知の問題の設定を新しく始めるときに選ぶと�
       .getByRole('group', { name: '保存先' }),
   ).toContainText(`${anomalyProject}/models/model.yaml`)
 
-  // 雛形のままの幅 16 は骨組みが読む学習に使う列の数 3 と違うので, 直す場所を出して書かない.
-  // 再構成の幅は形の推定で求めて比べる. 書くかはユーザーが選べる (直さずに保存)
+  // 雛形のままの幅 16 は, 記録のデータセットの学習に使う列の数 3 と違うので, 保存させない
   const anomalyFile = `${anomalyProject}/models/model.yaml`
-  const findings = await expectContract(dialog, anomalyFile, [
-    'inputs.x: 入力 x の最後の次元の大きさを学習に使う列の数 3 にしてください (今は 16)',
-    'outputs.recon: 出力 recon の最後の次元の大きさを学習に使う列の数 3 にしてください (今は 16)',
-  ])
-  await findings.getByRole('button', { name: '直さずに保存' }).click()
-  const anomalySaved = dialog
-    .getByRole('region', { name: '学習のプロジェクトに保存' })
-    .getByRole('status')
-  await expect(anomalySaved).toContainText('models/model.yaml に保存しました')
-  await expect(anomalySaved).toHaveAttribute('title', anomalyFile)
-  expect(readFileSync(anomalyFile, 'utf-8')).toContain('in_features: 16')
+  await expectBlocked(dialog, anomalyFile)
 
   // 記録のデータセットから入力と出力を作ると, 幅を学習に使う 3 列にする (正解の列は数えない)
   const data = dialog.getByRole('region', { name: 'データセットから入力と出力を作る' })
@@ -603,7 +593,7 @@ test('異常の検知の問題の設定を新しく始めるときに選ぶと�
   )
 
   // 作った定義は骨組みに合うので, 合わない所を出さずに書く
-  await expectSaved(page, dialog, anomalyFile, true)
+  await expectSaved(page, dialog, anomalyFile)
   expect(readFileSync(anomalyFile, 'utf-8')).toContain('in_features: 3')
   await dialog.getByRole('button', { name: '閉じる' }).click()
 
@@ -640,11 +630,9 @@ test('効果の見積もりの問題の設定を新しく始めるときに選�
       .getByRole('group', { name: '保存先' }),
   ).toContainText(`${upliftProject}/models/model.yaml`)
 
-  // 雛形のままの幅は骨組みが読む数と違うので, 直す場所を出して書かない
+  // 雛形のままの幅は骨組みが読む数と違うので, 保存させない
   const file = `${upliftProject}/models/model.yaml`
-  await expectContract(dialog, file, [
-    'inputs.x: 入力 x の最後の次元の大きさを処置の列を除いた学習に使う列の数 2 にしてください (今は 16)',
-  ])
+  await expectBlocked(dialog, file)
 
   // 記録のデータセットから入力と出力を作ると, 入力の幅を 2 列にし (処置の列, 結果の列,
   // 行の id の列は数えない), 2 つの出力はどちらも 1
@@ -713,11 +701,9 @@ test('価格の最適化の問題の設定を新しく始めるときに選ぶ�
       .getByRole('group', { name: '保存先' }),
   ).toContainText(`${priceProject}/models/model.yaml`)
 
-  // 雛形のままの幅は骨組みが読む数と違うので, 直す場所を出して書かない
+  // 雛形のままの幅は骨組みが読む数と違うので, 保存させない
   const file = `${priceProject}/models/model.yaml`
-  await expectContract(dialog, file, [
-    'inputs.x: 入力 x の最後の次元の大きさを特徴の列と値段の列の数 3 にしてください (今は 17)',
-  ])
+  await expectBlocked(dialog, file)
 
   // 記録のデータセットから入力と出力を作ると, 入力の幅を特徴の 2 列と値段の 1 列の 3 にし
   // (売れた数, 原価, 商品の id, 行の id の列は数えない), 出力 units の値の数 1 はそのまま
@@ -787,12 +773,9 @@ test('需要の予測と発注の問題の設定を新しく始めるときに�
       .getByRole('group', { name: '保存先' }),
   ).toContainText(`${demandProject}/models/model.yaml`)
 
-  // 雛形のままの幅と水準の数は骨組みが読む数と違うので, 直す場所を出して書かない
+  // 雛形のままの幅と水準の数は骨組みが読む数と違うので, 保存させない
   const file = `${demandProject}/models/model.yaml`
-  await expectContract(dialog, file, [
-    'inputs.x: 入力 x の最後の次元の大きさを学習に使う列の数 5 にしてください (今は 16)',
-    'outputs.quantiles: 出力 quantiles の最後の次元の大きさを学ぶ水準の数 4 にしてください (今は 9)',
-  ])
+  await expectBlocked(dialog, file)
 
   // 記録のデータセットから入力と出力を作ると, 入力の幅を学習に使う 5 列にし, 出力 quantiles
   // の値の数を学習の設定の学ぶ水準 (答えた 0.1 と 0.9 に, 0.5 と水準 τ 0.75 を足したもの) の数 4 にする
@@ -855,12 +838,9 @@ test('ランキングの問題の設定を選んで入力と出力を作ると, 
     dialog.getByRole('region', { name: '役割に合う雛形' }).getByRole('status'),
   ).toContainText('雛形 two_tower_retrieval を開きました')
 
-  // 雛形のままのユーザーと品物の数は骨組みが読む数と違うので, 直す場所を出して書かない
+  // 雛形のままのユーザーと品物の数は骨組みが読む数と違うので, 保存させない
   const file = `${rankProject}/models/model.yaml`
-  await expectContract(dialog, file, [
-    'inputs.user: 入力 user の最後の次元の大きさを学習用のユーザーの数 6 にしてください (今は 12)',
-    'inputs.item: 入力 item の最後の次元の大きさを学習用のアイテムの数 4 にしてください (今は 20)',
-  ])
+  await expectBlocked(dialog, file)
 
   // 欄には記録の反応の表のファイルが入り, 問題の設定も渡す
   const data = dialog.getByRole('region', { name: 'データセットから入力と出力を作る' })

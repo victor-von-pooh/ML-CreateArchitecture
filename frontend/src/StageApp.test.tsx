@@ -303,6 +303,58 @@ describe('データセットの入力の形の食い違い', () => {
     expect(screen.queryByText(BAND)).toBeNull()
   })
 
+  /** 記録した定義 (入力 x [4, 16]) を開いてから, ダイアログを開いて保存先の確認を待つ */
+  async function openWithRecorded(inputs: DatasetInputs) {
+    recordedModels = { aaaaaaaaaaaa: RECORDED }
+    stubApi('/api/model', null, 404, inputs)
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    expect(await screen.findByText(/この問題に記録した定義を開きました/)).toBeInTheDocument()
+    const dialog = await openProjectDialog()
+    const saving = await within(dialog).findByRole('group', { name: '保存先' })
+    const data = within(dialog).getByRole('region', {
+      name: 'データセットから入力と出力を作る',
+      hidden: true,
+    })
+    return { dialog, saving, data }
+  }
+
+  it('ダイアログでは, 定義の入力がデータセットと合わなければ保存を止め, 理由を出す', async () => {
+    const { saving, data } = await openWithRecorded(IMAGE_INPUTS)
+    await within(data).findByText(
+      '今の定義の入力の形が、データセットと合いません。「入力と出力を作る」で作り直してください。',
+    )
+    const save = within(saving).getByRole('button', { name: 'この場所に保存' })
+    expect(save).toBeDisabled()
+    expect(save).toHaveAccessibleDescription(
+      'データセットと入力の形が合わないので、このまま保存すると学習が失敗します。先に「入力と出力を作る」を押してください。',
+    )
+    // 入力と出力を作る手順が次に戻る
+    expect(within(data).getByText('次')).toBeInTheDocument()
+    fireEvent.click(save)
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === 'PUT'),
+    ).toBe(false)
+  })
+
+  it('ダイアログを開き直しても, 定義の入力がデータセットと合えば入力と出力の手順を済みにする', async () => {
+    const { dialog, saving, data } = await openWithRecorded({
+      ...IMAGE_INPUTS,
+      inputs: [{ name: 'x', shape: [4, 16], dtype: 'float32', dataset_shape: [null, 16] }],
+    })
+    expect(await within(data).findByText('済み')).toBeInTheDocument()
+    expect(within(data).queryByText(/データセットと合いません/)).toBeNull()
+    const save = within(saving).getByRole('button', { name: 'この場所に保存' })
+    expect(save).toBeEnabled()
+    // 保存したら, 結果と次の段階へのボタンが見える所までダイアログの中を動かす
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+    fireEvent.click(save)
+    await within(dialog).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
+    await waitFor(() => expect(scroll).toHaveBeenCalled())
+    scroll.mockRestore()
+  })
+
   it('データセットの入力で定義に無い名前は, 違うに数える', async () => {
     stubApi('/api/model', null, 404, {
       ...IMAGE_INPUTS,

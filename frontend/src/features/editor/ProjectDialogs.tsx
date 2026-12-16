@@ -17,6 +17,7 @@ import {
 } from '../../api/client'
 import { PlaceDetails } from '../../components/PlaceDetails'
 import { Badge, Button, Dialog, ErrorBox, Spinner, type BadgeTone } from '../../components/ui'
+import { useDatasetMatch } from '../../lib/datasetMismatch'
 import { useProgressChange } from '../../lib/progress'
 import { templateValues, type ArgNames, type TemplateApplied } from '../../lib/dataset'
 import type { Spec } from '../../lib/graph'
@@ -525,6 +526,7 @@ function DatasetSection({
   suggested,
   problem,
   onApply,
+  mismatch,
 }: {
   /** 手順の番号 */
   number: number
@@ -534,6 +536,8 @@ function DatasetSection({
   onDone: () => void
   /** 入力と出力を作った手順か (手順の状態と緑のボタンをダイアログの 1 か所で決めるため, 親が持つ) */
   done: boolean
+  /** 今の定義の入力が, 記録のデータセットと形が合わないか (合わなければ true) */
+  mismatch: boolean
   /** 入れる先の本体の定義 (雛形のままかを照らす) */
   spec: Spec
   /** 選べない理由 (部分モデルを編集している間. 選べる場合は null) */
@@ -604,6 +608,8 @@ function DatasetSection({
               {
                 onSuccess: ({ info, template }) => {
                   remember(DATASET_KEY, info.path)
+                  // 形の比べに使うデータセットの入力も読み直す (作り直したデータセットの形で比べるため)
+                  void queryClient.invalidateQueries({ queryKey: ['dataset-inputs'] })
                   const applied = onApply(info, template)
                   setResult(applied)
                   if (applied.applied) onDone()
@@ -636,6 +642,12 @@ function DatasetSection({
             {disabled}
           </p>
         )}
+        {/* 作った結果は画面の定義にだけあるので, 開き直した後などに合わなければ理由を出す */}
+        {mismatch && !disabled && !read.isPending && (
+          <p className="text-xs text-warning-text">
+            今の定義の入力の形が、データセットと合いません。「入力と出力を作る」で作り直してください。
+          </p>
+        )}
       </form>
       {read.error && <ErrorBox error={read.error} />}
       {/* 読み上げの欄は先に置いておき, 結果を入れる */}
@@ -658,6 +670,9 @@ function DatasetSection({
         <p id={hintId}>
           {STAGE_NAMES.data}の段階で書き出したフォルダ（dataset.yaml
           があるもの）の絶対パスです。ランキングの問題では、学習のスクリプトが読む反応の表のファイルです。入力の名前、形、型と、出力の大きさを定義に入れます。元に戻すで戻せます。
+        </p>
+        <p>
+          作った入力と出力は、学習のプロジェクトに保存するまで、画面の定義にだけあります。済みかどうかは、今の定義の入力の形をデータセットと比べて決めます。保存する前に画面を開き直して雛形から始まった場合は、もう一度作ってください。
         </p>
         {problem && (
           <div className="space-y-1">
@@ -878,7 +893,10 @@ function ProjectSaveSection({
   onSavingChange,
   foreign,
   onForeignAccept,
+  blocked,
 }: {
+  /** 保存させない理由 (データセットと形が合わず学習が失敗する定義など. 保存できる場合は null) */
+  blocked: string | null
   /** 手順の番号 */
   number: number
   /** 次に押す手順か (保存先の確認か保存のボタンを緑にする) */
@@ -1037,6 +1055,13 @@ function ProjectSaveSection({
   useEffect(() => {
     onWrittenChange(isWritten)
   }, [isWritten, onWrittenChange])
+  // 書いたら, 結果と次の段階へのボタンが見える所までダイアログの中を動かす (ダイアログは
+  // ML-Studio の次にすることのバーを覆うので, 次の操作をダイアログの中で見せるため)
+  const writtenRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (isWritten) writtenRef.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [isWritten])
+  const blockedId = useId()
   const pathHintId = useId()
   const nameHintId = useId()
   // 断られた保存は, 同じ定義と同じ保存先の間だけ出す (定義を直したら消す)
@@ -1053,7 +1078,7 @@ function ProjectSaveSection({
   // 「直さずに保存」で欄が消えた後の focus の移り先 (ダイアログの外に落とさないため)
   const statusRef = useRef<HTMLParagraphElement>(null)
   const requestSave = () => {
-    if (!checked) return
+    if (!checked || blocked) return
     if (foreign) {
       const effect = checked.exists
         ? `${foreign.to} に記録した定義を上書きします。`
@@ -1162,12 +1187,18 @@ function ProjectSaveSection({
               </p>
             ))}
           <Button
-            variant={primary ? 'primary' : 'secondary'}
-            disabled={save.isPending}
+            variant={primary && !blocked ? 'primary' : 'secondary'}
+            disabled={save.isPending || blocked !== null}
+            aria-describedby={blocked ? blockedId : undefined}
             onClick={requestSave}
           >
             {save.isPending ? '保存しています…' : 'この場所に保存'}
           </Button>
+          {blocked && (
+            <p id={blockedId} className="text-xs text-warning-text">
+              {blocked}
+            </p>
+          )}
         </div>
       )}
       {shownContract && (
@@ -1196,7 +1227,7 @@ function ProjectSaveSection({
         </ul>
       )}
       {written && (
-        <div className="text-[13px]">
+        <div ref={writtenRef} className="text-[13px]">
           <p>{nextStepText(stageValue)}</p>
           {onStageChange && nextStage && (
             <Button variant="primary" className="mt-2" onClick={() => onStageChange(nextStage)}>
@@ -1290,8 +1321,18 @@ export function ProjectDialog({
   // 場合に, 前の雛形を開かないため)
   const latestTemplate = useRef(0)
   // このダイアログで入力と出力を作ったか, 保存の結果を出しているか (手順のラベルと緑のボタン)
+  // (入力と出力を作ったかは, 今の定義を記録のデータセットと比べた結果も見る. 作った結果は
+  // 保存するまで画面の定義にだけあり, ダイアログを開き直すと datasetDone は消えるため)
   const [datasetDone, setDatasetDone] = useState(false)
   const [written, setWritten] = useState(false)
+  const match = useDatasetMatch(suggested?.path ?? null, problemPath, spec)
+  const datasetMade =
+    editing === null && (match.status === 'match' || (datasetDone && match.status !== 'mismatch'))
+  // 形の合わない定義は, 学習が必ず失敗するので保存させない (保存先の確認は止めない)
+  const blocked =
+    match.status === 'mismatch'
+      ? 'データセットと入力の形が合わないので、このまま保存すると学習が失敗します。先に「入力と出力を作る」を押してください。'
+      : null
   const load = useMutation({
     mutationFn: ({ example }: { example: string; problem: string | null; id: number }) =>
       api.getExample(example),
@@ -1315,7 +1356,7 @@ export function ProjectDialog({
     ? 'stage'
     : template && !template.opened && template.reason === null
       ? 'template'
-      : !datasetDone && editing === null
+      : !datasetMade && editing === null
         ? 'dataset'
         : 'save'
   const numbers = template ? { dataset: 2, save: 3 } : { dataset: 1, save: 2 }
@@ -1350,7 +1391,8 @@ export function ProjectDialog({
           number={numbers.dataset}
           primary={next === 'dataset'}
           onDone={() => setDatasetDone(true)}
-          done={datasetDone}
+          done={datasetMade}
+          mismatch={match.status === 'mismatch'}
           spec={spec}
           disabled={
             editing === null
@@ -1365,6 +1407,7 @@ export function ProjectDialog({
         <ProjectSaveSection
           number={numbers.save}
           primary={next === 'save'}
+          blocked={blocked}
           onWrittenChange={setWritten}
           spec={spec}
           choice={choice}
