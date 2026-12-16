@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 
-import { errorText } from '../components/common-utils'
+import { errorText, fetchApi } from '../components/common-utils'
 import type { components } from './schema'
 import type { Spec, UnitSpec } from '../lib/graph'
 
@@ -130,7 +130,7 @@ async function readError(response: Response): Promise<{ message: string; detail:
 
 /** JSON の API を呼ぶ */
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
+  const response = await fetchApi(path, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...init?.headers },
   })

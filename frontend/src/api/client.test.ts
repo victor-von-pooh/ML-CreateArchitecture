@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { FETCH_FAILED_TEXT } from '../components/common-utils'
 import { ApiError, contractDetail, createApi, request } from './client'
 
 /** fetch を, 決まった状態と JSON の中身を返すものに差し替える */
@@ -98,11 +99,27 @@ describe('readError と contractDetail', () => {
     )
     vi.stubGlobal(
       'fetch',
+      vi.fn(() => Promise.resolve(new Response('oops', { status: 404, statusText: 'Not Found' }))),
+    )
+    expect(((await caught()) as ApiError).message).toBe('404 Not Found')
+  })
+
+  it('JSON でない 500 以上の応答は日本語の文で, 接続できないときも日本語の文にする', async () => {
+    vi.stubGlobal(
+      'fetch',
       vi.fn(() =>
         Promise.resolve(new Response('oops', { status: 502, statusText: 'Bad Gateway' })),
       ),
     )
-    expect(((await caught()) as ApiError).message).toBe('502 Bad Gateway')
+    expect(((await caught()) as ApiError).message).toBe(
+      'サーバーから読めない応答が返りました (ステータスコード 502)。' +
+        'サーバーを起動した端末に出ているログを確認してください。',
+    )
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
+    )
+    expect(((await caught()) as Error).message).toBe(FETCH_FAILED_TEXT)
   })
 })
 
