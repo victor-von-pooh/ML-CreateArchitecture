@@ -30,6 +30,7 @@ from ml_createarchitecture.store import (
     ModelNotFoundError,
     ModelStore,
 )
+from ml_createarchitecture.unexpected import message_of
 
 router = APIRouter()
 
@@ -359,7 +360,10 @@ def check_spec(body: SpecBody) -> CheckResult:
         result = CheckResult(
             issues=[Issue(
                 severity="error", code="check_failed",
-                message=f"確認できません: {type(error).__name__}: {error}"
+                message=message_of(
+                    error, "定義の確認に失敗しました",
+                    f"確認できません: {type(error).__name__}: {error}"
+                )
             )],
             inferred=False
         )
@@ -704,9 +708,10 @@ def build_error(error: Exception) -> WeightsResult:
         gated = gated_error(error)
         message = str(gated)
     if gated is None:
-        result = WeightsResult(
-            ok=False, error=f"{type(error).__name__}: {error}"
-        )
+        result = WeightsResult(ok=False, error=message_of(
+            error, "重みの読み込みに失敗しました",
+            f"{type(error).__name__}: {error}"
+        ))
         return result
     result = WeightsResult(
         ok=False, error=message,

@@ -40,10 +40,37 @@ from ml_createarchitecture.store import (
     spec_text,
     write_atomic,
 )
+from ml_createarchitecture.unexpected import is_unexpected, leaks, message_of
 
 router = APIRouter()
 
 LOGGER = logging.getLogger(__name__)
+
+
+def dataset_reason(error: Exception) -> str:
+    """
+    データセットを読めない理由を, 注意の文に入れる文にする関数
+
+    Parameters
+    ----------
+    error: Exception
+        読み込みで起きた例外 (HTTPException なら原因の例外も見る)
+
+    Returns
+    ----------
+    reason: str
+        HTTPException の文か例外の文. 想定外の例外の文が入るなら, ログに
+        残して固定の文
+    """
+    cause = error.__cause__ if isinstance(error, HTTPException) else error
+    text = (str(error.detail) if isinstance(error, HTTPException)
+            else str(error))
+    if cause is not None and is_unexpected(cause) and leaks(text, cause):
+        reason = message_of(cause, "データセットの読み込みに失敗しました")
+    else:
+        reason = text
+
+    return reason
 
 # 進みが求めるデータセットの sha256 の使い回し (場所, 大きさ, 更新の時刻が
 # 同じ間)
@@ -927,11 +954,11 @@ def group_width(problem: Any, table: Path) -> GroupWidth:
     except Exception as error:
         # 表の読み込みと k-means の中のエラー (READ_ERRORS の外も. 500 に
         # せずに理由を出す)
-        raise HTTPException(
-            422,
+        raise HTTPException(422, message_of(
+            error, "エンコード後の列数 (入力 x の幅) の計算に失敗しました",
             "クラスタリングの問題で、エンコード後の列数 (入力 x の幅) を"
             f"求められません: {error}"
-        ) from error
+        )) from error
 
     # 幅と内訳 (形の崩れた値は 422)
     try:
@@ -3978,11 +4005,9 @@ def dataset_widths(
             path=target.dataset, problem=target.problem_path
         ))
     except Exception as error:
-        reason = (error.detail if isinstance(error, HTTPException)
-                  else error)
         note = (f"記録されているデータセット {target.dataset} を読めない"
                 "ため、データセットで決まる形の最後の次元の大きさは確認して"
-                f"いません: {reason}")
+                f"いません: {dataset_reason(error)}")
         return {}, note
     widths = contract_widths(kind, info)
     note = None
@@ -4186,7 +4211,10 @@ def inferred_shapes(spec: dict[str, Any]) -> dict[str, Any]:
     except Exception as error:
         result = {
             "issues": [{"severity": "error", "node": None,
-                        "message": f"{type(error).__name__}: {error}"}],
+                        "message": message_of(
+                            error, "形の推定に失敗しました",
+                            f"{type(error).__name__}: {error}"
+                        )}],
             "nodes": {}, "outputs": {}, "estimated_only": False,
             "params": None
         }
@@ -4894,10 +4922,9 @@ def column_findings(
             path=dataset, problem=problem_path
         ))
     except Exception as error:
-        reason = (error.detail if isinstance(error, HTTPException)
-                  else error)
         return [], [f"記録されているデータセット {dataset} を読めないため、"
-                    f"入力と出力の形は確認していません: {reason}"]
+                    f"入力と出力の形は確認していません: "
+                    f"{dataset_reason(error)}"]
     found, unshaped = input_findings(info, spec)
     sized, notes = dataset_output_findings(info, spec, shape)
 
