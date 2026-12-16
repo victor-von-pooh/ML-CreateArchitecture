@@ -264,7 +264,7 @@ test('同梱の拡散の例に表のデータセットを入れると, 残す時
     '定義が雛形 diffusion_denoiser のままなので、データに合わせる引数を雛形の書き換え',
   )
   await expect(result).toContainText(
-    '雛形の引数 features (特徴の数) を 16 から 3 にしました (入力 x の形の 2 番目、x_fc の in_features、head の out_features)',
+    '雛形の引数 features (学習に使う列の数) を 16 から 3 にしました (入力 x の形の 2 番目、x_fc の in_features、head の out_features)',
   )
   await expect(result).toContainText(
     'データセットが決める出力の値の数 3 は使っていません。雛形 diffusion_denoiser の出力の大きさは、雛形の決まりに従います。',
@@ -599,7 +599,7 @@ test('異常の検知の問題の設定を新しく始めるときに選ぶと�
     '定義が雛形 tabular_autoencoder のままなので、データに合わせる引数を雛形の書き換え',
   )
   await expect(result).toContainText(
-    '雛形の引数 features (特徴の数) を 16 から 3 にしました (入力 x の形の 2 番目、enc1 の in_features、dec2 の out_features)',
+    '雛形の引数 features (学習に使う列の数) を 16 から 3 にしました (入力 x の形の 2 番目、enc1 の in_features、dec2 の out_features)',
   )
 
   // 作った定義は骨組みに合うので, 合わない所を出さずに書く
@@ -669,7 +669,7 @@ test('効果の見積もりの問題の設定を新しく始めるときに選�
     '定義が雛形 tabular_uplift のままなので、データに合わせる引数を雛形の書き換え',
   )
   await expect(result).toContainText(
-    '雛形の引数 features (特徴の数) を 16 から 2 にしました (入力 x の形の 2 番目、treated1 の in_features、control1 の in_features)',
+    '雛形の引数 features (学習に使う列の数) を 16 から 2 にしました (入力 x の形の 2 番目、treated1 の in_features、control1 の in_features)',
   )
   await expect(result).toContainText('出力 treated と control の値の数は雛形の 1 のままです')
 
@@ -742,7 +742,7 @@ test('価格の最適化の問題の設定を新しく始めるときに選ぶ�
     '定義が雛形 tabular_price のままなので、データに合わせる引数を雛形の書き換え',
   )
   await expect(result).toContainText(
-    '雛形の引数 features (特徴の数) を 17 から 3 にしました (入力 x の形の 2 番目、units1 の in_features)',
+    '雛形の引数 features (学習に使う列の数) を 17 から 3 にしました (入力 x の形の 2 番目、units1 の in_features)',
   )
   await expect(result).toContainText(
     '出力の値の数は変えていません (販売数の予測は 1 行に 1 つの値なので、雛形の 1 のまま使います)',
@@ -818,7 +818,7 @@ test('需要の予測と発注の問題の設定を新しく始めるときに�
     '定義が雛形 tabular_demand のままなので、データに合わせる引数を雛形の書き換え',
   )
   await expect(result).toContainText(
-    '雛形の引数 features (特徴の数) を 16 から 5 にしました (入力 x の形の 2 番目、demand1 の in_features)',
+    '雛形の引数 features (学習に使う列の数) を 16 から 5 にしました (入力 x の形の 2 番目、demand1 の in_features)',
   )
   await expect(result).toContainText(
     '出力 quantiles の値の数を、学ぶ分位点の水準 (0.1, 0.5, 0.75, 0.9) の数 4 ' +
@@ -884,10 +884,10 @@ test('ランキングの問題の設定を選んで入力と出力を作ると, 
     '定義が雛形 two_tower_retrieval のままなので、データに合わせる引数を雛形の書き換え',
   )
   await expect(result).toContainText(
-    '雛形の引数 users (ユーザーの数) を 12 から 6 にしました (入力 user の形の 2 番目、user_fc1 の in_features)',
+    '雛形の引数 users (学習用のユーザーの数) を 12 から 6 にしました (入力 user の形の 2 番目、user_fc1 の in_features)',
   )
   await expect(result).toContainText(
-    '雛形の引数 items (アイテムの数) を 20 から 4 にしました (入力 item の形の 2 番目、item_fc1 の in_features)',
+    '雛形の引数 items (学習用のアイテムの数) を 20 から 4 にしました (入力 item の形の 2 番目、item_fc1 の in_features)',
   )
 
   // 作った定義は骨組みに合うので, 合わない所を出さずに書く
@@ -991,6 +991,8 @@ test('実験の定義のコピーを開き, 名前を付けてプロジェクト
   await copies.getByRole('button', { name: '実験を探す' }).click()
   const run = copies.getByRole('button', { name: /e2e_run\/2026-11-20\/10-00-00/ })
   await expect(run).toContainText('models/e2e_run.yaml')
+  // 実験の状態の名前は ML-Found の表 (/api/names の states) から
+  await expect(run).toContainText('models/e2e_run.yaml · 完了')
   await expect(run).toContainText('完了')
   await run.click()
 

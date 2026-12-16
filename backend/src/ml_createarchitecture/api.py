@@ -4,7 +4,9 @@ from pathlib import Path
 from typing import Any, Optional
 
 from fastapi import APIRouter, HTTPException, Request
+from ml_found.experiment import RUN_STATUS_NAMES, UNKNOWN_RUN_STATUS_NAME
 from ml_modelcontrol import (
+    ARG_NAMES,
     LICENSE_STATUS_NAMES,
     SpecError,
     build_model,
@@ -207,6 +209,11 @@ class Names(BaseModel):
     # 画面に出す学習済みの重みのライセンスの分類の名前 (キーは
     # pretrained_info の status)
     licenses: dict[str, str]
+    # 画面に出す実験の状態の名前 (キーは run.json の status. 表に無い値と
+    # 状態の分からない実験は unknown の名前)
+    states: dict[str, str]
+    # 画面に出す雛形の書き換える引数の名前 (キーは雛形の引数の名前)
+    args: dict[str, str]
 
 
 def library_names(module_name: str, table: str) -> dict[str, str]:
@@ -272,12 +279,16 @@ def get_names() -> Names:
     names: Names
         tasks (ML-Quest の TASK_NAMES), entries (ML-EDA の
         ENTRY_KIND_NAMES), licenses (ML-ModelControl の
-        LICENSE_STATUS_NAMES)
+        LICENSE_STATUS_NAMES), states (ML-Found の RUN_STATUS_NAMES と,
+        unknown に UNKNOWN_RUN_STATUS_NAME), args (ML-ModelControl の
+        ARG_NAMES)
     """
     names = Names(
         tasks=task_names(),
         entries=library_names("ml_eda", "ENTRY_KIND_NAMES"),
         licenses=dict(LICENSE_STATUS_NAMES),
+        states={**RUN_STATUS_NAMES, "unknown": UNKNOWN_RUN_STATUS_NAME},
+        args=dict(ARG_NAMES),
     )
 
     return names

@@ -40,3 +40,27 @@ export function useLicenseNames(): Readonly<Record<string, string>> {
   const names = useQuery({ queryKey: ['names'], queryFn: api.names, staleTime: Infinity })
   return names.data?.licenses ?? NO_NAMES
 }
+
+/**
+ * 実験の状態 (run.json の status) の名前の表を返す
+ *
+ * タスクの名前と同じく `/api/names` から 1 回だけ読む (ML-Found の表). 表に無い状態は unknown の
+ * 名前で出す. 読むまでと読めないときは空の表で, 画面は状態の値をそのまま出す
+ */
+export function useStateNames(): Readonly<Record<string, string>> {
+  const api = useApi()
+  const names = useQuery({ queryKey: ['names'], queryFn: api.names, staleTime: Infinity })
+  return names.data?.states ?? NO_NAMES
+}
+
+/**
+ * 雛形の書き換える引数の名前の表を返す
+ *
+ * タスクの名前と同じく `/api/names` から 1 回だけ読む (ML-ModelControl の ARG_NAMES). 読むまでと
+ * 読めないときは空の表で, 通知は引数の名前 (users など) だけを出す
+ */
+export function useArgNames(): Readonly<Record<string, string>> {
+  const api = useApi()
+  const names = useQuery({ queryKey: ['names'], queryFn: api.names, staleTime: Infinity })
+  return names.data?.args ?? NO_NAMES
+}

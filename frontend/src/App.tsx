@@ -70,7 +70,7 @@ import { withStateVersion } from './lib/state'
 import { clearUrlDialog, pathDialog, readUrlDialog } from './lib/urlDialog'
 import { arrangeSpec, freeSpot, placeMissing, unitSize } from './lib/layout'
 import { useShortPath } from './lib/useShortPath'
-import { useEntryNames, useTaskNames } from './lib/useNames'
+import { useArgNames, useEntryNames, useTaskNames } from './lib/useNames'
 
 /** 記録した定義を開かなかった通知 */
 const NOT_OPENED = 'この問題に記録した定義は開いていません (編集中の定義を残しました)。'
@@ -96,6 +96,7 @@ function Editor() {
   const short = useShortPath()
   const taskNames = useTaskNames()
   const entryNames = useEntryNames()
+  const argNames = useArgNames()
   const api = useApi()
   const units = useQuery({ queryKey: ['units'], queryFn: api.listUnits, staleTime: Infinity })
   // 定義は元に戻す・やり直すができる値で持つ
@@ -1255,7 +1256,7 @@ function Editor() {
             const adapted = template.applied
               ? { ...template.applied, spec: { ...template.applied.spec, name: current.name } }
               : null
-            const applied = applyDatasetInputs(current, info, unitsFor(current), adapted)
+            const applied = applyDatasetInputs(current, info, unitsFor(current), adapted, argNames)
             setHistory(applied.spec)
             setBaseline(withStateVersion(applied.spec))
             // 入れ直した定義も, 層の名前が読める倍率で入力の側から見せる

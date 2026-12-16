@@ -401,7 +401,7 @@ API と, 認証の確認と画面の配信を, 2 つの FastAPI のアプリに�
 | 経路 | 内容 |
 | --- | --- |
 | `GET /api/info` | このアプリを動かしている利用者のホームの実パス `home` (画面が場所を `~` から書くため) |
-| `GET /api/names` | 画面に出す名前の表. `tasks` はタスクの名前 (ML-Quest の `TASK_NAMES`), `entries` は項目の種類の名前 (ML-EDA の `ENTRY_KIND_NAMES`), `licenses` は学習済みの重みのライセンスの分類の名前 (ML-ModelControl の `LICENSE_STATUS_NAMES`). ML-Quest か ML-EDA が入っていなければ, その表は空で返す |
+| `GET /api/names` | 画面に出す名前の表. `tasks` はタスクの名前 (ML-Quest の `TASK_NAMES`), `entries` は項目の種類の名前 (ML-EDA の `ENTRY_KIND_NAMES`), `licenses` は学習済みの重みのライセンスの分類の名前 (ML-ModelControl の `LICENSE_STATUS_NAMES`), `states` は実験の状態の名前 (ML-Found の `RUN_STATUS_NAMES` と, `unknown` に表に無い状態の名前 `UNKNOWN_RUN_STATUS_NAME`), `args` は雛形の書き換える引数の名前 (ML-ModelControl の `ARG_NAMES`). ML-Quest か ML-EDA が入っていなければ, その表は空で返す |
 | `GET /api/units` | 部品の一覧 (ML-ModelControl の `describe_units`). 起動の設定のモジュールから読み込んだ自作の部品には, `module` にモジュールの名前を入れる |
 | `GET /api/modules` | 起動の設定 (`ML_CREATEARCHITECTURE_MODULES`) で読み込んだモジュール, モジュールごとの部品の名前, 設定の環境変数の名前 (登録されていない部品の案内に使う) |
 | `POST /api/check` | 定義を確認し, エラーと注意, ノードごとの形とパラメータ数, 保存する形の YAML を返す (`validate` と `infer`). 形の推定をせず, 確認だけにもできる |

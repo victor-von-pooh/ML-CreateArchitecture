@@ -1684,7 +1684,7 @@ parquet = [
 [[package]]
 name = "ml-found"
 version = "0.1.0"
-source = { git = "https://github.com/victor-von-pooh/ML-Found.git#e3a74863b548e1d413d9aa6c88fab142c407666c" }
+source = { git = "https://github.com/victor-von-pooh/ML-Found.git#40bf5d4c8629e34a2cdb946a7ee4595f620b84b4" }
 dependencies = [
     { name = "matplotlib" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },

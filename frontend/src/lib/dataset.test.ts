@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  applyDatasetInputs,
+  applyDatasetInputs as applyWithNames,
   datasetSummary,
   sameDefinition,
-  templateValues,
+  templateValues as valuesWithNames,
   TEXT_HEAD_NOTE,
   type DatasetInfo,
   type TemplateMatch,
@@ -20,6 +20,32 @@ const TASKS: Readonly<Record<string, string>> = {
   uplift: '効果を見積もる (uplift)',
   price: '価格の最適化',
   demand: '需要の予測と発注',
+}
+
+/** バックエンドの /api/names が返す雛形の引数の名前 (ML-ModelControl の ARG_NAMES のうちテストで使うもの) */
+const ARGS: Readonly<Record<string, string>> = {
+  features: '学習に使う列の数',
+  noise: 'ノイズの幅',
+  users: '学習用のユーザーの数',
+  items: '学習用のアイテムの数',
+  channels: 'チャンネル数',
+  classes: 'クラス数',
+  points_in: '入力の点の数',
+  points_out: '出す点の数',
+}
+
+/** 引数の名前の表 (ARGS) を読んだ後の applyDatasetInputs */
+function applyDatasetInputs(
+  ...[spec, info, units, template = null, names = ARGS]: Parameters<typeof applyWithNames>
+): ReturnType<typeof applyWithNames> {
+  return applyWithNames(spec, info, units, template, names)
+}
+
+/** 引数の名前の表 (ARGS) を読んだ後の templateValues */
+function templateValues(
+  ...[match, spec, info, names = ARGS]: Parameters<typeof valuesWithNames>
+): ReturnType<typeof valuesWithNames> {
+  return valuesWithNames(match, spec, info, names)
 }
 
 /** バックエンドの /api/names が返す項目の種類の名前 (ML-EDA の表のうちテストで使うもの) */
@@ -533,7 +559,7 @@ describe('applyDatasetInputs (表の生成)', () => {
         '(adapt_example) で書き換えました。関わるノードの引数と入力の形をそろえています。',
     )
     expect(notes.at(-1)).toBe(
-      '雛形の引数 features (特徴の数) を 16 から 8 にしました ' +
+      '雛形の引数 features (学習に使う列の数) を 16 から 8 にしました ' +
         '(入力 x の形の 2 番目、x_fc の in_features、head の out_features)。',
     )
     expect(notes.join('\n')).not.toContain('head の out_features を 8 にしました')
@@ -698,7 +724,7 @@ describe('applyDatasetInputs (並べる)', () => {
     expect(spec).toEqual(applyDatasetInputs(tower, reactions, units).spec)
     expect(notes[1]).toBe('反応の強さ (qty) が 0 以下か数でない 1 行を除きました')
     expect(notes).toContain(
-      '雛形の引数 users (ユーザーの数) を 12 から 6 にしました (入力 user の形の 2 番目、user_fc1 の in_features)。',
+      '雛形の引数 users (学習用のユーザーの数) を 12 から 6 にしました (入力 user の形の 2 番目、user_fc1 の in_features)。',
     )
     expect(notes.at(-1)).toBe(
       '出力 score はユーザーとアイテムの全ての組の点数の表なので、出力の大きさは変えていません。',
@@ -754,7 +780,7 @@ describe('applyDatasetInputs (まとめる)', () => {
     expect(spec).toEqual(applyDatasetInputs(encoder, customers, units).spec)
     expect(notes[0]).toContain('はクラスタリングなので')
     expect(notes).toContain(
-      '雛形の引数 features (特徴の数) を 16 から 6 にしました (入力 x の形の 2 番目、fc1 の in_features)。',
+      '雛形の引数 features (学習に使う列の数) を 16 から 6 にしました (入力 x の形の 2 番目、fc1 の in_features)。',
     )
     expect(notes.at(-1)).toContain('similarity は行どうしの類似度の表なので')
   })
@@ -815,7 +841,7 @@ describe('applyDatasetInputs (異常の検知)', () => {
     expect(values).toEqual({ features: 3 })
     expect(spec).toEqual(applyDatasetInputs(autoencoder, readings, units).spec)
     expect(notes.at(-1)).toBe(
-      '雛形の引数 features (特徴の数) を 16 から 3 にしました ' +
+      '雛形の引数 features (学習に使う列の数) を 16 から 3 にしました ' +
         '(入力 x の形の 2 番目、enc1 の in_features、dec2 の out_features)。',
     )
   })
@@ -937,7 +963,7 @@ describe('applyDatasetInputs (効果を見積もる)', () => {
     expect(values).toEqual({ features: 5 })
     expect(spec).toEqual(applyDatasetInputs(twoHeads, log, units).spec)
     expect(notes).toContain(
-      '雛形の引数 features (特徴の数) を 16 から 5 にしました ' +
+      '雛形の引数 features (学習に使う列の数) を 16 から 5 にしました ' +
         '(入力 x の形の 2 番目、treated1 の in_features、control1 の in_features)。',
     )
     expect(notes.at(-1)).toBe(
@@ -1023,7 +1049,7 @@ describe('applyDatasetInputs (効果を見積もる)', () => {
     expect(values).toEqual({ features: 6 })
     expect(spec).toEqual(applyDatasetInputs(oneHead, sLog, units).spec)
     expect(notes).toContain(
-      '雛形の引数 features (特徴の数) を 17 から 6 にしました ' +
+      '雛形の引数 features (学習に使う列の数) を 17 から 6 にしました ' +
         '(入力 x の形の 2 番目、outcome1 の in_features)。',
     )
     expect(notes.at(-1)).toBe(
@@ -1098,7 +1124,7 @@ describe('applyDatasetInputs (価格の最適化)', () => {
     expect(values).toEqual({ features: 5 })
     expect(spec).toEqual(applyDatasetInputs(sales, record, units).spec)
     expect(notes).toContain(
-      '雛形の引数 features (特徴の数) を 17 から 5 にしました (入力 x の形の 2 番目、units1 の in_features)。',
+      '雛形の引数 features (学習に使う列の数) を 17 から 5 にしました (入力 x の形の 2 番目、units1 の in_features)。',
     )
     expect(notes.at(-1)).toBe(kept)
   })
