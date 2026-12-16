@@ -698,6 +698,8 @@ function Editor() {
     const pasted = pasteNode(spec, source, position)
     setSpec(pasted.spec)
     setSelected(pasted.name)
+    // 貼り付けた部品が見えたままになるよう, 後から入力の側へ戻さない
+    setPlaceRequest((count) => count + 1)
   }
   const duplicate = (name: string) => {
     const node = spec.nodes[name]

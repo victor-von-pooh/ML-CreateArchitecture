@@ -83,8 +83,8 @@ export function Canvas({
    */
   fitRequest: number
   /**
-   * 部品を置いた回数 (押して置くときもドラッグで置くときも 1 増やす). 増えたら, 読める倍率に
-   * 合わせる頼みを取り下げる (置いた部品が見えたままになるように)
+   * 部品を置いた回数 (押して置くとき, ドラッグで置くとき, 貼り付けと複製で 1 増やす). 増えたら,
+   * 読める倍率に合わせる頼みを取り下げる (置いた部品が見えたままになるように)
    */
   placeRequest?: number
 }) {
@@ -191,7 +191,7 @@ export function Canvas({
     fitted.current = fitRequest
     provisional.current = null
   }
-  // 部品の一覧で部品を押して置いたときも取り下げる (キャンバスの外の操作なので, 回数の変化で知る)
+  // 部品の一覧で押して置いたときと, 貼り付けと複製のときも取り下げる (キャンバスの外の操作なので, 回数の変化で知る)
   const placed = useRef(placeRequest)
   useEffect(() => {
     if (placed.current === placeRequest) return

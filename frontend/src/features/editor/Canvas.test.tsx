@@ -86,8 +86,8 @@ function fitAtLimit(): FrameCall {
 beforeEach(() => {
   frameCalls.length = 0
   showReadable.mockClear()
-  // jsdom は大きさを測れないので, キャンバスの枠の見張りを始めたらすぐ知らせ, 枠は画面に出ている
-  // 大きさとする (ノードの見張りは知らせない. jsdom では React Flow がノードを測れないため)
+  // jsdom は大きさを測れない. そこで, ResizeObserver がキャンバスの枠の監視を始めたらすぐ通知し,
+  // 枠は画面に出ている大きさとする. ノードの監視では通知しない (jsdom では React Flow がノードを測れないため)
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -128,7 +128,7 @@ describe('Canvas の読める倍率への合わせ直し', () => {
     expect(late.check(true)).toBe('cancel')
   })
 
-  it('上限で合わせた後に部品を置いたら, 測り終えても合わせ直さない', () => {
+  it('上限で合わせた後にドラッグで部品を置いたら, 測り終えても合わせ直さない', () => {
     const { onDropUnit } = renderCanvas()
     const late = fitAtLimit()
     fireEvent.drop(screen.getByLabelText('モデルのキャンバス'), {
