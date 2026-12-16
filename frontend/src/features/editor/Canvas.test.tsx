@@ -43,8 +43,11 @@ const SPEC: Spec = {
   outputs: { y: 'x' },
 }
 
-function renderCanvas(onDropUnit = vi.fn()) {
-  render(
+function canvasOf(
+  onDropUnit: (unit: string, position: { x: number; y: number }) => void,
+  placeRequest: number,
+) {
+  return (
     <ThemeProvider>
       <ReactFlowProvider>
         <div style={{ width: 800, height: 600 }}>
@@ -57,12 +60,19 @@ function renderCanvas(onDropUnit = vi.fn()) {
             onSelect={vi.fn()}
             onDropUnit={onDropUnit}
             fitRequest={1}
+            placeRequest={placeRequest}
           />
         </div>
       </ReactFlowProvider>
-    </ThemeProvider>,
+    </ThemeProvider>
   )
-  return onDropUnit
+}
+
+function renderCanvas(onDropUnit = vi.fn()) {
+  const { rerender } = render(canvasOf(onDropUnit, 0))
+  // 部品の一覧で部品を押して置いたとき (置いた回数を 1 増やす)
+  const place = (count: number) => rerender(canvasOf(onDropUnit, count))
+  return { onDropUnit, place }
 }
 
 /** 測り終える前に時間の上限で合わせ, 測り終えた後の確認の呼び出しを返す */
@@ -119,7 +129,7 @@ describe('Canvas の読める倍率への合わせ直し', () => {
   })
 
   it('上限で合わせた後に部品を置いたら, 測り終えても合わせ直さない', () => {
-    const onDropUnit = renderCanvas()
+    const { onDropUnit } = renderCanvas()
     const late = fitAtLimit()
     fireEvent.drop(screen.getByLabelText('モデルのキャンバス'), {
       clientX: 400,
@@ -133,5 +143,20 @@ describe('Canvas の読める倍率への合わせ直し', () => {
     // 置いた部品が見えたままになるよう, 測り終えた後の合わせ直しは取り下げる
     expect(late.check(true)).toBe('cancel')
     expect(frameCalls.at(-1)!.check(true)).toBe('cancel')
+  })
+
+  it('上限で合わせた後に部品の一覧で部品を押して置いたら, 測り終えても合わせ直さない', () => {
+    const { place } = renderCanvas()
+    const late = fitAtLimit()
+    place(1)
+    expect(late.check(true)).toBe('cancel')
+    expect(frameCalls.at(-1)!.check(true)).toBe('cancel')
+  })
+
+  it('置いた回数が変わらなければ, 描き直しても合わせ直しを取り下げない', () => {
+    const { place } = renderCanvas()
+    fitAtLimit()
+    place(0)
+    expect(frameCalls.at(-1)!.check(true)).toBe('ready')
   })
 })

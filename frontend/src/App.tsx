@@ -186,6 +186,8 @@ function Editor() {
   // 新しいノードを描いて測ってから合わせる)
   const [fitRequest, setFitRequest] = useState(0)
   const showReadable = () => setFitRequest((count) => count + 1)
+  // 部品を置いた回数 (キャンバスは, 増えたら読める倍率に合わせる頼みを取り下げる)
+  const [placeRequest, setPlaceRequest] = useState(0)
 
   // 登録簿の部品に, 定義ごとの部分モデルの部品 (sub.<名前>) を加えたもの
   const baseUnits = useMemo(
@@ -741,6 +743,8 @@ function Editor() {
       !at && from && current !== null && name ? connectFrom(placed, units, current, name) : placed
     setSpec(next)
     setSelected(name)
+    // 置いた部品が見えたままになるよう, 後から入力の側へ戻さない
+    setPlaceRequest((count) => count + 1)
     // キーボードで続けて操作できるように, 詳細の最初の欄に移る (畳んでいれば開く)
     if (!focus) return
     setPanels((current) => ({ ...current, right: true }))
@@ -1503,6 +1507,7 @@ function Editor() {
                     onChange={setSpec}
                     onSelect={setSelected}
                     fitRequest={fitRequest}
+                    placeRequest={placeRequest}
                   />
                 </main>
                 <aside

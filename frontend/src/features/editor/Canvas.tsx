@@ -60,6 +60,7 @@ export function Canvas({
   onOpenSubgraph,
   onDropUnit,
   fitRequest,
+  placeRequest = 0,
 }: {
   spec: Spec
   units: Map<string, UnitSpec>
@@ -81,6 +82,11 @@ export function Canvas({
    * ノードを描いて大きさを測ってから合わせる. ② がたたまれている間は合わせず, 開いたときに合わせる
    */
   fitRequest: number
+  /**
+   * 部品を置いた回数 (押して置くときもドラッグで置くときも 1 増やす). 増えたら, 読める倍率に
+   * 合わせる頼みを取り下げる (置いた部品が見えたままになるように)
+   */
+  placeRequest?: number
 }) {
   // 計測したノードの大きさ (線の位置の計算に使うので, 作り直しても保持)
   const flow = useReactFlow()
@@ -185,6 +191,14 @@ export function Canvas({
     fitted.current = fitRequest
     provisional.current = null
   }
+  // 部品の一覧で部品を押して置いたときも取り下げる (キャンバスの外の操作なので, 回数の変化で知る)
+  const placed = useRef(placeRequest)
+  useEffect(() => {
+    if (placed.current === placeRequest) return
+    placed.current = placeRequest
+    fitted.current = fitRequest
+    provisional.current = null
+  }, [placeRequest, fitRequest])
 
   // Delete キーで消すと, キャンバスは線とノードの削除を別々に知らせるので,
   // 同じ操作の中の削除を元に戻す 1 回分にまとめる目印
