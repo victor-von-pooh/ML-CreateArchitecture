@@ -60,6 +60,7 @@ export function Canvas({
   onOpenSubgraph,
   onDropUnit,
   fitRequest,
+  placeRequest = 0,
 }: {
   spec: Spec
   units: Map<string, UnitSpec>
@@ -81,6 +82,11 @@ export function Canvas({
    * ノードを描いて大きさを測ってから合わせる. ② がたたまれている間は合わせず, 開いたときに合わせる
    */
   fitRequest: number
+  /**
+   * 部品を置いた回数 (押して置くとき, ドラッグで置くとき, 貼り付けと複製で 1 増やす). 増えたら,
+   * 読める倍率に合わせる頼みを取り下げる (置いた部品が見えたままになるように)
+   */
+  placeRequest?: number
 }) {
   // 計測したノードの大きさ (線の位置の計算に使うので, 作り直しても保持)
   const flow = useReactFlow()
@@ -179,12 +185,20 @@ export function Canvas({
       },
     )
   }, [fitRequest, nodes, initialized, storeSize, frame, observable, store, showReadable])
-  // 合わせる前にユーザーが表示を動かすか, ノードをドラッグするか, 全体に合わせたら, 頼みを
-  // 取り下げる (後から急に表示が飛ばないように)
+  // 合わせる前にユーザーが表示を動かすか, ノードをドラッグするか, 部品を置くか, 全体に合わせたら,
+  // 頼みを取り下げる (後から急に表示が飛ばないように)
   const dropFitRequest = () => {
     fitted.current = fitRequest
     provisional.current = null
   }
+  // 部品の一覧で押して置いたときと, 貼り付けと複製のときも取り下げる (キャンバスの外の操作なので, 回数の変化で知る)
+  const placed = useRef(placeRequest)
+  useEffect(() => {
+    if (placed.current === placeRequest) return
+    placed.current = placeRequest
+    fitted.current = fitRequest
+    provisional.current = null
+  }, [placeRequest, fitRequest])
 
   // Delete キーで消すと, キャンバスは線とノードの削除を別々に知らせるので,
   // 同じ操作の中の削除を元に戻す 1 回分にまとめる目印
@@ -285,6 +299,8 @@ export function Canvas({
         const unit = event.dataTransfer.getData(UNIT_DRAG_TYPE)
         if (!unit || !onDropUnit) return
         event.preventDefault()
+        // 置いた部品が見えたままになるよう, 保留の頼みは取り下げる (後から入力の側へ戻さない)
+        dropFitRequest()
         const point = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY })
         onDropUnit(unit, { x: Math.round(point.x - 100), y: Math.round(point.y - 30) })
       }}
