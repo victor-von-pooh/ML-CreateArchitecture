@@ -69,8 +69,9 @@ export function LicenseCard({ info }: { info: PretrainedInfo }) {
   const style = STATUS_STYLE[status]!
   const name = Object.hasOwn(licenseNames, status) ? licenseNames[status]! : status
   const label = style.warn ? `警告: ${name}` : name
-  // 使う人が定義に書いたライセンスによる分類 (配布元の記載による分類と見た目で分ける)
-  const byUser = info.basis === 'user'
+  // 使う人が定義に書いたライセンスによる分類 (配布元の記載による分類と見た目で分ける.
+  // 書いていない手元のファイルの重みも basis は user なので, ライセンスがあるものだけ)
+  const byUser = info.basis === 'user' && info.licenses.length > 0
   // 読めない大きさ (負の値など) は行ごと出さない
   const size = info.size_bytes == null ? null : formatBytes(info.size_bytes)
   return (

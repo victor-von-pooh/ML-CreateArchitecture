@@ -103,6 +103,27 @@ describe('LicenseCard の分類の元', () => {
     expect(screen.getByRole('status')).toHaveClass('border-dashed')
   })
 
+  it('ライセンスを書いていない手元のファイルの重みには印を付けない', async () => {
+    render(
+      <LicenseCard
+        info={info({
+          basis: 'user',
+          licenses: [],
+          license: null,
+          status: 'unknown',
+          unknown_reason: 'local_file',
+          confirmed: false,
+          redistributable: false,
+          alert: true,
+        })}
+      />,
+    )
+    expect(await screen.findByText('警告: 商用で使えるか分からない')).toBeInTheDocument()
+    expect(screen.queryByText('使う人の記載による')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveAttribute('data-basis', 'source')
+    expect(screen.getByRole('status')).not.toHaveClass('border-dashed')
+  })
+
   it('配布元の記載による分類には印を付けない', async () => {
     render(<LicenseCard info={info()} />)
     expect(await screen.findByText('商用で使える')).toBeInTheDocument()

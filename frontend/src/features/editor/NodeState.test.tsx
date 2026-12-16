@@ -82,7 +82,11 @@ describe('手元のファイルの重みのライセンス', () => {
     render(<NodeState spec={spec} name="fc" node={spec.nodes.fc!} onChange={onChange} />)
     typeLicense(' , ')
     expect(onChange).not.toHaveBeenCalled()
-    expect(screen.getByText('ライセンスの識別子を書いてください (例: apache-2.0)。')).toBeVisible()
+    expect(
+      screen.getByText(
+        'カンマと空白だけではライセンスの識別子になりません。apache-2.0 のように書いてください。',
+      ),
+    ).toBeVisible()
     typeLicense('')
     expect(onChange.mock.calls.at(-1)![0].nodes.fc!.weights).toEqual({ path: 'weights/base.pt' })
   })

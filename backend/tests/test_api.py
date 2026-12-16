@@ -721,8 +721,8 @@ def test_weights_report(client: TestClient, tmp_path: Path) -> None:
     assert report["license"]["unknown_reason"] == "local_file"
     assert report["license"]["basis"] == "user"
 
-    # 書いたライセンスは保存して読み直しても残り, 報告は使う人の記載による
-    # 分類
+    # 書いたライセンスは保存して読み直しても残る. 報告は使う人の記載による
+    # 分類になる
     spec["nodes"]["fc"]["weights"]["license"] = "apache-2.0"
     assert client.put(
         "/api/models/licensed", json={"spec": spec}

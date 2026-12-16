@@ -475,7 +475,7 @@ function WeightsField({
               hint="配布元で確認したライセンスの識別子を書きます。複数あればカンマで区切ります。書いた値は配布元の記載と照合しません。"
               check={(text) =>
                 text !== '' && text.replaceAll(',', '').trim() === ''
-                  ? 'ライセンスの識別子を書いてください (例: apache-2.0)。'
+                  ? 'カンマと空白だけではライセンスの識別子になりません。apache-2.0 のように書いてください。'
                   : null
               }
               onCommit={(text) => update({ license: text.trim() })}

@@ -1320,6 +1320,9 @@ test('パラメータの状態: 凍結, 零初期化, 共有, 外部の重みを
   await expect(report.locator('[data-count="形の不一致"]')).toHaveText('0')
   await expect(report.locator('[data-count="ファイルに無い"]')).toHaveText('1')
   await expect(report.locator('[data-count="未使用"]')).toHaveText('1')
+  // ライセンスを書く前は, 出どころが分からないとだけ出し, 使う人の記載の印は付けない
+  await expect(report).toContainText('商用で使えるか分からない')
+  await expect(report).not.toContainText('使う人の記載による')
 
   // 手元のファイルの重みに書いたライセンスは, 使う人の記載による分類として出す
   await state.getByLabel(/^ライセンス/).fill('apache-2.0')
