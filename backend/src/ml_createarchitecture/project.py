@@ -46,32 +46,6 @@ router = APIRouter()
 
 LOGGER = logging.getLogger(__name__)
 
-
-def dataset_reason(error: Exception) -> str:
-    """
-    データセットを読めない理由を, 注意の文に入れる文にする関数
-
-    Parameters
-    ----------
-    error: Exception
-        読み込みで起きた例外 (HTTPException なら原因の例外も見る)
-
-    Returns
-    ----------
-    reason: str
-        HTTPException の文か例外の文. 想定外の例外の文が入るなら, ログに
-        残して固定の文
-    """
-    cause = error.__cause__ if isinstance(error, HTTPException) else error
-    text = (str(error.detail) if isinstance(error, HTTPException)
-            else str(error))
-    if cause is not None and is_unexpected(cause) and leaks(text, cause):
-        reason = message_of(cause, "データセットの読み込みに失敗しました")
-    else:
-        reason = text
-
-    return reason
-
 # 進みが求めるデータセットの sha256 の使い回し (場所, 大きさ, 更新の時刻が
 # 同じ間)
 PROGRESS_SHA256 = Sha256Cache()
@@ -553,6 +527,33 @@ class ProjectSaved(BaseModel):
         "ないなど)"
     )
 
+
+def dataset_reason(error: Exception) -> str:
+    """
+    データセットを読めない理由を, 注意の文に入れる文にする関数
+
+    Parameters
+    ----------
+    error: Exception
+        読み込みで起きた例外 (HTTPException なら原因の例外も見る)
+
+    Returns
+    ----------
+    reason: str
+        HTTPException の文か例外の文. 想定外の例外の文が入るなら, ログに
+        残して固定の文
+    """
+    failed = "データセットの読み込みに失敗しました"
+    if not isinstance(error, HTTPException):
+        reason = message_of(error, failed, str(error) or type(error).__name__)
+        return reason
+    cause, text = error.__cause__, str(error.detail)
+    if cause is not None and is_unexpected(cause) and leaks(text, cause):
+        reason = message_of(cause, failed)
+    else:
+        reason = text
+
+    return reason
 
 def load_library(name: str, attribute: str) -> ModuleType:
     """
