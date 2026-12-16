@@ -245,14 +245,16 @@ function Editor() {
     staleTime: Infinity,
   })
 
-  // 前の確認の結果を出している間 (placeholderData) は, 何も作っていない定義の確認の結果
-  // (部品が無いなど) を除く. 最初の部品を置いた直後に, 前の白紙の結果がエラーとして出ないため
+  // 前の確認の結果を出している間 (placeholderData と, 白紙の定義の結果のまま定義が落ち着くのを
+  // 待つ間) は, 何も作っていない定義の確認の結果 (部品が無いなど) を除く. 最初の部品を置いた直後と,
+  // 開いた直後に雛形を読み込んだ直後に, 前の白紙の結果がエラーとして出ないため
+  const stale = check.isPlaceholderData || (debounced !== target && isUnstarted(debounced))
   const checkData = useMemo(
     () =>
-      check.isPlaceholderData && check.data
+      stale && check.data
         ? { ...check.data, issues: withoutUnstarted(check.data.issues) }
         : check.data,
-    [check.isPlaceholderData, check.data],
+    [stale, check.data],
   )
 
   const wholeErrors = editingName
