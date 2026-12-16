@@ -43,7 +43,7 @@ const LICENSE_NAMES = {
 
 /** /api/names の応答を差し替えた API の下で描く (licenses を渡さなければ名前の表は空) */
 function render(ui: ReactElement, licenses: Record<string, string> = LICENSE_NAMES) {
-  const names: Names = { tasks: {}, entries: {}, licenses, states: {}, args: {} }
+  const names: Names = { tasks: {}, entries: {}, kinds: {}, licenses, states: {}, args: {} }
   const api = { ...createApi('/api'), names: () => Promise.resolve(names) }
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return baseRender(

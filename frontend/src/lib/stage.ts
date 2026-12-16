@@ -8,6 +8,9 @@ export type StageKey = 'problem' | 'data' | 'model' | 'train' | 'infer'
 /** 段階の名前. 正は ML-Studio の parts/stage-names.json で, components/stage-names.json はそのコピー */
 export const STAGE_NAMES: Record<StageKey, string> = names.stages
 
+/** 段階の状態の名前. 正は ML-Studio の parts/stage-names.json の states */
+export const STATE_NAMES = names.states
+
 /** この段階の名前 (画面の見出し h1 にする) */
 export const STAGE_NAME = STAGE_NAMES.model
 

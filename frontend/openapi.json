@@ -51,7 +51,7 @@
     "/api/names": {
       "get": {
         "summary": "Get Names",
-        "description": "画面に出す名前の表を返す関数 (画面は名前の表を持たず, ここから読む)\n\nParameters\n----------\nNone\n\nReturns\n----------\nnames: Names\n    tasks (ML-Quest の TASK_NAMES), entries (ML-EDA の\n    ENTRY_KIND_NAMES), licenses (ML-ModelControl の\n    LICENSE_STATUS_NAMES), states (ML-Found の RUN_STATUS_NAMES と,\n    unknown に UNKNOWN_RUN_STATUS_NAME), args (ML-ModelControl の\n    ARG_NAMES)",
+        "description": "画面に出す名前の表を返す関数 (画面は名前の表を持たず, ここから読む)\n\nParameters\n----------\nNone\n\nReturns\n----------\nnames: Names\n    tasks (ML-Quest の TASK_NAMES), entries (ML-EDA の\n    ENTRY_KIND_NAMES), kinds (ML-EDA の KIND_NAMES), licenses\n    (ML-ModelControl の LICENSE_STATUS_NAMES), states (ML-Found の\n    RUN_STATUS_NAMES と, unknown に UNKNOWN_RUN_STATUS_NAME), args\n    (ML-ModelControl の ARG_NAMES)",
         "operationId": "get_names",
         "responses": {
           "200": {
@@ -1916,6 +1916,13 @@
             "type": "object",
             "title": "Entries"
           },
+          "kinds": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Kinds"
+          },
           "licenses": {
             "additionalProperties": {
               "type": "string"
@@ -1942,6 +1949,7 @@
         "required": [
           "tasks",
           "entries",
+          "kinds",
           "licenses",
           "states",
           "args"
