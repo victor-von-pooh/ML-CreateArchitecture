@@ -4211,10 +4211,7 @@ def inferred_shapes(spec: dict[str, Any]) -> dict[str, Any]:
     except Exception as error:
         result = {
             "issues": [{"severity": "error", "node": None,
-                        "message": message_of(
-                            error, "形の推定に失敗しました",
-                            f"{type(error).__name__}: {error}"
-                        )}],
+                        "message": f"{type(error).__name__}: {error}"}],
             "nodes": {}, "outputs": {}, "estimated_only": False,
             "params": None
         }

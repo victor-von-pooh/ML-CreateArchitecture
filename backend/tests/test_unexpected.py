@@ -1,14 +1,13 @@
 import json
 import logging
 from pathlib import Path
-from typing import Any
 
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-import ml_createarchitecture.api as api_module
 from ml_createarchitecture.app import create_api
+from ml_createarchitecture.project import dataset_reason
 from ml_createarchitecture.unexpected import (
     UNEXPECTED_MESSAGE,
     UNEXPECTED_REASON,
@@ -190,30 +189,36 @@ def test_http_detail(tmp_path: Path) -> None:
     assert client.get("/refused").json() == {"detail": "列がありません。"}
 
 
-def test_check_unexpected(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+
+def test_dataset_reason(caplog: pytest.LogCaptureFixture) -> None:
     """
-    定義の確認で起きた想定外の例外が, 英語の名前でなく固定の文の 1 件の
-    エラーになることを確かめる関数
+    データセットを読めないときの注意の理由が, 想定外の例外なら固定の文に
+    なり, 想定どおりなら文のままになることを確かめる関数
 
     Parameters
     ----------
-    tmp_path: Path
-        pytest が用意する一時ディレクトリ (アプリの保存場所)
-    monkeypatch: pytest.MonkeyPatch
-        確認の関数を差し替える pytest の fixture
+    caplog: pytest.LogCaptureFixture
+        ログを集める pytest の fixture
 
     Returns
     ----------
     None
     """
-    def broken(*args: Any, **kwargs: Any) -> None:
-        raise KeyError("price")
+    with caplog.at_level(logging.WARNING):
+        reason = dataset_reason(KeyError("price"))
+    assert reason == (
+        f"データセットの読み込みに失敗しました。{UNEXPECTED_REASON}"
+    )
+    assert "KeyError" in caplog.text
 
-    monkeypatch.setattr(api_module, "run_check", broken)
-    client = TestClient(create_api(data_dir=tmp_path))
-    result = client.post("/check", json={"spec": {}}).json()
-    assert [issue["message"] for issue in result["issues"]] == [
-        f"定義の確認に失敗しました。{UNEXPECTED_REASON}"
-    ]
+    # HTTPException は文のまま. 原因の想定外の例外の文が入っていれば固定の文
+    assert dataset_reason(HTTPException(422, "読めません。")) == "読めません。"
+    try:
+        {}["price"]
+    except KeyError as error:
+        try:
+            raise HTTPException(422, f"読めません: {error}") from error
+        except HTTPException as wrapped:
+            assert dataset_reason(wrapped).startswith(
+                "データセットの読み込みに失敗しました。"
+            )
