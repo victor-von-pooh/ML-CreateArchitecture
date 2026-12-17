@@ -853,7 +853,9 @@ test('幅 390 では左右の欄を図の上に 1 つずつ重ね, 図が潰れ�
   expect(await pageWidth()).toBeLessThanOrEqual(390)
 })
 
-test('狭い 3 列で ② をたたんだまま直すところか / を押すと, 押した欄が開く', async ({ page }) => {
+test('狭い 3 列で ② をたたんだまま直すところの行か / キーを押すと, 開くはずの欄が開く', async ({
+  page,
+}) => {
   page.on('dialog', (dialog) => void dialog.accept())
   // ウィンドウの幅は 1200px 以上なので, 左右の欄は両方とも開いた状態で始まる
   await page.setViewportSize({ width: 1280, height: 800 })
@@ -885,6 +887,8 @@ test('狭い 3 列で ② をたたんだまま直すところか / を押すと
   await expect(page.locator('[data-overlay]')).toBeVisible()
   await expect(detail).toBeVisible()
   await expect(palette).toBeHidden()
+  // 詳細の欄の最初の欄 (in_features) に移る
+  await expect(detail.locator('[data-first-field] :is(input, select)').first()).toBeFocused()
 
   // ② をたたんだまま / を押すと, 部品の一覧が開いて探す欄に移る (詳細の欄は畳む)
   await reloadNarrow()

@@ -295,8 +295,8 @@ function Editor() {
   const [overlay, setOverlay] = useState(false)
   // 開く操作の中で読む写し (測ったときに overlay と一緒に書く)
   const overlayRef = useRef(false)
-  // たたんだ ② を開くときに, 開くよう頼まれた欄 (① の行と / が頼む). 開いた ② を
-  // 最初に測ったときに読んで外す
+  // たたんだ ② を開くときに, 開こうとした欄 (① の行と / が指す). 開いた ② を
+  // 最初に測ったときに読んで消す
   const requestedPanelRef = useRef<'left' | 'right' | null>(null)
   const setPanels = useCallback(
     (update: (current: { left: boolean; right: boolean }) => { left: boolean; right: boolean }) =>
@@ -321,12 +321,12 @@ function Editor() {
       // 描いていない間 (幅 0) は決めない
       if (width === 0) return
       const narrow = width < OVERLAY_WIDTH
-      // 開くよう頼まれた欄は, ② を開いて最初に測るときだけ使う
+      // 開こうとした欄は, ② を開いて最初に測るときだけ使う
       const requested = previous === null ? requestedPanelRef.current : null
       if (previous === null) requestedPanelRef.current = null
       if (narrow && previous !== true) {
         // 重ねる幅で開いたときに両方を開いていれば畳む (開いたままの欄が図を覆わないため).
-        // ただし開くよう頼まれた欄は残す. 並べる幅から狭めたときは, 1 つでも畳む
+        // ただし開こうとした欄は残す. 並べる幅から狭めたときは, 1 つでも畳む
         const shrunk = previous === false
         setPanelsRaw((current) => {
           if (shrunk) return { left: false, right: false }
@@ -1345,8 +1345,11 @@ function Editor() {
               if (
                 heading?.getAttribute('aria-expanded') === 'false' &&
                 heading.contains(event.target as Node)
-              )
+              ) {
+                // 見出しで開くときは, 前に開こうとした欄を使わない (最初の測りが幅 0 で残った場合)
+                requestedPanelRef.current = null
                 dropSaveHint()
+              }
             }}
           >
             <Fold
