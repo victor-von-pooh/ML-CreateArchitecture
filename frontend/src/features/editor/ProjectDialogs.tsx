@@ -23,6 +23,7 @@ import { templateValues, type ArgNames, type TemplateApplied } from '../../lib/d
 import type { Spec } from '../../lib/graph'
 import { withoutEnd } from '../../lib/format'
 import { nextStepText, problemIdOf, STAGE_NAMES, useStage } from '../../lib/stage'
+import { rememberedModelName, rememberModelName } from '../../lib/projectModelNames'
 import { templateAction, templateConfirm, templateReason } from '../../lib/template'
 import { stateName, useStateNames } from '../../lib/useNames'
 import { useShortPath } from '../../lib/useShortPath'
@@ -927,8 +928,8 @@ function ProjectSaveSection({
   // 進みを読み直させてから ML-Studio の画面に知らせる
   const onProgressChange = useProgressChange(useQueryClient(), stageValue.onProgressChange)
   const [path, setPath] = useState(() => remembered(PROJECT_KEY))
-  // models/ の下の名前 (候補ごとに変えるので保存しない. 空なら既定の保存先)
-  const [name, setName] = useState('')
+  // models/ の下の名前 (空なら既定の保存先). 候補ごとに変えるので, 定義の名前ごとに覚えた名前から始める
+  const [name, setName] = useState(() => rememberedModelName(spec.name ?? ''))
   // 確かめた保存先 (場所か名前を書き換えたら確かめ直す)
   const [target, setTarget] = useState<{
     path: string
@@ -1024,6 +1025,8 @@ function ProjectSaveSection({
       api.saveProjectModel(text, named, saved, checkedPath, overwrite, accept),
     onSuccess: (saved, { text, named, saved: spec }) => {
       onSaved(saved.path, spec)
+      // 次に同じ定義でダイアログを開いたときに, 書いた名前を欄に戻す
+      rememberModelName(spec.name ?? '', named)
       // 学習のプロジェクトに書いたので, ML-Studio に進みを読み直させる
       onProgressChange()
       // 書いた後は既にある扱い (続けて保存すると上書きを確かめる). 保存の
@@ -1248,7 +1251,8 @@ function ProjectSaveSection({
           に書きます。名前は英数字、_、- で、64 文字までです。先頭に -
           は使えません。拡張子は書きません。同じ名前の .yml
           があればそこに書きます。空なら上の既定の保存先に書きます。config の model.spec
-          は変えません。{STAGE_NAMES.train}
+          は変えません。保存した名前は定義の名前ごとに覚え、同じ定義でこのダイアログを開き直すと欄に入れます。
+          {STAGE_NAMES.train}
           の段階で、学習を起動するときに「モデルの定義の候補」から選びます。
         </p>
       </More>

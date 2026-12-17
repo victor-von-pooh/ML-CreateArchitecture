@@ -41,6 +41,7 @@ const written = [
     'e2e_picked.yaml',
     'e2e_from_run.yaml',
     'e2e_narrow.yaml',
+    'e2e_remembered.yaml',
   ].map((name) => `${project}/models/${name}`),
   ...[anomalyProject, upliftProject, priceProject, demandProject, rankProject].map(
     (place) => `${place}/models/model.yaml`,
@@ -401,6 +402,44 @@ test('名前を変えて学習のプロジェクトに保存すると, models/ �
   await expect(save.getByRole('alert')).toContainText('学習のプロジェクト')
   await expect(save).not.toContainText('保存先を確認し直してください')
   await expect(save.getByRole('group', { name: '保存先' })).toHaveCount(0)
+})
+
+test('models/ の下の名前を付けて保存した定義は, ダイアログを開き直すと同じ名前が入り, そのまま保存し直せる', async ({
+  page,
+}) => {
+  page.on('dialog', (dialog) => void dialog.accept())
+  const file = `${project}/models/e2e_remembered.yaml`
+  await openEditor(page)
+  let dialog = await openDialog(page)
+  let save = dialog.getByRole('region', { name: '学習のプロジェクトに保存' })
+  const name = () => save.getByLabel('models/ の下の名前')
+  await save.getByLabel('学習のプロジェクトか問題').fill(project)
+  await name().fill('e2e_remembered')
+  await save.getByRole('button', { name: '保存先を確認する' }).click()
+  await expectSaved(page, dialog, file)
+  await dialog.getByRole('button', { name: '閉じる' }).click()
+
+  // 保存する名前が別の定義 (別の候補) では, 前の名前を入れない
+  await page.getByLabel('保存する名前').fill('e2e_other')
+  await page.getByLabel('保存する名前').press('Tab')
+  dialog = await openDialog(page)
+  save = dialog.getByRole('region', { name: '学習のプロジェクトに保存' })
+  await expect(name()).toHaveValue('')
+  await dialog.getByRole('button', { name: '閉じる' }).click()
+
+  // 同じ定義 (保存する名前が model) は, 読み込み直した後も同じ名前が入り, 打ち直さずに
+  // 保存し直せる (既にあるファイルは上書きを確かめる)
+  await reloadEditor(page)
+  await expect(page.getByLabel('保存する名前')).toHaveValue('model')
+  dialog = await openDialog(page)
+  save = dialog.getByRole('region', { name: '学習のプロジェクトに保存' })
+  await expect(name()).toHaveValue('e2e_remembered')
+  await save.getByLabel('学習のプロジェクトか問題').fill(project)
+  await save.getByRole('button', { name: '保存先を確認する' }).click()
+  await expect(save.getByRole('group', { name: '保存先' })).toContainText(
+    `${project}/models/e2e_remembered.yaml`,
+  )
+  await expectSaved(page, dialog, file, true)
 })
 
 test('記録の無いプロジェクトでも, 保存先を確かめると config のデータセットの場所が入る', async ({
