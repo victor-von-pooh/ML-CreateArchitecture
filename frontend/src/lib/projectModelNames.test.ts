@@ -20,7 +20,7 @@ describe('定義ごとに覚える「models/ の下の名前」', () => {
     expect(rememberedModelName('')).toBe('')
   })
 
-  it('上限を超えると, 最後に保存したのが古い定義から忘れる', () => {
+  it('上限を超えると, 保存が一番古い定義から忘れる', () => {
     rememberModelName('1', 'first')
     for (let index = 2; index <= MODEL_NAMES_LIMIT; index += 1) {
       rememberModelName(String(index), `name${index}`)
