@@ -295,6 +295,9 @@ function Editor() {
   const [overlay, setOverlay] = useState(false)
   // 開く操作の中で読む写し (測ったときに overlay と一緒に書く)
   const overlayRef = useRef(false)
+  // たたんだ ② を開くときに, 開くよう頼まれた欄 (① の行と / が頼む). 開いた ② を
+  // 最初に測ったときに読んで外す
+  const requestedPanelRef = useRef<'left' | 'right' | null>(null)
   const setPanels = useCallback(
     (update: (current: { left: boolean; right: boolean }) => { left: boolean; right: boolean }) =>
       setPanelsRaw((current) => {
@@ -318,13 +321,18 @@ function Editor() {
       // 描いていない間 (幅 0) は決めない
       if (width === 0) return
       const narrow = width < OVERLAY_WIDTH
+      // 開くよう頼まれた欄は, ② を開いて最初に測るときだけ使う
+      const requested = previous === null ? requestedPanelRef.current : null
+      if (previous === null) requestedPanelRef.current = null
       if (narrow && previous !== true) {
         // 重ねる幅で開いたときに両方を開いていれば畳む (開いたままの欄が図を覆わないため).
-        // 並べる幅から狭めたときは, 1 つでも畳む
+        // ただし開くよう頼まれた欄は残す. 並べる幅から狭めたときは, 1 つでも畳む
         const shrunk = previous === false
-        setPanelsRaw((current) =>
-          shrunk || (current.left && current.right) ? { left: false, right: false } : current,
-        )
+        setPanelsRaw((current) => {
+          if (shrunk) return { left: false, right: false }
+          if (!current.left || !current.right) return current
+          return { left: requested === 'left', right: requested === 'right' }
+        })
       }
       previous = narrow
       overlayRef.current = narrow
@@ -351,9 +359,11 @@ function Editor() {
     setStartNotice((current) => (current?.kind === 'save-hint' ? null : current))
   // ② を開き直した回数 (① の直すところを押したときなどに, たたんでいれば開いて作り直す)
   const [adjustKey, setAdjustKey] = useState(0)
-  const openAdjust = () => {
+  // panel は, 開いた後に残す欄 (重ねる幅で両方の欄が開いていても, その欄は畳まない)
+  const openAdjust = (panel: 'left' | 'right' | null = null) => {
     // 開いていれば作り直さない (部品の一覧の検索の文字などを残すため)
     if (adjustTarget?.isConnected && !adjustTarget.closest('[hidden]')) return
+    requestedPanelRef.current = panel
     setAdjustKey((count) => count + 1)
     dropSaveHint()
   }
@@ -857,7 +867,7 @@ function Editor() {
     }
     if (key === '/') {
       // 畳んでいる場合は開いてから (開いた後の描画で) 移る
-      openAdjust()
+      openAdjust('left')
       setPanels((current) => ({ ...current, left: true }))
       setSearchRequest((count) => count + 1)
       return true
@@ -1134,7 +1144,7 @@ function Editor() {
   // ① の直すところとライセンスの行から, ノードか出力を「調整する」の欄で選ぶ. sub が文字列ならその部分モデル, null なら本体,
   // undefined なら今編集している定義 (直すところは, 画面で編集している定義のノードを指すため)
   const pick = (id: string, sub?: string | null) => {
-    openAdjust()
+    openAdjust('right')
     if (typeof sub === 'string') openPath([sub])
     // 本体のノード (ライセンスの行) は, 部分モデルの中に同じ名前があっても本体に戻って選ぶ
     else if (sub === null) {
