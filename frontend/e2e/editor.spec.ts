@@ -853,6 +853,59 @@ test('幅 390 では左右の欄を図の上に 1 つずつ重ね, 図が潰れ�
   expect(await pageWidth()).toBeLessThanOrEqual(390)
 })
 
+test('狭い 3 列で ② をたたんだまま直すところの行か / キーを押すと, 開くはずの欄が開く', async ({
+  page,
+}) => {
+  page.on('dialog', (dialog) => void dialog.accept())
+  // ウィンドウの幅は 1200px 以上なので, 左右の欄は両方とも開いた状態で始まる
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const palette = page.getByRole('complementary', { name: '部品の一覧' })
+  const detail = page.getByRole('complementary', { name: '詳細' })
+  // 引数の足りない部品を置いて, ① の直すところに行を出す (下書きに残して読み込み直す)
+  await openEditor(page)
+  await page.getByPlaceholder('部品を探す').fill('nn.Linear')
+  await page.getByPlaceholder('部品を探す').press('Enter')
+  await expect(page.locator('[data-id="linear1"]')).toBeVisible()
+  await page.waitForTimeout(1500)
+  // ML-Studio のチュートリアルの欄を開いたときと同じく, ② の 3 列を 896px より狭める
+  const reloadNarrow = async () => {
+    await page.reload()
+    await page.addStyleTag({ content: 'body { width: 800px }' })
+    await expect(page.getByRole('button', { name: /^調整する/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+  }
+  await reloadNarrow()
+  await page.getByRole('button', { name: '下書きを開く' }).click()
+
+  // ② をたたんだまま直すところの行を押すと, 詳細の欄が開く (部品の一覧は畳む)
+  await decide(page)
+    .getByRole('region', { name: '直すところ' })
+    .getByRole('button', { name: /^linear1/ })
+    .click({ timeout: 20_000 })
+  await expect(page.locator('[data-overlay]')).toBeVisible()
+  await expect(detail).toBeVisible()
+  await expect(palette).toBeHidden()
+  // 詳細の欄の最初の欄 (in_features) に移る
+  await expect(detail.locator('[data-first-field] :is(input, select)').first()).toBeFocused()
+
+  // ② をたたんだまま / を押すと, 部品の一覧が開いて探す欄に移る (詳細の欄は畳む)
+  await reloadNarrow()
+  await page.keyboard.press('/')
+  await expect(page.locator('[data-overlay]')).toBeVisible()
+  await expect(palette).toBeVisible()
+  await expect(page.getByPlaceholder('部品を探す')).toBeFocused()
+  await expect(detail).toBeHidden()
+
+  // ② の見出しで開いたときは, これまでどおり両方を畳む (開いたままの欄が図を覆わないため)
+  await reloadNarrow()
+  await page.getByRole('button', { name: /^調整する/ }).click()
+  await expect(page.locator('[data-overlay]')).toBeVisible()
+  await expect(palette).toBeHidden()
+  await expect(detail).toBeHidden()
+})
+
 test('部品のノードの出力ポートから線を引け, Delete で消すと 1 回で元に戻る', async ({ page }) => {
   await openEditor(page)
   // x → relu1 (線を引いて置く), 何も選ばずに relu2 を置く
