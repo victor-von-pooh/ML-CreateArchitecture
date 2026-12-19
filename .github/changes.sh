@@ -34,7 +34,7 @@ jobs_for() {
     backend/*) echo backend frontend e2e; return ;;
     frontend/*) echo frontend e2e; return ;;
   esac
-  # 上の階の md (TODO.md, CLAUDE.md など) は文書
+  # 上の階の md (CLAUDE.md など) は文書
   if [[ $1 != */* && $1 == *.md ]]; then
     return
   fi
