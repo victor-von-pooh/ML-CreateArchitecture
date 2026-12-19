@@ -1,6 +1,6 @@
 # 設計
 
-ML-CreateArchitecture の今の設計と決まりをまとめる. まだやっていないことは [TODO.md](../TODO.md) に置く.
+ML-CreateArchitecture の今の設計と決まりをまとめる.
 
 ## 1. 役割と位置づけ
 
