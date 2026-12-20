@@ -6,6 +6,7 @@ import {
   sameDefinition,
   templateValues as valuesWithNames,
   TEXT_HEAD_NOTE,
+  tvChannelsNote,
   type DatasetInfo,
   type TemplateMatch,
   type TemplatePlace,
@@ -94,6 +95,7 @@ const units = new Map([
   ['op.Reshape', unit('op.Reshape', ['shape'])],
   ['nn.Embedding', unit('nn.Embedding', ['num_embeddings', 'embedding_dim'])],
   ['op.CumSum', unit('op.CumSum', ['dim'])],
+  ['tv.Model', unit('tv.Model', ['name', 'weights', 'num_classes'])],
 ])
 
 /** 雛形の引数ごとの書き換える場所 (ML-ModelControl の TEMPLATE_ARGS の形) */
@@ -1560,4 +1562,53 @@ it('結果の通知のタスクと正解の種類はバックエンドの名前�
   expect(datasetSummary(info)).toContain('タスク forecasting、正解 y (point_cloud)')
   const other = { ...info, task: 'toString', target_kind: 'toString' } as unknown as DatasetInfo
   expect(datasetSummary(other, TASKS, ENTRIES)).toContain('タスク toString、正解 y (toString)')
+})
+
+describe('applyDatasetInputs (既製の重みの画像の分類の雛形)', () => {
+  /** ML-ModelControl の同梱の例 pretrained_image_classifier と同じ形の定義 */
+  function pretrained(): Spec {
+    return {
+      ...emptySpec(),
+      inputs: { image: { shape: [4, 3, 224, 224] } },
+      nodes: {
+        backbone: {
+          unit: 'tv.Model',
+          params: { name: 'resnet18', weights: 'IMAGENET1K_V1' },
+          inputs: 'image',
+        },
+        head: {
+          unit: 'nn.Linear',
+          params: { in_features: 1000, out_features: 10 },
+          inputs: 'backbone',
+        },
+      },
+      outputs: { logits: 'head' },
+    }
+  }
+
+  /** 画像の分類のデータセット (チャンネル数を選ぶ) */
+  function images(channels: number): DatasetInfo {
+    return {
+      path: '/data/shapes',
+      inputs: [{ name: 'image', shape: [4, channels, 28, 28], dtype: 'float32' }],
+      task: 'classification',
+      target: 'label',
+      classes: ['circle', 'square'],
+      outputs: 2,
+    }
+  }
+
+  it('3 チャンネルの画像なら, 入力の形と頭のクラス数だけを合わせる', () => {
+    const { spec, notes } = applyDatasetInputs(pretrained(), images(3), units)
+    expect(spec.inputs.image!.shape).toEqual([4, 3, 28, 28])
+    expect(spec.nodes.backbone!.params).toEqual({ name: 'resnet18', weights: 'IMAGENET1K_V1' })
+    expect(spec.nodes.head!.params).toEqual({ in_features: 1000, out_features: 2 })
+    expect(notes.join('\n')).not.toContain('tv.Model')
+  })
+
+  it('3 チャンネルでない画像なら, RGB への変換を足す案内を出す', () => {
+    const { notes } = applyDatasetInputs(pretrained(), images(1), units)
+    expect(notes).toContain(tvChannelsNote('backbone', 'image', 1))
+    expect(tvChannelsNote('backbone', 'image', 1)).toContain('「RGB への変換」')
+  })
 })

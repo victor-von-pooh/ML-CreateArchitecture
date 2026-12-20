@@ -19,6 +19,21 @@ export function textBasedNote(label: string): string {
   return `作り方が「${label}」なので、既製の重みを読む部品が要ります。文を読む既製のモデルは、まだ最後まで学習できません。${STAGE_NAMES.problem}で作り方を「一から学習」に変えてください。`
 }
 
+/** torchvision のモデルを名前で作る部品 (3 チャンネルの画像を読む) */
+const TV_MODEL_UNIT = 'tv.Model'
+
+/**
+ * 3 チャンネルでない画像の入力を tv.Model に直につないだときの通知.
+ * tv.Model の最初の層は 3 チャンネルを読むので, 学習の前に形の推定で止まるため
+ *
+ * @param node - tv.Model のノードの名前
+ * @param input - 入力の名前
+ * @param channels - 入力のチャンネル数
+ */
+export function tvChannelsNote(node: string, input: string, channels: number): string {
+  return `${node} (tv.Model) は 3 チャンネルの画像を読みますが、入力 ${input} は ${channels} チャンネルです。${STAGE_NAMES.data}の段階で、画像の前処理に「RGB への変換」を足してデータセットを書き出し直してください。`
+}
+
 export interface DatasetInput {
   name: string
   shape: number[]
@@ -781,6 +796,7 @@ export function anomalyDistanceNote(anomaly: AnomalyWidth): string {
  * 決まらない次元は定義の値のまま). 入力に直につながる in_features の引数は
  * 入力の最後の次元, in_channels の引数は 3 次元以上の入力の 2 番目の次元
  * (チャンネル), num_embeddings の引数は文の語の番号の入力の語彙の大きさにする.
+ * 3 チャンネルでない画像の入力に直につながる tv.Model には, RGB への変換を足す案内を出す.
  * 出す値の数: 部品の無い定義で入力が 2 次元なら全結合の head を置いて出力に
  * つなぎ, 出力が 1 つでつなぎ元が out_features か out_channels を持てばそれ
  * にする. つなぎ元が op.Reshape なら最初の次元とその前の out_features にする.
@@ -948,6 +964,10 @@ export function applyDatasetInputs(
       if (!hasParam(units, current.unit, param) || current.params?.[param] === size) continue
       nodes[wire.target] = { ...current, params: { ...current.params, [param]: size } }
       notes.push(`${wire.target} の ${param} を ${size} にしました。`)
+    }
+    // 既製のモデル (tv.Model) は 3 チャンネルの画像だけを読み, チャンネルの引数を持たない
+    if (shape.length === 4 && node.unit === TV_MODEL_UNIT && shape[1] !== 3) {
+      notes.push(tvChannelsNote(wire.target, wire.source, shape[1]!))
     }
   }
   next = { ...next, nodes }
