@@ -2137,9 +2137,9 @@ def recommended_example(problem: Any, stages: Any) -> Optional[str]:
     ----------
     example: Optional[str]
         同梱の例の名前. ML-Quest の model.example を先に使い, 無ければ,
-        一から学習する列の予測 (分類か回帰) だけ, 記録のデータセットの
-        入力の種類 (このアプリが読んで求める) を渡した ML-Quest の
-        column_model_example で選ぶ (無ければ None. 当たるかは
+        一から学習するか既製の重みを元に学ぶ列の予測だけ, 記録の
+        データセットの入力の種類 (このアプリが読んで求める) を渡した
+        ML-Quest の column_model_example で選ぶ (無ければ None. 当たるかは
         column_model_applies で先に判定し, 当たらなければデータセットを読まない)
 
     Raises
@@ -2154,8 +2154,8 @@ def recommended_example(problem: Any, stages: Any) -> Optional[str]:
     if example is not None:
         return example
 
-    # 一から学習する列の予測かの判定は ML-Quest. 当たらない問題では
-    # データセットを読まない
+    # 雛形が当たる列の予測か (作り方が一から学習か既製の重みを元に学ぶか)
+    # の判定は ML-Quest. 当たらない問題ではデータセットを読まない
     quest = load_library("ml_quest", "column_model_applies")
     choose = quest.column_model_example
     if not quest.column_model_applies(problem):
