@@ -18,7 +18,6 @@ from samples import (
     CLASSIFICATION_SAMPLE,
     EFFECT_SAMPLE,
     FORECAST_SAMPLE,
-    READY_SAMPLE,
 )
 
 from ml_createarchitecture import project as project_module
@@ -1910,11 +1909,16 @@ def test_column_example(
     assert recommended_example(forecast, stages()) is None
     inputs[:] = [{"name": "x", "shape": [None, 5]}]
 
-    # 一から学習しない, 列でない正解は雛形無し
-    for name in (READY_SAMPLE, EFFECT_SAMPLE):
-        assert recommended_example(
-            quest.example_problem(name), stages()
-        ) is None, name
+    # 列でない正解は雛形無し
+    assert recommended_example(
+        quest.example_problem(EFFECT_SAMPLE), stages()
+    ) is None
+
+    # 選べなくなった作り方 (既製のモデルをそのまま) の答えが残る古い問題も
+    # 雛形無し (答える関数は選べない作り方を断るので, 値を直接書く)
+    retired = copy.deepcopy(classification)
+    retired["ml"]["parts"][0]["method"] = "pretrained"
+    assert recommended_example(retired, stages()) is None
 
     # 文の入力は ML-Quest の文の雛形 (lstm_classifier) を引く
     inputs[:] = [{"name": "tokens", "shape": [None, 5], "vocabulary": 9}]

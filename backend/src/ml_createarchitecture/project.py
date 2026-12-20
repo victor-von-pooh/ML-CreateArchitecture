@@ -864,9 +864,7 @@ def is_group(problem: Any) -> bool:
     Returns
     ----------
     group: bool
-        ML-Quest の skeleton_type が group か (既製の埋め込みを使う
-        group_ready は, モデルの定義を組まないので除く. 読めなければ
-        False)
+        ML-Quest の skeleton_type が group か (読めなければ False)
     """
     # 骨組みの型の見分け方は ML-Quest に任せる
     quest = load_library("ml_quest", "skeleton_type")
@@ -1133,8 +1131,8 @@ def anomaly_score(problem: Any) -> Optional[str]:
     ----------
     score: Optional[str]
         度合いの決め方 (autoencoder か distance. 答えていなければ空の文字.
-        予測で正解の種類が異常, 作り方が既製のモデルをそのままでない
-        役割でなければ None. 要らなくなった問いの古い答えは除外)
+        予測で正解の種類が異常の役割でなければ None. 要らなくなった問いの
+        古い答えは除外)
     """
     # ML-Quest の答えの読み方 (ML-Quest の異常の検知の役割と同じ
     # 見分け方)
@@ -1142,11 +1140,10 @@ def anomaly_score(problem: Any) -> Optional[str]:
     try:
         role = quest.active_value(problem, f"{quest.PART}.role")
         kind = quest.active_value(problem, f"{quest.PART}.target.kind")
-        method = quest.active_value(problem, f"{quest.PART}.method")
         value = quest.active_value(problem, f"{quest.PART}.anomaly.score")
     except READ_ERRORS:
-        role = kind = method = value = None
-    if role != "predict" or kind != "anomaly" or method == "pretrained":
+        role = kind = value = None
+    if role != "predict" or kind != "anomaly":
         score = None
         return score
     score = value if isinstance(value, str) else ""
@@ -1212,8 +1209,8 @@ def logged_answers(
     ----------
     values: Optional[dict[str, Any]]
         場所から答え (答えていなければ None. varied も含む). 効果を見積もる
-        で方策でなく, 今ある記録から集め, 作り方が既製のモデルをそのまま
-        でない役割でなければ None. 要らなくなった問いの古い答えは除外
+        で方策でなく, 今ある記録から集める役割でなければ None. 要らなく
+        なった問いの古い答えは除外
     """
     # ML-Quest の答えの読み方 (ML-Quest の今ある記録から学ぶ役割と同じ
     # 見分け方)
@@ -1222,14 +1219,13 @@ def logged_answers(
         values = {
             key: quest.active_value(problem, f"{quest.PART}.{key}")
             for key in (
-                "role", "autonomous", "collect", "method", "varied", *keys
+                "role", "autonomous", "collect", "varied", *keys
             )
         }
     except READ_ERRORS:
         values = {}
     if values.get("role") != "effect" or values.get("autonomous") is True \
-            or values.get("collect") != "log" \
-            or values.get("method") == "pretrained":
+            or values.get("collect") != "log":
         return None
 
     return values
@@ -1460,8 +1456,8 @@ def demand_answers(problem: Any) -> Optional[dict[str, Any]]:
         product, date, units, stock, id (列の答え. 答えていなければ None),
         levels (受け渡しの demand.levels. 受け渡しにできなければ None) と
         error (受け渡しにできない理由. できれば None). 予測で正解の
-        種類が先の期間の需要, 作り方が既製のモデルをそのままでない役割
-        でなければ None. 要らなくなった問いの古い答えは除外
+        種類が先の期間の需要の役割でなければ None. 要らなくなった問いの
+        古い答えは除外
     """
     # 役割の見分け方は ML-Quest の需要の予測と発注の役割と同じ
     quest = load_library("ml_quest", "active_value")
@@ -1469,16 +1465,14 @@ def demand_answers(problem: Any) -> Optional[dict[str, Any]]:
     try:
         role = quest.active_value(problem, f"{quest.PART}.role")
         kind = quest.active_value(problem, f"{quest.PART}.target.kind")
-        method = quest.active_value(problem, f"{quest.PART}.method")
         answers: Optional[dict[str, Any]] = {
             name: quest.active_value(problem, f"{quest.PART}.demand.{name}")
             for name in names
         }
     except READ_ERRORS:
-        role = kind = method = None
+        role = kind = None
         answers = None
-    if role != "predict" or kind != "demand" or method == "pretrained" \
-            or answers is None:
+    if role != "predict" or kind != "demand" or answers is None:
         return None
 
     # 学ぶ水準は ML-Quest の受け渡しが決める (答えた水準に 0.5 と水準 τ を
@@ -2137,8 +2131,8 @@ def recommended_example(problem: Any, stages: Any) -> Optional[str]:
     ----------
     example: Optional[str]
         同梱の例の名前. ML-Quest の model.example を先に使い, 無ければ,
-        一から学習するか既製の重みを元に学ぶ列の予測だけ, 記録の
-        データセットの入力の種類 (このアプリが読んで求める) を渡した
+        選べる作り方 (一から学習か既製の重みを元に学ぶ) を答えた列の
+        予測だけ, 記録のデータセットの入力の種類 (このアプリが読んで求める) を渡した
         ML-Quest の column_model_example で選ぶ (無ければ None. 当たるかは
         column_model_applies で先に判定し, 当たらなければデータセットを読まない)
 
@@ -2154,8 +2148,9 @@ def recommended_example(problem: Any, stages: Any) -> Optional[str]:
     if example is not None:
         return example
 
-    # 雛形が当たる列の予測か (作り方が一から学習か既製の重みを元に学ぶか)
-    # の判定は ML-Quest. 当たらない問題ではデータセットを読まない
+    # 雛形が当たる列の予測か (選べる作り方を答えたか. 古い問題に残った
+    # 選べない作り方は当たらない) の判定は ML-Quest. 当たらない問題では
+    # データセットを読まない
     quest = load_library("ml_quest", "column_model_applies")
     choose = quest.column_model_example
     if not quest.column_model_applies(problem):
