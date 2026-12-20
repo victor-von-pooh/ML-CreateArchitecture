@@ -1896,14 +1896,15 @@ def test_column_example(
     assert recommended_example(classification, stages()) == "mlp"
 
     # 重みを元に学ぶ作り方では, 画像の分類は既製の重みを読む雛形
-    # (pretrained_image_classifier). 表の分類は一から学習と同じ mlp
+    # (pretrained_image_classifier). 表の分類は雛形無し
     for method in ("head", "partial", "finetune"):
         based = quest.answer(classification, f"{quest.PART}.method", method)
         inputs[:] = [{"name": "image", "shape": [None, 3, 32, 32]}]
         assert recommended_example(based, stages()) == (
             "pretrained_image_classifier"
         )
-    inputs[:] = [{"name": "x", "shape": [None, 5]}]
+        inputs[:] = [{"name": "x", "shape": [None, 5]}]
+        assert recommended_example(based, stages()) is None
 
     # タスクを回帰にした問題: 表の回帰は mlp, 画像の回帰は雛形無し
     regression = quest.answer(classification, f"{quest.PART}.task", "regression")
