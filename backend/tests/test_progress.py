@@ -1105,6 +1105,41 @@ def test_real_quest_missing(
     assert f"「{pain['title']}」" in body["summary"]
 
 
+def test_real_quest_retired_method(
+    client: TestClient, pathfinder_home: Path
+) -> None:
+    """
+    実物の ML-Quest で, 選べなくなった作り方 (既製のモデルをそのまま) の
+    答えが残る古い問題が blocked になり, 作り方の問いを返すことを確かめる
+    関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    pathfinder_home: Path
+        問題の保存場所の元
+
+    Returns
+    ----------
+    None
+    """
+    quest = pytest.importorskip("ml_quest")
+    key = f"{quest.PART}.method"
+
+    def retire(problem: dict[str, Any]) -> None:
+        # 答える関数は選べない作り方を断るので, 古い問題の値を直接書く
+        problem["ml"]["parts"][0]["method"] = "pretrained"
+
+    real_problem(pathfinder_home, retire)
+    response = client.get("/api/progress", params={"problem": IDENT})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["state"] == "blocked" and body["back"] == "problem"
+    assert [item["id"] for item in body["missing"]] == [key]
+    assert quest.METHOD_NAMES["pretrained"] in body["missing"][0]["message"]
+
+
 def count_hashes(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
     """
     ファイルを読んで sha256 を求めた回数を数える仕掛けを入れる関数

@@ -7,9 +7,7 @@
 """
 from ml_quest import find_example
 
-# 表の分類, 時系列の予測 (どちらも一から学習する列の予測), 既製のモデルを使う
-# 列の予測, 効果の見積もり
+# 表の分類, 時系列の予測 (どちらも一から学習する列の予測), 効果の見積もり
 CLASSIFICATION_SAMPLE = find_example("scratch", "predict", "classification")
 FORECAST_SAMPLE = find_example("scratch", "predict", "forecasting")
-READY_SAMPLE = find_example("pretrained", "predict")
 EFFECT_SAMPLE = find_example("scratch", "effect")
