@@ -44,6 +44,7 @@ import {
 } from './ProjectDialogs'
 import { DetailPane } from './Panes'
 import type { NodeLicense } from '../../lib/useLicenses'
+import { ExampleWeights } from './WeightsPreview'
 
 /** 文字の内容を表示し, コピーできる枠 */
 function TextView({ text, fileName }: { text: string; fileName?: string }) {
@@ -181,6 +182,7 @@ function OpenDialog({
                 description={example.description}
                 onClick={() => onOpen('example', example.name)}
               />
+              <ExampleWeights weights={example.weights} />
             </li>
           ))}
         </ul>

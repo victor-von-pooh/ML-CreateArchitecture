@@ -5,6 +5,7 @@ import { useApi } from '../../api/client'
 import { Dialog, ErrorBox, ExampleButton, Spinner } from '../../components/ui'
 import { withoutEnd } from '../../lib/format'
 import type { Spec, SubgraphOrigin } from '../../lib/graph'
+import { ExampleWeights } from './WeightsPreview'
 
 /**
  * 保存した定義か同梱した例を選び, 今の定義の部分モデル (部品) として写す
@@ -119,6 +120,7 @@ export function SubgraphDialog({
                 disabled={load.isPending}
                 onClick={() => pick('example', example.name)}
               />
+              <ExampleWeights weights={example.weights} />
             </li>
           ))}
         </ul>

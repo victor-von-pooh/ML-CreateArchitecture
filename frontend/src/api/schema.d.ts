@@ -273,7 +273,7 @@ export interface paths {
          *     Returns
          *     ----------
          *     examples: list[ExampleSummary]
-         *         例の名前と説明
+         *         例の名前と説明, 学習済みの重みを読むノード
          */
         get: operations["list_example_models"];
         put?: never;
@@ -1043,6 +1043,25 @@ export interface components {
             name: string;
             /** Description */
             description: string;
+            /**
+             * Weights
+             * @default []
+             */
+            weights: components["schemas"]["ExampleWeights"][];
+        };
+        /** ExampleWeights */
+        ExampleWeights: {
+            /** Node */
+            node: string;
+            /** Unit */
+            unit: string;
+            /**
+             * Params
+             * @default {}
+             */
+            params: {
+                [key: string]: unknown;
+            };
         };
         /** ExperimentBody */
         ExperimentBody: {
@@ -1356,6 +1375,8 @@ export interface components {
             credit?: string | null;
             /** Size Bytes */
             size_bytes?: number | null;
+            /** Num Params */
+            num_params?: number | null;
             /** Unknown Reason */
             unknown_reason?: string | null;
             /**
@@ -1791,6 +1812,8 @@ export interface components {
             credit?: string | null;
             /** Size Bytes */
             size_bytes?: number | null;
+            /** Num Params */
+            num_params?: number | null;
             /** Unknown Reason */
             unknown_reason?: string | null;
             /**

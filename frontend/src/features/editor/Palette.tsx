@@ -1,16 +1,28 @@
 import clsx from 'clsx'
-import { ChevronDown, ChevronRight, Layers, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
+import {
+  ChevronDown,
+  ChevronRight,
+  Layers,
+  Plus,
+  RefreshCw,
+  Scale,
+  Search,
+  Trash2,
+} from 'lucide-react'
 import { useDeferredValue, useId, useMemo, useState } from 'react'
 
 import type { UnitSpec } from '../../lib/graph'
 import { firstMatch, matchesQuery } from '../../lib/search'
 import { UNIT_DRAG_TYPE } from '../../lib/flow'
 import { groupLabel, groupUnits, isModuleGroup } from '../../lib/groups'
+import { previewParams } from '../../lib/license'
+import { WeightsPreview } from './WeightsPreview'
 
 /** 部品を出どころと分類ごとに並べ, 検索して選べる一覧 */
 export function Palette({
   units,
   onAdd,
+  onAddWith,
   onImport,
   onRemove,
   notice,
@@ -22,6 +34,8 @@ export function Palette({
   notice?: { text: string; title?: string } | null
   /** 部品を置く (focus はキーボードで置いた場合) */
   onAdd: (unit: UnitSpec, focus?: boolean) => void
+  /** 引数の値を書いて部品を置く (学習済みの重みを選んでから置く場合) */
+  onAddWith?: (unit: UnitSpec, params: Record<string, unknown>) => void
   /** 保存した定義を部分モデルとして写すダイアログを開く */
   onImport?: () => void
   /** 部分モデルを定義から消す */
@@ -39,6 +53,8 @@ export function Palette({
   })
   // 部分モデルを加えたら, 検索で隠れないように検索を消す (通知が変わった
   // 描画の中で前の通知と比べる)
+  // 置く前に学習済みの重みを確認する欄を開いている部品の名前
+  const [previewing, setPreviewing] = useState<string | null>(null)
   const [seen, setSeen] = useState(notice)
   if (notice !== seen) {
     setSeen(notice)
@@ -128,57 +144,88 @@ export function Palette({
               {expanded && (
                 <ul>
                   {items.map((unit) => (
-                    <li key={unit.name} className="flex items-start">
-                      <button
-                        type="button"
-                        disabled={!unit.available}
-                        onClick={() => onAdd(unit)}
-                        // キャンバスにドラッグして, 落とした位置に置ける
-                        draggable={unit.available}
-                        onDragStart={(event) => {
-                          event.dataTransfer.setData(UNIT_DRAG_TYPE, unit.name)
-                          event.dataTransfer.effectAllowed = 'copy'
-                        }}
-                        title={unit.available ? unitTitle(unit) : appReason(unit.reason)}
-                        className={clsx(
-                          'group flex min-w-0 flex-1 items-start gap-1.5 rounded px-2 py-1 text-left',
-                          unit.available ? 'hover:bg-surface-2' : 'cursor-not-allowed opacity-50',
-                        )}
-                      >
-                        <Plus
-                          className="mt-0.5 size-3 shrink-0 text-ink-3 group-hover:text-accent-text"
-                          aria-hidden
-                        />
-                        <span className="min-w-0">
-                          <span className="block truncate font-mono text-xs">{unit.name}</span>
-                          <span className="block truncate text-[10px] text-ink-3">
-                            {unit.available
-                              ? unit.description || unit.category
-                              : appReason(unit.reason)}
+                    <li key={unit.name}>
+                      <div className="flex items-start">
+                        <button
+                          type="button"
+                          disabled={!unit.available}
+                          onClick={() => onAdd(unit)}
+                          // キャンバスにドラッグして, 落とした位置に置ける
+                          draggable={unit.available}
+                          onDragStart={(event) => {
+                            event.dataTransfer.setData(UNIT_DRAG_TYPE, unit.name)
+                            event.dataTransfer.effectAllowed = 'copy'
+                          }}
+                          title={unit.available ? unitTitle(unit) : appReason(unit.reason)}
+                          className={clsx(
+                            'group flex min-w-0 flex-1 items-start gap-1.5 rounded px-2 py-1 text-left',
+                            unit.available ? 'hover:bg-surface-2' : 'cursor-not-allowed opacity-50',
+                          )}
+                        >
+                          <Plus
+                            className="mt-0.5 size-3 shrink-0 text-ink-3 group-hover:text-accent-text"
+                            aria-hidden
+                          />
+                          <span className="min-w-0">
+                            <span className="block truncate font-mono text-xs">{unit.name}</span>
+                            <span className="block truncate text-[10px] text-ink-3">
+                              {unit.available
+                                ? unit.description || unit.category
+                                : appReason(unit.reason)}
+                            </span>
                           </span>
-                        </span>
-                      </button>
-                      {unit.source === 'subgraph' && onRefresh && refreshable?.has(unit.name) && (
-                        <button
-                          type="button"
-                          onClick={() => onRefresh(unit)}
-                          aria-label={`部分モデル ${unit.name} を元の定義からコピーし直す`}
-                          title={`部分モデル ${unit.name} を、コピー元の定義の今の中身でコピーし直す`}
-                          className="flex size-6 shrink-0 items-center justify-center rounded text-ink-3 hover:bg-surface-2 hover:text-accent-text"
-                        >
-                          <RefreshCw className="size-3" aria-hidden />
                         </button>
-                      )}
-                      {unit.source === 'subgraph' && onRemove && (
-                        <button
-                          type="button"
-                          onClick={() => onRemove(unit)}
-                          aria-label={`部分モデル ${unit.name} を消す`}
-                          title={`部分モデル ${unit.name} を定義から消す`}
-                          className="flex size-6 shrink-0 items-center justify-center rounded text-ink-3 hover:bg-surface-2 hover:text-critical-text"
-                        >
-                          <Trash2 className="size-3" aria-hidden />
-                        </button>
+                        {onAddWith &&
+                        unit.available &&
+                        previewParams(unit).length > 0 &&
+                        unit.weights_params?.length ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPreviewing((current) => (current === unit.name ? null : unit.name))
+                            }
+                            aria-expanded={previewing === unit.name}
+                            aria-label={`${unit.name} の学習済みの重みを確認する`}
+                            title="置く前に、読む重みのライセンス、重みの大きさ、パラメータ数を確認する"
+                            className={clsx(
+                              'flex size-6 shrink-0 items-center justify-center rounded hover:bg-surface-2 hover:text-accent-text',
+                              previewing === unit.name ? 'text-accent-text' : 'text-ink-3',
+                            )}
+                          >
+                            <Scale className="size-3" aria-hidden />
+                          </button>
+                        ) : null}
+                        {unit.source === 'subgraph' && onRefresh && refreshable?.has(unit.name) && (
+                          <button
+                            type="button"
+                            onClick={() => onRefresh(unit)}
+                            aria-label={`部分モデル ${unit.name} を元の定義からコピーし直す`}
+                            title={`部分モデル ${unit.name} を、コピー元の定義の今の中身でコピーし直す`}
+                            className="flex size-6 shrink-0 items-center justify-center rounded text-ink-3 hover:bg-surface-2 hover:text-accent-text"
+                          >
+                            <RefreshCw className="size-3" aria-hidden />
+                          </button>
+                        )}
+                        {unit.source === 'subgraph' && onRemove && (
+                          <button
+                            type="button"
+                            onClick={() => onRemove(unit)}
+                            aria-label={`部分モデル ${unit.name} を消す`}
+                            title={`部分モデル ${unit.name} を定義から消す`}
+                            className="flex size-6 shrink-0 items-center justify-center rounded text-ink-3 hover:bg-surface-2 hover:text-critical-text"
+                          >
+                            <Trash2 className="size-3" aria-hidden />
+                          </button>
+                        )}
+                      </div>
+                      {onAddWith && previewing === unit.name && (
+                        <WeightsPreview
+                          unit={unit}
+                          onPlace={(params) => {
+                            onAddWith(unit, params)
+                            setPreviewing(null)
+                          }}
+                        />
                       )}
                     </li>
                   ))}
@@ -200,8 +247,8 @@ function appReason(reason: string): string {
   return reason.replace(/pip install -e "\.\[(\w+)\]"/g, 'make setup EXTRAS="project $1"')
 }
 
-/** 部品の説明 (学習済みの重みを読める部品は, ライセンスを詳細で確かめる案内を足す) */
+/** 部品の説明 (学習済みの重みを読める部品は, 置く前に横のボタンで確認できる案内を足す) */
 function unitTitle(unit: UnitSpec): string {
   if (!unit.weights_params?.length) return unit.description
-  return `${unit.description} (学習済みの重みを読めます。ライセンスは置いた後の詳細で確認してください)`
+  return `${unit.description} (学習済みの重みを読めます。横のボタンで、置く前にライセンスと重みの大きさを確認できます)`
 }

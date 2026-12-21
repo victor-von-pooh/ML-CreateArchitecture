@@ -95,6 +95,68 @@ describe('LicenseCard', () => {
   })
 })
 
+describe('LicenseCard の選ぶ前に見る値', () => {
+  it('ライセンス, パラメータ数, 微調整したモデルが引き継ぐことを出す', () => {
+    render(<LicenseCard info={info({ num_params: 11_689_512 })} />)
+    expect(screen.getByText('ライセンス').nextElementSibling).toHaveTextContent('apache-2.0')
+    const count = screen.getByText('パラメータ数').nextElementSibling
+    expect(count).toHaveTextContent('11.69M')
+    expect(count).toHaveAttribute('title', '11,689,512 個')
+    expect(
+      screen.getByText('微調整したモデルは、元の重みのライセンスを引き継ぎます。'),
+    ).toBeInTheDocument()
+  })
+
+  it('読めなかったライセンスは言い切らずに「分からない」と出し, パラメータ数が無ければ行を出さない', () => {
+    render(
+      <LicenseCard
+        info={info({
+          license: null,
+          licenses: [],
+          status: 'unknown',
+          alert: true,
+          num_params: null,
+        })}
+      />,
+    )
+    expect(screen.getByText('ライセンス').nextElementSibling).toHaveTextContent('分からない')
+    expect(screen.queryByText('パラメータ数')).toBeNull()
+  })
+
+  it('torchvision のリンクは文書のページ, 他は配布元のページと書く', () => {
+    const { unmount } = render(
+      <LicenseCard
+        info={info({
+          library: 'torchvision',
+          url: 'https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.resnet18.html',
+        })}
+      />,
+    )
+    expect(screen.getByRole('link')).toHaveTextContent('torchvision の文書のページ')
+    expect(screen.getByRole('link')).not.toHaveTextContent('配布元')
+    unmount()
+    render(<LicenseCard info={info()} />)
+    expect(screen.getByRole('link')).toHaveTextContent('配布元のページ')
+  })
+
+  it('compact では置く前に見る値だけを出す', () => {
+    render(<LicenseCard info={info({ num_params: 110_000_000 })} compact />)
+    for (const label of ['ライセンス', 'モデル', '重みの大きさ', 'パラメータ数']) {
+      expect(screen.getByText(label)).toBeInTheDocument()
+    }
+    for (const label of [
+      'どこから',
+      '読んだバージョン',
+      '推論パッケージ',
+      '表示の義務',
+      '出どころの表記',
+    ]) {
+      expect(screen.queryByText(label)).toBeNull()
+    }
+    expect(screen.getByRole('link')).toHaveTextContent('配布元のページ')
+  })
+})
+
 describe('LicenseCard の分類の元', () => {
   it('使う人の記載による分類は印を付けて枠を破線にする', async () => {
     render(<LicenseCard info={info({ basis: 'user', confirmed: false, redistributable: false })} />)

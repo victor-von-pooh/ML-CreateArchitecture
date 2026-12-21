@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, ExternalLink, Loader2 } from 'lucide-react
 import { useApi, type PretrainedInfo } from '../../api/client'
 import { ErrorBox } from '../../components/ui'
 import { useDebounced } from '../../lib/debounce'
+import { formatCount } from '../../lib/format'
 import { formatBytes, licenseParams } from '../../lib/license'
 import { useLicenseNames } from '../../lib/useNames'
 
@@ -27,6 +28,27 @@ export function PretrainedLicense({
   params: Record<string, unknown>
   weightsParams: string[]
 }) {
+  return (
+    <section aria-label="学習済みの重みのライセンス" className="space-y-1 text-xs">
+      <h3 className="font-semibold">学習済みの重みのライセンス</h3>
+      <PretrainedStatus unit={unit} params={params} weightsParams={weightsParams} />
+    </section>
+  )
+}
+
+/** 引数の値が落ち着いてから配布元の情報を読み, 読んでいる間, エラー, 結果 (compact なら置く前に見る分だけ),
+ * 重みを読まないことのどれかを出す (詳細の欄と部品の一覧で使う) */
+export function PretrainedStatus({
+  unit,
+  params,
+  weightsParams,
+  compact = false,
+}: {
+  unit: string
+  params: Record<string, unknown>
+  weightsParams: string[]
+  compact?: boolean
+}) {
   const api = useApi()
   // 打っている途中のモデルの名前で読みに行かないように, 落ち着いてから聞く
   const current = licenseParams(params, weightsParams)
@@ -41,28 +63,30 @@ export function PretrainedLicense({
     staleTime: 10 * 60 * 1000,
     retry: false,
   })
-  return (
-    <section aria-label="学習済みの重みのライセンス" className="space-y-1 text-xs">
-      <h3 className="font-semibold">学習済みの重みのライセンス</h3>
-      {settling || query.isPending ? (
-        <p role="status" className="flex items-center gap-1.5 text-ink-3">
-          <Loader2 className="size-3.5 animate-spin" aria-hidden />
-          配布元からライセンスを読んでいます。
-        </p>
-      ) : query.isError ? (
-        <ErrorBox error={`ライセンスを読めませんでした: ${query.error.message}`} />
-      ) : query.data ? (
-        <LicenseCard info={query.data} />
-      ) : (
-        <p className="text-ink-3">今の引数では学習済みの重みを読みません。</p>
-      )}
-    </section>
+  return settling || query.isPending ? (
+    <p role="status" className="flex items-center gap-1.5 text-ink-3">
+      <Loader2 className="size-3.5 animate-spin" aria-hidden />
+      配布元からライセンスを読んでいます。
+    </p>
+  ) : query.isError ? (
+    <ErrorBox error={`ライセンスを読めませんでした: ${query.error.message}`} />
+  ) : query.data ? (
+    <LicenseCard info={query.data} compact={compact} />
+  ) : (
+    <p className="text-ink-3">今の引数では学習済みの重みを読みません。</p>
   )
 }
 
-/** ライセンスの分類 (分類の元が使う人の記載なら印を付ける), 説明, どこから読んだか, 推論パッケージでの扱い, 表示の義務, 出どころの表記, 重みの大きさ
- * (値の無いものは出さない) */
-export function LicenseCard({ info }: { info: PretrainedInfo }) {
+/** ライセンスの分類 (分類の元が使う人の記載なら印を付ける), 説明, ライセンス, どこから読んだか, 重みの大きさ,
+ * パラメータ数, 推論パッケージでの扱い, 表示の義務, 出どころの表記, 微調整したものが引き継ぐこと (値の無いものは出さない).
+ * compact は置く前に見る分 (分類, 説明, ライセンス, モデル, 大きさ, パラメータ数, 引き継ぐこと, ページ) だけ */
+export function LicenseCard({
+  info,
+  compact = false,
+}: {
+  info: PretrainedInfo
+  compact?: boolean
+}) {
   const licenseNames = useLicenseNames()
   // 知らない分類は分からないものとして出す
   const status = Object.hasOwn(STATUS_STYLE, info.status) ? info.status : 'unknown'
@@ -74,6 +98,8 @@ export function LicenseCard({ info }: { info: PretrainedInfo }) {
   const byUser = info.basis === 'user' && info.licenses.length > 0
   // 読めない大きさ (負の値など) は行ごと出さない
   const size = info.size_bytes == null ? null : formatBytes(info.size_bytes)
+  // torchvision の url は配布元ではなくモデルの文書のページ (ML-ModelControl の torchvision_info)
+  const page = info.library === 'torchvision' ? 'torchvision の文書のページ' : '配布元のページ'
   return (
     <div
       // 結果は控えめに読み上げる (ノードを選ぶたびに割り込まないように)
@@ -100,11 +126,18 @@ export function LicenseCard({ info }: { info: PretrainedInfo }) {
       </p>
       <p className="[overflow-wrap:anywhere]">{info.message}</p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-ink-2">
-        <dt className="text-ink-3">どこから</dt>
-        <dd className="[overflow-wrap:anywhere]">{info.source}</dd>
+        {/* 読めなかったものは言い切らずに「分からない」 */}
+        <dt className="text-ink-3">ライセンス</dt>
+        <dd className="font-mono [overflow-wrap:anywhere]">{info.license ?? '分からない'}</dd>
+        {!compact && (
+          <>
+            <dt className="text-ink-3">どこから</dt>
+            <dd className="[overflow-wrap:anywhere]">{info.source}</dd>
+          </>
+        )}
         <dt className="text-ink-3">モデル</dt>
         <dd className="font-mono [overflow-wrap:anywhere]">{info.hub_id ?? info.model}</dd>
-        {info.pinned_revision && (
+        {!compact && info.pinned_revision && (
           <>
             <dt className="text-ink-3">読んだバージョン</dt>
             <dd className="font-mono" title={info.pinned_revision}>
@@ -118,25 +151,36 @@ export function LicenseCard({ info }: { info: PretrainedInfo }) {
             <dd title={`${info.size_bytes} バイト`}>{size}</dd>
           </>
         )}
-        <dt className="text-ink-3">推論パッケージ</dt>
-        <dd>
-          {info.redistributable
-            ? '重みをコピーして固定できる'
-            : '重みをコピーせず、出どころの名前とバージョンから読む'}
-        </dd>
-        {info.attribution && (
+        {info.num_params != null && info.num_params >= 0 && (
+          <>
+            <dt className="text-ink-3">パラメータ数</dt>
+            <dd title={`${info.num_params.toLocaleString()} 個`}>{formatCount(info.num_params)}</dd>
+          </>
+        )}
+        {!compact && (
+          <>
+            <dt className="text-ink-3">推論パッケージ</dt>
+            <dd>
+              {info.redistributable
+                ? '重みをコピーして固定できる'
+                : '重みをコピーせず、出どころの名前とバージョンから読む'}
+            </dd>
+          </>
+        )}
+        {!compact && info.attribution && (
           <>
             <dt className="text-ink-3">表示の義務</dt>
             <dd className="[overflow-wrap:anywhere]">{info.attribution}</dd>
           </>
         )}
-        {info.credit && (
+        {!compact && info.credit && (
           <>
             <dt className="text-ink-3">出どころの表記</dt>
             <dd className="select-all font-mono [overflow-wrap:anywhere]">{info.credit}</dd>
           </>
         )}
       </dl>
+      <p className="text-ink-2">微調整したモデルは、元の重みのライセンスを引き継ぎます。</p>
       {info.url && (
         <a
           href={info.url}
@@ -144,7 +188,7 @@ export function LicenseCard({ info }: { info: PretrainedInfo }) {
           rel="noreferrer"
           className="inline-flex items-center gap-1 text-accent-text underline"
         >
-          配布元のページ
+          {page}
           <ExternalLink className="size-3" aria-hidden />
           <span className="sr-only">(新しいタブで開く)</span>
         </a>

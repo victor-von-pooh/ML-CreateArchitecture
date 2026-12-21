@@ -1323,6 +1323,23 @@ test('学習済みの重みを読むノードは, ライセンスと読めなか
   await expect(page.getByRole('region', { name: '学習済みの重みのライセンス' })).toHaveCount(0)
 })
 
+test('同梱の例を開く前に, 学習済みの重みのライセンスと引き継ぐことが出る', async ({ page }) => {
+  // E2E テストはネットワークを使わない設定で起動するので, ライセンスは分からないと出る
+  await openEditor(page)
+  await page.getByRole('button', { name: '開く' }).click()
+  const dialog = page.getByRole('dialog', { name: '定義を開く' })
+  const bert = dialog.getByRole('region', { name: 'bert の学習済みの重み' })
+  await expect(bert).toContainText('警告: 商用で使えるか分からない', { timeout: 20_000 })
+  await expect(bert.getByText('分からない', { exact: true })).toBeVisible()
+  await expect(bert).toContainText('微調整したモデルは、元の重みのライセンスを引き継ぎます。')
+  // 開く前に見る分だけ (推論パッケージの扱いなどは置いた後の詳細で見る)
+  await expect(bert).not.toContainText('推論パッケージ')
+  await expect(dialog.getByRole('region', { name: 'backbone の学習済みの重み' })).toHaveCount(2)
+  // 重みを読まない例には出さない
+  const cnn = dialog.getByRole('listitem').filter({ hasText: /^cnn_classifier/ })
+  await expect(cnn.getByRole('region')).toHaveCount(0)
+})
+
 test('パラメータの状態: 凍結, 零初期化, 共有, 外部の重みを欄で書き, 読んだ数を出す', async ({
   page,
 }) => {

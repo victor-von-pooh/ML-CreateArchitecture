@@ -583,6 +583,52 @@ def test_examples(client: TestClient) -> None:
     assert nope.json()["detail"] == "例 nope が見つかりません。"
 
 
+def test_examples_weights(client: TestClient) -> None:
+    """
+    例の一覧に, 学習済みの重みを読むノードが付くことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+
+    Returns
+    ----------
+    None
+    """
+    # 既製の重みの例は resnet18 のノードを, 部品と引数の値ごと返す (開く前に
+    # POST /api/pretrained でライセンスと大きさを読むため)
+    examples = {
+        item["name"]: item for item in client.get("/api/examples").json()
+    }
+    assert examples["pretrained_image_classifier"]["weights"] == [{
+        "node": "backbone", "unit": "tv.Model",
+        "params": {"name": "resnet18", "weights": "IMAGENET1K_V1"}
+    }]
+    # 既定の値で重みを読む部品 (hf.AutoModel の pretrained) も入る
+    assert [
+        item["node"] for item in examples["bert_classifier"]["weights"]
+    ] == ["bert"]
+    # 重みを読まない例は空
+    assert examples["cnn_classifier"]["weights"] == []
+
+    # 部分モデルの中のノードは . でつなぐ. 登録簿に無い部品と重みを読まない
+    # 引数の値は除く
+    found = api_module.example_weights({
+        "nodes": {
+            "enc": {"unit": "tv.Model", "params": {"name": "resnet18"}},
+            "odd": {"unit": "nn.NoSuch", "params": {}}
+        },
+        "subgraphs": {"blk": {"nodes": {"bb": {
+            "unit": "timm.Model",
+            "params": {"model_name": "resnet18", "pretrained": True}
+        }}}}
+    })
+    assert [(item.node, item.unit) for item in found] == [
+        ("blk.bb", "timm.Model")
+    ]
+
+
 @pytest.fixture
 def fresh_cache() -> Iterator[None]:
     """
@@ -636,6 +682,8 @@ def test_pretrained(
     assert info["credit"].startswith("org の org/nc")
     assert info["author"] is None
     assert info["size_bytes"] == 1234
+    # パラメータの数 (Hugging Face が safetensors から数えた値)
+    assert info["num_params"] == 308
 
     # 重みを読まない場合は null, 登録簿に無い部品は 404
     body["params"]["pretrained"] = False
@@ -665,7 +713,8 @@ def fake_hub(hub_id: str, revision: str) -> dict[str, Any]:
     """
     metadata: dict[str, Any] = {
         "sha": "a" * 40, "cardData": {"license": "cc-by-nc-4.0"},
-        "siblings": [{"rfilename": "model.safetensors", "size": 1234}]
+        "siblings": [{"rfilename": "model.safetensors", "size": 1234}],
+        "safetensors": {"total": 308}
     }
 
     return metadata

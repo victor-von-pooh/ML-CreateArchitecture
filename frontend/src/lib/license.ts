@@ -1,3 +1,5 @@
+import type { ParamSpec, UnitSpec } from './graph'
+
 // 読む重みを決める引数 (これと重みを読む引数だけが変わったときに聞き直す). 名前とバージョンと,
 // 名前とバージョン以外で重みを変える引数 (ML-ModelControl の pretrained.py の WEIGHT_OVERRIDE_PARAMS
 // と timm の pretrained_cfg. 足したら合わせる)
@@ -40,4 +42,24 @@ export function formatBytes(size: number): string | null {
   // 丸めて 10 になったもの (9.97 MB) は整数で出す
   const text = index === 0 || rounded >= 10 ? rounded.toString() : rounded.toFixed(1)
   return `${text} ${units[index]}`
+}
+
+/** 置く前に書ける, 読む重みを決める引数 (モデルの名前, バージョン, 重みを読む引数のうち, 文字と真偽の値のもの) */
+export function previewParams(unit: UnitSpec): ParamSpec[] {
+  const keys = new Set([...SOURCE_PARAMS, ...(unit.weights_params ?? [])])
+  return unit.params.filter(
+    (param) => keys.has(param.name) && (param.kind === 'str' || param.kind === 'bool'),
+  )
+}
+
+/** 欄の値から, 部品に書く引数の値を作る (空の文字と既定と同じ値は書かない. 書かない引数は既定の値で読む) */
+export function valuesOf(params: ParamSpec[], values: Record<string, string | boolean>) {
+  const result: Record<string, unknown> = {}
+  for (const param of params) {
+    const raw = values[param.name]
+    const value = typeof raw === 'string' ? raw.trim() : raw
+    if (value === undefined || value === '' || value === param.default) continue
+    result[param.name] = value
+  }
+  return result
 }

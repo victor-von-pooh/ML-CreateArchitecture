@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatBytes, licenseParams } from './license'
+import type { UnitSpec } from './graph'
+import { formatBytes, licenseParams, previewParams, valuesOf } from './license'
 
 describe('licenseParams', () => {
   it('ライセンスに関わる引数だけを決まった順に並べる', () => {
@@ -52,5 +53,56 @@ describe('formatBytes', () => {
     expect(formatBytes(-1)).toBeNull()
     expect(formatBytes(Number.NaN)).toBeNull()
     expect(formatBytes(Number.POSITIVE_INFINITY)).toBeNull()
+  })
+})
+
+// 部品の引数の定義 (名前と種類と既定だけを変える)
+const param = (name: string, kind: string, value: unknown = null) => ({
+  name,
+  kind,
+  default: value,
+  required: false,
+  description: '',
+  minimum: null,
+  maximum: null,
+  choices: null,
+})
+
+describe('previewParams', () => {
+  it('読む重みを決める引数のうち, 文字と真偽の値のものだけを返す', () => {
+    const unit = {
+      name: 'timm.Model',
+      params: [
+        param('model_name', 'str'),
+        param('pretrained', 'bool', false),
+        param('num_classes', 'int'),
+        param('pretrained_cfg', 'dict'),
+      ],
+      weights_params: ['pretrained'],
+    } as unknown as UnitSpec
+    expect(previewParams(unit).map((item) => item.name)).toEqual(['model_name', 'pretrained'])
+  })
+})
+
+describe('valuesOf', () => {
+  it('空の文字と既定と同じ値は書かず, 前後の空白を除く', () => {
+    const params = [
+      param('model_name', 'str'),
+      param('revision', 'str', 'main'),
+      param('pretrained', 'bool', true),
+      param('weights', 'str'),
+    ]
+    expect(
+      valuesOf(params, {
+        model_name: ' org/model ',
+        revision: 'main',
+        pretrained: true,
+        weights: ' ',
+      }),
+    ).toEqual({ model_name: 'org/model' })
+    expect(valuesOf(params, { pretrained: false, revision: 'v1' })).toEqual({
+      pretrained: false,
+      revision: 'v1',
+    })
   })
 })
