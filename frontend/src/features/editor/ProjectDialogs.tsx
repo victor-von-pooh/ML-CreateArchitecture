@@ -66,7 +66,11 @@ export type DatasetTemplate = {
  * データセットから読んだ結果を定義に入れた結果: 知らせる文, 定義に入れたか,
  * 問題の設定の段階へ戻って作り方を変える必要があるか
  */
-export type DatasetApplied = { lines: string[]; applied: boolean; backToProblem?: boolean }
+export type DatasetApplied = {
+  lines: string[]
+  applied: boolean
+  backTo?: 'problem' | 'data'
+}
 
 /**
  * 定義が書き換えられる雛形のままなら, データセットから決めた引数で ML-ModelControl の
@@ -661,10 +665,10 @@ function DatasetSection({
           </ul>
         )}
       </div>
-      {/* 作り方を変える案内の直後に, 変える場所へ移るボタンを置く (ML-Studio の下だけ) */}
-      {result?.backToProblem && onStageChange && (
-        <Button variant="secondary" onClick={() => onStageChange('problem')}>
-          {STAGE_NAMES.problem}の段階へ
+      {/* 作り方か文の書き出しをやり直す案内の直後に, やり直す段階へ移るボタンを置く (ML-Studio の下だけ) */}
+      {result?.backTo && onStageChange && (
+        <Button variant="secondary" onClick={() => onStageChange(result.backTo!)}>
+          {STAGE_NAMES[result.backTo]}の段階へ
         </Button>
       )}
       <More>

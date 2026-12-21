@@ -861,6 +861,11 @@ export interface components {
              * @description 作り方の名前 (ML-Quest の作り方の選択肢の名前. 無ければ値)
              */
             label: string;
+            /**
+             * Text Example
+             * @description 入力が既製のモデルの tokenizer で番号にした文のときに, この作り方で勧める同梱の例の名前 (ML-Quest の column_model_example. 無ければ無し)
+             */
+            text_example?: string | null;
         };
         /** CheckResult */
         CheckResult: {
@@ -940,6 +945,8 @@ export interface components {
              * @description 文の語の番号の入力の語彙の大きさ (埋め込みの数)
              */
             vocabulary?: number | null;
+            /** @description 既製のモデルの tokenizer で番号にした文の入力 (input_ids) の, 当てはめた tokenizer のモデルの名前と revision */
+            tokenizer?: components["schemas"]["TokenizerRef"] | null;
         };
         /** DatasetInputs */
         DatasetInputs: {
@@ -1712,6 +1719,19 @@ export interface components {
             key: number | string;
             /** Scale */
             scale: number;
+        };
+        /** TokenizerRef */
+        TokenizerRef: {
+            /**
+             * Model
+             * @description モデルの名前 (Hugging Face の名前)
+             */
+            model: string;
+            /**
+             * Revision
+             * @description リビジョン (ブランチかコミット)
+             */
+            revision?: string | null;
         };
         /** UpliftWidth */
         UpliftWidth: {

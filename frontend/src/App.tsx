@@ -1311,7 +1311,7 @@ function Editor() {
               ...template.notes,
             ]
             notify(lines.join('. '))
-            return { lines, applied: true, backToProblem: applied.backToProblem }
+            return { lines, applied: true, backTo: applied.backTo }
           }}
           foreign={
             typeof screenOwner === 'string' && project !== null && screenOwner !== project

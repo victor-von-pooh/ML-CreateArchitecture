@@ -5,7 +5,9 @@ import {
   datasetSummary,
   sameDefinition,
   templateValues as valuesWithNames,
+  pretrainedTextNote,
   TEXT_HEAD_NOTE,
+  textBasedNote,
   tvChannelsNote,
   type DatasetInfo,
   type TemplateMatch,
@@ -96,7 +98,60 @@ const units = new Map([
   ['nn.Embedding', unit('nn.Embedding', ['num_embeddings', 'embedding_dim'])],
   ['op.CumSum', unit('op.CumSum', ['dim'])],
   ['tv.Model', unit('tv.Model', ['name', 'weights', 'num_classes'])],
+  [
+    'hf.AutoModel',
+    {
+      ...unit('hf.AutoModel', ['model_name', 'pretrained', 'revision', 'local_files_only']),
+      // revision の既定は部品の定義の値 (main)
+      params: unit('hf.AutoModel', [
+        'model_name',
+        'pretrained',
+        'revision',
+        'local_files_only',
+      ]).params.map((param) => (param.name === 'revision' ? { ...param, default: 'main' } : param)),
+      inputs: [
+        { name: 'input_ids', description: '', optional: false, variadic: false },
+        { name: 'attention_mask', description: '', optional: true, variadic: false },
+      ],
+      outputs: [{ name: 'pooler_output', description: '', optional: false, variadic: false }],
+    },
+  ],
 ])
+
+/** 既製のモデルの tokenizer で番号にした文の入力 (ML-EDA の model_inputs の 2 つ) */
+const TOKENIZED = [
+  {
+    name: 'input_ids',
+    shape: [4, 64],
+    dtype: 'int64',
+    tokenizer: { model: 'cl-tohoku/bert-base-japanese-v3', revision: 'abc123' },
+  },
+  { name: 'attention_mask', shape: [4, 64], dtype: 'int64' },
+]
+
+/** 同梱の例 bert_classifier と同じ形の定義 (既製の BERT の後ろに全結合の頭) */
+function bertSpec(): Spec {
+  return {
+    ...emptySpec(),
+    inputs: {
+      input_ids: { shape: [2, 16], dtype: 'int64' },
+      attention_mask: { shape: [2, 16], dtype: 'int64', fill: 'ones' },
+    },
+    nodes: {
+      bert: {
+        unit: 'hf.AutoModel',
+        params: { model_name: 'bert-base-uncased' },
+        inputs: { input_ids: 'input_ids', attention_mask: 'attention_mask' },
+      },
+      head: {
+        unit: 'nn.Linear',
+        params: { in_features: 768, out_features: 2 },
+        inputs: 'bert:pooler_output',
+      },
+    },
+    outputs: { logits: 'head' },
+  }
+}
 
 /** 雛形の引数ごとの書き換える場所 (ML-ModelControl の TEMPLATE_ARGS の形) */
 type Places = Record<string, TemplatePlace[]>
@@ -209,19 +264,105 @@ describe('applyDatasetInputs', () => {
     expect(notes.join('\n')).not.toContain('このまま保存して学習できます')
   })
 
-  it('文の入力で作り方が既製の重みを元に学ぶなら, 文の雛形を勧めず作り方を変える案内にする', () => {
+  it('自前の語彙の文で作り方が既製の重みを元に学ぶなら, tokenizer で書き出し直す案内にして勧める例を添える', () => {
     const text: DatasetInfo = {
       ...table,
       inputs: [{ name: 'tokens', shape: [4, 32], dtype: 'int64', vocabulary: 500 }],
-      based: { value: 'head', label: '既製の特徴の上に頭だけ学習' },
+      based: {
+        value: 'head',
+        label: '既製の特徴の上に頭だけ学習',
+        text_example: 'bert_classifier',
+      },
     }
     const applied = applyDatasetInputs(emptySpec(), text, units)
     expect(applied.spec.nodes).toEqual({})
-    expect(applied.backToProblem).toBe(true)
+    expect(applied.backTo).toBe('data')
     expect(applied.notes.at(-1)).toBe(
-      '作り方が「既製の特徴の上に頭だけ学習」なので、既製の重みを読む部品が要ります。文を読む既製のモデルは、まだ最後まで学習できません。問題の設定で作り方を「一から学習」に変えてください。',
+      '作り方が「既製の特徴の上に頭だけ学習」ですが、データセットの文は「語彙の作成とトークン化」で番号にしてあります。既製のモデルはこの番号を読めません。データの分析の段階で、文の前処理を「既製のモデルの tokenizer でトークン化」に替えて書き出し直してください。書き出し直すと、既製のモデルを読む雛形 bert_classifier を勧めます。',
     )
-    expect(applied.notes.join('\n')).not.toContain('lstm_classifier')
+    const joined = applied.notes.join('\n')
+    expect(joined).not.toContain('lstm_classifier')
+    expect(joined).not.toContain('まだ最後まで学習できません')
+  })
+
+  it('勧める例が無い作り方の文では, 書き出し直す案内だけにする', () => {
+    expect(textBasedNote('全体を微調整')).not.toContain('雛形')
+    expect(textBasedNote('全体を微調整')).toMatch(/書き出し直してください。$/)
+  })
+
+  it('tokenizer の文で作り方が既製の重みを元に学ぶなら, head を置かず勧める例を開く案内にする', () => {
+    const text: DatasetInfo = {
+      ...table,
+      inputs: TOKENIZED,
+      based: { value: 'head', label: '頭だけ学習', text_example: 'bert_classifier' },
+    }
+    const applied = applyDatasetInputs(emptySpec(), text, units)
+    expect(applied.spec.nodes).toEqual({})
+    expect(Object.keys(applied.spec.inputs)).toEqual(['input_ids', 'attention_mask'])
+    expect(applied.backTo).toBeUndefined()
+    expect(applied.notes.at(-1)).toBe(
+      '入力は既製のモデル cl-tohoku/bert-base-japanese-v3 の tokenizer の番号なので、全結合の head は置いていません。「開く」の同梱の例から bert_classifier を開き、もう一度入力と出力を作ってください。',
+    )
+    expect(applied.notes.join('\n')).not.toContain('このまま保存して学習できます')
+  })
+
+  it('tokenizer の文で勧める例が無ければ, hf の部品を置く案内にする', () => {
+    expect(pretrainedTextNote('bert-base-uncased', true, null)).toBe(
+      '入力は既製のモデル bert-base-uncased の tokenizer の番号なので、全結合の head は置いていません。左の一覧から既製のモデルを読む hf の部品を置き、input_ids と attention_mask をつないでください。',
+    )
+  })
+
+  it('tokenizer の文で作り方が一から学習なら, 作り方を変える案内にする', () => {
+    const text: DatasetInfo = { ...table, inputs: TOKENIZED, based: null }
+    const applied = applyDatasetInputs(emptySpec(), text, units)
+    expect(applied.spec.nodes).toEqual({})
+    expect(applied.backTo).toBe('problem')
+    expect(applied.notes.at(-1)).toBe(
+      '入力は既製のモデル cl-tohoku/bert-base-japanese-v3 の tokenizer の番号なので、全結合の head は置いていません。この番号は既製のモデルでしか読めません。問題の設定の段階で、作り方を既製の重みを元に学ぶもの (頭だけ学習など) に変えてください。',
+    )
+  })
+
+  it('tokenizer の文を bert_classifier に入れると, 既製のモデルの名前とリビジョンを tokenizer にそろえる', () => {
+    const text: DatasetInfo = {
+      ...table,
+      inputs: TOKENIZED,
+      based: { value: 'head', label: '頭だけ学習', text_example: 'bert_classifier' },
+    }
+    const { spec, notes } = applyDatasetInputs(bertSpec(), text, units)
+    expect(spec.nodes.bert!.params).toEqual({
+      model_name: 'cl-tohoku/bert-base-japanese-v3',
+      revision: 'abc123',
+    })
+    expect(spec.inputs.input_ids!.shape).toEqual([4, 64])
+    expect(spec.inputs.attention_mask).toMatchObject({ shape: [4, 64], fill: 'ones' })
+    // 出力の大きさはクラスの数
+    expect(spec.nodes.head!.params!.out_features).toBe(3)
+    expect(notes).toContain(
+      'bert の model_name を、データセットの tokenizer と同じ cl-tohoku/bert-base-japanese-v3 にしました。',
+    )
+    expect(notes).toContain(
+      'bert の revision を、データセットの tokenizer と同じ abc123 にしました。',
+    )
+    // tokenizer がリビジョンを持たなければ, 部品に残った別のリビジョンを既定に戻す
+    const unpinned: DatasetInfo = {
+      ...text,
+      inputs: [
+        { ...TOKENIZED[0]!, tokenizer: { model: 'cl-tohoku/bert-base-japanese-v3' } },
+        TOKENIZED[1]!,
+      ],
+    }
+    const reset = applyDatasetInputs(spec, unpinned, units)
+    expect(reset.spec.nodes.bert!.params).toEqual({ model_name: 'cl-tohoku/bert-base-japanese-v3' })
+    expect(reset.notes).toContain(
+      'データセットの tokenizer は既定のリビジョンで読んだものなので、bert の revision を既定 (main) に戻しました。',
+    )
+    // 部品が既定のリビジョンなら書き換えず知らせない
+    const kept = applyDatasetInputs(bertSpec(), unpinned, units)
+    expect(kept.spec.nodes.bert!.params).toEqual({ model_name: 'cl-tohoku/bert-base-japanese-v3' })
+    expect(kept.notes.join('\n')).not.toContain('revision')
+    // 同じ名前なら書き換えず知らせない
+    const again = applyDatasetInputs(spec, text, units)
+    expect(again.notes.join('\n')).not.toContain('model_name')
   })
 
   it('作り方が一から学習なら, 今までどおり文の雛形へ案内する', () => {
@@ -232,7 +373,7 @@ describe('applyDatasetInputs', () => {
     }
     const applied = applyDatasetInputs(emptySpec(), text, units)
     expect(applied.notes.at(-1)).toBe(TEXT_HEAD_NOTE)
-    expect(applied.backToProblem).toBeUndefined()
+    expect(applied.backTo).toBeUndefined()
   })
 
   it('head を置かない (部品のある) 定義には, 次にすることの文を出さない', () => {

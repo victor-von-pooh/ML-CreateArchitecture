@@ -1275,7 +1275,7 @@ describe('StageApp', () => {
         ],
         task: 'classification',
         outputs: 2,
-        based: { value, label },
+        based: { value, label, text_example: 'bert_classifier' },
       })
       renderStage({ project: 'aaaaaaaaaaaa', ...props })
       const dialog = await openProjectDialog()
@@ -1284,26 +1284,28 @@ describe('StageApp', () => {
         target: { value: '/work/aaaaaaaaaaaa/outputs/dataset' },
       })
       fireEvent.click(within(data).getByRole('button', { name: '入力と出力を作る' }))
-      await within(data).findByText(new RegExp(`作り方が「${label}」なので`))
+      await within(data).findByText(new RegExp(`作り方が「${label}」ですが`))
       return data
     }
 
-    it('文の入力で作り方が既製の重みを元に学ぶなら, ML-Studio の下では問題の設定の段階へのボタンを出す', async () => {
+    it('自前の語彙の文で作り方が既製の重みを元に学ぶなら, ML-Studio の下ではデータの分析の段階へのボタンを出す', async () => {
       const onStageChange = vi.fn()
       const data = await applyTextBased({ onStageChange }, '既製の特徴の上に頭だけ学習', 'head')
       expect(within(data).queryByText(/lstm_classifier/)).toBeNull()
-      fireEvent.click(within(data).getByRole('button', { name: '問題の設定の段階へ' }))
-      expect(onStageChange).toHaveBeenCalledWith('problem')
+      expect(within(data).queryByText(/まだ最後まで学習できません/)).toBeNull()
+      expect(within(data).queryByRole('button', { name: '問題の設定の段階へ' })).toBeNull()
+      fireEvent.click(within(data).getByRole('button', { name: 'データの分析の段階へ' }))
+      expect(onStageChange).toHaveBeenCalledWith('data')
     })
 
-    it('単独 (onStageChange が無い) では, 作り方を変える案内だけを出してボタンは出さない', async () => {
+    it('単独 (onStageChange が無い) では, 書き出し直す案内だけを出してボタンは出さない', async () => {
       const data = await applyTextBased({}, '全体を微調整', 'finetune')
       expect(
         within(data).getByText(
-          '作り方が「全体を微調整」なので、既製の重みを読む部品が要ります。文を読む既製のモデルは、まだ最後まで学習できません。問題の設定で作り方を「一から学習」に変えてください。',
+          '作り方が「全体を微調整」ですが、データセットの文は「語彙の作成とトークン化」で番号にしてあります。既製のモデルはこの番号を読めません。データの分析の段階で、文の前処理を「既製のモデルの tokenizer でトークン化」に替えて書き出し直してください。書き出し直すと、既製のモデルを読む雛形 bert_classifier を勧めます。',
         ),
       ).toBeInTheDocument()
-      expect(within(data).queryByRole('button', { name: '問題の設定の段階へ' })).toBeNull()
+      expect(within(data).queryByRole('button', { name: 'データの分析の段階へ' })).toBeNull()
     })
 
     it('nextStage が null ならボタンを出さず, 要る段階が無い文を出す', async () => {
