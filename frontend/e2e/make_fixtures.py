@@ -171,8 +171,8 @@ def rank_problem() -> dict:
         problem, "information.columns", ["member", "item_id", "ts"]
     )
     answers = [
-        ("role", "rank"), ("what", "試しの出力"), ("item", "1 件"),
-        ("baseline", "今のやり方"), ("evaluation.link", "良くなると損が減る"),
+        ("role", "rank"), ("what", "試しの出力"),
+        ("baseline", "今のやり方"),
         ("unit", "query"), ("output", "ranking"),
         ("target.source", "feedback"), ("method", "scratch"),
         ("evaluation.metric", "ndcg"), ("rank.user", "member"),
@@ -215,14 +215,13 @@ def anomaly_problem(name: str, score: str) -> dict:
         ("role", "predict"), ("unit", "row"), ("output", "value"),
         ("target.source", "few"), ("method", "scratch"),
         ("target.kind", "anomaly"), ("what", "機械の異常の度合い"),
-        ("item", "1 回の計測"), ("baseline", "決まった値を超えたら"),
+        ("baseline", "決まった値を超えたら"),
         ("anomaly.label", "is_anomaly"), ("anomaly.id", "reading_id"),
         ("anomaly.columns", ["temp", "vibration", "current"]),
         ("anomaly.score", score), ("anomaly.capacity", 5)
     ]
     if score == "autoencoder":
-        answers += [("evaluation.metric", "average_precision"),
-                    ("evaluation.link", "上位に異常が多いほど見逃しが減る")]
+        answers += [("evaluation.metric", "average_precision")]
     for key, value in answers:
         problem = ml_quest.answer(problem, f"ml.parts.0.{key}", value)
     problem["name"] = name
@@ -294,12 +293,11 @@ def uplift_problem() -> dict:
         ("target.source", "intervention"), ("method", "scratch"),
         ("autonomous", False), ("collect", "log"),
         ("what", "クーポンで買う確率がどれだけ上がるか"),
-        ("item", "顧客ごとの 1 行"), ("baseline", "全員に配る"),
+        ("baseline", "全員に配る"),
         ("uplift.treatment", "coupon"), ("uplift.outcome", "purchased"),
         ("uplift.outcome_kind", "binary"), ("uplift.id", "customer_id"),
         ("uplift.columns", ["age", "visits"]), ("uplift.k", 0.3),
-        ("evaluation.metric", "qini"),
-        ("evaluation.link", "効果の順が当たるほど配る費用が実る")
+        ("evaluation.metric", "qini")
     ]
     for key, value in answers:
         problem = ml_quest.answer(problem, f"ml.parts.0.{key}", value)
@@ -377,12 +375,11 @@ def price_problem() -> dict:
         ("target.source", "intervention"), ("method", "scratch"),
         ("autonomous", False), ("collect", "log"), ("varied", "price"),
         ("what", "値段を変えたときの売れた数"),
-        ("item", "商品と日ごとの 1 行"), ("baseline", "今の値段のまま"),
+        ("baseline", "今の値段のまま"),
         ("price.price", "price"), ("price.units", "units"),
         ("price.cost", "unit_cost"), ("price.product", "product_id"),
         ("price.id", "record_id"), ("price.columns", ["size", "weekday"]),
-        ("evaluation.metric", "mae"),
-        ("evaluation.link", "売れた数の外れが小さいほど利益の見込みが当たる")
+        ("evaluation.metric", "mae")
     ]
     for key, value in answers:
         problem = ml_quest.answer(problem, f"ml.parts.0.{key}", value)
@@ -464,15 +461,12 @@ def demand_problem() -> dict:
         ("role", "predict"), ("unit", "row"), ("output", "distribution"),
         ("target.kind", "demand"), ("target.source", "column"),
         ("method", "scratch"), ("what", "先の 7 日の売れる数"),
-        ("item", "商品と発注を決める日ごとの 1 行"),
         ("baseline", "前の 7 日と同じ数を発注する"),
         ("demand.product", "product_id"), ("demand.date", "date"),
         ("demand.units", "units"), ("demand.stock", "stock"),
         ("demand.id", "record_id"), ("demand.columns", ["size"]),
         ("demand.levels", [0.1, 0.9]),
-        ("evaluation.metric", "loss"),
-        ("evaluation.link", "pinball loss が小さいほど発注の数の損の見込みが"
-         "当たる")
+        ("evaluation.metric", "loss")
     ]
     for key, value in answers:
         problem = ml_quest.answer(problem, f"ml.parts.0.{key}", value)
