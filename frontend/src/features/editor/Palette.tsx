@@ -51,10 +51,10 @@ export function Palette({
     subgraph: true,
     ml_modelcontrol: true,
   })
-  // 部分モデルを加えたら, 検索で隠れないように検索を消す (通知が変わった
-  // 描画の中で前の通知と比べる)
   // 置く前に学習済みの重みを確認する欄を開いている部品の名前
   const [previewing, setPreviewing] = useState<string | null>(null)
+  // 部分モデルを加えたら, 検索で隠れないように検索を消す (通知が変わった
+  // 描画の中で前の通知と比べる)
   const [seen, setSeen] = useState(notice)
   if (notice !== seen) {
     setSeen(notice)

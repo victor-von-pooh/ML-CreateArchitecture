@@ -20,7 +20,7 @@ export function WeightsPreview({
 }) {
   const id = useId()
   const params = previewParams(unit)
-  // 欄の値 (文字は空, 真偽は部品の既定から始める)
+  // 欄の値 (部品の既定から始める. 文字の既定が無ければ空)
   const [values, setValues] = useState<Record<string, string | boolean>>(() =>
     Object.fromEntries(
       params.map((param) => [
