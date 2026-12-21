@@ -35,6 +35,7 @@ from ml_createarchitecture.project import (
     positive_int,
     recommended_example,
     same_file,
+    tokenizer_ref,
     unchecked_widths,
 )
 
@@ -171,7 +172,8 @@ def test_dataset_inputs_stub(
     body = response.json()
     assert body["inputs"] == [
         {"name": "x", "shape": [4, 7], "dtype": "float32",
-         "dataset_shape": [None, 7], "vocabulary": None}
+         "dataset_shape": [None, 7], "vocabulary": None,
+         "tokenizer": None}
     ]
     assert body["target_kind"] is None
     assert body["outputs"] == 3 and body["task"] == "classification"
@@ -336,7 +338,8 @@ def test_dataset_inputs_items(client: TestClient, tmp_path: Path) -> None:
     body = response.json()
     assert body["inputs"] == [{
         "name": "image", "shape": [4, 3, 32, 32], "dtype": "float32",
-        "dataset_shape": [None, 3, 32, 32], "vocabulary": None
+        "dataset_shape": [None, 3, 32, 32], "vocabulary": None,
+        "tokenizer": None
     }]
     assert body["target_kind"] == "mask" and body["task"] is None
     assert body["outputs"] == 3 and len(body["classes"]) == 3
@@ -1931,9 +1934,35 @@ def test_column_example(
     retired["ml"]["parts"][0]["method"] = "pretrained"
     assert recommended_example(retired, stages()) is None
 
-    # 文の入力は ML-Quest の文の雛形 (lstm_classifier) を引く
-    inputs[:] = [{"name": "tokens", "shape": [None, 5], "vocabulary": 9}]
+    # 自前の語彙の文は ML-Quest の文の雛形 (lstm_classifier) を引く
+    vocabulary = [{"name": "tokens", "shape": [None, 5], "vocabulary": 9}]
+    inputs[:] = vocabulary
     assert recommended_example(classification, stages()) == "lstm_classifier"
+
+    # 既製のモデルの tokenizer の文は, 一から学習では雛形無し (2 つの入力
+    # を lstm_classifier が読まないため)
+    tokenized = [
+        {"name": "input_ids", "shape": [None, 8], "dtype": "int64", "row": 0,
+         "tokenizer": {"model": "bert-base-uncased", "revision": "main"}},
+        {"name": "attention_mask", "shape": [None, 8], "dtype": "int64",
+         "row": 1},
+    ]
+    inputs[:] = tokenized
+    assert recommended_example(classification, stages()) is None
+
+    # 既製の重みを元に学ぶ作り方では, tokenizer の文に ML-Quest の既製の
+    # 重みの文の雛形を勧め, 自前の語彙の文には勧めない (既製のモデルは
+    # 自前の語彙の番号を読めないため)
+    text_example = quest.column_model_example(
+        quest.answer(classification, f"{quest.PART}.method", "head"), "text"
+    )
+    assert text_example == "bert_classifier"
+    for method in ("head", "partial", "finetune"):
+        based = quest.answer(classification, f"{quest.PART}.method", method)
+        inputs[:] = tokenized
+        assert recommended_example(based, stages()) == text_example
+        inputs[:] = vocabulary
+        assert recommended_example(based, stages()) is None
 
     # 入力が 2 つ, 読めない, データセットが無い場合は雛形無し
     inputs[:] = [{"name": "a", "shape": [None, 5]},
@@ -1952,6 +1981,36 @@ def test_column_example(
     record = stages()
     record["model"]["example"] = "unet_segmentation"
     assert recommended_example(classification, record) == "unet_segmentation"
+
+
+def test_tokenizer_ref() -> None:
+    """
+    model_inputs の tokenizer を, 名前のあるものだけモデルの名前と revision
+    にすることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # 名前と revision があればそのまま. revision が無いか空なら無し
+    ref = tokenizer_ref({"model": "bert-base-uncased", "revision": "v1"})
+    assert ref is not None
+    assert (ref.model, ref.revision) == ("bert-base-uncased", "v1")
+    ref = tokenizer_ref({"model": "bert-base-uncased", "revision": ""})
+    assert ref is not None and ref.revision is None
+
+    # 名前の無いものと辞書でないものは無し
+    for value in (None, {}, {"model": ""}, {"model": 3}, "bert"):
+        assert tokenizer_ref(value) is None, value
+
+    # 応答の入力に入る (画面が部品の model_name をそろえるため)
+    item = DatasetInput(
+        name="input_ids", shape=[4, 8], dtype="int64",
+        tokenizer=tokenizer_ref({"model": "bert-base-uncased"})
+    )
+    assert item.model_dump()["tokenizer"] == {
+        "model": "bert-base-uncased", "revision": None
+    }
 
 
 def test_input_kind(
@@ -1993,6 +2052,20 @@ def test_input_kind(
     for item, kind in cases:
         inputs[:] = [{"name": "x", **item}]
         assert input_kind(dataset) == kind, item
+
+    # 既製のモデルの tokenizer の文 (input_ids と attention_mask の 2 つで,
+    # input_ids が tokenizer を持つ). tokenizer が無いか名前が違えば見分けない
+    ids = {"name": "input_ids", "shape": [None, 8], "dtype": "int64",
+           "tokenizer": {"model": "bert-base-uncased", "revision": "main"}}
+    mask = {"name": "attention_mask", "shape": [None, 8], "dtype": "int64"}
+    inputs[:] = [ids, mask]
+    assert input_kind(dataset) == "pretrained_text"
+    inputs[:] = [{**ids, "tokenizer": None}, mask]
+    assert input_kind(dataset) is None
+    inputs[:] = [mask, ids]
+    assert input_kind(dataset) is None
+    inputs[:] = [ids, "attention_mask"]
+    assert input_kind(dataset) is None
 
 
 def test_problem_column_example(
@@ -2171,7 +2244,11 @@ def test_dataset_inputs_text_vocabulary(
         if expected is None:
             assert based is None
         else:
-            assert based == {"value": expected, "label": labels[expected]}
+            # 文の入力で勧める例は ML-Quest の対応表から引く
+            assert based == {
+                "value": expected, "label": labels[expected],
+                "text_example": quest.column_model_example(problem, "text")
+            }
 
 
 def table_generation_problem(ml_quest: Any) -> dict[str, Any]:
@@ -2814,7 +2891,7 @@ def test_dataset_inputs_anomaly(client: TestClient, tmp_path: Path) -> None:
         assert body["task"] == "anomaly"
         assert body["inputs"] == [{
             "name": "x", "shape": [4, 3], "dtype": "float32",
-            "dataset_shape": [None, 3], "vocabulary": None
+            "dataset_shape": [None, 3], "vocabulary": None, "tokenizer": None
         }]
         assert body["outputs"] == 3
         assert body["anomaly"] == {
@@ -3102,7 +3179,7 @@ def test_dataset_inputs_uplift(client: TestClient, tmp_path: Path) -> None:
     assert body["task"] == "uplift" and body["target"] == "purchased"
     assert body["inputs"] == [{
         "name": "x", "shape": [4, 5], "dtype": "float32",
-        "dataset_shape": [None, 5], "vocabulary": None
+        "dataset_shape": [None, 5], "vocabulary": None, "tokenizer": None
     }]
     assert body["outputs"] == 1
     assert body["uplift"] == {
@@ -3527,7 +3604,7 @@ def test_dataset_inputs_price(client: TestClient, tmp_path: Path) -> None:
     assert body["task"] == "price" and body["target"] == "units"
     assert body["inputs"] == [{
         "name": "x", "shape": [4, 5], "dtype": "float32",
-        "dataset_shape": [None, 5], "vocabulary": None
+        "dataset_shape": [None, 5], "vocabulary": None, "tokenizer": None
     }]
     assert body["outputs"] == 1
     assert body["uplift"] is None
@@ -3819,7 +3896,7 @@ def test_dataset_inputs_demand(client: TestClient, tmp_path: Path) -> None:
     assert body["task"] == "demand" and body["target"] == "demand"
     assert body["inputs"] == [{
         "name": "x", "shape": [4, 5], "dtype": "float32",
-        "dataset_shape": [None, 5], "vocabulary": None
+        "dataset_shape": [None, 5], "vocabulary": None, "tokenizer": None
     }]
     assert body["outputs"] == 4
     assert body["price"] is None

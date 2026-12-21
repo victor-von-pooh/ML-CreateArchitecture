@@ -112,6 +112,10 @@ READ_ERRORS = (
 # 既製の重みを元に学ぶ作り方 (ML-Quest の作り方の値)
 BASED_METHODS = ("head", "partial", "finetune")
 
+# データセットの文の入力の種類 (input_kind. 自前の語彙の番号と, 既製の
+# モデルの tokenizer の番号)
+TEXT_KINDS = ("text", "pretrained_text")
+
 # parquet の表を読む部品 (pandas が使う. 追加の依存 project で pyarrow を
 # 入れる)
 PARQUET_READERS = ("pyarrow", "fastparquet")
@@ -155,6 +159,15 @@ class TargetBody(BaseModel):
     )
 
 
+class TokenizerRef(BaseModel):
+    # 文を番号にした既製のモデルの tokenizer (ML-EDA の model_inputs の
+    # tokenizer)
+    model: str = Field(description="モデルの名前 (Hugging Face の名前)")
+    revision: Optional[str] = Field(
+        default=None, description="リビジョン (ブランチかコミット)"
+    )
+
+
 class DatasetInput(BaseModel):
     # モデルの入力の名前, 形の例 (バッチの次元を含む), 型と, データセットの
     # 形 (決まらない次元は null)
@@ -168,6 +181,11 @@ class DatasetInput(BaseModel):
     vocabulary: Optional[int] = Field(
         default=None,
         description="文の語の番号の入力の語彙の大きさ (埋め込みの数)"
+    )
+    tokenizer: Optional[TokenizerRef] = Field(
+        default=None,
+        description="既製のモデルの tokenizer で番号にした文の入力 "
+        "(input_ids) の, 当てはめた tokenizer のモデルの名前と revision"
     )
 
 
@@ -231,6 +249,12 @@ class BasedMethod(BaseModel):
     label: str = Field(
         description="作り方の名前 (ML-Quest の作り方の選択肢の名前. 無ければ"
         "値)"
+    )
+    text_example: Optional[str] = Field(
+        default=None,
+        description="入力が既製のモデルの tokenizer で番号にした文のときに, "
+        "この作り方で勧める同梱の例の名前 (ML-Quest の "
+        "column_model_example. 無ければ無し)"
     )
 
 
@@ -690,6 +714,36 @@ def positive_int(value: Any) -> Optional[int]:
     )
 
     return number
+
+
+def tokenizer_ref(value: Any) -> Optional[TokenizerRef]:
+    """
+    model_inputs の入力の tokenizer を, モデルの名前と revision にする関数
+
+    Parameters
+    ----------
+    value: Any
+        model_inputs の入力の tokenizer ({model, revision})
+
+    Returns
+    ----------
+    tokenizer: Optional[TokenizerRef]
+        モデルの名前と revision (名前が文字列でなければ None)
+    """
+    # 名前の無いものは使わない (部品の model_name にそろえられないため)
+    tokenizer = None
+    if not isinstance(value, dict):
+        return tokenizer
+    model = value.get("model")
+    revision = value.get("revision")
+    if isinstance(model, str) and model:
+        tokenizer = TokenizerRef(
+            model=model,
+            revision=revision if isinstance(revision, str) and revision
+            else None
+        )
+
+    return tokenizer
 
 
 def example_shape(shape: Any) -> list[int]:
@@ -1155,9 +1209,11 @@ def based_method(problem: Any) -> Optional[BasedMethod]:
     """
     問題の設定の作り方が既製の重みを元に学ぶなら, その作り方を返す関数
 
-    画面は, 入力が文のときにこれを見て, 文の雛形を勧めずに作り方を変える
-    案内を出す (学習のスクリプトは, 作り方が既製の重みを元に学ぶのに定義に
-    既製の重みを読むノードが無いと止まるため)
+    画面は, 入力が自前の語彙で番号にした文のときにこれを見て, 一から学習の
+    文の雛形を勧めずに, 文を既製のモデルの tokenizer で書き出し直す案内を
+    出す (既製のモデルは自前の語彙の番号を読めず, 学習のスクリプトは, 作り方
+    が既製の重みを元に学ぶのに定義に既製の重みを読むノードが無いと止まる
+    ため). 書き出し直したときに勧める例の名前も添える
 
     Parameters
     ----------
@@ -1167,8 +1223,9 @@ def based_method(problem: Any) -> Optional[BasedMethod]:
     Returns
     ----------
     method: Optional[BasedMethod]
-        作り方の値と名前 (作り方が頭だけ, 一部, 全体の微調整でないか,
-        読めなければ None. 要らなくなった問いの古い答えは除外)
+        作り方の値と名前と, 文の入力で勧める例の名前 (作り方が頭だけ, 一部,
+        全体の微調整でないか, 読めなければ None. 要らなくなった問いの古い
+        答えは除外)
     """
     # 答えの読み方と作り方の名前は ML-Quest に任せる
     quest = load_library("ml_quest", "active_value")
@@ -1184,8 +1241,19 @@ def based_method(problem: Any) -> Optional[BasedMethod]:
         if isinstance(item, dict)
     }
     label = labels.get(value)
+
+    # 文の入力で勧める例 (対応表は ML-Quest. 古い ML-Quest と, 段に分けた
+    # 問題などで引けなければ無し)
+    choose = getattr(quest, "column_model_example", None)
+    try:
+        example = None if choose is None else known_example(
+            choose(problem, "text")
+        )
+    except READ_ERRORS:
+        example = None
     method = BasedMethod(
-        value=value, label=label if isinstance(label, str) else value
+        value=value, label=label if isinstance(label, str) else value,
+        text_example=example
     )
 
     return method
@@ -1790,7 +1858,8 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
             name=str(item["name"]), shape=example_shape(item.get("shape")),
             dtype=str(item.get("dtype") or "float32"),
             dataset_shape=list(item["shape"]),
-            vocabulary=positive_int(item.get("vocabulary"))
+            vocabulary=positive_int(item.get("vocabulary")),
+            tokenizer=tokenizer_ref(item.get("tokenizer"))
         )
         for item in info["inputs"] if isinstance(item, dict)
         and "name" in item
@@ -2072,6 +2141,10 @@ def input_kind(dataset: Path) -> Optional[str]:
     """
     書き出したデータセットの入力が画像, 文, 点群, 表のどれかを返す関数
 
+    文は, 自前の語彙で番号にしたもの (text) と, 既製のモデルの tokenizer で
+    番号にしたもの (pretrained_text) を分ける. 既製のモデルは自前の語彙の
+    番号を読めず, 一から学習の雛形は 2 つの入力を読まないため
+
     Parameters
     ----------
     dataset: Path
@@ -2081,9 +2154,10 @@ def input_kind(dataset: Path) -> Optional[str]:
     ----------
     kind: Optional[str]
         image (4 次元の入力 1 つ), text (語彙の大きさを持つ 2 次元の入力
-        1 つ), pointcloud ((バッチ, 点の数, 3) の float32 の入力 1 つ) か
-        table (他の 2 次元の入力 1 つ). 読めない, 入力が 1 つでない, 他の
-        形の場合は None
+        1 つ), pretrained_text (tokenizer を持つ input_ids と
+        attention_mask の 2 つ), pointcloud ((バッチ, 点の数, 3) の
+        float32 の入力 1 つ) か table (他の 2 次元の入力 1 つ). 読めない,
+        入力が 1 つでない (pretrained_text を除く), 他の形の場合は None
     """
     # 説明だけを読む ML-EDA の入力の求め方 (無い, 読めない場合は雛形無し)
     kind = None
@@ -2095,7 +2169,19 @@ def input_kind(dataset: Path) -> Optional[str]:
     except (HTTPException, ImportError, *READ_ERRORS):
         return kind
     inputs = info.get("inputs") if isinstance(info, dict) else None
-    if not isinstance(inputs, list) or len(inputs) != 1:
+    if not isinstance(inputs, list):
+        return kind
+    names = [
+        item.get("name") if isinstance(item, dict) else None
+        for item in inputs
+    ]
+    if names == ["input_ids", "attention_mask"] and tokenizer_ref(
+        inputs[0].get("tokenizer")
+    ) is not None:
+        # 既製のモデルの tokenizer で番号にした文 (ML-EDA の model_inputs)
+        kind = "pretrained_text"
+        return kind
+    if len(inputs) != 1:
         return kind
     item = inputs[0]
     if not isinstance(item, dict):
@@ -2134,7 +2220,9 @@ def recommended_example(problem: Any, stages: Any) -> Optional[str]:
         選べる作り方 (一から学習か既製の重みを元に学ぶ) を答えた列の
         予測だけ, 記録のデータセットの入力の種類 (このアプリが読んで求める) を渡した
         ML-Quest の column_model_example で選ぶ (無ければ None. 当たるかは
-        column_model_applies で先に判定し, 当たらなければデータセットを読まない)
+        column_model_applies で先に判定し, 当たらなければデータセットを読まない).
+        文は, 既製の重みを元に学ぶなら tokenizer で番号にしたもの, 一から
+        学習なら自前の語彙で番号にしたものだけを文として渡す
 
     Raises
     ----------
@@ -2162,6 +2250,11 @@ def recommended_example(problem: Any, stages: Any) -> Optional[str]:
         kind = input_kind(absolute_path(dataset))
     except HTTPException:
         return example
+    # 文は, 番号の付け方が作り方に合うときだけ ML-Quest に文として渡す
+    # (既製の重みは tokenizer の番号, 一から学習は自前の語彙の番号)
+    if kind in TEXT_KINDS:
+        based = based_method(problem) is not None
+        kind = "text" if (kind == "pretrained_text") == based else None
     example = known_example(choose(problem, kind))
 
     return example

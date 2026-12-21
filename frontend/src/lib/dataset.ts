@@ -10,13 +10,34 @@ export const TEXT_HEAD_NOTE =
   '入力は文の単語の番号なので、全結合の head は置いていません。「開く」の同梱の例から lstm_classifier を開き、もう一度入力と出力を作ってください。'
 
 /**
- * 文の入力で, 問題の設定の作り方が既製の重みを元に学ぶときの通知 (lstm_classifier を勧めない).
- * 学習のスクリプトは既製の重みを読むノードが無いと止まり, 文を読む既製のモデルはまだ最後まで学習できないため
+ * 自前の語彙で番号にした文の入力で, 問題の設定の作り方が既製の重みを元に学ぶときの通知
+ * (lstm_classifier を勧めない). 既製のモデルは自前の語彙の番号を読めないので, データの分析の
+ * 段階で文を既製のモデルの tokenizer で書き出し直す案内にする. 手順の名前は ML-EDA の手順の名前
  *
  * @param label - 作り方の名前 (ML-Quest の作り方の選択肢の名前)
+ * @param example - 書き出し直したときに勧める同梱の例の名前 (ML-Quest が決める. 無ければ null)
  */
-export function textBasedNote(label: string): string {
-  return `作り方が「${label}」なので、既製の重みを読む部品が要ります。文を読む既製のモデルは、まだ最後まで学習できません。${STAGE_NAMES.problem}で作り方を「一から学習」に変えてください。`
+export function textBasedNote(label: string, example: string | null = null): string {
+  const after = example ? `書き出し直すと、既製のモデルを読む雛形 ${example} を勧めます。` : ''
+  return `作り方が「${label}」ですが、データセットの文は「語彙の作成とトークン化」で番号にしてあり、既製のモデルはこの番号を読めません。${STAGE_NAMES.data}の段階で、文の前処理を「既製のモデルの tokenizer でトークン化」に替えて書き出し直してください。${after}`
+}
+
+/**
+ * 既製のモデルの tokenizer で番号にした文の入力で, 部品の無い定義から入力と出力を作ったときの
+ * 通知 (head を置かない). 作り方が既製の重みを元に学ぶなら勧める例を開く案内にし, 一から学習
+ * なら作り方を変える案内にする (一から学習の雛形は tokenizer の 2 つの入力を読まないため)
+ *
+ * @param model - tokenizer のモデルの名前
+ * @param based - 作り方が既製の重みを元に学ぶか
+ * @param example - 勧める同梱の例の名前 (無ければ null)
+ */
+export function pretrainedTextNote(model: string, based: boolean, example: string | null): string {
+  const head = `入力は既製のモデル ${model} の tokenizer の番号なので、全結合の head は置いていません。`
+  if (!based)
+    return `${head}既製のモデルで読むので、${STAGE_NAMES.problem}で作り方を既製の重みを元に学ぶもの（頭だけ学習など）に変えてください。`
+  return example
+    ? `${head}「開く」の同梱の例から ${example} を開き、もう一度入力と出力を作ってください。`
+    : `${head}左の一覧から既製のモデルを読む hf の部品を置き、input_ids と attention_mask をつないでください。`
 }
 
 /** torchvision のモデルを名前で作る部品 (3 チャンネルの画像を読む) */
@@ -41,6 +62,8 @@ export interface DatasetInput {
   dataset_shape?: (number | null)[]
   /** 文の語の番号の入力の語彙の大きさ (語の番号の上限 + 1. 文でなければ無い) */
   vocabulary?: number | null
+  /** 既製のモデルの tokenizer で番号にした文の入力 (input_ids) の, tokenizer のモデルの名前と revision */
+  tokenizer?: { model: string; revision?: string | null } | null
 }
 
 /** 表の生成の符号化した行の幅と内訳 (ML-Quest の table_encoding) */
@@ -185,7 +208,7 @@ export interface DatasetInfo {
   /** 需要の記録のデータセットで, 入力 x の幅にした学習に使う列の数, 数えない列と学ぶ水準 (他は無い) */
   demand?: DemandWidth | null
   /** 問題の設定の作り方が既製の重みを元に学ぶ (頭だけ, 一部, 全体の微調整) なら, 作り方の値と名前 (他は無い) */
-  based?: { value: string; label: string } | null
+  based?: { value: string; label: string; text_example?: string | null } | null
   /**
    * 入力の名前から, 骨組みがデータセットの入力の最後の次元に足す数 (ML-Quest の約束の入力の offset.
    * 効果の見積もりの S-learner の処置の列の 1. 足さない入力は無い)
@@ -197,8 +220,11 @@ export interface DatasetInfo {
 export interface DatasetApplied {
   spec: Spec
   notes: string[]
-  /** 問題の設定の段階へ戻って作り方を変える必要があるか (文の入力で作り方が既製の重みを元に学ぶとき) */
-  backToProblem?: boolean
+  /**
+   * 戻ってやり直す段階 (文の入力で, 作り方と文の番号の付け方が合わないとき. 問題の設定で作り方を
+   * 変えるか, データの分析で文を書き出し直す)
+   */
+  backTo?: 'problem' | 'data'
 }
 
 /** 雛形の書き換える場所 (API の TemplatePlace. 種類 input は入力の形の軸, param はノードの引数, shape はノードの引数 shape の要素) */
@@ -950,6 +976,9 @@ export function applyDatasetInputs(
         : [],
     ),
   )
+  const tokenizers = new Map(
+    info.inputs.flatMap((item) => (item.tokenizer ? [[item.name, item.tokenizer] as const] : [])),
+  )
   const nodes = { ...next.nodes }
   for (const wire of specWires(next, units)) {
     const shape = shapes.get(wire.source)
@@ -964,6 +993,21 @@ export function applyDatasetInputs(
       if (!hasParam(units, current.unit, param) || current.params?.[param] === size) continue
       nodes[wire.target] = { ...current, params: { ...current.params, [param]: size } }
       notes.push(`${wire.target} の ${param} を ${size} にしました。`)
+    }
+    // 既製のモデルの tokenizer の番号は, 同じモデルの重みでしか意味を持たないので, 入力に直に
+    // つながる部品のモデルの名前とリビジョンを tokenizer にそろえる
+    const tokenizer = tokenizers.get(wire.source)
+    if (tokenizer) {
+      const named: [string, string][] = [['model_name', tokenizer.model]]
+      if (tokenizer.revision) named.push(['revision', tokenizer.revision])
+      for (const [param, value] of named) {
+        const current = nodes[wire.target]!
+        if (!hasParam(units, current.unit, param) || current.params?.[param] === value) continue
+        nodes[wire.target] = { ...current, params: { ...current.params, [param]: value } }
+        notes.push(
+          `${wire.target} の ${param} を、データセットの tokenizer と同じ ${value} にしました。`,
+        )
+      }
     }
     // 既製のモデル (tv.Model) は 3 チャンネルの画像だけを読み, チャンネルの引数を持たない
     if (shape.length === 4 && node.unit === TV_MODEL_UNIT && shape[1] !== 3) {
@@ -994,14 +1038,26 @@ export function applyDatasetInputs(
   const outputNames = Object.keys(next.outputs)
   if (Object.keys(next.nodes).length === 0 && outputNames.length === 0) {
     // 文の入力 (単語の番号) は全結合では読めず学習で止まるので, head を置かずに雛形へ案内する.
-    // 作り方が既製の重みを元に学ぶなら, 雛形 (一から学習) は合わないので作り方を変える案内にする
+    // 作り方が既製の重みを元に学ぶなら, 一から学習の雛形は合わないので, 文を既製のモデルの
+    // tokenizer で書き出し直す案内にする
     if (typeof first.vocabulary === 'number') {
       if (info.based) {
-        notes.push(textBasedNote(info.based.label))
-        return { spec: next, notes, backToProblem: true }
+        notes.push(textBasedNote(info.based.label, info.based.text_example ?? null))
+        return { spec: next, notes, backTo: 'data' }
       }
       notes.push(TEXT_HEAD_NOTE)
       return { spec: next, notes }
+    }
+    // 既製のモデルの tokenizer で番号にした文も全結合では読めないので, head を置かない
+    if (first.tokenizer) {
+      notes.push(
+        pretrainedTextNote(
+          first.tokenizer.model,
+          Boolean(info.based),
+          info.based?.text_example ?? null,
+        ),
+      )
+      return info.based ? { spec: next, notes } : { spec: next, notes, backTo: 'problem' }
     }
     // 部品の無い定義は, 2 次元の入力に全結合の head を置いて出力 out につなぐ
     if (first.shape.length === 2 && units.get(HEAD_UNIT)?.available && !('head' in next.inputs)) {
