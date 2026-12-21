@@ -253,7 +253,7 @@
     "/api/examples": {
       "get": {
         "summary": "List Example Models",
-        "description": "ML-ModelControl に同梱した例のモデルの一覧を返す関数\n\nParameters\n----------\nNone\n\nReturns\n----------\nexamples: list[ExampleSummary]\n    例の名前と説明",
+        "description": "ML-ModelControl に同梱した例のモデルの一覧を返す関数\n\nParameters\n----------\nNone\n\nReturns\n----------\nexamples: list[ExampleSummary]\n    例の名前と説明, 学習済みの重みを読むノード",
         "operationId": "list_example_models",
         "responses": {
           "200": {
@@ -1453,6 +1453,14 @@
           "description": {
             "type": "string",
             "title": "Description"
+          },
+          "weights": {
+            "items": {
+              "$ref": "#/components/schemas/ExampleWeights"
+            },
+            "type": "array",
+            "title": "Weights",
+            "default": []
           }
         },
         "type": "object",
@@ -1461,6 +1469,30 @@
           "description"
         ],
         "title": "ExampleSummary"
+      },
+      "ExampleWeights": {
+        "properties": {
+          "node": {
+            "type": "string",
+            "title": "Node"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Params",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": [
+          "node",
+          "unit"
+        ],
+        "title": "ExampleWeights"
       },
       "ExperimentBody": {
         "properties": {
@@ -2172,6 +2204,17 @@
               }
             ],
             "title": "Size Bytes"
+          },
+          "num_params": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Num Params"
           },
           "unknown_reason": {
             "anyOf": [
@@ -3215,6 +3258,17 @@
               }
             ],
             "title": "Size Bytes"
+          },
+          "num_params": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Num Params"
           },
           "unknown_reason": {
             "anyOf": [

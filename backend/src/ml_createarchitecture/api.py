@@ -21,7 +21,7 @@ from ml_modelcontrol import (
     pretrained_info,
     validate,
 )
-from ml_modelcontrol.pretrained import gated_error
+from ml_modelcontrol.pretrained import gated_error, loads_weights
 from pydantic import BaseModel
 
 from ml_createarchitecture.settings import MODULES_ENV
@@ -452,8 +452,9 @@ class PretrainedInfo(BaseModel):
     # 学習済みの重みのライセンスの情報 (ML-ModelControl の pretrained_info).
     # 分類 (commercial, noncommercial, unknown), 警告するか, 画面に出す説明,
     # どこから読んだか, 推論パッケージに写せるか, 読んだバージョン, 作者, 表示の
-    # 義務, 出どころの表記の例, 重みの大きさ (バイト数), 分からない理由の印,
-    # 分類の元 (配布元の記載なら source, 使う人の記載なら user)
+    # 義務, 出どころの表記の例, 重みの大きさ (バイト数), パラメータ数,
+    # 分からない理由の印, 分類の元 (配布元の記載なら source, 使う人の記載
+    # なら user)
     unit: str
     library: str
     model: str
@@ -474,6 +475,7 @@ class PretrainedInfo(BaseModel):
     attribution: str = ""
     credit: Optional[str] = None
     size_bytes: Optional[int] = None
+    num_params: Optional[int] = None
     unknown_reason: Optional[str] = None
     basis: str = "source"
 
@@ -721,10 +723,56 @@ def build_error(error: Exception) -> WeightsResult:
     return result
 
 
+class ExampleWeights(BaseModel):
+    # 例の中で学習済みの重みを読むノード (部分モデルの中は . でつなぐ),
+    # 部品の名前, 引数の値 (POST /api/pretrained にそのまま渡せるもの)
+    node: str
+    unit: str
+    params: dict[str, Any] = {}
+
+
 class ExampleSummary(BaseModel):
-    # 例の名前と説明
+    # 例の名前と説明, 学習済みの重みを読むノード
     name: str
     description: str
+    weights: list[ExampleWeights] = []
+
+
+def example_weights(spec: dict[str, Any]) -> list[ExampleWeights]:
+    """
+    例の定義から, 学習済みの重みを読むノードを取り出す関数
+
+    開く前にライセンスと大きさを出すための材料で, ネットワークは使わない
+    (配布元の情報は画面が POST /api/pretrained で読む)
+
+    Parameters
+    ----------
+    spec: dict[str, Any]
+        例の定義
+
+    Returns
+    ----------
+    weights: list[ExampleWeights]
+        重みを読むノード (本体, 部分モデルの順)
+    """
+    # 本体と部分モデルのノードを, 部品の引数の値で重みを読むかを見て集める
+    graphs = [("", spec.get("nodes") or {})]
+    for sub, graph in (spec.get("subgraphs") or {}).items():
+        graphs.append((f"{sub}.", (graph or {}).get("nodes") or {}))
+    weights = []
+    for prefix, nodes in graphs:
+        for name, node in nodes.items():
+            params = node.get("params") or {}
+            try:
+                unit = get_unit(node.get("unit", ""))
+            except KeyError:
+                continue
+            if isinstance(params, dict) and loads_weights(unit, params):
+                weights.append(ExampleWeights(
+                    node=f"{prefix}{name}", unit=unit.name, params=params
+                ))
+
+    return weights
 
 
 @router.get("/examples")
@@ -739,9 +787,14 @@ def list_example_models() -> list[ExampleSummary]:
     Returns
     ----------
     examples: list[ExampleSummary]
-        例の名前と説明
+        例の名前と説明, 学習済みの重みを読むノード
     """
-    examples = [ExampleSummary(**item) for item in list_examples()]
+    examples = [
+        ExampleSummary(
+            **item, weights=example_weights(load_example(item["name"]))
+        )
+        for item in list_examples()
+    ]
 
     return examples
 

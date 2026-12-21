@@ -737,7 +737,12 @@ function Editor() {
   // 部品のノードを選んでいる場合は, その右 (接続先になることが多い) に置く
   // focus: キーボードで置いた場合 (検索欄の Enter) は詳細の最初の欄に移る
   // at: 部品の一覧からキャンバスに落とした位置 (その場所に置き, 線は引かない)
-  const add = (unit: UnitSpec, focus = false, at?: { x: number; y: number }) => {
+  const add = (
+    unit: UnitSpec,
+    focus = false,
+    at?: { x: number; y: number },
+    params?: Record<string, unknown>,
+  ) => {
     if (editingName && makesCycle(spec.subgraphs, editingName, unit.name)) {
       notify(`${unit.name} は sub.${editingName} の中に置けません (互いに使い合うため)。`)
       return
@@ -747,8 +752,22 @@ function Editor() {
       from?.ui?.x !== undefined && from.ui.y !== undefined
         ? { x: from.ui.x + 280, y: from.ui.y }
         : undefined
-    const placed = addNode(spec, unit, at ?? center(unitSize(unit), near))
-    const name = Object.keys(placed.nodes).find((key) => !(key in spec.nodes)) ?? null
+    const added = addNode(spec, unit, at ?? center(unitSize(unit), near))
+    const name = Object.keys(added.nodes).find((key) => !(key in spec.nodes)) ?? null
+    // 部品の一覧で選んだ学習済みの重みの引数の値を書く
+    const placed =
+      params && name
+        ? {
+            ...added,
+            nodes: {
+              ...added.nodes,
+              [name]: {
+                ...added.nodes[name]!,
+                params: { ...added.nodes[name]!.params, ...params },
+              },
+            },
+          }
+        : added
     // 選んでいる入力かノードがあれば, つなぎ方が決まる場合はそこから線を引く
     const units = new Map(unitMap).set(unit.name, unit)
     const next =
@@ -1394,6 +1413,7 @@ function Editor() {
                     units={paletteUnits}
                     notice={notice}
                     onAdd={add}
+                    onAddWith={(unit, params) => add(unit, false, undefined, params)}
                     onImport={() => setImporting(true)}
                     refreshable={refreshable}
                     onRefresh={(unit) => void refresh(unit.name.slice(SUBGRAPH_PREFIX.length))}
