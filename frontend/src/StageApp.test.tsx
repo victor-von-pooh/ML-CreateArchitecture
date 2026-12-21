@@ -1302,7 +1302,7 @@ describe('StageApp', () => {
       const data = await applyTextBased({}, '全体を微調整', 'finetune')
       expect(
         within(data).getByText(
-          '作り方が「全体を微調整」ですが、データセットの文は「語彙の作成とトークン化」で番号にしてあり、既製のモデルはこの番号を読めません。データの分析の段階で、文の前処理を「既製のモデルの tokenizer でトークン化」に替えて書き出し直してください。書き出し直すと、既製のモデルを読む雛形 bert_classifier を勧めます。',
+          '作り方が「全体を微調整」ですが、データセットの文は「語彙の作成とトークン化」で番号にしてあります。既製のモデルはこの番号を読めません。データの分析の段階で、文の前処理を「既製のモデルの tokenizer でトークン化」に替えて書き出し直してください。書き出し直すと、既製のモデルを読む雛形 bert_classifier を勧めます。',
         ),
       ).toBeInTheDocument()
       expect(within(data).queryByRole('button', { name: 'データの分析の段階へ' })).toBeNull()

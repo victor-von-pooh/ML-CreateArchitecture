@@ -19,7 +19,7 @@ export const TEXT_HEAD_NOTE =
  */
 export function textBasedNote(label: string, example: string | null = null): string {
   const after = example ? `書き出し直すと、既製のモデルを読む雛形 ${example} を勧めます。` : ''
-  return `作り方が「${label}」ですが、データセットの文は「語彙の作成とトークン化」で番号にしてあり、既製のモデルはこの番号を読めません。${STAGE_NAMES.data}の段階で、文の前処理を「既製のモデルの tokenizer でトークン化」に替えて書き出し直してください。${after}`
+  return `作り方が「${label}」ですが、データセットの文は「語彙の作成とトークン化」で番号にしてあります。既製のモデルはこの番号を読めません。${STAGE_NAMES.data}の段階で、文の前処理を「既製のモデルの tokenizer でトークン化」に替えて書き出し直してください。${after}`
 }
 
 /**
@@ -34,7 +34,7 @@ export function textBasedNote(label: string, example: string | null = null): str
 export function pretrainedTextNote(model: string, based: boolean, example: string | null): string {
   const head = `入力は既製のモデル ${model} の tokenizer の番号なので、全結合の head は置いていません。`
   if (!based)
-    return `${head}既製のモデルで読むので、${STAGE_NAMES.problem}で作り方を既製の重みを元に学ぶもの（頭だけ学習など）に変えてください。`
+    return `${head}この番号は既製のモデルでしか読めません。${STAGE_NAMES.problem}の段階で、作り方を既製の重みを元に学ぶもの (頭だけ学習など) に変えてください。`
   return example
     ? `${head}「開く」の同梱の例から ${example} を開き、もう一度入力と出力を作ってください。`
     : `${head}左の一覧から既製のモデルを読む hf の部品を置き、input_ids と attention_mask をつないでください。`
@@ -495,6 +495,11 @@ const RESHAPE_UNIT = 'op.Reshape'
 /** 部品が引数を持つか (登録簿の引数の一覧で見る) */
 function hasParam(units: Map<string, UnitSpec>, unit: string, name: string): boolean {
   return units.get(unit)?.params.some((param) => param.name === name) ?? false
+}
+
+/** 部品の引数の既定値 (部品か引数が無ければ undefined) */
+function paramDefault(units: Map<string, UnitSpec>, unit: string, name: string): unknown {
+  return units.get(unit)?.params.find((param) => param.name === name)?.default ?? undefined
 }
 
 /** 入力か, それを使う入力元があるか */
@@ -995,19 +1000,37 @@ export function applyDatasetInputs(
       notes.push(`${wire.target} の ${param} を ${size} にしました。`)
     }
     // 既製のモデルの tokenizer の番号は, 同じモデルの重みでしか意味を持たないので, 入力に直に
-    // つながる部品のモデルの名前とリビジョンを tokenizer にそろえる
+    // つながる部品のモデルの名前とリビジョンを tokenizer にそろえる. tokenizer がリビジョンを
+    // 持たない (既定のリビジョンで読んだ) ときは, 部品のリビジョンも部品の既定に戻す (前の
+    // 定義の別のリビジョンが残ると, 番号と重みが合わなくなるため)
     const tokenizer = tokenizers.get(wire.source)
     if (tokenizer) {
+      const current = nodes[wire.target]!
+      const params: Record<string, unknown> = { ...current.params }
+      const before = notes.length
       const named: [string, string][] = [['model_name', tokenizer.model]]
       if (tokenizer.revision) named.push(['revision', tokenizer.revision])
       for (const [param, value] of named) {
-        const current = nodes[wire.target]!
-        if (!hasParam(units, current.unit, param) || current.params?.[param] === value) continue
-        nodes[wire.target] = { ...current, params: { ...current.params, [param]: value } }
+        if (!hasParam(units, current.unit, param) || params[param] === value) continue
+        params[param] = value
         notes.push(
           `${wire.target} の ${param} を、データセットの tokenizer と同じ ${value} にしました。`,
         )
       }
+      const fallback = paramDefault(units, current.unit, 'revision')
+      if (
+        !tokenizer.revision &&
+        hasParam(units, current.unit, 'revision') &&
+        params.revision !== undefined &&
+        params.revision !== fallback
+      ) {
+        delete params.revision
+        notes.push(
+          `データセットの tokenizer は既定のリビジョンで読んだものなので、${wire.target} の revision を既定${typeof fallback === 'string' ? ` (${fallback}) ` : ''}に戻しました。`,
+        )
+      }
+      if (notes.length > before)
+        nodes[wire.target] = { ...current, params: params as typeof current.params }
     }
     // 既製のモデル (tv.Model) は 3 チャンネルの画像だけを読み, チャンネルの引数を持たない
     if (shape.length === 4 && node.unit === TV_MODEL_UNIT && shape[1] !== 3) {

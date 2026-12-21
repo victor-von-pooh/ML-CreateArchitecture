@@ -102,6 +102,13 @@ const units = new Map([
     'hf.AutoModel',
     {
       ...unit('hf.AutoModel', ['model_name', 'pretrained', 'revision', 'local_files_only']),
+      // revision の既定は部品の定義の値 (main)
+      params: unit('hf.AutoModel', [
+        'model_name',
+        'pretrained',
+        'revision',
+        'local_files_only',
+      ]).params.map((param) => (param.name === 'revision' ? { ...param, default: 'main' } : param)),
       inputs: [
         { name: 'input_ids', description: '', optional: false, variadic: false },
         { name: 'attention_mask', description: '', optional: true, variadic: false },
@@ -271,7 +278,7 @@ describe('applyDatasetInputs', () => {
     expect(applied.spec.nodes).toEqual({})
     expect(applied.backTo).toBe('data')
     expect(applied.notes.at(-1)).toBe(
-      '作り方が「既製の特徴の上に頭だけ学習」ですが、データセットの文は「語彙の作成とトークン化」で番号にしてあり、既製のモデルはこの番号を読めません。データの分析の段階で、文の前処理を「既製のモデルの tokenizer でトークン化」に替えて書き出し直してください。書き出し直すと、既製のモデルを読む雛形 bert_classifier を勧めます。',
+      '作り方が「既製の特徴の上に頭だけ学習」ですが、データセットの文は「語彙の作成とトークン化」で番号にしてあります。既製のモデルはこの番号を読めません。データの分析の段階で、文の前処理を「既製のモデルの tokenizer でトークン化」に替えて書き出し直してください。書き出し直すと、既製のモデルを読む雛形 bert_classifier を勧めます。',
     )
     const joined = applied.notes.join('\n')
     expect(joined).not.toContain('lstm_classifier')
@@ -311,7 +318,7 @@ describe('applyDatasetInputs', () => {
     expect(applied.spec.nodes).toEqual({})
     expect(applied.backTo).toBe('problem')
     expect(applied.notes.at(-1)).toBe(
-      '入力は既製のモデル cl-tohoku/bert-base-japanese-v3 の tokenizer の番号なので、全結合の head は置いていません。既製のモデルで読むので、問題の設定で作り方を既製の重みを元に学ぶもの（頭だけ学習など）に変えてください。',
+      '入力は既製のモデル cl-tohoku/bert-base-japanese-v3 の tokenizer の番号なので、全結合の head は置いていません。この番号は既製のモデルでしか読めません。問題の設定の段階で、作り方を既製の重みを元に学ぶもの (頭だけ学習など) に変えてください。',
     )
   })
 
@@ -336,6 +343,23 @@ describe('applyDatasetInputs', () => {
     expect(notes).toContain(
       'bert の revision を、データセットの tokenizer と同じ abc123 にしました。',
     )
+    // tokenizer がリビジョンを持たなければ, 部品に残った別のリビジョンを既定に戻す
+    const unpinned: DatasetInfo = {
+      ...text,
+      inputs: [
+        { ...TOKENIZED[0]!, tokenizer: { model: 'cl-tohoku/bert-base-japanese-v3' } },
+        TOKENIZED[1]!,
+      ],
+    }
+    const reset = applyDatasetInputs(spec, unpinned, units)
+    expect(reset.spec.nodes.bert!.params).toEqual({ model_name: 'cl-tohoku/bert-base-japanese-v3' })
+    expect(reset.notes).toContain(
+      'データセットの tokenizer は既定のリビジョンで読んだものなので、bert の revision を既定 (main) に戻しました。',
+    )
+    // 部品が既定のリビジョンなら書き換えず知らせない
+    const kept = applyDatasetInputs(bertSpec(), unpinned, units)
+    expect(kept.spec.nodes.bert!.params).toEqual({ model_name: 'cl-tohoku/bert-base-japanese-v3' })
+    expect(kept.notes.join('\n')).not.toContain('revision')
     // 同じ名前なら書き換えず知らせない
     const again = applyDatasetInputs(spec, text, units)
     expect(again.notes.join('\n')).not.toContain('model_name')
