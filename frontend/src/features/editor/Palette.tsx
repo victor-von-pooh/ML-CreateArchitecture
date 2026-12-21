@@ -186,7 +186,7 @@ export function Palette({
                             }
                             aria-expanded={previewing === unit.name}
                             aria-label={`${unit.name} の学習済みの重みを確認する`}
-                            title="置く前に、読む重みのライセンス、重みの大きさ、パラメータ数を確認する"
+                            title="置く前に、ライセンス、重みの大きさ、パラメータ数を確認する"
                             className={clsx(
                               'flex size-6 shrink-0 items-center justify-center rounded hover:bg-surface-2 hover:text-accent-text',
                               previewing === unit.name ? 'text-accent-text' : 'text-ink-3',
@@ -247,8 +247,8 @@ function appReason(reason: string): string {
   return reason.replace(/pip install -e "\.\[(\w+)\]"/g, 'make setup EXTRAS="project $1"')
 }
 
-/** 部品の説明 (学習済みの重みを読める部品は, 置く前に横のボタンで確認できる案内を足す) */
+/** 部品の説明 (学習済みの重みを読める部品は, 置く前に横の天秤のボタンで確認できる案内を次の行に足す) */
 function unitTitle(unit: UnitSpec): string {
   if (!unit.weights_params?.length) return unit.description
-  return `${unit.description} (学習済みの重みを読めます。横のボタンで、置く前にライセンスと重みの大きさを確認できます)`
+  return `${unit.description}\n学習済みの重みを読めます。横の天秤のボタンで、置く前にライセンス、重みの大きさ、パラメータ数を確認できます。`
 }

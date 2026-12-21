@@ -155,6 +155,24 @@ describe('LicenseCard の選ぶ前に見る値', () => {
     }
     expect(screen.getByRole('link')).toHaveTextContent('配布元のページ')
   })
+
+  it('compact では説明の頭の「ライセンス: …。」を出さず, 理由と次にすることだけを出す', () => {
+    const message =
+      'ライセンス: 不明 (商用で使えるか分からない)。ライブラリの重みに、機械で読めるライセンスの情報が無い。'
+    const unknown = { license: null, licenses: [], status: 'unknown', alert: true, message }
+    const { unmount } = render(<LicenseCard info={info(unknown)} compact />)
+    const card = screen.getByRole('status')
+    expect(card).not.toHaveTextContent('ライセンス: 不明')
+    expect(card).toHaveTextContent('ライブラリの重みに、機械で読めるライセンスの情報が無い。')
+    unmount()
+    // 理由の無いものは説明の行ごと出さない. 詳細の欄 (compact でない) は説明をそのまま出す
+    const known = { message: 'ライセンス: apache-2.0 (商用で使える)。' }
+    const { unmount: unmountKnown } = render(<LicenseCard info={info(known)} compact />)
+    expect(screen.queryByText(/^ライセンス: apache-2\.0/)).toBeNull()
+    unmountKnown()
+    render(<LicenseCard info={info(unknown)} />)
+    expect(screen.getByRole('status')).toHaveTextContent('ライセンス: 不明')
+  })
 })
 
 describe('LicenseCard の分類の元', () => {

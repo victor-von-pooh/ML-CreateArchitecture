@@ -98,6 +98,9 @@ export function LicenseCard({
   const byUser = info.basis === 'user' && info.licenses.length > 0
   // 読めない大きさ (負の値など) は行ごと出さない
   const size = info.size_bytes == null ? null : formatBytes(info.size_bytes)
+  // 短い形では, 説明の頭の「ライセンス: X (分類)。」を出さない (見出しが分類を, 表がライセンスを
+  // 出すので重なる). 残りの理由と次にすることだけを出す
+  const message = compact ? info.message.replace(/^ライセンス: .*?\)。/, '') : info.message
   // torchvision の url は配布元ではなくモデルの文書のページ (ML-ModelControl の torchvision_info)
   const page = info.library === 'torchvision' ? 'torchvision の文書のページ' : '配布元のページ'
   return (
@@ -124,7 +127,7 @@ export function LicenseCard({
           </span>
         )}
       </p>
-      <p className="[overflow-wrap:anywhere]">{info.message}</p>
+      {message && <p className="[overflow-wrap:anywhere]">{message}</p>}
       <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-ink-2">
         {/* 読めなかったものは言い切らずに「分からない」 */}
         <dt className="text-ink-3">ライセンス</dt>

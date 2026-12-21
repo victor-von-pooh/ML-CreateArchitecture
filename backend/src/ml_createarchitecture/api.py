@@ -452,7 +452,7 @@ class PretrainedInfo(BaseModel):
     # 学習済みの重みのライセンスの情報 (ML-ModelControl の pretrained_info).
     # 分類 (commercial, noncommercial, unknown), 警告するか, 画面に出す説明,
     # どこから読んだか, 推論パッケージに写せるか, 読んだバージョン, 作者, 表示の
-    # 義務, 出どころの表記の例, 重みの大きさ (バイト数), パラメータの数,
+    # 義務, 出どころの表記の例, 重みの大きさ (バイト数), パラメータ数,
     # 分からない理由の印, 分類の元 (配布元の記載なら source, 使う人の記載
     # なら user)
     unit: str
