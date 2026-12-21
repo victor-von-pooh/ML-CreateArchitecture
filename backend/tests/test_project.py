@@ -1788,8 +1788,8 @@ def rank_problem(quest: Any) -> dict[str, Any]:
         problem, "information.columns", ["member", "item_id", "ts", "qty"]
     )
     answers = [
-        ("role", "rank"), ("what", "試しの出力"), ("item", "1 件"),
-        ("baseline", "今のやり方"), ("evaluation.link", "良くなると損が減る"),
+        ("role", "rank"), ("what", "試しの出力"),
+        ("baseline", "今のやり方"),
         ("unit", "query"), ("output", "ranking"),
         ("target.source", "feedback"), ("method", "scratch"),
         ("evaluation.metric", "ndcg"), ("rank.user", "member"),
@@ -2515,10 +2515,9 @@ def group_problem(quest: Any) -> dict[str, Any]:
     answers = [
         ("role", "group"), ("unit", "row"), ("output", "cluster"),
         ("target.source", "none"), ("method", "scratch"),
-        ("what", "顧客の群"), ("item", "顧客 1 人"),
+        ("what", "顧客の群"),
         ("baseline", "今の区分 (地域)"),
         ("evaluation.metric", "silhouette"),
-        ("evaluation.link", "群ごとに連絡の仕方を変える"),
         ("group.columns", ["spend", "visits", "region"]),
         ("group.id", "customer"), ("group.k", 3),
         ("group.stability", "seed")
@@ -2779,7 +2778,7 @@ def anomaly_problem(
         ("role", "predict"), ("unit", "row"), ("output", "value"),
         ("target.source", source), ("method", "scratch"),
         ("target.kind", "anomaly"), ("what", "機械の異常の度合い"),
-        ("item", "1 回の計測"), ("baseline", "決まった値を超えたら"),
+        ("baseline", "決まった値を超えたら"),
         ("anomaly.id", "reading_id"),
         ("anomaly.columns", ["temp", "vibration", "current"]),
         ("anomaly.score", score), ("anomaly.capacity", 5)
@@ -2789,8 +2788,7 @@ def anomaly_problem(
     if score == "autoencoder":
         answers += [
             ("evaluation.metric",
-             "average_precision" if source == "few" else "loss"),
-            ("evaluation.link", "上位に異常が多いほど見逃しが減る")
+             "average_precision" if source == "few" else "loss")
         ]
     for key, value in answers:
         problem = ml_quest.answer(problem, f"ml.parts.0.{key}", value)
@@ -3075,12 +3073,11 @@ def uplift_problem(ml_quest: Any) -> dict[str, Any]:
         ("target.source", "intervention"), ("method", "scratch"),
         ("autonomous", False), ("collect", "log"),
         ("what", "クーポンで買う確率がどれだけ上がるか"),
-        ("item", "顧客ごとの 1 行"), ("baseline", "全員に配る"),
+        ("baseline", "全員に配る"),
         ("uplift.treatment", "coupon"), ("uplift.outcome", "purchased"),
         ("uplift.outcome_kind", "binary"), ("uplift.id", "customer_id"),
         ("uplift.columns", ["age", "visits", "region"]), ("uplift.k", 0.3),
-        ("evaluation.metric", "qini"),
-        ("evaluation.link", "効果の順が当たるほど配る費用が実る")
+        ("evaluation.metric", "qini")
     ]
     for key, value in answers:
         problem = ml_quest.answer(problem, f"ml.parts.0.{key}", value)
@@ -3494,13 +3491,12 @@ def price_problem(ml_quest: Any) -> dict[str, Any]:
         ("target.source", "intervention"), ("method", "scratch"),
         ("autonomous", False), ("collect", "log"), ("varied", "price"),
         ("what", "値段を変えたときの売れた数"),
-        ("item", "商品と日ごとの 1 行"), ("baseline", "今の値段のまま"),
+        ("baseline", "今の値段のまま"),
         ("price.price", "price"), ("price.units", "units"),
         ("price.cost", "unit_cost"), ("price.product", "product_id"),
         ("price.id", "record_id"),
         ("price.columns", ["category", "weekday"]),
-        ("evaluation.metric", "mae"),
-        ("evaluation.link", "売れた数の外れが小さいほど利益の見込みが当たる")
+        ("evaluation.metric", "mae")
     ]
     for key, value in answers:
         problem = ml_quest.answer(problem, f"ml.parts.0.{key}", value)
@@ -3775,15 +3771,12 @@ def demand_problem(ml_quest: Any) -> dict[str, Any]:
         ("role", "predict"), ("unit", "row"), ("output", "distribution"),
         ("target.kind", "demand"), ("target.source", "column"),
         ("method", "scratch"), ("what", "先の 7 日の売れる数"),
-        ("item", "商品と発注を決める日ごとの 1 行"),
         ("baseline", "前の 7 日と同じ数を発注する"),
         ("demand.product", "product_id"), ("demand.date", "date"),
         ("demand.units", "units"), ("demand.stock", "stock"),
         ("demand.id", "record_id"), ("demand.columns", ["size"]),
         ("demand.levels", [0.1, 0.9]),
-        ("evaluation.metric", "loss"),
-        ("evaluation.link", "pinball loss が小さいほど発注の数の損の見込みが"
-         "当たる")
+        ("evaluation.metric", "loss")
     ]
     for key, value in answers:
         problem = ml_quest.answer(problem, f"ml.parts.0.{key}", value)
