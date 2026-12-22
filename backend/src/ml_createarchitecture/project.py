@@ -2163,8 +2163,7 @@ def known_example(value: Any) -> Optional[str]:
 
 def input_kind(dataset: Path) -> Optional[str]:
     """
-    書き出したデータセットの入力が画像, 文, 点群, 音声, 表のどれかを返す
-    関数
+    データセットの入力が画像, 文, 点群, 音声, 表のどれかを返す関数
 
     文は, 自前の語彙で番号にしたもの (text) と, 既製のモデルの tokenizer で
     番号にしたもの (pretrained_text) を分ける. 既製のモデルは自前の語彙の
