@@ -1900,8 +1900,9 @@ def test_column_example(
     inputs[:] = [{"name": "x", "shape": [None, 5]}]
     assert recommended_example(classification, stages()) == "mlp"
 
-    # 重みを元に学ぶ作り方では, 画像の分類は既製の重みを読む雛形
-    # (pretrained_image_classifier). 表の分類は雛形無し
+    # 重みを元に学ぶ作り方では, 画像の分類と音声の分類は既製の重みを読む
+    # 雛形 (pretrained_image_classifier, pretrained_audio_classifier). 表の
+    # 分類は雛形無し
     for method in ("head", "partial", "finetune"):
         based = quest.answer(classification, f"{quest.PART}.method", method)
         inputs[:] = [{"name": "image", "shape": [None, 3, 32, 32]}]
@@ -1910,6 +1911,15 @@ def test_column_example(
         )
         inputs[:] = [{"name": "x", "shape": [None, 5]}]
         assert recommended_example(based, stages()) is None
+        # 既製のモデルの特徴の抽出で書き出した音声は, 音声の分類の雛形
+        inputs[:] = [{"name": "input_features", "shape": [None, 80, 3000],
+                      "feature_extractor": {"model": "openai/whisper-tiny"}}]
+        assert recommended_example(based, stages()) == (
+            "pretrained_audio_classifier"
+        )
+    # 一から学習の音声の分類は雛形無し (ML-Quest の表に無い)
+    assert recommended_example(classification, stages()) is None
+    inputs[:] = [{"name": "x", "shape": [None, 5]}]
 
     # タスクを回帰にした問題: 表の回帰は mlp, 画像の回帰は雛形無し
     regression = quest.answer(classification, f"{quest.PART}.task", "regression")
@@ -2026,7 +2036,7 @@ def test_input_kind(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    データセットの入力の形から, 画像, 文, 点群, 表を見分けることを
+    データセットの入力の形から, 画像, 文, 点群, 音声, 表を見分けることを
     確かめる関数
 
     Parameters
@@ -2074,6 +2084,19 @@ def test_input_kind(
     inputs[:] = [mask, ids]
     assert input_kind(dataset) is None
     inputs[:] = [ids, "attention_mask"]
+    assert input_kind(dataset) is None
+
+    # 既製のモデルの特徴の抽出で書き出した音声 (feature_extractor を持つ
+    # 入力 1 つ). 形に依らない. 名前の無い feature_extractor は見分けない
+    whisper = {"name": "input_features", "shape": [None, 80, 3000],
+               "dtype": "float32",
+               "feature_extractor": {"model": "openai/whisper-tiny",
+                                     "revision": "main"}}
+    inputs[:] = [whisper]
+    assert input_kind(dataset) == "audio"
+    inputs[:] = [{**whisper, "name": "input_values", "shape": [None, 2, 9]}]
+    assert input_kind(dataset) == "audio"
+    inputs[:] = [{**whisper, "feature_extractor": {"model": ""}}]
     assert input_kind(dataset) is None
 
 
