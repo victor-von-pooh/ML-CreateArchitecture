@@ -729,6 +729,9 @@ export type Template = {
   reason: string | null
 }
 
+/** 確かめた雛形 (開かなかった理由の代わりに, 保存先に定義があるかを持つ) */
+type FoundTemplate = Omit<Template, 'reason'> & { exists: boolean }
+
 /**
  * 問題の設定の役割に合う雛形 (ML-ModelControl の同梱の例) の通知. 開いていなければ「雛形を開く」を出す
  */
@@ -1377,8 +1380,16 @@ export function ProjectDialog({
     if (problemPath !== stagePath) setChoice({ path: stagePath })
   }
   const [checked, setChecked] = useState<string | null>(null)
-  // 最後に確かめた問題の設定の雛形 (無ければ null)
-  const [template, setTemplate] = useState<Template | null>(null)
+  // 最後に確かめた問題の設定の雛形と, 保存先に定義があるか (無ければ null)
+  const [found, setFound] = useState<FoundTemplate | null>(null)
+  // 開かなかった理由は, 描くたびに今の定義と保存先から決める (確かめた時点の理由を残すと,
+  // 保存した後も「保存していない変更がある」と出るため)
+  const template: Template | null = found && {
+    example: found.example,
+    problem: found.problem,
+    opened: found.opened,
+    reason: found.opened ? null : templateReason({ fresh, dirty, exists: found.exists }),
+  }
   // 最後に送った雛形の読み込みの番号 (読み込みの間に別の問題の設定を確かめた
   // 場合に, 前の雛形を開かないため)
   const latestTemplate = useRef(0)
@@ -1401,7 +1412,12 @@ export function ProjectDialog({
     onSuccess: (model, { example, problem, id }) => {
       if (id !== latestTemplate.current) return
       onTemplate(model.spec as unknown as Spec)
-      setTemplate({ example, problem, opened: true, reason: null })
+      setFound((current) => ({
+        example,
+        problem,
+        opened: true,
+        exists: current?.exists ?? false,
+      }))
       // 雛形で定義を置き換えたので, 入力と出力は作り直す
       setDatasetDone(false)
     },
@@ -1473,7 +1489,11 @@ export function ProjectDialog({
           onWrittenChange={setWritten}
           spec={spec}
           choice={choice}
-          onSaved={onSaved}
+          onSaved={(path, saved) => {
+            // 書いた保存先には定義がある (開かなかった理由を合わせる)
+            setFound((current) => current && { ...current, exists: true })
+            onSaved(path, saved)
+          }}
           foreign={foreign}
           onForeignAccept={onForeignAccept}
           onTarget={(target, text, chosen) => {
@@ -1497,12 +1517,11 @@ export function ProjectDialog({
             latestTemplate.current += 1
             load.reset()
             if (!example || action === null) {
-              setTemplate(null)
+              setFound(null)
               return
             }
             const problem = target.problem ?? null
-            const reason = templateReason({ fresh, dirty, exists: target.exists })
-            setTemplate({ example, problem, opened: false, reason })
+            setFound({ example, problem, opened: false, exists: target.exists })
             if (action === 'open') openTemplate(example, problem)
           }}
           onFailed={() => {
@@ -1510,7 +1529,7 @@ export function ProjectDialog({
             setProblemPath(null)
             setSuggested(null)
             latestTemplate.current += 1
-            setTemplate(null)
+            setFound(null)
           }}
           onSavingChange={setSaving}
         />

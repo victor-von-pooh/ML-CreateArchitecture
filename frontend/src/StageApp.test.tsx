@@ -1066,6 +1066,26 @@ describe('StageApp', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('雛形を開かなかった理由は, 学習のプロジェクトに保存した後の定義に合わせて出し直す', async () => {
+    stubApi('/api/model', 'tabular_mlp')
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    await openAdjust()
+    await screen.findByRole('button', { name: 'データセットと学習のプロジェクト' })
+    // 定義を変えてから開くと, 保存していない変更があるので雛形は開かない
+    fireEvent.click(screen.getByRole('button', { name: '入力' }))
+    const dialog = await openProjectDialog()
+    const template = await within(dialog).findByRole('region', { name: '役割に合う雛形' })
+    await within(template).findByText(/保存していない変更があるので開いていません/)
+    const saving = within(dialog).getByRole('region', { name: '学習のプロジェクトに保存' })
+    fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
+    await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
+    // 保存したので, 保存していない変更は無い. 部品の無い定義を書いたので, 理由は保存先の定義になる
+    expect(within(template).queryByText(/保存していない変更/)).toBeNull()
+    expect(
+      within(template).getByText(/保存先に定義が既にあるので開いていません/),
+    ).toBeInTheDocument()
+  })
+
   it('学習のプロジェクトに保存した直後は, 前のファイルの文でなく今保存した通知を出す', async () => {
     const fetchMock = stubApi('/api/model', 'tabular_mlp')
     // 既にファイルがある保存先 (保存した後の再確認も既にあると返す)
