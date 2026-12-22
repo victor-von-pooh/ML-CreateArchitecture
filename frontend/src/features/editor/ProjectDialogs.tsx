@@ -729,8 +729,11 @@ export type Template = {
   reason: string | null
 }
 
-/** 確かめた雛形 (開かなかった理由の代わりに, 保存先に定義があるかを持つ) */
-type FoundTemplate = Omit<Template, 'reason'> & { exists: boolean }
+/**
+ * 確かめた雛形. 開かなかった理由の代わりに, 確かめた保存先のパス (`target`) と, そこに定義が
+ * あるかを持つ (確かめた保存先に書いたときだけ, 定義がある扱いにするため)
+ */
+type FoundTemplate = Omit<Template, 'reason'> & { target: string; exists: boolean }
 
 /**
  * 問題の設定の役割に合う雛形 (ML-ModelControl の同梱の例) の通知. 開いていなければ「雛形を開く」を出す
@@ -775,7 +778,7 @@ export function TemplateNote({
       <p role="status" className="text-[13px]">
         {template.opened
           ? `${from}の役割に合う雛形 ${template.example} を開きました。入力と出力はデータセットから作れます。`
-          : `${from}の役割に合う雛形 ${template.example} があります。${template.reason ? `${withoutEnd(template.reason)}。` : ''}`}
+          : `${from}の役割に合う雛形 ${template.example} があります。${template.reason ? `${withoutEnd(template.reason)}。` : '今は新しく始める定義なので、押すとそのまま開きます。'}`}
       </p>
       {template.opened && folded && (
         <p className="text-[13px] text-ink-2">
@@ -949,8 +952,8 @@ function ProjectSaveSection({
   spec: Spec
   /** 一覧から選んだ問題の設定 (選ぶたびに新しい値. 欄に入れて保存先を確かめる) */
   choice: { path: string } | null
-  /** 書いた (書いたファイルの場所と, 書いた定義) */
-  onSaved: (path: string, spec: Spec) => void
+  /** 書いた (書いたファイルの場所, 書いた定義, 書く前に確かめた保存先のパス) */
+  onSaved: (path: string, spec: Spec, checkedPath: string) => void
   /** 保存先を確かめた (記録のデータセットの場所をデータセットの欄に入れるため. chosen は一覧から選んだ場合) */
   onTarget: (target: ProjectTarget, text: string, chosen: boolean) => void
   /** 保存先の確認に失敗した (確かめた場所とデータセットの欄の候補を消すため) */
@@ -1068,8 +1071,8 @@ function ProjectSaveSection({
       acceptPretrained,
     }: SaveRequest) =>
       api.saveProjectModel(text, named, saved, checkedPath, overwrite, accept, acceptPretrained),
-    onSuccess: (saved, { text, named, saved: spec }) => {
-      onSaved(saved.path, spec)
+    onSuccess: (saved, { text, named, saved: spec, checkedPath }) => {
+      onSaved(saved.path, spec, checkedPath)
       // 次に同じ定義でダイアログを開いたときに, 書いた名前を欄に戻す
       rememberModelName(spec.name ?? '', named)
       // 学習のプロジェクトに書いたので, ML-Studio に進みを読み直させる
@@ -1412,12 +1415,11 @@ export function ProjectDialog({
     onSuccess: (model, { example, problem, id }) => {
       if (id !== latestTemplate.current) return
       onTemplate(model.spec as unknown as Spec)
-      setFound((current) => ({
-        example,
-        problem,
-        opened: true,
-        exists: current?.exists ?? false,
-      }))
+      setFound((current) =>
+        current
+          ? { ...current, opened: true }
+          : { example, problem, opened: true, target: '', exists: false },
+      )
       // 雛形で定義を置き換えたので, 入力と出力は作り直す
       setDatasetDone(false)
     },
@@ -1489,9 +1491,12 @@ export function ProjectDialog({
           onWrittenChange={setWritten}
           spec={spec}
           choice={choice}
-          onSaved={(path, saved) => {
-            // 書いた保存先には定義がある (開かなかった理由を合わせる)
-            setFound((current) => current && { ...current, exists: true })
+          onSaved={(path, saved, checkedPath) => {
+            // 確かめた保存先に書いたなら, そこには定義がある (開かなかった理由を合わせる). 保存の
+            // 間に別の保存先を確かめた場合は付けない (まだ定義の無い保存先で, 既にあると出さないため)
+            setFound((current) =>
+              current && current.target === checkedPath ? { ...current, exists: true } : current,
+            )
             onSaved(path, saved)
           }}
           foreign={foreign}
@@ -1521,7 +1526,13 @@ export function ProjectDialog({
               return
             }
             const problem = target.problem ?? null
-            setFound({ example, problem, opened: false, exists: target.exists })
+            setFound({
+              example,
+              problem,
+              opened: false,
+              target: target.path,
+              exists: target.exists,
+            })
             if (action === 'open') openTemplate(example, problem)
           }}
           onFailed={() => {

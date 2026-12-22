@@ -1086,6 +1086,45 @@ describe('StageApp', () => {
     ).toBeInTheDocument()
   })
 
+  it('保存の間に別の問題を選ぶと, 書いた保存先の印を新しい保存先に付けない', async () => {
+    const fetchMock = stubApi('/api/model', 'tabular_mlp')
+    // 保存の応答を止めておき, その間に別の問題の設定を選ぶ
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const base = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(input) === '/api/model/project/model' && init?.method === 'PUT') await held
+      return base(input, init)
+    })
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    await openAdjust()
+    await screen.findByRole('button', { name: 'データセットと学習のプロジェクト' })
+    fireEvent.click(screen.getByRole('button', { name: '入力' }))
+    const dialog = await openProjectDialog()
+    const template = await within(dialog).findByRole('region', { name: '役割に合う雛形' })
+    await within(template).findByText(/保存していない変更があるので開いていません/)
+    const saving = within(dialog).getByRole('region', { name: '学習のプロジェクトに保存' })
+    fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
+    await within(saving).findByRole('button', { name: '保存しています…' })
+    // まだ定義の無い別の問題の保存先を確かめてから, 前の保存が終わる
+    fireEvent.click(within(dialog).getByRole('button', { name: /解約の予測/ }))
+    await waitFor(() =>
+      expect(within(dialog).getByRole('textbox', { name: 'データセットのフォルダ' })).toHaveValue(
+        '/work/bbbbbbbbbbbb/outputs/dataset',
+      ),
+    )
+    release()
+    await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
+    // 保存したので変更は無く, 部品の無い定義. 新しい保存先には定義が無いので, そのまま開けると出す
+    const note = within(dialog).getByRole('region', { name: '役割に合う雛形' })
+    expect(within(note).queryByText(/保存先に定義が既にある/)).toBeNull()
+    expect(
+      within(note).getByText(/今は新しく始める定義なので、押すとそのまま開きます/),
+    ).toBeInTheDocument()
+  })
+
   it('学習のプロジェクトに保存した直後は, 前のファイルの文でなく今保存した通知を出す', async () => {
     const fetchMock = stubApi('/api/model', 'tabular_mlp')
     // 既にファイルがある保存先 (保存した後の再確認も既にあると返す)

@@ -67,6 +67,20 @@ describe('TemplateNote', () => {
     expect(onOpen).toHaveBeenCalledTimes(1)
   })
 
+  it('理由の無い開いていない雛形は, そのまま開けることを出す', () => {
+    render(
+      <TemplateNote
+        template={{ example: 'vae', problem: null, opened: false, reason: null }}
+        opening={false}
+        error={null}
+        onOpen={() => {}}
+      />,
+    )
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '問題の役割に合う雛形 vae があります。今は新しく始める定義なので、押すとそのまま開きます。',
+    )
+  })
+
   it('読んでいる間は押し直せない', () => {
     render(
       <TemplateNote
