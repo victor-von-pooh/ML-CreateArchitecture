@@ -2163,7 +2163,7 @@ def known_example(value: Any) -> Optional[str]:
 
 def input_kind(dataset: Path) -> Optional[str]:
     """
-    書き出したデータセットの入力が画像, 文, 点群, 表のどれかを返す関数
+    データセットの入力が画像, 文, 点群, 音声, 表のどれかを返す関数
 
     文は, 自前の語彙で番号にしたもの (text) と, 既製のモデルの tokenizer で
     番号にしたもの (pretrained_text) を分ける. 既製のモデルは自前の語彙の
@@ -2180,7 +2180,8 @@ def input_kind(dataset: Path) -> Optional[str]:
         image (4 次元の入力 1 つ), text (語彙の大きさを持つ 2 次元の入力
         1 つ), pretrained_text (tokenizer を持つ input_ids と
         attention_mask の 2 つ), pointcloud ((バッチ, 点の数, 3) の
-        float32 の入力 1 つ) か table (他の 2 次元の入力 1 つ). 読めない,
+        float32 の入力 1 つ), audio (既製のモデルの feature_extractor を
+        持つ入力 1 つ) か table (他の 2 次元の入力 1 つ). 読めない,
         入力が 1 つでない (pretrained_text を除く), 他の形の場合は None
     """
     # 説明だけを読む ML-EDA の入力の求め方 (無い, 読めない場合は雛形無し)
@@ -2215,6 +2216,11 @@ def input_kind(dataset: Path) -> Optional[str]:
     if item.get("vocabulary") is not None:
         # 単語の番号の列 (語彙の大きさを持つ 2 次元の入力) は文
         kind = "text" if size == 2 else None
+        return kind
+    if pretrained_ref(item.get("feature_extractor")) is not None:
+        # 既製のモデルの特徴の抽出で書き出した音声 (ML-EDA の model_inputs
+        # の feature_extractor)
+        kind = "audio"
         return kind
     last = shape[-1] if isinstance(shape, list) and shape else None
     if size == 3 and last == 3 and item.get("dtype") == "float32":
