@@ -118,6 +118,54 @@ const units = new Map([
   ],
 ])
 
+/** 既製の音声のモデルの本体 (hf.AutoAudioModel. revision の既定は main) */
+units.set('hf.AutoAudioModel', {
+  ...unit('hf.AutoAudioModel', ['model_name', 'pretrained', 'revision', 'local_files_only']),
+  params: unit('hf.AutoAudioModel', [
+    'model_name',
+    'pretrained',
+    'revision',
+    'local_files_only',
+  ]).params.map((param) => (param.name === 'revision' ? { ...param, default: 'main' } : param)),
+  inputs: [
+    { name: 'input_values', description: '', optional: true, variadic: false },
+    { name: 'input_features', description: '', optional: true, variadic: false },
+    { name: 'attention_mask', description: '', optional: true, variadic: false },
+  ],
+  outputs: [{ name: 'last_hidden_state', description: '', optional: false, variadic: false }],
+})
+
+/** 既製のモデルの特徴の抽出で書き出した音声の入力 (ML-EDA の model_inputs. Whisper のメルスペクトログラム) */
+const EXTRACTED = [
+  {
+    name: 'input_features',
+    shape: [4, 80, 3000],
+    dtype: 'float32',
+    feature_extractor: { model: 'openai/whisper-tiny', revision: 'f'.repeat(40) },
+  },
+]
+
+/** 同梱の例 pretrained_audio_classifier と同じ形の定義 (既製の Whisper のエンコーダーの後ろに全結合の頭) */
+function audioSpec(model = 'openai/whisper-base'): Spec {
+  return {
+    ...emptySpec(),
+    inputs: { input_features: { shape: [2, 80, 3000] } },
+    nodes: {
+      backbone: {
+        unit: 'hf.AutoAudioModel',
+        params: { model_name: model },
+        inputs: { input_features: 'input_features' },
+      },
+      head: {
+        unit: 'nn.Linear',
+        params: { in_features: 384, out_features: 10 },
+        inputs: 'backbone:last_hidden_state',
+      },
+    },
+    outputs: { logits: 'head' },
+  }
+}
+
 /** 既製のモデルの tokenizer で番号にした文の入力 (ML-EDA の model_inputs の 2 つ) */
 const TOKENIZED = [
   {
@@ -338,11 +386,9 @@ describe('applyDatasetInputs', () => {
     // 出力の大きさはクラスの数
     expect(spec.nodes.head!.params!.out_features).toBe(3)
     expect(notes).toContain(
-      'bert の model_name を、データセットの tokenizer と同じ cl-tohoku/bert-base-japanese-v3 にしました。',
+      'bert の model_name を、データセットの前処理と同じ cl-tohoku/bert-base-japanese-v3 にしました。',
     )
-    expect(notes).toContain(
-      'bert の revision を、データセットの tokenizer と同じ abc123 にしました。',
-    )
+    expect(notes).toContain('bert の revision を、データセットの前処理と同じ abc123 にしました。')
     // tokenizer がリビジョンを持たなければ, 部品に残った別のリビジョンを既定に戻す
     const unpinned: DatasetInfo = {
       ...text,
@@ -354,7 +400,7 @@ describe('applyDatasetInputs', () => {
     const reset = applyDatasetInputs(spec, unpinned, units)
     expect(reset.spec.nodes.bert!.params).toEqual({ model_name: 'cl-tohoku/bert-base-japanese-v3' })
     expect(reset.notes).toContain(
-      'データセットの tokenizer は既定のリビジョンで読んだものなので、bert の revision を既定 (main) に戻しました。',
+      'データセットの前処理は既定のリビジョンで読んだものなので、bert の revision を既定 (main) に戻しました。',
     )
     // 部品が既定のリビジョンなら書き換えず知らせない
     const kept = applyDatasetInputs(bertSpec(), unpinned, units)
@@ -363,6 +409,32 @@ describe('applyDatasetInputs', () => {
     // 同じ名前なら書き換えず知らせない
     const again = applyDatasetInputs(spec, text, units)
     expect(again.notes.join('\n')).not.toContain('model_name')
+  })
+
+  it('音声の特徴を pretrained_audio_classifier に入れると, 既製のモデルの名前とリビジョンを特徴の抽出にそろえる', () => {
+    const audio: DatasetInfo = { ...table, inputs: EXTRACTED }
+    const { spec, notes } = applyDatasetInputs(audioSpec(), audio, units)
+    expect(spec.nodes.backbone!.params).toEqual({
+      model_name: 'openai/whisper-tiny',
+      revision: 'f'.repeat(40),
+    })
+    expect(spec.inputs.input_features!.shape).toEqual([4, 80, 3000])
+    expect(notes).toContain(
+      'backbone の model_name を、データセットの前処理と同じ openai/whisper-tiny にしました。',
+    )
+    expect(notes).toContain(
+      `backbone の revision を、データセットの前処理と同じ ${'f'.repeat(40)} にしました。`,
+    )
+    // 特徴の抽出がリビジョンを持たなければ, 部品に残った別のリビジョンを既定に戻す
+    const unpinned: DatasetInfo = {
+      ...audio,
+      inputs: [{ ...EXTRACTED[0]!, feature_extractor: { model: 'openai/whisper-tiny' } }],
+    }
+    const reset = applyDatasetInputs(spec, unpinned, units)
+    expect(reset.spec.nodes.backbone!.params).toEqual({ model_name: 'openai/whisper-tiny' })
+    expect(reset.notes).toContain(
+      'データセットの前処理は既定のリビジョンで読んだものなので、backbone の revision を既定 (main) に戻しました。',
+    )
   })
 
   it('作り方が一から学習なら, 今までどおり文の雛形へ案内する', () => {

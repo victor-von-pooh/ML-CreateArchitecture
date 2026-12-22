@@ -67,15 +67,19 @@ describe('readError と contractDetail', () => {
         { level: 'error', id: '5', message: '' },
       ],
       notes: ['確かめていません'],
-      dataset: false,
+      kind: 'contract',
     })
   })
 
-  it('データセットと形が合わない所の detail は dataset を真にする', async () => {
+  it('データセットと形が合わない所と既製のモデルの前処理と違う所は, 種類を返す', async () => {
     mockFetch(409, {
       detail: { message: '形が合いません', kind: 'dataset', findings: [], notes: [] },
     })
-    expect(contractDetail(await caught())?.dataset).toBe(true)
+    expect(contractDetail(await caught())?.kind).toBe('dataset')
+    mockFetch(409, {
+      detail: { message: '前処理と違います', kind: 'pretrained', findings: [], notes: [] },
+    })
+    expect(contractDetail(await caught())?.kind).toBe('pretrained')
   })
 
   it('入力の検証のエラーは欄ごとに 1 行で, 409 でなければ約束の detail としない', async () => {

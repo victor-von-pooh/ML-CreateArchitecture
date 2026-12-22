@@ -8,7 +8,8 @@ import {
   contractDetail,
   useApi,
   type Api,
-  type ContractFinding,
+  type ContractKind,
+  type ContractRefusal,
   type DatasetInputs,
   type ExperimentList,
   type ProblemEntry,
@@ -811,7 +812,10 @@ function targetSource(target: ProjectTarget): string {
   return '学習のプロジェクトの既定の保存先です（configs/default/train.yaml の model.spec）。'
 }
 
-/** プロジェクトに保存する要求 (saved は送る定義, accept は骨組みの約束に合わなくても書くか) */
+/**
+ * プロジェクトに保存する要求 (saved は送る定義, accept は骨組みの約束かデータセットの形に合わなくても
+ * 書くか, acceptPretrained は既製のモデルがデータセットの前処理と違っても書くか)
+ */
 type SaveRequest = {
   text: string
   named: string
@@ -819,25 +823,59 @@ type SaveRequest = {
   overwrite: boolean
   saved: Spec
   accept: boolean
+  acceptPretrained: boolean
   /** 送ったときの確認の番号 (保存の間に確かめ直したかを見分ける) */
   resolved: number
 }
 
 /**
- * 骨組みの学習のスクリプトが読む入力と出力に合わない所 (直す場所と文) と, 直さずに保存するボタン.
- * 列の予測でデータセットと形が合わない所 (dataset) では, 学習が失敗するので, 作り直す案内を先に出し,
- * ボタンの文で失敗することを伝える
+ * 断られた所の種類ごとの, 欄の見出し, ラベル, 頭の 1 文, ボタンの文. 1 文が null なら
+ * バックエンドの文をそのまま出す
+ */
+const REFUSALS: Record<
+  ContractKind,
+  { title: string; badge: string; tone: BadgeTone; lead: string | null; accept: string }
+> = {
+  contract: {
+    title: '学習スクリプトの雛形に合わない所',
+    badge: '保存せず',
+    tone: 'warn',
+    lead: null,
+    accept: '直さずに保存',
+  },
+  dataset: {
+    title: 'データセットと形が合わない所',
+    badge: '学習は失敗',
+    tone: 'fail',
+    lead: '保存しませんでした。「入力と出力を作る」で作り直してから保存してください。',
+    accept: '失敗すると分かったうえで保存',
+  },
+  pretrained: {
+    title: 'データセットの前処理と違う既製のモデル',
+    badge: '予測が悪くなる',
+    tone: 'warn',
+    lead: '保存しませんでした。「入力と出力を作る」を押すと、既製のモデルの名前とリビジョンをデータセットの前処理にそろえます。',
+    accept: 'そろえずに保存',
+  },
+}
+
+/**
+ * 保存を断られた所 (直す場所と文) と, 直さずに保存するボタン. 骨組みの約束に合わない所は
+ * バックエンドの文をそのまま出す. 列の予測でデータセットと形が合わない所 (学習が失敗する) と,
+ * 既製のモデルがデータセットの前処理と違う所 (予測が悪くなる) は, 作り直す案内を先に出し,
+ * バックエンドの文は「詳しく」に畳む
  */
 function ContractFindings({
   contract,
   pending,
   onAccept,
 }: {
-  contract: { message: string; findings: ContractFinding[]; notes: string[]; dataset: boolean }
+  contract: ContractRefusal
   pending: boolean
   onAccept: () => void
 }) {
   const titleId = useId()
+  const refusal = REFUSALS[contract.kind]
   return (
     <section
       aria-labelledby={titleId}
@@ -845,20 +883,12 @@ function ContractFindings({
     >
       <div className="flex flex-wrap items-center gap-2">
         <h4 id={titleId} className="font-semibold">
-          {contract.dataset ? 'データセットと形が合わない所' : '学習スクリプトの雛形に合わない所'}
+          {refusal.title}
         </h4>
-        {contract.dataset ? (
-          <Badge tone="fail">学習は失敗</Badge>
-        ) : (
-          <Badge tone="warn">保存せず</Badge>
-        )}
+        <Badge tone={refusal.tone}>{refusal.badge}</Badge>
       </div>
-      {/* 要点はラベルと 1 文. 列の予測のデータセットとの食い違いは, 作り直す案内を 1 文にする */}
-      <p role="alert">
-        {contract.dataset
-          ? '保存しませんでした。「入力と出力を作る」で作り直してから保存してください。'
-          : `保存しませんでした。${contract.message}`}
-      </p>
+      {/* 要点はラベルと 1 文 */}
+      <p role="alert">{refusal.lead ?? `保存しませんでした。${contract.message}`}</p>
       <ul className="list-disc space-y-1 pl-5">
         {contract.findings.map((item) => (
           <li key={`${item.id}:${item.message}`}>
@@ -867,11 +897,11 @@ function ContractFindings({
         ))}
       </ul>
       <Button disabled={pending} onClick={onAccept}>
-        {contract.dataset ? '失敗すると分かったうえで保存' : '直さずに保存'}
+        {refusal.accept}
       </Button>
-      {(contract.dataset || contract.notes.length > 0) && (
+      {(refusal.lead !== null || contract.notes.length > 0) && (
         <More>
-          {contract.dataset && <p>{contract.message}</p>}
+          {refusal.lead !== null && <p>{contract.message}</p>}
           {contract.notes.map((note, index) => (
             <p key={index}>{note}</p>
           ))}
@@ -941,17 +971,17 @@ function ProjectSaveSection({
     value: ProjectTarget
   } | null>(null)
   // 書いたファイルと確認の通知 (確かめ直すか保存し直すまで出す)
-  const [written, setWritten] = useState<{ path: string; notes: string[] } | null>(null)
+  // (warnings は既製のモデルのリビジョンを確かめられなかった警告)
+  const [written, setWritten] = useState<{
+    path: string
+    notes: string[]
+    warnings: string[]
+  } | null>(null)
   // 骨組みの約束に合わない所で断られた保存 (定義と保存先が同じ間だけ出し, 直さずに保存できる)
   // (定義は中身で比べる. 親が描くたびに新しい値を渡すため)
-  const [contract, setContract] = useState<{
-    text: string
-    request: SaveRequest
-    message: string
-    findings: ContractFinding[]
-    notes: string[]
-    dataset: boolean
-  } | null>(null)
+  const [contract, setContract] = useState<
+    ({ text: string; request: SaveRequest } & ContractRefusal) | null
+  >(null)
   // 保存が 409 で確かめ直した理由 (次に確かめるまで出す)
   const [conflict, setConflict] = useState<string | null>(null)
   const titleId = useId()
@@ -1025,8 +1055,16 @@ function ProjectSaveSection({
     if (pending) resolveTarget({ ...pending, chosen: true })
   }, [pending, resolveTarget])
   const save = useMutation({
-    mutationFn: ({ text, named, checkedPath, overwrite, saved, accept }: SaveRequest) =>
-      api.saveProjectModel(text, named, saved, checkedPath, overwrite, accept),
+    mutationFn: ({
+      text,
+      named,
+      checkedPath,
+      overwrite,
+      saved,
+      accept,
+      acceptPretrained,
+    }: SaveRequest) =>
+      api.saveProjectModel(text, named, saved, checkedPath, overwrite, accept, acceptPretrained),
     onSuccess: (saved, { text, named, saved: spec }) => {
       onSaved(saved.path, spec)
       // 次に同じ定義でダイアログを開いたときに, 書いた名前を欄に戻す
@@ -1036,7 +1074,7 @@ function ProjectSaveSection({
       // 書いた後は既にある扱い (続けて保存すると上書きを確かめる). 保存の
       // 間に別の場所を確かめた場合は, その場所には付けない
       markExists(text, named)
-      setWritten({ path: saved.path, notes: saved.notes ?? [] })
+      setWritten({ path: saved.path, notes: saved.notes ?? [], warnings: saved.warnings ?? [] })
     },
     onError: (error, request) => {
       // 骨組みの約束に合わない所は, 直す場所を出して書くかを任せる
@@ -1111,15 +1149,23 @@ function ProjectSaveSection({
       overwrite: checked.exists,
       saved: spec,
       accept: false,
+      acceptPretrained: false,
       resolved: latest.current,
     })
   }
-  // 合わない所を残したまま, 断られた保存と同じ保存先に書く
+  // 合わない所を残したまま, 断られた保存と同じ保存先に書く. 飛ばすのは断られた種類の確認だけ
+  // (既製のモデルの比べは「そろえずに保存」でだけ飛ばし, 形の確認は飛ばさない. 逆も同じ)
   const acceptSave = () => {
     if (!shownContract) return
     setWritten(null)
     setContract(null)
-    save.mutate({ ...shownContract.request, accept: true, resolved: latest.current })
+    const pretrained = shownContract.kind === 'pretrained'
+    save.mutate({
+      ...shownContract.request,
+      accept: shownContract.request.accept || !pretrained,
+      acceptPretrained: shownContract.request.acceptPretrained || pretrained,
+      resolved: latest.current,
+    })
     statusRef.current?.focus()
   }
   return (
@@ -1226,6 +1272,14 @@ function ProjectSaveSection({
       >
         {written ? `${short(written.path)} に保存しました。` : ''}
       </p>
+      {/* 警告は通知より先に注意の色で出す (保存はできたが, 確かめていないことを見落とさないため) */}
+      {written && written.warnings.length > 0 && (
+        <ul className="list-disc space-y-1 rounded-md border border-warning/30 bg-warning/5 py-2 pr-3 pl-7 text-xs text-warning-text">
+          {written.warnings.map((warning, index) => (
+            <li key={index}>{warning}</li>
+          ))}
+        </ul>
+      )}
       {written && written.notes.length > 0 && (
         <ul className="list-disc space-y-1 pl-5 text-xs text-ink-3">
           {written.notes.map((note, index) => (

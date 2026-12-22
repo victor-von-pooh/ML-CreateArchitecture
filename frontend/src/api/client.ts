@@ -78,12 +78,24 @@ export class ApiError extends Error {
 export type ContractFinding = { level: string; id: string; message: string }
 
 /**
- * 保存の 409 の detail が骨組みの約束に合わない所なら, 文, 直す場所, 通知を返す.
- * dataset は, 列の予測でデータセットと形が合わない所 (kind が dataset) なら真
+ * 保存の 409 で断られた所の種類. contract は骨組みの約束, dataset は列の予測でデータセットと形が
+ * 合わない所, pretrained は既製のモデルの名前とリビジョンがデータセットの前処理と違う所
  */
-export function contractDetail(
-  error: unknown,
-): { message: string; findings: ContractFinding[]; notes: string[]; dataset: boolean } | null {
+export type ContractKind = 'contract' | 'dataset' | 'pretrained'
+
+/** 保存の 409 で断られた所 (文, 直す場所, 通知, 種類) */
+export type ContractRefusal = {
+  message: string
+  findings: ContractFinding[]
+  notes: string[]
+  kind: ContractKind
+}
+
+/**
+ * 保存の 409 の detail が骨組みの約束に合わない所なら, 文, 直す場所, 通知, 種類を返す
+ * (知らない種類は骨組みの約束として扱う)
+ */
+export function contractDetail(error: unknown): ContractRefusal | null {
   if (!(error instanceof ApiError) || error.status !== 409) return null
   const detail = error.detail
   if (!detail || typeof detail !== 'object' || !('findings' in detail)) return null
@@ -104,7 +116,7 @@ export function contractDetail(
       }
     }),
     notes: Array.isArray(notes) ? notes.map(String) : [],
-    dataset: kind === 'dataset',
+    kind: kind === 'dataset' || kind === 'pretrained' ? kind : 'contract',
   }
 }
 
@@ -229,7 +241,7 @@ export function createApi(base: string, part: string | null = null) {
     /**
      * 定義をプロジェクトの保存先に書く (target は確かめた保存先. 決め直した保存先と違うか,
      * 既にあり overwrite が偽なら 409. 骨組みの約束に合わない所があり acceptContract が偽なら,
-     * 直す場所を detail に付けて 409)
+     * 直す場所を detail に付けて 409. 既製のモデルがデータセットの前処理と違い acceptPretrained が偽でも 409)
      */
     saveProjectModel: (
       path: string,
@@ -238,6 +250,7 @@ export function createApi(base: string, part: string | null = null) {
       target: string,
       overwrite: boolean,
       acceptContract = false,
+      acceptPretrained = false,
     ) =>
       call<ProjectSaved>(`${base}/project/model`, {
         method: 'PUT',
@@ -248,6 +261,7 @@ export function createApi(base: string, part: string | null = null) {
           target,
           overwrite,
           accept_contract: acceptContract,
+          accept_pretrained: acceptPretrained,
         }),
       }),
     /** プロジェクトか問題の保存先の定義を読む (ML-Studio で選んだ問題の定義を開くため. 無ければ exists が偽) */

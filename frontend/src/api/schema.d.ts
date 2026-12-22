@@ -615,7 +615,8 @@ export interface paths {
          *     Returns
          *     ----------
          *     saved: ProjectSaved
-         *         書いたファイル, 更新時刻と, 骨組みの約束の確認の通知
+         *         書いたファイル, 更新時刻, 骨組みの約束の確認の通知と, 既製のモデル
+         *         のリビジョンの警告
          *
          *     問題の記録から決めた保存先では, 定義の隣の models/<名前>.dataset.json
          *     にデータセットの目印 (dataset.yaml か, ファイル 1 つのデータセットの
@@ -626,9 +627,11 @@ export interface paths {
          *     HTTPException
          *         確かめた保存先 (target) と違う場合と, 既にあり上書きしない場合は
          *         409, 定義を読めない場合は 422, 骨組みの約束に合わない所か, 列の
-         *         予測でデータセットと形が合わない所があり, accept_contract でない
-         *         場合は 409 (detail に画面の文 message, 種類 kind (contract か
-         *         dataset), 直す
+         *         予測でデータセットと形が合わない所か, 既製のモデルの名前と
+         *         リビジョンがデータセットの前処理と違う所があり, それぞれを飛ばす旗
+         *         (前の 2 つは accept_contract, 最後は accept_pretrained) が無い場合は
+         *         409 (detail に画面の文 message, 種類 kind (contract,
+         *         dataset か pretrained), 直す
          *         場所 findings, 通知 notes と比べた数 widths), 書けない場合は 500
          *         (他は保存先を決めるときと同じ)
          */
@@ -946,7 +949,9 @@ export interface components {
              */
             vocabulary?: number | null;
             /** @description 既製のモデルの tokenizer で番号にした文の入力 (input_ids) の, 当てはめた tokenizer のモデルの名前と revision */
-            tokenizer?: components["schemas"]["TokenizerRef"] | null;
+            tokenizer?: components["schemas"]["PretrainedRef"] | null;
+            /** @description 既製のモデルの feature extractor で特徴を取り出した音声の入力の, 当てはめた feature extractor のモデルの名前と revision */
+            feature_extractor?: components["schemas"]["PretrainedRef"] | null;
         };
         /** DatasetInputs */
         DatasetInputs: {
@@ -1392,6 +1397,19 @@ export interface components {
              */
             basis: string;
         };
+        /** PretrainedRef */
+        PretrainedRef: {
+            /**
+             * Model
+             * @description モデルの名前 (Hugging Face の名前か手元のディレクトリ)
+             */
+            model: string;
+            /**
+             * Revision
+             * @description リビジョン (ブランチかコミット)
+             */
+            revision?: string | null;
+        };
         /** PriceWidth */
         PriceWidth: {
             /**
@@ -1519,10 +1537,16 @@ export interface components {
             target?: string | null;
             /**
              * Accept Contract
-             * @description 骨組みの約束に合わない所か, データセットと形が合わない所があっても書くか (偽なら, 合わない所を detail の findings に付けて 409)
+             * @description 骨組みの約束に合わない所か, データセットと形が合わない所があっても書くか (偽なら, 合わない所を detail の findings に付けて 409). 既製のモデルの名前とリビジョンの比べは飛ばさない
              * @default false
              */
             accept_contract: boolean;
+            /**
+             * Accept Pretrained
+             * @description 既製のモデルの名前かリビジョンがデータセットの前処理と違っても書くか (偽なら, 違う所を detail の findings に付けて 409. 約束と形の確認は飛ばさない)
+             * @default false
+             */
+            accept_pretrained: boolean;
         };
         /** ProjectSaved */
         ProjectSaved: {
@@ -1535,6 +1559,11 @@ export interface components {
              * @description 骨組みの約束の確認の通知 (データセットを読めず, 入力と出力の形の大きさを確かめていない, 出力の形を推定できないなど)
              */
             notes?: string[];
+            /**
+             * Warnings
+             * @description 既製のモデルのリビジョンがデータセットの前処理と同じ中身かを確かめられなかった警告 (どちらかがコミットのハッシュでない場合)
+             */
+            warnings?: string[];
         };
         /** ProjectTarget */
         ProjectTarget: {
@@ -1719,19 +1748,6 @@ export interface components {
             key: number | string;
             /** Scale */
             scale: number;
-        };
-        /** TokenizerRef */
-        TokenizerRef: {
-            /**
-             * Model
-             * @description モデルの名前 (Hugging Face の名前)
-             */
-            model: string;
-            /**
-             * Revision
-             * @description リビジョン (ブランチかコミット)
-             */
-            revision?: string | null;
         };
         /** UpliftWidth */
         UpliftWidth: {

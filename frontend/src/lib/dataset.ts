@@ -63,7 +63,15 @@ export interface DatasetInput {
   /** 文の語の番号の入力の語彙の大きさ (語の番号の上限 + 1. 文でなければ無い) */
   vocabulary?: number | null
   /** 既製のモデルの tokenizer で番号にした文の入力 (input_ids) の, tokenizer のモデルの名前と revision */
-  tokenizer?: { model: string; revision?: string | null } | null
+  tokenizer?: PretrainedSource | null
+  /** 既製のモデルの feature extractor で特徴を取り出した音声の入力の, feature extractor のモデルの名前と revision */
+  feature_extractor?: PretrainedSource | null
+}
+
+/** 入力にかけた既製のモデルの前処理 (ML-EDA の model_inputs の tokenizer か feature_extractor) */
+export interface PretrainedSource {
+  model: string
+  revision?: string | null
 }
 
 /** 表の生成の符号化した行の幅と内訳 (ML-Quest の table_encoding) */
@@ -816,6 +824,68 @@ export function anomalyDistanceNote(anomaly: AnomalyWidth): string {
   )
 }
 
+/** 入力の前処理 (tokenizer を先に. ML-EDA は 1 つの入力にどちらか一方だけを書く) */
+function pretrainedSource(item: DatasetInput): PretrainedSource | null {
+  return item.tokenizer ?? item.feature_extractor ?? null
+}
+
+/**
+ * 既製のモデルの前処理 (tokenizer か feature extractor) をかけた入力に直につながる部品の
+ * model_name と revision を, 前処理のモデルの名前とリビジョンにそろえる. 前処理は同じモデルの
+ * 同じリビジョンの重みとしか合わず, 違うとエラーにならずに予測だけが悪くなるため. 前処理が
+ * リビジョンを持たない (既定のリビジョンで読んだ) ときは, 部品のリビジョンも部品の既定に戻す
+ * (前の定義の別のリビジョンが残ると, 前処理と重みが合わなくなるため)
+ *
+ * @param spec - 入力を入れた後の定義
+ * @param info - データセットの入力
+ * @param units - 部品の一覧
+ * @param notes - 知らせる文 (そろえた引数ごとに足す)
+ */
+function fillPretrained(
+  spec: Spec,
+  info: DatasetInfo,
+  units: Map<string, UnitSpec>,
+  notes: string[],
+): Spec {
+  const sources = new Map(
+    info.inputs.flatMap((item) => {
+      const source = pretrainedSource(item)
+      return source ? [[item.name, source] as const] : []
+    }),
+  )
+  if (sources.size === 0) return spec
+  const nodes = { ...spec.nodes }
+  for (const wire of specWires(spec, units)) {
+    const source = sources.get(wire.source)
+    const current = nodes[wire.target]
+    if (!source || !current) continue
+    const params: Record<string, unknown> = { ...current.params }
+    const before = notes.length
+    const named: [string, string][] = [['model_name', source.model]]
+    if (source.revision) named.push(['revision', source.revision])
+    for (const [param, value] of named) {
+      if (!hasParam(units, current.unit, param) || params[param] === value) continue
+      params[param] = value
+      notes.push(`${wire.target} の ${param} を、データセットの前処理と同じ ${value} にしました。`)
+    }
+    const fallback = paramDefault(units, current.unit, 'revision')
+    if (
+      !source.revision &&
+      hasParam(units, current.unit, 'revision') &&
+      params.revision !== undefined &&
+      params.revision !== fallback
+    ) {
+      delete params.revision
+      notes.push(
+        `データセットの前処理は既定のリビジョンで読んだものなので、${wire.target} の revision を既定${typeof fallback === 'string' ? ` (${fallback}) ` : ''}に戻しました。`,
+      )
+    }
+    if (notes.length > before)
+      nodes[wire.target] = { ...current, params: params as typeof current.params }
+  }
+  return { ...spec, nodes }
+}
+
 /**
  * データセットの入力と出す値の数を定義に入れる
  *
@@ -827,6 +897,8 @@ export function anomalyDistanceNote(anomaly: AnomalyWidth): string {
  * 決まらない次元は定義の値のまま). 入力に直につながる in_features の引数は
  * 入力の最後の次元, in_channels の引数は 3 次元以上の入力の 2 番目の次元
  * (チャンネル), num_embeddings の引数は文の語の番号の入力の語彙の大きさにする.
+ * 既製のモデルの前処理 (tokenizer か feature extractor) をかけた入力に直につながる model_name と
+ * revision の引数は, 前処理のモデルの名前とリビジョンにする.
  * 3 チャンネルでない画像の入力に直につながる tv.Model には, RGB への変換を足す案内を出す.
  * 出す値の数: 部品の無い定義で入力が 2 次元なら全結合の head を置いて出力に
  * つなぎ, 出力が 1 つでつなぎ元が out_features か out_channels を持てばそれ
@@ -981,9 +1053,6 @@ export function applyDatasetInputs(
         : [],
     ),
   )
-  const tokenizers = new Map(
-    info.inputs.flatMap((item) => (item.tokenizer ? [[item.name, item.tokenizer] as const] : [])),
-  )
   const nodes = { ...next.nodes }
   for (const wire of specWires(next, units)) {
     const shape = shapes.get(wire.source)
@@ -999,45 +1068,12 @@ export function applyDatasetInputs(
       nodes[wire.target] = { ...current, params: { ...current.params, [param]: size } }
       notes.push(`${wire.target} の ${param} を ${size} にしました。`)
     }
-    // 既製のモデルの tokenizer の番号は, 同じモデルの重みでしか意味を持たないので, 入力に直に
-    // つながる部品のモデルの名前とリビジョンを tokenizer にそろえる. tokenizer がリビジョンを
-    // 持たない (既定のリビジョンで読んだ) ときは, 部品のリビジョンも部品の既定に戻す (前の
-    // 定義の別のリビジョンが残ると, 番号と重みが合わなくなるため)
-    const tokenizer = tokenizers.get(wire.source)
-    if (tokenizer) {
-      const current = nodes[wire.target]!
-      const params: Record<string, unknown> = { ...current.params }
-      const before = notes.length
-      const named: [string, string][] = [['model_name', tokenizer.model]]
-      if (tokenizer.revision) named.push(['revision', tokenizer.revision])
-      for (const [param, value] of named) {
-        if (!hasParam(units, current.unit, param) || params[param] === value) continue
-        params[param] = value
-        notes.push(
-          `${wire.target} の ${param} を、データセットの tokenizer と同じ ${value} にしました。`,
-        )
-      }
-      const fallback = paramDefault(units, current.unit, 'revision')
-      if (
-        !tokenizer.revision &&
-        hasParam(units, current.unit, 'revision') &&
-        params.revision !== undefined &&
-        params.revision !== fallback
-      ) {
-        delete params.revision
-        notes.push(
-          `データセットの tokenizer は既定のリビジョンで読んだものなので、${wire.target} の revision を既定${typeof fallback === 'string' ? ` (${fallback}) ` : ''}に戻しました。`,
-        )
-      }
-      if (notes.length > before)
-        nodes[wire.target] = { ...current, params: params as typeof current.params }
-    }
     // 既製のモデル (tv.Model) は 3 チャンネルの画像だけを読み, チャンネルの引数を持たない
     if (shape.length === 4 && node.unit === TV_MODEL_UNIT && shape[1] !== 3) {
       notes.push(tvChannelsNote(wire.target, wire.source, shape[1]!))
     }
   }
-  next = { ...next, nodes }
+  next = fillPretrained({ ...next, nodes }, info, units, notes)
 
   // 需要の予測と発注の出力の値の数 (学ぶ分位点の水準の数. ML-EDA の outputs の 1 は水準
   // 1 つあたりなので使わない. 部品の無い定義は, 水準が分かれば下の全結合の head の値の数にする)
