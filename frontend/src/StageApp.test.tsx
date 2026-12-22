@@ -1399,6 +1399,62 @@ describe('StageApp', () => {
       expect(onProgressChange).toHaveBeenCalledTimes(1)
     })
 
+    it('既製のモデルがデータセットの前処理と違う所では, そろえる案内とそろえずに保存するボタンを出す', async () => {
+      const { saving } = await saveToProject(
+        { onStageChange: vi.fn(), nextStage: 'train' },
+        (accept) =>
+          accept
+            ? null
+            : Response.json(
+                {
+                  detail: {
+                    message: '前処理と違う所が 1 件あります。',
+                    kind: 'pretrained',
+                    findings: [
+                      {
+                        level: 'error',
+                        id: 'nodes.backbone.model_name',
+                        message: 'model_name を openai/whisper-tiny にしてください。',
+                      },
+                    ],
+                  },
+                },
+                { status: 409 },
+              ),
+      )
+      expect(
+        await within(saving).findByRole('heading', {
+          name: 'データセットの前処理と違う既製のモデル',
+        }),
+      ).toBeInTheDocument()
+      expect(within(saving).getByText('予測が悪くなる')).toBeInTheDocument()
+      expect(
+        within(saving).getByText(/「入力と出力を作る」を押すと、既製のモデルの名前とリビジョン/),
+      ).toBeInTheDocument()
+      expect(within(saving).getByText('nodes.backbone.model_name')).toBeInTheDocument()
+      expect(
+        within(saving).getByText('前処理と違う所が 1 件あります。').closest('details'),
+      ).not.toBeNull()
+      fireEvent.click(within(saving).getByRole('button', { name: 'そろえずに保存' }))
+      await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
+    })
+
+    it('保存できたときの警告は, 保存した文の下に通知より先に出す', async () => {
+      const { saving } = await saveToProject({ onStageChange: vi.fn(), nextStage: 'train' }, () =>
+        Response.json({
+          path: '/work/aaaaaaaaaaaa/models/model.yaml',
+          updated_at: '2026-12-22T00:00:00',
+          notes: ['確かめていない大きさがあります。'],
+          warnings: ['backbone の revision が main なので、確かめていません。'],
+        }),
+      )
+      const warning = await within(saving).findByText(
+        'backbone の revision が main なので、確かめていません。',
+      )
+      const note = within(saving).getByText('確かめていない大きさがあります。')
+      expect(warning.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
     it('409 で保存先を確かめ直した場合は, 進みを知らせず, ボタンも出さない', async () => {
       const onProgressChange = vi.fn()
       let first = true
