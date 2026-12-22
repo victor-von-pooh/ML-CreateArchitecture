@@ -2096,6 +2096,11 @@ def test_input_kind(
     assert input_kind(dataset) == "audio"
     inputs[:] = [{**whisper, "name": "input_values", "shape": [None, 2, 9]}]
     assert input_kind(dataset) == "audio"
+    # 表と同じ 2 次元や, 画像と同じ 4 次元でも, feature_extractor があれば音声
+    inputs[:] = [{**whisper, "name": "input_values", "shape": [None, 9]}]
+    assert input_kind(dataset) == "audio"
+    inputs[:] = [{**whisper, "shape": [None, 1, 80, 3000]}]
+    assert input_kind(dataset) == "audio"
     inputs[:] = [{**whisper, "feature_extractor": {"model": ""}}]
     assert input_kind(dataset) is None
 
