@@ -437,24 +437,6 @@ describe('applyDatasetInputs', () => {
     )
   })
 
-  it('雛形のままの定義でも, 既製のモデルの名前とリビジョンを前処理にそろえる', () => {
-    const audio: DatasetInfo = { ...table, inputs: EXTRACTED }
-    const template = { name: 'audio_template', spec: audioSpec(), args: [] }
-    const { spec, notes } = applyDatasetInputs(audioSpec(), audio, units, template)
-    expect(spec.nodes.backbone!.params).toEqual({
-      model_name: 'openai/whisper-tiny',
-      revision: 'f'.repeat(40),
-    })
-    // 雛形の決まりどおり, 頭の大きさはたどって決めない
-    expect(spec.nodes.head!.params).toEqual({ in_features: 384, out_features: 10 })
-    expect(notes.at(-1)).toBe(
-      `backbone の revision を、データセットの前処理と同じ ${'f'.repeat(40)} にしました。`,
-    )
-    // そろっていれば知らせない
-    const again = applyDatasetInputs(spec, audio, units, { ...template, spec })
-    expect(again.notes.join('\n')).not.toContain('データセットの前処理と同じ')
-  })
-
   it('作り方が一から学習なら, 今までどおり文の雛形へ案内する', () => {
     const text: DatasetInfo = {
       ...table,

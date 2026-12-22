@@ -241,7 +241,7 @@ export function createApi(base: string, part: string | null = null) {
     /**
      * 定義をプロジェクトの保存先に書く (target は確かめた保存先. 決め直した保存先と違うか,
      * 既にあり overwrite が偽なら 409. 骨組みの約束に合わない所があり acceptContract が偽なら,
-     * 直す場所を detail に付けて 409)
+     * 直す場所を detail に付けて 409. 既製のモデルがデータセットの前処理と違い acceptPretrained が偽でも 409)
      */
     saveProjectModel: (
       path: string,
@@ -250,6 +250,7 @@ export function createApi(base: string, part: string | null = null) {
       target: string,
       overwrite: boolean,
       acceptContract = false,
+      acceptPretrained = false,
     ) =>
       call<ProjectSaved>(`${base}/project/model`, {
         method: 'PUT',
@@ -260,6 +261,7 @@ export function createApi(base: string, part: string | null = null) {
           target,
           overwrite,
           accept_contract: acceptContract,
+          accept_pretrained: acceptPretrained,
         }),
       }),
     /** プロジェクトか問題の保存先の定義を読む (ML-Studio で選んだ問題の定義を開くため. 無ければ exists が偽) */

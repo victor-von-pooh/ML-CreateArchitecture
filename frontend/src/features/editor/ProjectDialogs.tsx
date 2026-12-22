@@ -812,7 +812,10 @@ function targetSource(target: ProjectTarget): string {
   return '学習のプロジェクトの既定の保存先です（configs/default/train.yaml の model.spec）。'
 }
 
-/** プロジェクトに保存する要求 (saved は送る定義, accept は骨組みの約束に合わなくても書くか) */
+/**
+ * プロジェクトに保存する要求 (saved は送る定義, accept は骨組みの約束かデータセットの形に合わなくても
+ * 書くか, acceptPretrained は既製のモデルがデータセットの前処理と違っても書くか)
+ */
 type SaveRequest = {
   text: string
   named: string
@@ -820,6 +823,7 @@ type SaveRequest = {
   overwrite: boolean
   saved: Spec
   accept: boolean
+  acceptPretrained: boolean
   /** 送ったときの確認の番号 (保存の間に確かめ直したかを見分ける) */
   resolved: number
 }
@@ -850,7 +854,7 @@ const REFUSALS: Record<
     title: 'データセットの前処理と違う既製のモデル',
     badge: '予測が悪くなる',
     tone: 'warn',
-    lead: '保存しませんでした。「入力と出力を作る」を押すと、既製のモデルの名前とリビジョンをデータセットにそろえます。',
+    lead: '保存しませんでした。「入力と出力を作る」を押すと、既製のモデルの名前とリビジョンをデータセットの前処理にそろえます。',
     accept: 'そろえずに保存',
   },
 }
@@ -1051,8 +1055,16 @@ function ProjectSaveSection({
     if (pending) resolveTarget({ ...pending, chosen: true })
   }, [pending, resolveTarget])
   const save = useMutation({
-    mutationFn: ({ text, named, checkedPath, overwrite, saved, accept }: SaveRequest) =>
-      api.saveProjectModel(text, named, saved, checkedPath, overwrite, accept),
+    mutationFn: ({
+      text,
+      named,
+      checkedPath,
+      overwrite,
+      saved,
+      accept,
+      acceptPretrained,
+    }: SaveRequest) =>
+      api.saveProjectModel(text, named, saved, checkedPath, overwrite, accept, acceptPretrained),
     onSuccess: (saved, { text, named, saved: spec }) => {
       onSaved(saved.path, spec)
       // 次に同じ定義でダイアログを開いたときに, 書いた名前を欄に戻す
@@ -1137,15 +1149,23 @@ function ProjectSaveSection({
       overwrite: checked.exists,
       saved: spec,
       accept: false,
+      acceptPretrained: false,
       resolved: latest.current,
     })
   }
-  // 合わない所を残したまま, 断られた保存と同じ保存先に書く
+  // 合わない所を残したまま, 断られた保存と同じ保存先に書く. 飛ばすのは断られた種類の確認だけ
+  // (既製のモデルの比べは「そろえずに保存」でだけ飛ばし, 形の確認は飛ばさない. 逆も同じ)
   const acceptSave = () => {
     if (!shownContract) return
     setWritten(null)
     setContract(null)
-    save.mutate({ ...shownContract.request, accept: true, resolved: latest.current })
+    const pretrained = shownContract.kind === 'pretrained'
+    save.mutate({
+      ...shownContract.request,
+      accept: shownContract.request.accept || !pretrained,
+      acceptPretrained: shownContract.request.acceptPretrained || pretrained,
+      resolved: latest.current,
+    })
     statusRef.current?.focus()
   }
   return (

@@ -5482,10 +5482,11 @@ def test_pretrained_findings() -> None:
         }))
         assert found == []
         assert len(warnings) == 1
-        assert f"revision を前処理と同じ {HASH_A} にしてください" in (
+        assert f"入力 input_features の前処理はリビジョン {HASH_A} です" in (
             warnings[0]
         )
-    assert "backbone の revision が main なので" in warnings[0]
+        assert "「入力と出力を作る」を押すと" in warnings[0]
+    assert warnings[0].startswith("backbone の revision は main で、")
 
     # 前処理の側がハッシュでないか記録が無ければ, 書き出し直す警告
     for revision, state in (("main", "リビジョンが main な"),
@@ -5499,7 +5500,8 @@ def test_pretrained_findings() -> None:
         )
         assert found == []
         assert warnings[0].startswith(
-            f"入力 input_features を書き出した前処理は{state}ので、"
+            f"入力 input_features の前処理は{state}ので、backbone の重みと"
+            "同じリビジョンかを確かめていません。"
         )
         assert "データの分析の段階で" in warnings[0]
 
@@ -5511,6 +5513,8 @@ def test_pretrained_findings() -> None:
     )
     assert found == []
     assert "手元のフォルダ ~/models/whisper から読む" in warnings[0]
+    assert "データセットを書き出した後に" in warnings[0]
+
 
     # 重みを読まないノード, 前処理の無い入力, 名前とリビジョンの無い部品
     # は比べない
@@ -5545,6 +5549,41 @@ def test_pretrained_findings() -> None:
         bert
     )
     assert [item["id"] for item in found] == ["nodes.bert.model_name"]
+
+
+def test_local_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    手元のディレクトリを, 推論の段階と同じく, パスの形か今あるディレクトリ
+    で見分けることを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        今のディレクトリの差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # パスの形なら無くても手元. ./ の無い相対パスは, 今あるディレクトリだけ
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "models" / "w").mkdir(parents=True)
+    for model in ("./w", "../w", "~/w", "/abs/w", "models/w"):
+        assert project_module.local_model(model), model
+    for model in ("openai/whisper-tiny", "bert-base-uncased", ".hidden"):
+        assert not project_module.local_model(model), model
+
+    # ./ の無い相対のディレクトリでも, 当てはまる手元のフォルダの警告
+    found, warnings = pretrained_findings(
+        {"input_features": PretrainedRef(model="models/w")},
+        audio_spec({"model_name": "models/w"})
+    )
+    assert found == []
+    assert warnings[0].startswith("backbone は手元のフォルダ models/w から")
 
 
 def test_dataset_sources(
@@ -5644,6 +5683,41 @@ def test_project_save_pretrained(
         project_module, "column_findings", lambda *args: ([], [])
     )
 
+    # 名前が違えば, 形の確認より先に止める (別のモデルでは形も変わり, 形の
+    # 直し方は当てはまらないため)
+    shape_calls = []
+
+    def shapes(*args: Any) -> Any:
+        shape_calls.append(args)
+        return [{"level": "error", "id": "outputs.logits",
+                 "message": "形が違います。"}], []
+
+    monkeypatch.setattr(project_module, "column_findings", shapes)
+    response = client.put("/api/project/model", json={
+        "path": str(saved),
+        "spec": audio_spec({"model_name": "facebook/wav2vec2-base"})
+    })
+    assert response.status_code == 409, response.text
+    assert response.json()["detail"]["kind"] == "pretrained"
+    assert shape_calls == []
+
+    # 形を直さずに書く指定では既製のモデルの比べを飛ばさず, そろえずに書く
+    # 指定では形の確認を飛ばさない
+    response = client.put("/api/project/model", json={
+        "path": str(saved), "accept_contract": True,
+        "spec": audio_spec({"model_name": "facebook/wav2vec2-base"})
+    })
+    assert response.json()["detail"]["kind"] == "pretrained"
+    response = client.put("/api/project/model", json={
+        "path": str(saved), "accept_pretrained": True,
+        "spec": audio_spec({"model_name": "facebook/wav2vec2-base"})
+    })
+    assert response.json()["detail"]["kind"] == "dataset"
+    assert len(shape_calls) == 1
+    monkeypatch.setattr(
+        project_module, "column_findings", lambda *args: ([], [])
+    )
+
     # 名前が違えば書かない
     response = client.put("/api/project/model", json={
         "path": str(saved),
@@ -5665,11 +5739,11 @@ def test_project_save_pretrained(
     })
     assert response.status_code == 200, response.text
     assert len(response.json()["warnings"]) == 1
-    assert "backbone の revision が main なので" in (
-        response.json()["warnings"][0]
+    assert response.json()["warnings"][0].startswith(
+        "backbone の revision は main で、"
     )
 
-    # 同じハッシュなら警告も無く, 直さずに書く指定は比べない
+    # 同じハッシュなら警告も無く, そろえずに書く指定は比べない
     response = client.put("/api/project/model", json={
         "path": str(saved), "overwrite": True,
         "spec": audio_spec({"model_name": "openai/whisper-tiny",
@@ -5678,7 +5752,7 @@ def test_project_save_pretrained(
     assert response.status_code == 200, response.text
     assert response.json()["warnings"] == []
     response = client.put("/api/project/model", json={
-        "path": str(saved), "overwrite": True, "accept_contract": True,
+        "path": str(saved), "overwrite": True, "accept_pretrained": True,
         "spec": audio_spec({"model_name": "other"})
     })
     assert response.status_code == 200, response.text

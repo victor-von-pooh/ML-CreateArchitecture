@@ -628,8 +628,9 @@ export interface paths {
          *         確かめた保存先 (target) と違う場合と, 既にあり上書きしない場合は
          *         409, 定義を読めない場合は 422, 骨組みの約束に合わない所か, 列の
          *         予測でデータセットと形が合わない所か, 既製のモデルの名前と
-         *         リビジョンがデータセットの前処理と違う所があり, accept_contract で
-         *         ない場合は 409 (detail に画面の文 message, 種類 kind (contract,
+         *         リビジョンがデータセットの前処理と違う所があり, それぞれを飛ばす旗
+         *         (前の 2 つは accept_contract, 最後は accept_pretrained) が無い場合は
+         *         409 (detail に画面の文 message, 種類 kind (contract,
          *         dataset か pretrained), 直す
          *         場所 findings, 通知 notes と比べた数 widths), 書けない場合は 500
          *         (他は保存先を決めるときと同じ)
@@ -1536,10 +1537,16 @@ export interface components {
             target?: string | null;
             /**
              * Accept Contract
-             * @description 骨組みの約束に合わない所か, データセットと形が合わない所があっても書くか (偽なら, 合わない所を detail の findings に付けて 409)
+             * @description 骨組みの約束に合わない所か, データセットと形が合わない所があっても書くか (偽なら, 合わない所を detail の findings に付けて 409). 既製のモデルの名前とリビジョンの比べは飛ばさない
              * @default false
              */
             accept_contract: boolean;
+            /**
+             * Accept Pretrained
+             * @description 既製のモデルの名前かリビジョンがデータセットの前処理と違っても書くか (偽なら, 違う所を detail の findings に付けて 409. 約束と形の確認は飛ばさない)
+             * @default false
+             */
+            accept_pretrained: boolean;
         };
         /** ProjectSaved */
         ProjectSaved: {

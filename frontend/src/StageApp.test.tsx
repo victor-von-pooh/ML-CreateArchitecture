@@ -1168,16 +1168,18 @@ describe('StageApp', () => {
     /** 雛形を開いた状態から学習のプロジェクトに保存する (失敗させるなら PUT を 500 にする) */
     async function saveToProject(
       props: Partial<StageAppProps>,
-      put?: (accept: boolean) => Response | null,
+      put?: (accept: boolean, body: { accept_pretrained?: boolean }) => Response | null,
     ) {
       const fetchMock = stubApi('/api/model', 'tabular_mlp')
       if (put) {
         const base = fetchMock.getMockImplementation()!
         fetchMock.mockImplementation(async (input, init) => {
           if (String(input) === '/api/model/project/model' && init?.method === 'PUT') {
-            const accept = (JSON.parse(String(init.body)) as { accept_contract: boolean })
-              .accept_contract
-            return put(accept) ?? base(input, init)
+            const body = JSON.parse(String(init.body)) as {
+              accept_contract: boolean
+              accept_pretrained?: boolean
+            }
+            return put(body.accept_contract, body) ?? base(input, init)
           }
           return base(input, init)
         })
@@ -1402,8 +1404,8 @@ describe('StageApp', () => {
     it('既製のモデルがデータセットの前処理と違う所では, そろえる案内とそろえずに保存するボタンを出す', async () => {
       const { saving } = await saveToProject(
         { onStageChange: vi.fn(), nextStage: 'train' },
-        (accept) =>
-          accept
+        (_accept, body) =>
+          body.accept_pretrained
             ? null
             : Response.json(
                 {
@@ -1429,7 +1431,9 @@ describe('StageApp', () => {
       ).toBeInTheDocument()
       expect(within(saving).getByText('予測が悪くなる')).toBeInTheDocument()
       expect(
-        within(saving).getByText(/「入力と出力を作る」を押すと、既製のモデルの名前とリビジョン/),
+        within(saving).getByText(
+          /既製のモデルの名前とリビジョンをデータセットの前処理にそろえます/,
+        ),
       ).toBeInTheDocument()
       expect(within(saving).getByText('nodes.backbone.model_name')).toBeInTheDocument()
       expect(
@@ -1437,6 +1441,38 @@ describe('StageApp', () => {
       ).not.toBeNull()
       fireEvent.click(within(saving).getByRole('button', { name: 'そろえずに保存' }))
       await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
+    })
+
+    it('「そろえずに保存」は既製のモデルの比べだけを, 「失敗すると分かったうえで保存」は形の確認だけを飛ばす', async () => {
+      const sent: [boolean, boolean][] = []
+      const refuse = (kind: string) =>
+        Response.json(
+          {
+            detail: {
+              message: '合いません',
+              kind,
+              findings: [{ level: 'error', id: 'x', message: '違います。' }],
+            },
+          },
+          { status: 409 },
+        )
+      const { saving } = await saveToProject({}, (accept, body) => {
+        const pretrained = body.accept_pretrained ?? false
+        sent.push([accept, pretrained])
+        if (!pretrained) return refuse('pretrained')
+        if (!accept) return refuse('dataset')
+        return null
+      })
+      fireEvent.click(await within(saving).findByRole('button', { name: 'そろえずに保存' }))
+      fireEvent.click(
+        await within(saving).findByRole('button', { name: '失敗すると分かったうえで保存' }),
+      )
+      await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
+      expect(sent).toEqual([
+        [false, false],
+        [false, true],
+        [true, true],
+      ])
     })
 
     it('保存できたときの警告は, 保存した文の下に通知より先に出す', async () => {

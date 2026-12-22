@@ -545,7 +545,13 @@ class ProjectSaveBody(BaseModel):
         default=False,
         description="骨組みの約束に合わない所か, データセットと形が合わない"
         "所があっても書くか (偽なら, 合わない所を detail の findings に"
-        "付けて 409)"
+        "付けて 409). 既製のモデルの名前とリビジョンの比べは飛ばさない"
+    )
+    accept_pretrained: bool = Field(
+        default=False,
+        description="既製のモデルの名前かリビジョンがデータセットの前処理と"
+        "違っても書くか (偽なら, 違う所を detail の findings に付けて 409. "
+        "約束と形の確認は飛ばさない)"
     )
 
 
@@ -5060,10 +5066,14 @@ def local_model(model: str) -> bool:
     Returns
     ----------
     local: bool
-        絶対のパスか, ~ か . で始まる名前なら真
+        今あるディレクトリか, 絶対パス, ./ や ../ や ~ で始まるパスなら真
     """
-    # Hugging Face の名前 (org/name) は / で始まらない
-    local = model.startswith(("~", ".")) or Path(model).is_absolute()
+    # パスの形と, 今あるディレクトリ (推論の段階の見分け方と同じ. Hugging
+    # Face の名前 org/name は, 同じ名前のディレクトリが無ければ当たらない)
+    local = (
+        model.startswith(("./", "../", "~")) or Path(model).is_absolute()
+        or os.path.isdir(model)
+    )
 
     return local
 
@@ -5242,9 +5252,10 @@ def pretrained_findings(
             if local_model(source.model):
                 warnings.append(
                     f"{name} は手元のフォルダ {source.model} から読むので、"
-                    "データセットの前処理と同じ中身かを確かめていません。"
-                    "前処理を書き出した後にフォルダの中身を替えていないかを"
-                    "確かめてください。"
+                    "データセットの前処理と同じリビジョンかを確かめて"
+                    "いません。"
+                    "データセットを書き出した後にフォルダの中身を替えて"
+                    "いないかを確かめてください。"
                 )
             elif node_hash and data_hash:
                 if revision != pinned:
@@ -5257,10 +5268,13 @@ def pretrained_findings(
                     })
             elif data_hash:
                 warnings.append(
-                    f"{name} の revision が {revision or '空'} なので、"
-                    "データセットの前処理と同じ中身かを確かめていません。"
-                    "配布元でモデルが更新されると中身が変わります。"
-                    f"revision を前処理と同じ {pinned} にしてください。"
+                    f"{name} の revision は {revision or '空'} で、入力 "
+                    f"{source_name} の前処理はリビジョン {pinned} です。"
+                    f"{name} の revision がコミットのハッシュでないので、"
+                    "重みが前処理と同じリビジョンかを確かめていません。"
+                    "配布元でモデルが更新されると中身が変わります。「入力と"
+                    "出力を作る」を押すと、revision を前処理と同じリビジョン"
+                    "にそろえます。"
                 )
             else:
                 state = (
@@ -5268,11 +5282,12 @@ def pretrained_findings(
                     else "リビジョンの記録が無い"
                 )
                 warnings.append(
-                    f"入力 {source_name} を書き出した前処理は{state}ので、"
-                    f"{name} と同じ中身かを確かめていません。配布元で"
+                    f"入力 {source_name} の前処理は{state}ので、{name} の"
+                    "重みと同じリビジョンかを確かめていません。配布元で"
                     "モデルが更新されると中身が変わります。データの分析の"
-                    "段階で、前処理の revision にコミットのハッシュを書いて"
-                    "書き出し直してください。"
+                    "段階で、"
+                    "前処理の revision をコミットのハッシュにして、"
+                    "データセットを作り直してください。"
                 )
 
     return found, warnings
@@ -5358,8 +5373,9 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
         確かめた保存先 (target) と違う場合と, 既にあり上書きしない場合は
         409, 定義を読めない場合は 422, 骨組みの約束に合わない所か, 列の
         予測でデータセットと形が合わない所か, 既製のモデルの名前と
-        リビジョンがデータセットの前処理と違う所があり, accept_contract で
-        ない場合は 409 (detail に画面の文 message, 種類 kind (contract,
+        リビジョンがデータセットの前処理と違う所があり, それぞれを飛ばす旗
+        (前の 2 つは accept_contract, 最後は accept_pretrained) が無い場合は
+        409 (detail に画面の文 message, 種類 kind (contract,
         dataset か pretrained), 直す
         場所 findings, 通知 notes と比べた数 widths), 書けない場合は 500
         (他は保存先を決めるときと同じ)
@@ -5381,19 +5397,37 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
     except ModelError as error:
         raise HTTPException(422, str(error)) from error
 
+    # 既製の重みのノードは, データセットの前処理と名前とリビジョンを先に
+    # 比べる (違うとエラーにならずに予測だけが悪くなるため. 別のモデルの
+    # 名前では形も変わり, 形の確認が先だと当てはまらない直し方を勧めるため.
+    # 骨組みの型に依らない)
+    found: list[dict[str, Any]] = []
+    notes: list[str] = []
+    widths: dict[str, Any] = {}
+    warnings: list[str] = []
+    kind = "pretrained"
+    message = ""
+    if not body.accept_pretrained and target.problem_path is not None:
+        found, warnings = pretrained_findings(
+            dataset_sources(target.dataset), body.spec
+        )
+        message = (
+            "既製のモデルの名前かリビジョンが、データセットの前処理と違う所"
+            f"が {len(found)} 件あります。このまま学習すると、エラーには"
+            "ならずに予測だけが悪くなります。"
+        )
+
     # 問題の設定の骨組みの約束に合わない所があれば, 書くかはユーザーの選択
     # (学習を始めてから食い違いに気付かないため. 直さずに書く指定では確認
     # 無し)
-    found, notes, widths = (
-        ([], [], {}) if body.accept_contract
-        else contract_findings(target, body.spec)
-    )
-    message = (
-        "モデルの入力と出力に、学習スクリプトの雛形が読む形と"
-        f"合わない所が {len(found)} 件あります。直してから保存するか、"
-        "直さずに保存するかを選んでください。"
-    )
-    kind = "contract"
+    if not found and not body.accept_contract:
+        found, notes, widths = contract_findings(target, body.spec)
+        message = (
+            "モデルの入力と出力に、学習スクリプトの雛形が読む形と"
+            f"合わない所が {len(found)} 件あります。直してから保存するか、"
+            "直さずに保存するかを選んでください。"
+        )
+        kind = "contract"
 
     # 入力の形をデータセットで決める骨組みは, データセットの形と比べる
     # (約束が無く, 学習を始めてから初めて食い違いに気付くため)
@@ -5409,21 +5443,6 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
         message = (
             "モデルの入力と出力に、データセットと形が合わない所が "
             f"{len(found)} 件あります。このまま学習すると失敗します。"
-        )
-    # 既製の重みのノードは, データセットの前処理と名前とリビジョンを比べる
-    # (違うとエラーにならずに予測だけが悪くなるため. 骨組みの型に依らない)
-    warnings: list[str] = []
-    if not found and not body.accept_contract and (
-        target.problem_path is not None
-    ):
-        found, warnings = pretrained_findings(
-            dataset_sources(target.dataset), body.spec
-        )
-        kind = "pretrained"
-        message = (
-            "既製のモデルの名前かリビジョンが、データセットの前処理と違う所"
-            f"が {len(found)} 件あります。このまま学習すると、エラーには"
-            "ならずに予測だけが悪くなります。"
         )
     if found:
         raise HTTPException(409, {

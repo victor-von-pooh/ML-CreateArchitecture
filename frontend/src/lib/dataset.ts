@@ -898,7 +898,7 @@ function fillPretrained(
  * 入力の最後の次元, in_channels の引数は 3 次元以上の入力の 2 番目の次元
  * (チャンネル), num_embeddings の引数は文の語の番号の入力の語彙の大きさにする.
  * 既製のモデルの前処理 (tokenizer か feature extractor) をかけた入力に直につながる model_name と
- * revision の引数は, 前処理のモデルの名前とリビジョンにする (雛形のままの定義でも同じ).
+ * revision の引数は, 前処理のモデルの名前とリビジョンにする.
  * 3 チャンネルでない画像の入力に直につながる tv.Model には, RGB への変換を足す案内を出す.
  * 出す値の数: 部品の無い定義で入力が 2 次元なら全結合の head を置いて出力に
  * つなぎ, 出力が 1 つでつなぎ元が out_features か out_channels を持てばそれ
@@ -925,9 +925,8 @@ function fillPretrained(
  * 変えない).
  * 入力の形は, 骨組みの約束の入力の offset を最後の次元に足した形にする (contractInputs).
  * 雛形のままの定義 (template. バックエンドが ML-ModelControl の adapt_example で書き換えた結果)
- * では, 書き換えた定義に入力を同じ決まりで入れ, 入力に直につながる引数 (既製のモデルの名前と
- * リビジョンを除く) と出す値の数をノードをたどって決めずに, 書き換えた引数の前と後の値と場所を
- * 知らせる
+ * では, 書き換えた定義に入力を同じ決まりで入れ, 入力に直につながる引数と出す値の数をノードを
+ * たどって決めずに, 書き換えた引数の前と後の値と場所を知らせる
  */
 export function applyDatasetInputs(
   spec: Spec,
@@ -1040,16 +1039,9 @@ export function applyDatasetInputs(
   })
   next = { ...next, inputs }
 
-  // 雛形のままの定義は, ノードをたどって引数を決めない (ML-ModelControl で書き換え済み).
-  // ただし既製のモデルの名前とリビジョンは雛形の書き換える引数に無いので, 前処理にそろえる
-  if (template) {
-    const filled: string[] = []
-    next = fillPretrained(next, info, units, filled)
-    return {
-      spec: next,
-      notes: [...notes, ...templateNotes(template, given, argNames), ...filled],
-    }
-  }
+  // 雛形のままの定義は, ノードをたどって引数を決めない (ML-ModelControl で書き換え済み)
+  if (template)
+    return { spec: next, notes: [...notes, ...templateNotes(template, given, argNames)] }
 
   // 入力に直につながる in_features を入力の最後の次元に, in_channels を
   // チャンネル (3 次元以上の入力の 2 番目の次元) に, num_embeddings を
