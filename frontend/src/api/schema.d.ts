@@ -627,9 +627,10 @@ export interface paths {
          *     HTTPException
          *         確かめた保存先 (target) と違う場合と, 既にあり上書きしない場合は
          *         409, 定義を読めない場合は 422, 骨組みの約束に合わない所か, 列の
-         *         予測でデータセットと形が合わない所か, 既製のモデルの名前と
+         *         予測でデータセットと形が合わない所か, 正解が文か部品の組の問題で
+         *         最初の出力の形が合わない所か, 既製のモデルの名前と
          *         リビジョンがデータセットの前処理と違う所があり, それぞれを飛ばす旗
-         *         (前の 2 つは accept_contract, 最後は accept_pretrained) が無い場合は
+         *         (前の 3 つは accept_contract, 最後は accept_pretrained) が無い場合は
          *         409 (detail に画面の文 message, 種類 kind (contract,
          *         dataset か pretrained), 直す
          *         場所 findings, 通知 notes と比べた数 widths), 書けない場合は 500
@@ -852,6 +853,29 @@ export interface components {
             /** Home */
             home: string;
         };
+        /** AssemblyParts */
+        AssemblyParts: {
+            /**
+             * Output Part
+             * @description 出力の部品の識別子 (text など)
+             */
+            output_part: string;
+            /**
+             * Method Part
+             * @description 作り方の部品 (scratch か based)
+             */
+            method_part?: string | null;
+            /**
+             * Shape
+             * @description 1 件あたりの出力の形 (ML-Quest の ITEM_SHAPES の vector, sequence, grid, set)
+             */
+            shape?: string | null;
+            /**
+             * Width
+             * @description 最後の次元の大きさのキー (vocabulary など)
+             */
+            width?: string | null;
+        };
         /** BasedMethod */
         BasedMethod: {
             /**
@@ -967,9 +991,11 @@ export interface components {
             classes?: unknown[] | null;
             /**
              * Target Kind
-             * @description ファイルの組の正解の種類 (mask, point_cloud など)
+             * @description 正解の種類 (ファイルの組の mask, point_cloud と, 正解が文のデータセットの text など)
              */
             target_kind?: string | null;
+            /** @description 正解の文を番号にした tokenizer のモデルの名前と revision (ML-EDA の model_inputs の target_tokenizer. 正解が文でないデータセットは無し) */
+            target_tokenizer?: components["schemas"]["PretrainedRef"] | null;
             /** Outputs */
             outputs?: number | null;
             /** @description 表の生成の問題の設定で, 入力と出力の幅にしたエンコード後の列数 (他の種類の問題では無し) */
@@ -1595,6 +1621,8 @@ export interface components {
              * @description 問題の設定の役割に合う雛形 (ML-ModelControl の同梱の例の名前. 合うものが無ければ無し)
              */
             example?: string | null;
+            /** @description 型 assembly の問題で使う部品の組 (ML-Quest の受け渡しの assembly. 型 assembly でない問題と, 問題の記録から決めていない保存先は無し) */
+            assembly?: components["schemas"]["AssemblyParts"] | null;
             /**
              * Default
              * @description 名前の保存先が既定の保存先 (記録か config の model.spec) と同じファイルか

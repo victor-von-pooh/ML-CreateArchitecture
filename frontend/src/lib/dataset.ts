@@ -198,8 +198,11 @@ export interface DatasetInfo {
   task?: string | null
   target?: string | null
   classes?: unknown[] | null
-  /** ファイルの組の正解の種類 (mask, point_cloud など. 列の正解は null) */
+  /** 正解の種類 (ファイルの組の mask, point_cloud と, 正解の文の手順で書き出したものの text など. 列の正解は null) */
   target_kind?: string | null
+  /** 正解の文を番号にした tokenizer のモデルの名前と revision (正解の文の手順の無いデータセットは無い) */
+  target_tokenizer?: PretrainedSource | null
+  /** 出す値の数 (正解が文なら, 1 つの位置に出す値の数の語彙の数) */
   outputs?: number | null
   /** 表の生成の問題の設定で, 入力と出力の幅にした符号化した行の幅 (他は無い) */
   table?: TableWidth | null
@@ -830,11 +833,58 @@ function pretrainedSource(item: DatasetInput): PretrainedSource | null {
 }
 
 /**
- * 既製のモデルの前処理 (tokenizer か feature extractor) をかけた入力に直につながる部品の
- * model_name と revision を, 前処理のモデルの名前とリビジョンにそろえる. 前処理は同じモデルの
- * 同じリビジョンの重みとしか合わず, 違うとエラーにならずに予測だけが悪くなるため. 前処理が
- * リビジョンを持たない (既定のリビジョンで読んだ) ときは, 部品のリビジョンも部品の既定に戻す
- * (前の定義の別のリビジョンが残ると, 前処理と重みが合わなくなるため)
+ * 既製の重みを名前とリビジョンで読むノード 1 つの model_name と revision を, データセットの
+ * 前処理 1 つのモデルの名前とリビジョンにそろえる. 前処理がリビジョンを持たない (既定の
+ * リビジョンで読んだ) ときは, 部品のリビジョンも部品の既定に戻す (前の定義の別のリビジョンが
+ * 残ると, 前処理と重みが合わなくなるため)
+ *
+ * @param node - ノードの名前
+ * @param current - ノード
+ * @param source - データセットの前処理
+ * @param words - 知らせる文で前処理を呼ぶ言葉 (「データセットの前処理」など)
+ * @param units - 部品の一覧
+ * @param notes - 知らせる文 (そろえた引数ごとに足す)
+ * @returns そろえたノード (何も変えなければ null)
+ */
+function fillNode(
+  node: string,
+  current: Spec['nodes'][string],
+  source: PretrainedSource,
+  words: string,
+  units: Map<string, UnitSpec>,
+  notes: string[],
+): Spec['nodes'][string] | null {
+  const params: Record<string, unknown> = { ...current.params }
+  const before = notes.length
+  const named: [string, string][] = [['model_name', source.model]]
+  if (source.revision) named.push(['revision', source.revision])
+  for (const [param, value] of named) {
+    if (!hasParam(units, current.unit, param) || params[param] === value) continue
+    params[param] = value
+    notes.push(`${node} の ${param} を、${words}と同じ ${value} にしました。`)
+  }
+  const fallback = paramDefault(units, current.unit, 'revision')
+  if (
+    !source.revision &&
+    hasParam(units, current.unit, 'revision') &&
+    params.revision !== undefined &&
+    params.revision !== fallback
+  ) {
+    delete params.revision
+    notes.push(
+      `${words}は既定のリビジョンで読んだものなので、${node} の revision を既定${typeof fallback === 'string' ? ` (${fallback}) ` : ''}に戻しました。`,
+    )
+  }
+  return notes.length > before ? { ...current, params: params as typeof current.params } : null
+}
+
+/**
+ * 既製の重みを読むノードの model_name と revision を, データセットの前処理のモデルの名前と
+ * リビジョンにそろえる. 前処理は同じモデルの同じリビジョンの重みとしか合わず, 違うとエラーに
+ * ならずに予測だけが悪くなるため. 入力にかけた前処理 (tokenizer か feature extractor) は
+ * その入力に直につながるノードに, 正解の文を番号にした tokenizer は定義の lengths でない最初の
+ * 出力を出すノード (文を出すノード) にそろえる. 同じノードを入力の前処理で別のモデルか別の
+ * リビジョンにそろえたときは, 正解の tokenizer では書き換えず, 2 つの前処理が食い違うことを知らせる
  *
  * @param spec - 入力を入れた後の定義
  * @param info - データセットの入力
@@ -853,35 +903,39 @@ function fillPretrained(
       return source ? [[item.name, source] as const] : []
     }),
   )
-  if (sources.size === 0) return spec
+  const target = info.target_tokenizer ?? null
+  if (sources.size === 0 && !target) return spec
   const nodes = { ...spec.nodes }
+  // 入力の前処理でそろえたノードと, その前処理
+  const filled = new Map<string, PretrainedSource>()
   for (const wire of specWires(spec, units)) {
     const source = sources.get(wire.source)
     const current = nodes[wire.target]
-    if (!source || !current) continue
-    const params: Record<string, unknown> = { ...current.params }
-    const before = notes.length
-    const named: [string, string][] = [['model_name', source.model]]
-    if (source.revision) named.push(['revision', source.revision])
-    for (const [param, value] of named) {
-      if (!hasParam(units, current.unit, param) || params[param] === value) continue
-      params[param] = value
-      notes.push(`${wire.target} の ${param} を、データセットの前処理と同じ ${value} にしました。`)
-    }
-    const fallback = paramDefault(units, current.unit, 'revision')
+    if (!source || !current || !hasParam(units, current.unit, 'model_name')) continue
+    filled.set(wire.target, source)
+    const next = fillNode(wire.target, current, source, 'データセットの前処理', units, notes)
+    if (next) nodes[wire.target] = next
+  }
+  // 件ごとの長さ (lengths) は文の出力でないので除く (学習のスクリプトと同じ読み方)
+  const first = Object.entries(spec.outputs).find(([key]) => key !== 'lengths')?.[1]
+  const name = target && first ? parseRef(first).name : null
+  const current = name ? nodes[name] : undefined
+  if (target && name && current && hasParam(units, current.unit, 'model_name')) {
+    const source = filled.get(name)
     if (
-      !source.revision &&
-      hasParam(units, current.unit, 'revision') &&
-      params.revision !== undefined &&
-      params.revision !== fallback
+      source &&
+      (source.model !== target.model || (source.revision ?? null) !== (target.revision ?? null))
     ) {
-      delete params.revision
+      const text = (item: PretrainedSource) =>
+        item.revision ? `${item.model} ${item.revision}` : item.model
       notes.push(
-        `データセットの前処理は既定のリビジョンで読んだものなので、${wire.target} の revision を既定${typeof fallback === 'string' ? ` (${fallback}) ` : ''}に戻しました。`,
+        `正解の文の tokenizer (${text(target)}) と入力の前処理 (${text(source)}) が別のモデルかリビジョンなので、${name} は入力の前処理に合わせました。` +
+          `${STAGE_NAMES.data}の段階で、2 つを同じモデルの同じリビジョンにしてデータセットを書き出し直してください。`,
       )
+    } else {
+      const next = fillNode(name, current, target, '正解の文の tokenizer ', units, notes)
+      if (next) nodes[name] = next
     }
-    if (notes.length > before)
-      nodes[wire.target] = { ...current, params: params as typeof current.params }
   }
   return { ...spec, nodes }
 }
@@ -1195,6 +1249,17 @@ export function applyDatasetInputs(
   } else if (reshaped) {
     next = reshaped.spec
     notes.push(reshaped.note)
+  } else if (
+    info.target_kind === 'text' &&
+    source &&
+    last &&
+    hasParam(units, last.unit, 'model_name')
+  ) {
+    // 既製のモデルの頭をそのまま使う定義は, 語彙の数をモデルが決める (引数では変えない)
+    notes.push(
+      `出力 ${outputNames[0]!} の語彙の数は、既製のモデルを読む ${source} が決めます。` +
+        `正解の文の語彙の数 ${outputs} と同じかは、問題を選んで保存するときに確かめます。`,
+    )
   } else {
     notes.push(
       cloud
@@ -1238,7 +1303,10 @@ export function datasetSummary(
     parts.push(`正解 ${info.target ?? ''} (${labelOf(entries, info.target_kind)})`)
   else if (info.target) parts.push(`目的変数 ${info.target}`)
   if (info.classes) parts.push(`クラス ${info.classes.length}`)
-  if (info.outputs != null) parts.push(`出力の値の数 ${info.outputs}`)
+  if (info.outputs != null)
+    parts.push(
+      info.target_kind === 'text' ? `語彙の数 ${info.outputs}` : `出力の値の数 ${info.outputs}`,
+    )
   const from = info.rank
     ? labelOf(kinds, 'reactions')
     : info.group
