@@ -166,6 +166,47 @@ function audioSpec(model = 'openai/whisper-base'): Spec {
   }
 }
 
+/** 既製の音声から文へのモデル (hf.AutoModelForSpeechSeq2Seq. revision の既定は main) */
+units.set('hf.AutoModelForSpeechSeq2Seq', {
+  ...units.get('hf.AutoAudioModel')!,
+  name: 'hf.AutoModelForSpeechSeq2Seq',
+  inputs: [
+    { name: 'input_features', description: '', optional: true, variadic: false },
+    { name: 'decoder_input_ids', description: '', optional: false, variadic: false },
+  ],
+  outputs: [{ name: 'logits', description: '', optional: false, variadic: false }],
+})
+
+/** 同梱の例 pretrained_speech_to_text と同じ形の定義 (既製の Whisper をそのまま置く) */
+function speechSpec(): Spec {
+  return {
+    ...emptySpec(),
+    inputs: {
+      input_features: { shape: [2, 80, 3000] },
+      decoder_input_ids: { shape: [2, 16], dtype: 'int64' },
+    },
+    nodes: {
+      whisper: {
+        unit: 'hf.AutoModelForSpeechSeq2Seq',
+        params: { model_name: 'openai/whisper-tiny' },
+        inputs: { input_features: 'input_features', decoder_input_ids: 'decoder_input_ids' },
+      },
+    },
+    outputs: { logits: 'whisper:logits' },
+  }
+}
+
+/** 音声と正解の文の組のデータセット (ML-EDA の model_inputs. 正解の文は Whisper の tokenizer の番号) */
+const SPEECH: DatasetInfo = {
+  path: '/data/speech',
+  inputs: EXTRACTED,
+  task: null,
+  target: 'text',
+  target_kind: 'text',
+  target_tokenizer: { model: 'openai/whisper-tiny', revision: 'f'.repeat(40) },
+  outputs: 51865,
+}
+
 /** 既製のモデルの tokenizer で番号にした文の入力 (ML-EDA の model_inputs の 2 つ) */
 const TOKENIZED = [
   {
@@ -435,6 +476,79 @@ describe('applyDatasetInputs', () => {
     expect(reset.notes).toContain(
       'データセットの前処理は既定のリビジョンで読んだものなので、backbone の revision を既定 (main) に戻しました。',
     )
+  })
+
+  it('正解が文のデータセットを pretrained_speech_to_text に入れると, 文を出すノードを tokenizer にそろえ, 教師の並びを残す', () => {
+    const { spec, notes } = applyDatasetInputs(speechSpec(), SPEECH, units)
+    expect(spec.nodes.whisper!.params).toEqual({
+      model_name: 'openai/whisper-tiny',
+      revision: 'f'.repeat(40),
+    })
+    expect(spec.inputs.input_features!.shape).toEqual([4, 80, 3000])
+    // 教師の並びはデータセットに無いが, つないでいるので残してバッチをそろえる
+    expect(spec.inputs.decoder_input_ids).toEqual({ shape: [4, 16], dtype: 'int64' })
+    expect(notes).toContain(
+      `whisper の revision を、データセットの前処理と同じ ${'f'.repeat(40)} にしました。`,
+    )
+    // 語彙の数は既製のモデルが決めるので, 引数を手で入れる案内を出さない
+    expect(notes).toContain(
+      '出力 logits の語彙の数は、既製のモデルを読む whisper が決めます。正解の文の語彙の数 51865 と同じかは、保存するときに確かめます。',
+    )
+    expect(notes.join('\n')).not.toContain('手で入れて')
+    expect(datasetSummary(SPEECH, {}, { text: '文' })).toBe(
+      'データセットから入れました: 入力 input_features [4, 80, 3000]、正解 text (文)、語彙の数 51865。',
+    )
+
+    // 入力の前処理が無くても, 正解の tokenizer で文を出すノードをそろえる
+    const textOnly: DatasetInfo = {
+      ...SPEECH,
+      inputs: [{ name: 'input_features', shape: [4, 80, 3000], dtype: 'float32' }],
+    }
+    const other = speechSpec()
+    other.nodes.whisper!.params = { model_name: 'openai/whisper-base', revision: 'v1' }
+    const target = applyDatasetInputs(other, textOnly, units)
+    expect(target.spec.nodes.whisper!.params).toEqual({
+      model_name: 'openai/whisper-tiny',
+      revision: 'f'.repeat(40),
+    })
+    expect(target.notes).toContain(
+      'whisper の model_name を、正解の文の tokenizer と同じ openai/whisper-tiny にしました。',
+    )
+    // tokenizer がリビジョンを持たなければ, 部品のリビジョンを既定に戻す
+    const unpinned = applyDatasetInputs(
+      target.spec,
+      { ...textOnly, target_tokenizer: { model: 'openai/whisper-tiny' } },
+      units,
+    )
+    expect(unpinned.spec.nodes.whisper!.params).toEqual({ model_name: 'openai/whisper-tiny' })
+    expect(unpinned.notes).toContain(
+      '正解の文の tokenizer は既定のリビジョンで読んだものなので、whisper の revision を既定 (main) に戻しました。',
+    )
+
+    // 入力の前処理と正解の tokenizer が別のモデルなら, 入力の前処理に合わせて知らせる
+    const mixed = applyDatasetInputs(
+      speechSpec(),
+      { ...SPEECH, target_tokenizer: { model: 'openai/whisper-small' } },
+      units,
+    )
+    expect(mixed.spec.nodes.whisper!.params!.model_name).toBe('openai/whisper-tiny')
+    expect(mixed.notes).toContain(
+      '正解の文の tokenizer (openai/whisper-small) と入力の前処理 (openai/whisper-tiny) が別のモデルなので、whisper は入力の前処理に合わせました。データの分析の段階で、2 つを同じモデルにしてデータセットを書き出し直してください。',
+    )
+  })
+
+  it('正解が文で, 最後が全結合の定義は, 出す値の数を語彙の数にする', () => {
+    const spec = speechSpec()
+    spec.nodes.head = {
+      unit: 'nn.Linear',
+      params: { in_features: 384, out_features: 10 },
+      inputs: 'whisper:logits',
+    }
+    spec.outputs = { logits: 'head' }
+    const applied = applyDatasetInputs(spec, SPEECH, units)
+    expect(applied.spec.nodes.head!.params!.out_features).toBe(51865)
+    // 文を出すノードでない whisper は, 入力の前処理だけでそろえる
+    expect(applied.notes.join('\n')).not.toContain('正解の文の tokenizer と同じ')
   })
 
   it('作り方が一から学習なら, 今までどおり文の雛形へ案内する', () => {

@@ -20,7 +20,7 @@ import threading
 from collections.abc import Mapping
 from pathlib import Path
 from types import MappingProxyType, ModuleType
-from typing import Any, Optional
+from typing import Any, NamedTuple, Optional
 
 import yaml
 from fastapi import APIRouter, HTTPException, Request
@@ -415,7 +415,14 @@ class DatasetInputs(BaseModel):
     classes: Optional[list[Any]] = None
     target_kind: Optional[str] = Field(
         default=None,
-        description="ファイルの組の正解の種類 (mask, point_cloud など)"
+        description="正解の種類 (ファイルの組の mask, point_cloud と, 正解の"
+        "文の手順で書き出したものの text など)"
+    )
+    target_tokenizer: Optional[PretrainedRef] = Field(
+        default=None,
+        description="正解の文を番号にした tokenizer のモデルの名前と "
+        "revision (ML-EDA の model_inputs の target_tokenizer. 正解の文の"
+        "手順の無いデータセットは無し)"
     )
     outputs: Optional[int] = None
     table: Optional[TableWidth] = Field(
@@ -468,6 +475,24 @@ class DatasetInputs(BaseModel):
     )
 
 
+class AssemblyParts(BaseModel):
+    # 部品の組で書き出す学習のプロジェクトの組 (ML-Quest の受け渡しの
+    # assembly)
+    output_part: str = Field(description="出力の部品の識別子 (text など)")
+    method_part: Optional[str] = Field(
+        default=None, description="作り方の部品 (scratch か based)"
+    )
+    shape: Optional[str] = Field(
+        default=None,
+        description="1 件あたりの出力の形 (ML-Quest の ITEM_SHAPES の "
+        "vector, sequence, grid, set)"
+    )
+    width: Optional[str] = Field(
+        default=None,
+        description="最後の次元の大きさのキー (vocabulary など)"
+    )
+
+
 class ProjectTarget(BaseModel):
     # モデルの定義の保存先と, どこから決めたか
     path: str
@@ -490,6 +515,12 @@ class ProjectTarget(BaseModel):
         default=None,
         description="問題の設定の役割に合う雛形 (ML-ModelControl の"
         "同梱の例の名前. 合うものが無ければ無し)"
+    )
+    assembly: Optional[AssemblyParts] = Field(
+        default=None,
+        description="部品の組で書き出す学習のプロジェクトの組 (ML-Quest の"
+        "受け渡しの assembly. 型 assembly でない問題と, 問題の記録から決めて"
+        "いない保存先は無し)"
     )
     default: bool = Field(
         default=False,
@@ -2016,6 +2047,7 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
             path=str(path), inputs=inputs, task=task, target=target,
             classes=list(classes) if isinstance(classes, list) else None,
             target_kind=optional_text(info, "target_kind"),
+            target_tokenizer=pretrained_ref(info.get("target_tokenizer")),
             outputs=outputs if isinstance(outputs, int)
             and not isinstance(outputs, bool) and outputs > 0 else None,
             table=table, anomaly=anomaly, uplift=uplift,
@@ -2230,6 +2262,38 @@ def input_kind(dataset: Path) -> Optional[str]:
     kind = "image" if size == 4 else "table" if size == 2 else None
 
     return kind
+
+
+def assembly_parts(stages: Any) -> Optional[AssemblyParts]:
+    """
+    受け渡しの部品の組を読む関数
+
+    Parameters
+    ----------
+    stages: Any
+        ML-Quest の handoff の結果
+
+    Returns
+    ----------
+    parts: Optional[AssemblyParts]
+        部品の組 (型 assembly でない問題と, assembly を返さない古い
+        ML-Quest と, 出力の部品の識別子が無い値は None)
+    """
+    # 文字列でない値は無いものとして読む (後ろの比べが知らない値で止まら
+    # ないため)
+    value = stages.get("assembly") if isinstance(stages, dict) else None
+    parts = None
+    if not isinstance(value, dict) or not isinstance(
+        value.get("output_part"), str
+    ):
+        return parts
+    parts = AssemblyParts(
+        output_part=value["output_part"],
+        **{key: value[key] if isinstance(value.get(key), str) else None
+           for key in ("method_part", "shape", "width")}
+    )
+
+    return parts
 
 
 def recommended_example(problem: Any, stages: Any) -> Optional[str]:
@@ -2498,7 +2562,8 @@ def from_problem(problem_path: Path) -> Optional[ProjectTarget]:
         dataset=str(dataset) if dataset else None,
         problem=name if isinstance(name, str) else None,
         problem_path=str(problem_path),
-        example=recommended_example(problem, stages)
+        example=recommended_example(problem, stages),
+        assembly=assembly_parts(stages)
     )
 
     return target
@@ -4196,12 +4261,21 @@ def contract_findings(
             422,
             f"学習スクリプトの雛形の入力と出力の約束と比べられません: {error}"
         ) from error
+    # 1 件あたりの出力の形がベクトルでない出力 (並びなど) は, 大きさを
+    # 比べる軸を約束が持たないので, ここでは比べない (正解が文の語彙の数は
+    # form_findings が比べる)
+    listed = contract.get("outputs") if isinstance(contract, dict) else None
+    flat = {**contract, "outputs": [
+        item for item in (listed if isinstance(listed, list) else [])
+        if not isinstance(item, dict)
+        or item.get("shape") in (None, "vector")
+    ]}
     notes = [] if note is None else [note]
     if note is None:
-        notes += unchecked_widths(contract, widths)
+        notes += unchecked_widths(flat, widths)
 
     # 出力の形の大きさは, 定義の形の推定の結果と約束の比べ
-    sized, unsized = output_size_findings(contract, spec, widths)
+    sized, unsized = output_size_findings(flat, spec, widths)
     found = [*found, *sized]
     notes += unsized
 
@@ -5138,10 +5212,23 @@ def pretrained_params(unit: Any) -> Optional[Any]:
     return fallback
 
 
-def dataset_sources(dataset: Optional[str]) -> dict[str, PretrainedRef]:
+class DatasetOutline(NamedTuple):
+    # 記録のデータセットの説明から読む, 保存の前の比べに使う値 (ML-EDA の
+    # model_inputs)
+    sources: dict[str, PretrainedRef]
+    target: Optional[PretrainedRef] = None
+    target_kind: Optional[str] = None
+    outputs: Optional[int] = None
+
+
+# 一致を問わない, 何も読めなかったときの説明
+NO_OUTLINE = DatasetOutline(sources={})
+
+
+def dataset_outline(dataset: Optional[str]) -> DatasetOutline:
     """
-    記録のデータセットの入力のうち, 既製のモデルの前処理をかけたものを,
-    入力の名前から前処理のモデルの名前と revision への表にする関数
+    記録のデータセットの説明から, 既製のモデルの前処理と, 正解の種類と
+    出す値の数を読む関数
 
     Parameters
     ----------
@@ -5150,25 +5237,28 @@ def dataset_sources(dataset: Optional[str]) -> dict[str, PretrainedRef]:
 
     Returns
     ----------
-    sources: dict[str, PretrainedRef]
-        入力の名前から前処理 (tokenizer か feature_extractor). 読めない
-        場合と, ファイル 1 つのデータセット (ランキングとクラスタリング)
-        は空
+    outline: DatasetOutline
+        sources (入力の名前から前処理 (tokenizer か feature_extractor)),
+        target (正解の文を番号にした tokenizer), target_kind (正解の種類),
+        outputs (出す値の数. 正解が文なら語彙の数). 読めない場合と, ファイル
+        1 つのデータセット (ランキングとクラスタリング) は NO_OUTLINE
     """
     # 説明だけを読む ML-EDA の入力の求め方 (幅を求めるほどの手間は不要.
     # 読めなければ前処理があるかも分からないので比べない)
-    sources: dict[str, PretrainedRef] = {}
     if dataset is None:
-        return sources
+        return NO_OUTLINE
     try:
         path = absolute_path(dataset)
         if not path.is_dir():
-            return sources
+            return NO_OUTLINE
         eda = load_library("ml_eda", "model_inputs")
         info = eda.model_inputs(path)
     except (HTTPException, ImportError, *READ_ERRORS):
-        return sources
-    inputs = info.get("inputs") if isinstance(info, dict) else None
+        return NO_OUTLINE
+    if not isinstance(info, dict):
+        return NO_OUTLINE
+    sources: dict[str, PretrainedRef] = {}
+    inputs = info.get("inputs")
     for item in inputs if isinstance(inputs, list) else []:
         if not isinstance(item, dict) or not isinstance(
             item.get("name"), str
@@ -5179,24 +5269,216 @@ def dataset_sources(dataset: Optional[str]) -> dict[str, PretrainedRef]:
         )
         if source is not None:
             sources[item["name"]] = source
+    outline = DatasetOutline(
+        sources=sources, target=pretrained_ref(info.get("target_tokenizer")),
+        target_kind=optional_text(info, "target_kind"),
+        outputs=positive_int(info.get("outputs"))
+    )
 
-    return sources
+    return outline
 
 
-def pretrained_findings(
-    sources: dict[str, PretrainedRef], spec: dict[str, Any]
-) -> tuple[list[dict[str, Any]], list[str]]:
+class SourceWords(NamedTuple):
+    # 比べる前処理を, 画面の文で呼ぶ言葉 (入力の前処理と正解の文の
+    # tokenizer で文を分けるため. 英字の前後の空白を含めて持つ)
+    subject: str
+    step: str
+    lead: str
+    written: str
+
+
+def input_words(name: str) -> SourceWords:
     """
-    入力に直接つながる既製の重みのノードの名前とリビジョンを, データセット
-    の前処理 (tokenizer か feature_extractor) と比べる関数
-
-    既製のモデルの前処理と重みが別のモデルか別のリビジョンだと, エラーに
-    ならずに予測だけが悪くなるため
+    入力にかけた前処理を呼ぶ言葉を作る関数
 
     Parameters
     ----------
-    sources: dict[str, PretrainedRef]
-        入力の名前から前処理 (dataset_sources)
+    name: str
+        データセットの入力の名前
+
+    Returns
+    ----------
+    words: SourceWords
+        subject (「入力 X の前処理」), step と lead (文の中と読点の後の
+        「前処理」), written (名前を埋める「入力 X は {model} の前処理で
+        書き出してあります」)
+    """
+    words = SourceWords(
+        subject=f"入力 {name} の前処理", step="前処理", lead="前処理",
+        written=f"入力 {name} は {{model}} の前処理で書き出してあります"
+    )
+
+    return words
+
+
+# 正解の文を番号にした tokenizer を呼ぶ言葉
+TARGET_WORDS = SourceWords(
+    subject="正解の文の tokenizer ", step=" tokenizer ", lead="tokenizer ",
+    written="正解の文は {model} の tokenizer で番号にしてあります"
+)
+
+
+def compare_pretrained(
+    name: str, params: dict[str, Any], fallback: Any,
+    source: PretrainedRef, words: SourceWords
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """
+    既製の重みのノード 1 つの名前とリビジョンを, データセットの前処理
+    1 つと比べる関数
+
+    Parameters
+    ----------
+    name: str
+        ノードの名前
+    params: dict[str, Any]
+        ノードの引数
+    fallback: Any
+        部品の revision の既定
+    source: PretrainedRef
+        データセットの前処理 (入力の前処理か正解の文の tokenizer)
+    words: SourceWords
+        前処理を呼ぶ言葉
+
+    Returns
+    ----------
+    found: list[dict[str, Any]]
+        合わない所 (名前が違うか, どちらもハッシュのリビジョンが違う)
+    warnings: list[str]
+        リビジョンのどちらかがハッシュでないので確かめられなかった警告
+    """
+    model = params.get("model_name")
+    if not isinstance(model, str) or not same_model(model, source.model):
+        written = words.written.format(model=source.model)
+        found = [{
+            "level": "error", "id": f"nodes.{name}.model_name",
+            "message": f"{written}が、model_name は "
+            f"{model if isinstance(model, str) else '空'} です。"
+            f"model_name を {source.model} にしてください。"
+        }]
+        return found, []
+    revision = params.get("revision", fallback)
+    revision = revision if isinstance(revision, str) else None
+    pinned = source.revision
+    node_hash = revision is not None and bool(COMMIT_HASH.fullmatch(revision))
+    data_hash = pinned is not None and bool(COMMIT_HASH.fullmatch(pinned))
+    if local_model(source.model):
+        return [], [
+            f"{name} は手元のフォルダ {source.model} から読むので、"
+            "データセットの前処理と同じリビジョンかを確かめていません。"
+            "データセットを書き出した後にフォルダの中身を替えていないかを"
+            "確かめてください。"
+        ]
+    if node_hash and data_hash:
+        if revision == pinned:
+            return [], []
+        written = words.written.format(
+            model=f"{source.model} のリビジョン {pinned}"
+        )
+        return [{
+            "level": "error", "id": f"nodes.{name}.revision",
+            "message": f"{written}が、revision は {revision} です。"
+            f"revision を {pinned} にしてください。"
+        }], []
+    if data_hash:
+        return [], [
+            f"{name} の revision は {revision or '空'} で、{words.subject}"
+            f"はリビジョン {pinned} です。{name} の revision がコミットの"
+            f"ハッシュでないので、重みが{words.step}と同じリビジョンかを"
+            "確かめていません。配布元でモデルが更新されると中身が変わります。"
+            f"「入力と出力を作る」を押すと、revision を{words.step}と同じ"
+            "リビジョンにそろえます。"
+        ]
+    state = (
+        f"リビジョンが {pinned} な" if pinned else "リビジョンの記録が無い"
+    )
+    return [], [
+        f"{words.subject}は{state}ので、{name} の重みと同じリビジョンかを"
+        "確かめていません。配布元でモデルが更新されると中身が変わります。"
+        f"データの分析の段階で、{words.lead}の revision をコミットのハッシュ"
+        "にして、データセットを作り直してください。"
+    ]
+
+
+def pretrained_node(
+    nodes: dict[str, Any], name: str
+) -> Optional[tuple[dict[str, Any], Any]]:
+    """
+    ノードが既製の重みを名前とリビジョンで読むなら, 引数と revision の
+    既定を返す関数
+
+    Parameters
+    ----------
+    nodes: dict[str, Any]
+        定義のノード
+    name: str
+        ノードの名前
+
+    Returns
+    ----------
+    found: Optional[tuple[dict[str, Any], Any]]
+        引数と revision の既定 (無いノード, model_name と revision の引数を
+        持たない部品と, 重みを読まないノード (pretrained が偽) は None)
+    """
+    node = nodes.get(name)
+    if not isinstance(node, dict):
+        return None
+    fallback = pretrained_params(node.get("unit"))
+    params = node.get("params")
+    params = params if isinstance(params, dict) else {}
+    # 重みを読まないノード (pretrained が偽) は前処理と合わなくてよい
+    if fallback is None or params.get("pretrained") is False:
+        return None
+
+    return params, fallback
+
+
+def text_node(spec: dict[str, Any]) -> Optional[str]:
+    """
+    定義の最初の出力を出すノード (文を出すノード) の名前を返す関数
+
+    正解の文の tokenizer と比べるノード. 学習のスクリプト (ML-Quest の
+    文の出力の部品) と同じく, 最初の出力に直接つながるノードにする
+
+    Parameters
+    ----------
+    spec: dict[str, Any]
+        定義
+
+    Returns
+    ----------
+    name: Optional[str]
+        ノードの名前 (出力が無いか, 出力が入力を直接指せば None)
+    """
+    outputs = spec.get("outputs")
+    nodes = spec.get("nodes")
+    if not isinstance(outputs, dict) or not outputs or not isinstance(
+        nodes, dict
+    ):
+        return None
+    ref = next(iter(outputs.values()))
+    if not isinstance(ref, str):
+        return None
+    name = parse_ref(ref)[0]
+
+    return name if name in nodes else None
+
+
+def pretrained_findings(
+    outline: DatasetOutline, spec: dict[str, Any]
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """
+    既製の重みのノードの名前とリビジョンを, データセットの前処理と比べる
+    関数
+
+    入力にかけた前処理 (tokenizer か feature_extractor) は入力に直接つながる
+    ノードと, 正解の文を番号にした tokenizer は定義の最初の出力を出す
+    ノード (文を出すノード) と比べる. 既製のモデルの前処理と重みが別の
+    モデルか別のリビジョンだと, エラーにならずに予測だけが悪くなるため
+
+    Parameters
+    ----------
+    outline: DatasetOutline
+        記録のデータセットの説明 (dataset_outline)
     spec: dict[str, Any]
         保存する定義
 
@@ -5211,16 +5493,14 @@ def pretrained_findings(
     found: list[dict[str, Any]] = []
     warnings: list[str] = []
     nodes = spec.get("nodes")
-    if not sources or not isinstance(nodes, dict):
+    if not isinstance(nodes, dict):
         return found, warnings
+
+    # 入力の前処理は, 入力に直接つながるノードと (最初につながる入力だけ)
+    compared: dict[str, list[PretrainedRef]] = {}
     for name, node in nodes.items():
-        if not isinstance(node, dict):
-            continue
-        fallback = pretrained_params(node.get("unit"))
-        params = node.get("params")
-        params = params if isinstance(params, dict) else {}
-        # 重みを読まないノード (pretrained が偽) は前処理と合わなくてよい
-        if fallback is None or params.get("pretrained") is False:
+        read = pretrained_node(nodes, name)
+        if read is None or not outline.sources:
             continue
         inputs = node.get("inputs")
         values = [inputs] if isinstance(inputs, str) else (
@@ -5231,72 +5511,119 @@ def pretrained_findings(
             for item in (value if isinstance(value, list) else [value])
             if isinstance(item, str)
         ]
-        wired = [ref for ref in dict.fromkeys(refs) if ref in sources]
+        wired = [ref for ref in dict.fromkeys(refs) if ref in outline.sources]
         for source_name in wired[:1]:
-            source = sources[source_name]
-            model = params.get("model_name")
-            if not isinstance(model, str) or not same_model(
-                model, source.model
-            ):
-                found.append({
-                    "level": "error", "id": f"nodes.{name}.model_name",
-                    "message": f"入力 {source_name} は {source.model} の"
-                    f"前処理で書き出してありますが、model_name は "
-                    f"{model if isinstance(model, str) else '空'} です。"
-                    f"model_name を {source.model} にしてください。"
-                })
-                continue
-            revision = params.get("revision", fallback)
-            revision = revision if isinstance(revision, str) else None
-            pinned = source.revision
-            node_hash = revision is not None and bool(
-                COMMIT_HASH.fullmatch(revision)
+            source = outline.sources[source_name]
+            more, extra = compare_pretrained(
+                name, *read, source, input_words(source_name)
             )
-            data_hash = pinned is not None and bool(
-                COMMIT_HASH.fullmatch(pinned)
-            )
-            if local_model(source.model):
-                warnings.append(
-                    f"{name} は手元のフォルダ {source.model} から読むので、"
-                    "データセットの前処理と同じリビジョンかを確かめて"
-                    "いません。"
-                    "データセットを書き出した後にフォルダの中身を替えて"
-                    "いないかを確かめてください。"
-                )
-            elif node_hash and data_hash:
-                if revision != pinned:
-                    found.append({
-                        "level": "error", "id": f"nodes.{name}.revision",
-                        "message": f"入力 {source_name} は {source.model} "
-                        f"のリビジョン {pinned} の前処理で書き出してあります"
-                        f"が、revision は {revision} です。revision を "
-                        f"{pinned} にしてください。"
-                    })
-            elif data_hash:
-                warnings.append(
-                    f"{name} の revision は {revision or '空'} で、入力 "
-                    f"{source_name} の前処理はリビジョン {pinned} です。"
-                    f"{name} の revision がコミットのハッシュでないので、"
-                    "重みが前処理と同じリビジョンかを確かめていません。"
-                    "配布元でモデルが更新されると中身が変わります。「入力と"
-                    "出力を作る」を押すと、revision を前処理と同じリビジョン"
-                    "にそろえます。"
-                )
-            else:
-                state = (
-                    f"リビジョンが {pinned} な" if pinned
-                    else "リビジョンの記録が無い"
-                )
-                warnings.append(
-                    f"入力 {source_name} の前処理は{state}ので、{name} の"
-                    "重みと同じリビジョンかを確かめていません。配布元で"
-                    "モデルが更新されると中身が変わります。データの分析の"
-                    "段階で、"
-                    "前処理の revision をコミットのハッシュにして、"
-                    "データセットを作り直してください。"
-                )
+            found += more
+            warnings += extra
+            compared.setdefault(name, []).append(source)
+
+    # 正解の文の tokenizer は, 文を出すノードと. 入力の前処理と同じ名前と
+    # リビジョンを比べ済みのノードは比べ直さない (同じ文を 2 度出さない
+    # ため)
+    name = text_node(spec)
+    read = None if name is None else pretrained_node(nodes, name)
+    target = outline.target
+    if name is not None and read is not None and target is not None and (
+        target not in compared.get(name, [])
+    ):
+        more, extra = compare_pretrained(name, *read, target, TARGET_WORDS)
+        found += more
+        warnings += [item for item in extra if item not in warnings]
 
     return found, warnings
+
+
+# 1 件あたりの出力の形 (ML-Quest の ITEM_SHAPES) から, 件数の次元を含めた
+# 出力の次元の数と, 画面で呼ぶ名前
+ITEM_RANKS: Mapping[str, tuple[int, ...]] = MappingProxyType({
+    "vector": (2,), "sequence": (3,), "grid": (4, 5), "set": (3,),
+})
+ITEM_NAMES: Mapping[str, str] = MappingProxyType({
+    "vector": "ベクトル", "sequence": "並び", "grid": "格子", "set": "集まり",
+})
+
+
+def form_findings(
+    outline: DatasetOutline, assembly: Optional[AssemblyParts],
+    spec: dict[str, Any]
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """
+    定義の最初の出力の形を, 受け渡しの 1 件あたりの出力の形と, 正解が文の
+    データセットの語彙の数と比べる関数
+
+    定義の出力は形を持たないので, ML-ModelControl の形の推定で求める.
+    次元の数は 1 件あたりの出力の形 (assembly の shape) で決まる. 正解が文
+    なら, 最後の次元は 1 つの位置に出す値の数で, データセットの outputs
+    (正解の文を番号にした tokenizer の語彙の数) と同じにする (ML-Quest の
+    文の出力の部品は (件数, 並びの長さ, 語彙の数) で読むため)
+
+    Parameters
+    ----------
+    outline: DatasetOutline
+        記録のデータセットの説明 (dataset_outline)
+    assembly: Optional[AssemblyParts]
+        受け渡しの部品の組 (型 assembly でなければ None)
+    spec: dict[str, Any]
+        保存する定義
+
+    Returns
+    ----------
+    found: list[dict[str, Any]]
+        合わない所 (level, id, message. id は outputs.<名前>)
+    notes: list[str]
+        形を推定できず確かめなかった通知
+    """
+    # 比べるものが無ければ形を推定しない (推定は重いため)
+    ranks = ITEM_RANKS.get(assembly.shape or "") if assembly else None
+    vocabulary = outline.outputs if outline.target_kind == "text" else None
+    listed = spec.get("outputs")
+    outputs = listed if isinstance(listed, dict) else {}
+    if not outputs or (ranks is None and vocabulary is None):
+        return [], []
+    name = next(iter(outputs))
+    words = "と".join(
+        word for word, used in (("次元の数", ranks), ("語彙の数", vocabulary))
+        if used is not None
+    )
+
+    # 推定できなければ止めない (既製のモデルの設定を読めないなど, 学習で
+    # 止まるとは限らないため)
+    result = inferred_shapes(spec)
+    value = result["outputs"].get(name)
+    if value is None or (isinstance(value, dict) and "error" in value):
+        why = unsized_reason(result, outputs[name], name)
+        return [], [f"出力 {name} の形を推定できないので、{words}は確認して"
+                    f"いません: {why}"]
+    why_not = shape_reason(value)
+    if why_not is not None:
+        return [], [f"出力 {name} の{words}は確認していません: {why_not}"]
+    shape = value["shape"]
+
+    # 次元の数を先に (違えば最後の次元が何の大きさかも分からないため)
+    if assembly is not None and ranks is not None and len(shape) not in ranks:
+        kind = ITEM_NAMES[str(assembly.shape)]
+        dims = "か".join(f"{rank} 次元" for rank in ranks)
+        return [{
+            "level": "error", "id": f"outputs.{name}",
+            "message": f"1 件あたりの出力の形は{kind}なので、出力 {name} を"
+            f"件数の次元を含めて{dims}の形にしてください (今は "
+            f"{shape_text(shape)})。"
+        }], []
+    if vocabulary is None or len(shape) < 2 or shape[-1] == vocabulary:
+        return [], []
+    tokenizer = f"{outline.target.model} の " if outline.target else ""
+    found = [{
+        "level": "error", "id": f"outputs.{name}",
+        "message": f"出力 {name} の最後の次元 (語彙の数) を {vocabulary} に"
+        f"してください (今は {shape[-1]})。正解の文は {tokenizer}tokenizer "
+        f"の語彙の {vocabulary} 個の番号で書いてあります。"
+    }]
+
+    return found, []
 
 
 def saved_output_shape(
@@ -5378,9 +5705,10 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
     HTTPException
         確かめた保存先 (target) と違う場合と, 既にあり上書きしない場合は
         409, 定義を読めない場合は 422, 骨組みの約束に合わない所か, 列の
-        予測でデータセットと形が合わない所か, 既製のモデルの名前と
+        予測でデータセットと形が合わない所か, 正解が文か部品の組の問題で
+        最初の出力の形が合わない所か, 既製のモデルの名前と
         リビジョンがデータセットの前処理と違う所があり, それぞれを飛ばす旗
-        (前の 2 つは accept_contract, 最後は accept_pretrained) が無い場合は
+        (前の 3 つは accept_contract, 最後は accept_pretrained) が無い場合は
         409 (detail に画面の文 message, 種類 kind (contract,
         dataset か pretrained), 直す
         場所 findings, 通知 notes と比べた数 widths), 書けない場合は 500
@@ -5413,10 +5741,12 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
     warnings: list[str] = []
     kind = "pretrained"
     message = ""
+    outline = (
+        NO_OUTLINE if target.problem_path is None
+        else dataset_outline(target.dataset)
+    )
     if not body.accept_pretrained and target.problem_path is not None:
-        found, warnings = pretrained_findings(
-            dataset_sources(target.dataset), body.spec
-        )
+        found, warnings = pretrained_findings(outline, body.spec)
         message = (
             "既製のモデルの名前かリビジョンが、データセットの前処理と違う所"
             f"が {len(found)} 件あります。このまま学習すると、エラーには"
@@ -5445,6 +5775,11 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
             target.dataset, body.spec
         )
         notes = [*notes, *more]
+        # 正解が文か, 部品の組で書き出す問題は, 最初の出力の形を比べる
+        # (列の予測の形の確認と重ねないため, 合わない所が無いときだけ)
+        if not found:
+            found, more = form_findings(outline, target.assembly, body.spec)
+            notes = [*notes, *more]
         kind = "dataset"
         message = (
             "モデルの入力と出力に、データセットと形が合わない所が "

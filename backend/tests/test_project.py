@@ -25,6 +25,7 @@ from ml_createarchitecture.app import create_app
 from ml_createarchitecture.project import (
     DatasetInput,
     DatasetInputs,
+    DatasetOutline,
     PretrainedRef,
     dataset_output_findings,
     ignores_case,
@@ -5479,13 +5480,13 @@ def test_pretrained_findings() -> None:
     )}
 
     # 名前もリビジョンも同じなら何も無い
-    found, warnings = pretrained_findings(whisper, audio_spec({
+    found, warnings = pretrained_findings(DatasetOutline(whisper), audio_spec({
         "model_name": "openai/whisper-tiny", "revision": HASH_A
     }))
     assert (found, warnings) == ([], [])
 
     # 名前が違えば合わない所 (リビジョンは比べない)
-    found, warnings = pretrained_findings(whisper, audio_spec({
+    found, warnings = pretrained_findings(DatasetOutline(whisper), audio_spec({
         "model_name": "facebook/wav2vec2-base", "revision": HASH_A
     }))
     assert [item["id"] for item in found] == ["nodes.backbone.model_name"]
@@ -5497,7 +5498,7 @@ def test_pretrained_findings() -> None:
     assert warnings == []
 
     # どちらもハッシュでリビジョンが違えば合わない所
-    found, warnings = pretrained_findings(whisper, audio_spec({
+    found, warnings = pretrained_findings(DatasetOutline(whisper), audio_spec({
         "model_name": "openai/whisper-tiny", "revision": HASH_B
     }))
     assert [item["id"] for item in found] == ["nodes.backbone.revision"]
@@ -5505,7 +5506,7 @@ def test_pretrained_findings() -> None:
 
     # 部品が枝の名前か既定 (main) なら, 止めずにハッシュを勧める警告
     for params in ({"revision": "v1.0"}, {}):
-        found, warnings = pretrained_findings(whisper, audio_spec({
+        found, warnings = pretrained_findings(DatasetOutline(whisper), audio_spec({
             "model_name": "openai/whisper-tiny", **params
         }))
         assert found == []
@@ -5520,9 +5521,9 @@ def test_pretrained_findings() -> None:
     for revision, state in (("main", "リビジョンが main な"),
                             (None, "リビジョンの記録が無い")):
         found, warnings = pretrained_findings(
-            {"input_features": PretrainedRef(
+            DatasetOutline({"input_features": PretrainedRef(
                 model="openai/whisper-tiny", revision=revision
-            )},
+            )}),
             audio_spec({"model_name": "openai/whisper-tiny",
                         "revision": HASH_A})
         )
@@ -5536,7 +5537,9 @@ def test_pretrained_findings() -> None:
     # 手元のディレクトリは ~ を展開して同じ場所なら名前が合い, 警告だけ
     home = str(Path("~/models/whisper").expanduser())
     found, warnings = pretrained_findings(
-        {"input_features": PretrainedRef(model="~/models/whisper")},
+        DatasetOutline({"input_features": PretrainedRef(
+            model="~/models/whisper"
+        )}),
         audio_spec({"model_name": home})
     )
     assert found == []
@@ -5547,8 +5550,8 @@ def test_pretrained_findings() -> None:
     # 重みを読まないノード, 前処理の無い入力, 名前とリビジョンの無い部品
     # は比べない
     spec = audio_spec({"model_name": "other", "pretrained": False})
-    assert pretrained_findings(whisper, spec) == ([], [])
-    assert pretrained_findings({}, audio_spec({"model_name": "other"})) == (
+    assert pretrained_findings(DatasetOutline(whisper), spec) == ([], [])
+    assert pretrained_findings(DatasetOutline({}), audio_spec({"model_name": "other"})) == (
         [], []
     )
     linear = {"input_features": PretrainedRef(model="openai/whisper-tiny")}
@@ -5558,7 +5561,7 @@ def test_pretrained_findings() -> None:
                                         "out_features": 384},
         "inputs": "input_features"
     }
-    assert pretrained_findings(linear, spec) == ([], [])
+    assert pretrained_findings(DatasetOutline(linear), spec) == ([], [])
 
     # 文の tokenizer も同じ (bert_classifier の 2 つの入力のうち input_ids)
     bert = {
@@ -5573,7 +5576,9 @@ def test_pretrained_findings() -> None:
         "outputs": {"out": "bert:pooler_output"}
     }
     found, _ = pretrained_findings(
-        {"input_ids": PretrainedRef(model="cl-tohoku/bert-base-japanese-v3")},
+        DatasetOutline({"input_ids": PretrainedRef(
+            model="cl-tohoku/bert-base-japanese-v3"
+        )}),
         bert
     )
     assert [item["id"] for item in found] == ["nodes.bert.model_name"]
@@ -5607,19 +5612,19 @@ def test_local_model(
 
     # ./ の無い相対のディレクトリでも, 当てはまる手元のフォルダの警告
     found, warnings = pretrained_findings(
-        {"input_features": PretrainedRef(model="models/w")},
+        DatasetOutline({"input_features": PretrainedRef(model="models/w")}),
         audio_spec({"model_name": "models/w"})
     )
     assert found == []
     assert warnings[0].startswith("backbone は手元のフォルダ models/w から")
 
 
-def test_dataset_sources(
+def test_dataset_outline(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    記録のデータセットから, 前処理を持つ入力だけを読み, 読めない場合は空に
-    することを確かめる関数
+    記録のデータセットから, 前処理を持つ入力, 正解の文の tokenizer, 正解の
+    種類と出す値の数を読み, 読めない場合は空にすることを確かめる関数
 
     Parameters
     ----------
@@ -5641,22 +5646,39 @@ def test_dataset_sources(
         {"name": "input_ids", "shape": [None, 8],
          "tokenizer": {"model": "bert-base-uncased"}},
     ]
-    eda = SimpleNamespace(model_inputs=lambda path: {"inputs": inputs})
+    info: dict[str, Any] = {"inputs": inputs}
+    eda = SimpleNamespace(model_inputs=lambda path: info)
     monkeypatch.setattr(
         project_module, "load_library", lambda *args: eda
     )
-    sources = project_module.dataset_sources(str(tmp_path))
+    outline = project_module.dataset_outline(str(tmp_path))
     assert {name: (ref.model, ref.revision)
-            for name, ref in sources.items()} == {
+            for name, ref in outline.sources.items()} == {
         "input_values": ("facebook/wav2vec2-base", HASH_A),
         "input_ids": ("bert-base-uncased", None),
     }
+    assert (outline.target, outline.target_kind, outline.outputs) == (
+        None, None, None
+    )
+
+    # 正解の文の手順で書き出したものは, tokenizer, 種類と語彙の数も
+    info.update({
+        "target_kind": "text", "outputs": 51865,
+        "target_tokenizer": {"model": "openai/whisper-tiny",
+                             "revision": HASH_B},
+    })
+    outline = project_module.dataset_outline(str(tmp_path))
+    assert outline.target == PretrainedRef(
+        model="openai/whisper-tiny", revision=HASH_B
+    )
+    assert (outline.target_kind, outline.outputs) == ("text", 51865)
 
     # 記録が無い, ファイル 1 つ, 読めない場合は空
-    assert project_module.dataset_sources(None) == {}
+    empty = DatasetOutline({})
+    assert project_module.dataset_outline(None) == empty
     table = tmp_path / "rows.csv"
     table.write_text("a\n1\n")
-    assert project_module.dataset_sources(str(table)) == {}
+    assert project_module.dataset_outline(str(table)) == empty
 
     def broken(path: Path) -> Any:
         raise ValueError("壊れた説明")
@@ -5665,7 +5687,7 @@ def test_dataset_sources(
         project_module, "load_library",
         lambda *args: SimpleNamespace(model_inputs=broken)
     )
-    assert project_module.dataset_sources(str(tmp_path)) == {}
+    assert project_module.dataset_outline(str(tmp_path)) == empty
 
 
 def test_project_save_pretrained(
@@ -5702,11 +5724,11 @@ def test_project_save_pretrained(
 
     def sources(dataset: Any) -> Any:
         recorded.append(dataset)
-        return {"input_features": PretrainedRef(
+        return DatasetOutline({"input_features": PretrainedRef(
             model="openai/whisper-tiny", revision=HASH_A
-        )}
+        )})
 
-    monkeypatch.setattr(project_module, "dataset_sources", sources)
+    monkeypatch.setattr(project_module, "dataset_outline", sources)
     monkeypatch.setattr(
         project_module, "column_findings", lambda *args: ([], [])
     )
@@ -5785,3 +5807,396 @@ def test_project_save_pretrained(
     })
     assert response.status_code == 200, response.text
     assert response.json()["warnings"] == []
+
+
+def speech_spec(params: dict[str, Any]) -> dict[str, Any]:
+    """
+    音声の特徴と教師の並びから, 既製のモデルで次の番号のロジットを出す
+    定義 (同梱の例 pretrained_speech_to_text と同じ形) を作る関数
+
+    Parameters
+    ----------
+    params: dict[str, Any]
+        文を出すノード whisper の引数
+
+    Returns
+    ----------
+    spec: dict[str, Any]
+        定義 (入力 input_features と decoder_input_ids, 出力 logits)
+    """
+    spec = {
+        "format_version": 1,
+        "inputs": {
+            "input_features": {"shape": [4, 80, 3000]},
+            "decoder_input_ids": {"shape": [4, 16], "dtype": "int64"}
+        },
+        "nodes": {"whisper": {
+            "unit": "hf.AutoModelForSpeechSeq2Seq", "params": params,
+            "inputs": {"input_features": "input_features",
+                       "decoder_input_ids": "decoder_input_ids"}
+        }},
+        "outputs": {"logits": "whisper:logits"}
+    }
+
+    return spec
+
+
+# 正解の文を番号にした tokenizer (音声の特徴の抽出と同じモデル)
+WHISPER = PretrainedRef(model="openai/whisper-tiny", revision=HASH_A)
+
+
+def test_pretrained_findings_target() -> None:
+    """
+    正解の文の tokenizer を, 定義の最初の出力を出す既製の重みのノードと,
+    入力の前処理と同じ決まりで比べることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # 入力の前処理と正解の tokenizer が同じなら, 同じノードを 2 度比べない
+    both = DatasetOutline({"input_features": WHISPER}, target=WHISPER)
+    assert pretrained_findings(both, speech_spec({
+        "model_name": "openai/whisper-tiny", "revision": HASH_A
+    })) == ([], [])
+    found, warnings = pretrained_findings(both, speech_spec({
+        "model_name": "openai/whisper-small", "revision": HASH_A
+    }))
+    assert [item["id"] for item in found] == ["nodes.whisper.model_name"]
+    assert found[0]["message"].startswith("入力 input_features は")
+    found, warnings = pretrained_findings(both, speech_spec({
+        "model_name": "openai/whisper-tiny"
+    }))
+    assert found == [] and len(warnings) == 1
+
+    # 正解の tokenizer だけでも, 名前が違えば合わない所
+    target = DatasetOutline({}, target=WHISPER)
+    found, warnings = pretrained_findings(target, speech_spec({
+        "model_name": "openai/whisper-small", "revision": HASH_A
+    }))
+    assert found == [{
+        "level": "error", "id": "nodes.whisper.model_name",
+        "message": "正解の文は openai/whisper-tiny の tokenizer で番号に"
+        "してありますが、model_name は openai/whisper-small です。"
+        "model_name を openai/whisper-tiny にしてください。"
+    }]
+    assert warnings == []
+
+    # どちらもハッシュでリビジョンが違えば合わない所
+    found, _ = pretrained_findings(target, speech_spec({
+        "model_name": "openai/whisper-tiny", "revision": HASH_B
+    }))
+    assert found[0]["id"] == "nodes.whisper.revision"
+    assert found[0]["message"] == (
+        f"正解の文は openai/whisper-tiny のリビジョン {HASH_A} の tokenizer "
+        f"で番号にしてありますが、revision は {HASH_B} です。revision を "
+        f"{HASH_A} にしてください。"
+    )
+
+    # ノードがハッシュでなければ, そろえ方を添えた警告
+    found, warnings = pretrained_findings(target, speech_spec({
+        "model_name": "openai/whisper-tiny"
+    }))
+    assert found == []
+    assert warnings[0].startswith(
+        f"whisper の revision は main で、正解の文の tokenizer はリビジョン "
+        f"{HASH_A} です。"
+    )
+    assert "revision を tokenizer と同じリビジョンにそろえます" in warnings[0]
+
+    # tokenizer がハッシュでなければ, 書き出し直す警告
+    found, warnings = pretrained_findings(
+        DatasetOutline({}, target=PretrainedRef(model="openai/whisper-tiny")),
+        speech_spec({"model_name": "openai/whisper-tiny", "revision": HASH_A})
+    )
+    assert found == []
+    assert warnings[0].startswith(
+        "正解の文の tokenizer はリビジョンの記録が無いので、whisper の重みと"
+    )
+    assert "tokenizer の revision をコミットのハッシュにして" in warnings[0]
+
+    # 入力の前処理と正解の tokenizer が別のモデルなら, それぞれ比べる
+    other = DatasetOutline(
+        {"input_features": PretrainedRef(
+            model="openai/whisper-small", revision=HASH_A
+        )},
+        target=WHISPER
+    )
+    found, _ = pretrained_findings(other, speech_spec({
+        "model_name": "openai/whisper-small", "revision": HASH_A
+    }))
+    assert [item["message"][:5] for item in found] == ["正解の文は"]
+
+    # 最初の出力を出すノードが既製の重みでないか, 重みを読まなければ比べ
+    # ない
+    spec = speech_spec({"model_name": "other"})
+    spec["nodes"]["head"] = {
+        "unit": "nn.Linear", "params": {"in_features": 51865,
+                                        "out_features": 10},
+        "inputs": "whisper:logits"
+    }
+    spec["outputs"] = {"logits": "head"}
+    assert pretrained_findings(target, spec) == ([], [])
+    spec = speech_spec({"model_name": "other", "pretrained": False})
+    assert pretrained_findings(target, spec) == ([], [])
+    assert pretrained_findings(target, {**spec, "outputs": {}}) == ([], [])
+
+
+def test_form_findings(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    正解が文のデータセットでは最初の出力の最後の次元を語彙の数と比べ,
+    受け渡しの部品の組があれば次元の数を 1 件あたりの出力の形と比べる
+    ことを確かめる関数
+
+    Parameters
+    ----------
+    monkeypatch: pytest.MonkeyPatch
+        形の推定の差し替え (既製のモデルの設定を読むのにネットワークが
+        要るため)
+
+    Returns
+    ----------
+    None
+    """
+    shapes: list[Any] = []
+
+    def inferred(spec: Any) -> dict[str, Any]:
+        value = shapes[0]
+        result = {"outputs": {"logits": value}, "nodes": {}, "issues": [],
+                  "estimated_only": False, "params": None}
+        return result
+
+    monkeypatch.setattr(project_module, "inferred_shapes", inferred)
+    text = DatasetOutline({}, target=WHISPER, target_kind="text",
+                          outputs=51865)
+    assembly = project_module.AssemblyParts(
+        output_part="text", method_part="based", shape="sequence",
+        width="vocabulary"
+    )
+    spec = speech_spec({"model_name": "openai/whisper-tiny"})
+    form_findings = project_module.form_findings
+
+    # 合えば何も無い
+    shapes[:] = [{"kind": "tensor", "shape": [4, 16, 51865]}]
+    assert form_findings(text, assembly, spec) == ([], [])
+
+    # 語彙の数が違えば合わない所
+    shapes[:] = [{"kind": "tensor", "shape": [4, 16, 384]}]
+    found, notes = form_findings(text, assembly, spec)
+    assert found == [{
+        "level": "error", "id": "outputs.logits",
+        "message": "出力 logits の最後の次元 (語彙の数) を 51865 にして"
+        "ください (今は 384)。正解の文は openai/whisper-tiny の tokenizer の"
+        "語彙の 51865 個の番号で書いてあります。"
+    }]
+    assert notes == []
+
+    # 次元の数が 1 件あたりの出力の形と違えば, 語彙の数より先に
+    shapes[:] = [{"kind": "tensor", "shape": [4, 51865]}]
+    found, _ = form_findings(text, assembly, spec)
+    assert found[0]["message"] == (
+        "1 件あたりの出力の形は並びなので、出力 logits を件数の次元を含めて"
+        "3 次元の形にしてください (今は [4, 51865])。"
+    )
+
+    # 部品の組が無くても, 正解が文なら語彙の数を比べる
+    shapes[:] = [{"kind": "tensor", "shape": [4, 16, 384]}]
+    found, _ = form_findings(text, None, spec)
+    assert [item["id"] for item in found] == ["outputs.logits"]
+
+    # 推定できなければ止めずに通知
+    shapes[:] = [{"error": "設定を読めません"}]
+    found, notes = form_findings(text, assembly, spec)
+    assert found == []
+    assert notes == ["出力 logits の形を推定できないので、次元の数と語彙の数"
+                     "は確認していません: 設定を読めません"]
+
+    # 正解が文でなく部品の組も無ければ, 形を推定しない
+    shapes[:] = []
+    assert form_findings(DatasetOutline({}, outputs=10), None, spec) == (
+        [], []
+    )
+    assert form_findings(text, assembly, {**spec, "outputs": {}}) == ([], [])
+
+
+def test_assembly_parts() -> None:
+    """
+    受け渡しの部品の組を読み, 型 assembly でない受け渡しと崩れた値は
+    無しにすることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    parts = project_module.assembly_parts({"assembly": {
+        "output_part": "text", "method_part": "based", "shape": "sequence",
+        "width": "vocabulary"
+    }})
+    assert parts is not None and parts.model_dump() == {
+        "output_part": "text", "method_part": "based", "shape": "sequence",
+        "width": "vocabulary"
+    }
+    parts = project_module.assembly_parts({"assembly": {
+        "output_part": "text", "shape": 3
+    }})
+    assert parts is not None and parts.shape is None
+    for stages in ({}, {"assembly": None}, {"assembly": {"shape": "vector"}},
+                   None):
+        assert project_module.assembly_parts(stages) is None
+
+
+class SpeechQuest(StubQuest):
+    # 型 assembly の文を出す問題の ML-Quest (受け渡しの model.example と
+    # assembly, 約束は ML-Quest の docs/DESIGN.md の 14 の節のとおりに作る)
+
+    def skeleton_type(self, problem: Any) -> str:
+        # 部品の組で書き出す型
+        return "assembly"
+
+    def model_contract(self, problem: Any) -> dict[str, Any]:
+        """
+        型 assembly の文の出力の部品の約束を返す関数
+
+        Parameters
+        ----------
+        problem: Any
+            問題の設定 (使わない)
+
+        Returns
+        ----------
+        contract: dict[str, Any]
+            名前を問わないデータセットの入力と decoder_input_ids, 1 件の形が
+            並びで最後の大きさが語彙の数の出力と, 無くてもよい lengths
+        """
+        def entry(name: Any, text: str, **more: Any) -> dict[str, Any]:
+            item = {"name": name, "dtype": None, "width": None, "size": None,
+                    "label": None, "text": text, "offset": 0,
+                    "optional": False, **more}
+            return item
+
+        contract = {
+            "skeleton": "assembly",
+            "inputs": [entry(None, "データセットの入力 (音声の特徴など)"),
+                       entry("decoder_input_ids", "教師の並び",
+                             dtype="int64")],
+            "outputs": [
+                entry(None, "次の番号の語彙ごとのロジット",
+                      width="vocabulary", label="語彙の数",
+                      shape="sequence", aligned=False),
+                entry("lengths", "件ごとの有効な出力の長さ", optional=True,
+                      shape="vector", aligned=False),
+            ],
+            "extra_outputs": False, "frame": "generate", "form": "text",
+            "per_item": "(並びの長さ, 語彙の数)", "procedure": "greedy",
+        }
+
+        return contract
+
+
+def test_project_save_speech(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    正解が文の問題で, 受け渡しが勧める pretrained_speech_to_text を返し,
+    データセットの前処理と tokenizer で名前とリビジョンを埋めた例をその
+    まま保存でき, 名前か語彙の数が違えば止めることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        ML-Quest, ML-EDA と形の推定の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # 受け渡しは ML-Quest の設計どおりに手で作る (型 assembly の文の出力)
+    project = make_project_dir(tmp_path / "proj").resolve()
+    problem = tmp_path / "store" / "speech.yaml"
+    problem.parent.mkdir()
+    problem.write_text("name: speech\n")
+    dataset = project / "outputs" / "dataset"
+    dataset.mkdir(parents=True)
+    spec_path = project / "models" / "model.yaml"
+    record = {
+        "model": {"project_model_spec": str(spec_path),
+                  "example": "pretrained_speech_to_text"},
+        "data": {"project_dataset": str(dataset)},
+        "project": {"path": str(project)},
+        "assembly": {"output_part": "text", "method_part": "based",
+                     "shape": "sequence", "width": "vocabulary"},
+    }
+    monkeypatch.setitem(sys.modules, "ml_quest", SpeechQuest(record))
+
+    # データセットは ML-EDA の音声と正解の文の組の説明
+    info = {
+        "inputs": [{"name": "input_features", "shape": [None, 80, 3000],
+                    "dtype": "float32",
+                    "feature_extractor": WHISPER.model_dump()}],
+        "task": None, "target": "text", "classes": None,
+        "target_kind": "text", "target_tokenizer": WHISPER.model_dump(),
+        "outputs": 51865,
+    }
+    monkeypatch.setitem(
+        sys.modules, "ml_eda", SimpleNamespace(model_inputs=lambda path: info)
+    )
+    shape = [4, 16, 51865]
+
+    def inferred(spec: Any) -> dict[str, Any]:
+        result = {"outputs": {"logits": {"kind": "tensor", "shape": shape}},
+                  "nodes": {}, "issues": [], "estimated_only": False,
+                  "params": None}
+        return result
+
+    monkeypatch.setattr(project_module, "inferred_shapes", inferred)
+
+    # 勧める例と部品の組が保存先に付き, データセットは tokenizer も返す
+    response = client.post(
+        "/api/project/target", json={"path": str(problem)}
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["example"] == "pretrained_speech_to_text"
+    assert response.json()["assembly"] == record["assembly"]
+    response = client.post(
+        "/api/dataset/inputs", json={"path": str(dataset)}
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["target_kind"] == "text"
+    assert response.json()["target_tokenizer"] == WHISPER.model_dump()
+    assert response.json()["outputs"] == 51865
+
+    # 名前とリビジョンを埋めた例はそのまま保存できる (語彙の数の出力は
+    # 約束の大きさの比べで通知を出さない)
+    filled = speech_spec({"model_name": "openai/whisper-tiny",
+                          "revision": HASH_A})
+    response = client.put(
+        "/api/project/model", json={"path": str(problem), "spec": filled}
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["warnings"] == []
+    assert not any("語彙の数" in note for note in response.json()["notes"])
+    assert spec_path.is_file()
+
+    # 文を出すノードの名前が tokenizer と違えば止める
+    response = client.put("/api/project/model", json={
+        "path": str(problem), "overwrite": True,
+        "spec": speech_spec({"model_name": "openai/whisper-small",
+                             "revision": HASH_A})
+    })
+    assert response.status_code == 409, response.text
+    assert response.json()["detail"]["kind"] == "pretrained"
+
+    # 語彙の数が違えば, 形の合わない所で止める
+    shape[:] = [4, 16, 384]
+    response = client.put("/api/project/model", json={
+        "path": str(problem), "overwrite": True, "spec": filled
+    })
+    assert response.status_code == 409, response.text
+    detail = response.json()["detail"]
+    assert detail["kind"] == "dataset"
+    assert [item["id"] for item in detail["findings"]] == ["outputs.logits"]
+    assert "語彙の数" in detail["findings"][0]["message"]
