@@ -2115,15 +2115,15 @@ def test_input_kind(
     assert input_kind(dataset) is None
 
     # 既製のモデルの画像の前処理器で書き出した画像 (image_processor を持つ
-    # 入力 1 つ) は, 音声と取り違えず画像. 前処理器が形を決めるので形に
-    # 依らない. 名前の無い image_processor は形で見分ける
+    # 入力 1 つ) は, 4 次元なら画像. 平らにしたパッチのような 4 次元でない
+    # 値は見分けない. 名前の無い image_processor は形で見分ける
     pixels = {"name": "pixel_values", "shape": [None, 3, 224, 224],
               "dtype": "float32",
               "image_processor": VIT_GPT2.model_dump()}
     inputs[:] = [pixels]
     assert input_kind(dataset) == "image"
-    inputs[:] = [{**pixels, "shape": [None, 3, 224]}]
-    assert input_kind(dataset) == "image"
+    inputs[:] = [{**pixels, "shape": [None, 196, 768]}]
+    assert input_kind(dataset) is None
     inputs[:] = [{**pixels, "image_processor": {"model": ""},
                   "shape": [None, 3, 224]}]
     assert input_kind(dataset) is None

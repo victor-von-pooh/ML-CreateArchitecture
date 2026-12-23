@@ -976,7 +976,7 @@ export interface components {
             tokenizer?: components["schemas"]["PretrainedRef"] | null;
             /** @description 既製のモデルの feature extractor で特徴を取り出した音声の入力の, 当てはめた feature extractor のモデルの名前と revision */
             feature_extractor?: components["schemas"]["PretrainedRef"] | null;
-            /** @description 既製のモデルの画像の前処理器で書き出した画像の入力 (pixel_values) の, 当てはめた前処理器のモデルの名前と revision */
+            /** @description 画像の前処理器 (既製のモデルのもの) で書き出した pixel_values に当てはめた, 前処理器のモデルの名前と revision */
             image_processor?: components["schemas"]["PretrainedRef"] | null;
         };
         /** DatasetInputs */

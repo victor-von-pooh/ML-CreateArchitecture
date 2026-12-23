@@ -883,8 +883,8 @@ function fillNode(
 /**
  * 既製の重みを読むノードの model_name と revision を, データセットの前処理のモデルの名前と
  * リビジョンにそろえる. 前処理は同じモデルの同じリビジョンの重みとしか合わず, 違うとエラーに
- * ならずに予測だけが悪くなるため. 入力にかけた前処理 (tokenizer, feature extractor, 画像の前処理器) は
- * その入力に直につながるノードに, 正解の文を番号にした tokenizer は定義の lengths でない最初の
+ * ならずに予測だけが悪くなるため. 入力にかけた前処理 (tokenizer, feature extractor,
+ * 画像の前処理器) はその入力に直につながるノードに, 正解の文を番号にした tokenizer は定義の lengths でない最初の
  * 出力を出すノード (文を出すノード) にそろえる. 同じノードを入力の前処理で別のモデルか別の
  * リビジョンにそろえたときは, 正解の tokenizer では書き換えず, 2 つの前処理が食い違うことを知らせる
  *
@@ -953,8 +953,8 @@ function fillPretrained(
  * 決まらない次元は定義の値のまま). 入力に直につながる in_features の引数は
  * 入力の最後の次元, in_channels の引数は 3 次元以上の入力の 2 番目の次元
  * (チャンネル), num_embeddings の引数は文の語の番号の入力の語彙の大きさにする.
- * 既製のモデルの前処理 (tokenizer, feature extractor, 画像の前処理器) をかけた入力に直につながる model_name と
- * revision の引数は, 前処理のモデルの名前とリビジョンにする.
+ * 既製のモデルの前処理 (tokenizer, feature extractor, 画像の前処理器) をかけた入力に
+ * 直につながる model_name と revision の引数は, 前処理のモデルの名前とリビジョンにする.
  * 3 チャンネルでない画像の入力に直につながる tv.Model には, RGB への変換を足す案内を出す.
  * 出す値の数: 部品の無い定義で入力が 2 次元なら全結合の head を置いて出力に
  * つなぎ, 出力が 1 つでつなぎ元が out_features か out_channels を持てばそれ
