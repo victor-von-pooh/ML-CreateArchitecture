@@ -991,10 +991,10 @@ export interface components {
             classes?: unknown[] | null;
             /**
              * Target Kind
-             * @description 正解の種類 (ファイルの組の mask, point_cloud と, 正解の文の手順で書き出したものの text など)
+             * @description 正解の種類 (ファイルの組の mask, point_cloud と, 正解が文のデータセットの text など)
              */
             target_kind?: string | null;
-            /** @description 正解の文を番号にした tokenizer のモデルの名前と revision (ML-EDA の model_inputs の target_tokenizer. 正解の文の手順の無いデータセットは無し) */
+            /** @description 正解の文を番号にした tokenizer のモデルの名前と revision (ML-EDA の model_inputs の target_tokenizer. 正解が文でないデータセットは無し) */
             target_tokenizer?: components["schemas"]["PretrainedRef"] | null;
             /** Outputs */
             outputs?: number | null;
@@ -1621,7 +1621,7 @@ export interface components {
              * @description 問題の設定の役割に合う雛形 (ML-ModelControl の同梱の例の名前. 合うものが無ければ無し)
              */
             example?: string | null;
-            /** @description 部品の組で書き出す学習のプロジェクトの組 (ML-Quest の受け渡しの assembly. 型 assembly でない問題と, 問題の記録から決めていない保存先は無し) */
+            /** @description 型 assembly の問題で使う部品の組 (ML-Quest の受け渡しの assembly. 型 assembly でない問題と, 問題の記録から決めていない保存先は無し) */
             assembly?: components["schemas"]["AssemblyParts"] | null;
             /**
              * Default

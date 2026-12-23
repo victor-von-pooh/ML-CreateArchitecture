@@ -415,14 +415,14 @@ class DatasetInputs(BaseModel):
     classes: Optional[list[Any]] = None
     target_kind: Optional[str] = Field(
         default=None,
-        description="正解の種類 (ファイルの組の mask, point_cloud と, 正解の"
-        "文の手順で書き出したものの text など)"
+        description="正解の種類 (ファイルの組の mask, point_cloud と, 正解が"
+        "文のデータセットの text など)"
     )
     target_tokenizer: Optional[PretrainedRef] = Field(
         default=None,
         description="正解の文を番号にした tokenizer のモデルの名前と "
-        "revision (ML-EDA の model_inputs の target_tokenizer. 正解の文の"
-        "手順の無いデータセットは無し)"
+        "revision (ML-EDA の model_inputs の target_tokenizer. 正解が文で"
+        "ないデータセットは無し)"
     )
     outputs: Optional[int] = None
     table: Optional[TableWidth] = Field(
@@ -476,8 +476,7 @@ class DatasetInputs(BaseModel):
 
 
 class AssemblyParts(BaseModel):
-    # 部品の組で書き出す学習のプロジェクトの組 (ML-Quest の受け渡しの
-    # assembly)
+    # 型 assembly の問題で使う部品の組 (ML-Quest の受け渡しの assembly)
     output_part: str = Field(description="出力の部品の識別子 (text など)")
     method_part: Optional[str] = Field(
         default=None, description="作り方の部品 (scratch か based)"
@@ -518,9 +517,9 @@ class ProjectTarget(BaseModel):
     )
     assembly: Optional[AssemblyParts] = Field(
         default=None,
-        description="部品の組で書き出す学習のプロジェクトの組 (ML-Quest の"
-        "受け渡しの assembly. 型 assembly でない問題と, 問題の記録から決めて"
-        "いない保存先は無し)"
+        description="型 assembly の問題で使う部品の組 (ML-Quest の受け渡しの "
+        "assembly. 型 assembly でない問題と, 問題の記録から決めていない"
+        "保存先は無し)"
     )
     default: bool = Field(
         default=False,
@@ -5221,7 +5220,7 @@ class DatasetOutline(NamedTuple):
     outputs: Optional[int] = None
 
 
-# 一致を問わない, 何も読めなかったときの説明
+# データセットの説明を読めなかったときの空の値 (何とも比べない)
 NO_OUTLINE = DatasetOutline(sources={})
 
 
@@ -5432,12 +5431,37 @@ def pretrained_node(
     return params, fallback
 
 
+# 部品の組の約束で, 無くてもよい件ごとの有効な出力の長さの出力の名前
+LENGTHS_OUTPUT = "lengths"
+
+
+def first_output(outputs: dict[str, Any]) -> Optional[str]:
+    """
+    定義の出力のうち, 学習のスクリプトが予測として読む最初の出力の名前を
+    返す関数
+
+    Parameters
+    ----------
+    outputs: dict[str, Any]
+        定義の出力 (名前から出どころ)
+
+    Returns
+    ----------
+    name: Optional[str]
+        lengths でない最初の出力の名前 (無ければ None)
+    """
+    name = next((key for key in outputs if key != LENGTHS_OUTPUT), None)
+
+    return name
+
+
 def text_node(spec: dict[str, Any]) -> Optional[str]:
     """
     定義の最初の出力を出すノード (文を出すノード) の名前を返す関数
 
     正解の文の tokenizer と比べるノード. 学習のスクリプト (ML-Quest の
-    文の出力の部品) と同じく, 最初の出力に直接つながるノードにする
+    文の出力の部品) と同じく, lengths (件ごとの有効な出力の長さ) でない
+    最初の出力に直接つながるノードにする
 
     Parameters
     ----------
@@ -5455,7 +5479,8 @@ def text_node(spec: dict[str, Any]) -> Optional[str]:
         nodes, dict
     ):
         return None
-    ref = next(iter(outputs.values()))
+    output = first_output(outputs)
+    ref = None if output is None else outputs[output]
     if not isinstance(ref, str):
         return None
     name = parse_ref(ref)[0]
@@ -5496,11 +5521,12 @@ def pretrained_findings(
     if not isinstance(nodes, dict):
         return found, warnings
 
-    # 入力の前処理は, 入力に直接つながるノードと (最初につながる入力だけ)
-    compared: dict[str, list[PretrainedRef]] = {}
+    # 入力の前処理は, 入力に直接つながるノードと比べる (つながる入力の
+    # うち最初のものだけ)
+    compared: dict[str, list[tuple[str, PretrainedRef]]] = {}
     for name, node in nodes.items():
-        read = pretrained_node(nodes, name)
-        if read is None or not outline.sources:
+        read = None if not outline.sources else pretrained_node(nodes, name)
+        if read is None:
             continue
         inputs = node.get("inputs")
         values = [inputs] if isinstance(inputs, str) else (
@@ -5519,20 +5545,45 @@ def pretrained_findings(
             )
             found += more
             warnings += extra
-            compared.setdefault(name, []).append(source)
+            compared.setdefault(name, []).append((source_name, source))
 
-    # 正解の文の tokenizer は, 文を出すノードと. 入力の前処理と同じ名前と
-    # リビジョンを比べ済みのノードは比べ直さない (同じ文を 2 度出さない
-    # ため)
+    # 正解の文の tokenizer は, 文を出すノードと比べる. 入力の前処理と比べ
+    # 済みのノードは, 同じ名前とリビジョンなら比べ直さず (同じ文を 2 度
+    # 出さないため), 別のモデルか別のハッシュなら 1 件の案内にする (どちら
+    # に合わせても片方と食い違うため)
     name = text_node(spec)
     read = None if name is None else pretrained_node(nodes, name)
     target = outline.target
-    if name is not None and read is not None and target is not None and (
-        target not in compared.get(name, [])
-    ):
-        more, extra = compare_pretrained(name, *read, target, TARGET_WORDS)
-        found += more
-        warnings += [item for item in extra if item not in warnings]
+    if name is None or read is None or target is None:
+        return found, warnings
+    clash = next(
+        ((source_name, source)
+         for source_name, source in compared.get(name, [])
+         if not same_model(source.model, target.model)
+         or (source.revision != target.revision
+             and all(isinstance(item, str) and COMMIT_HASH.fullmatch(item)
+                     for item in (source.revision, target.revision)))),
+        None
+    )
+    if clash is not None:
+        source_name, source = clash
+        found.append({
+            "level": "error", "id": f"nodes.{name}.model_name",
+            "message": f"入力 {source_name} の前処理 ({source.model}"
+            f"{' ' + source.revision if source.revision else ''}) と正解の"
+            f"文の tokenizer ({target.model}"
+            f"{' ' + target.revision if target.revision else ''}) が別の"
+            "モデルかリビジョンなので、"
+            f"{name} をどちらにも合わせられません。データの分析の段階で、"
+            "2 つを同じモデルの同じリビジョンにしてデータセットを書き出し"
+            "直してください。"
+        })
+        return found, warnings
+    if any(source == target for _, source in compared.get(name, [])):
+        return found, warnings
+    more, extra = compare_pretrained(name, *read, target, TARGET_WORDS)
+    found += more
+    warnings += [item for item in extra if item not in warnings]
 
     return found, warnings
 
@@ -5579,12 +5630,20 @@ def form_findings(
     """
     # 比べるものが無ければ形を推定しない (推定は重いため)
     ranks = ITEM_RANKS.get(assembly.shape or "") if assembly else None
-    vocabulary = outline.outputs if outline.target_kind == "text" else None
+    text = outline.target_kind == "text"
+    vocabulary = outline.outputs if text else None
     listed = spec.get("outputs")
     outputs = listed if isinstance(listed, dict) else {}
-    if not outputs or (ranks is None and vocabulary is None):
+    name = first_output(outputs)
+    if name is None:
         return [], []
-    name = next(iter(outputs))
+    unknown = (
+        [f"データセットから語彙の数を読めないため、出力 {name} の最後の"
+         "次元の大きさは確認していません。"]
+        if text and vocabulary is None else []
+    )
+    if ranks is None and vocabulary is None:
+        return [], unknown
     words = "と".join(
         word for word, used in (("次元の数", ranks), ("語彙の数", vocabulary))
         if used is not None
@@ -5596,11 +5655,12 @@ def form_findings(
     value = result["outputs"].get(name)
     if value is None or (isinstance(value, dict) and "error" in value):
         why = unsized_reason(result, outputs[name], name)
-        return [], [f"出力 {name} の形を推定できないので、{words}は確認して"
-                    f"いません: {why}"]
+        return [], [*unknown, f"出力 {name} の形を推定できないので、{words}"
+                    f"は確認していません: {why}"]
     why_not = shape_reason(value)
     if why_not is not None:
-        return [], [f"出力 {name} の{words}は確認していません: {why_not}"]
+        return [], [*unknown,
+                    f"出力 {name} の{words}は確認していません: {why_not}"]
     shape = value["shape"]
 
     # 次元の数を先に (違えば最後の次元が何の大きさかも分からないため)
@@ -5612,15 +5672,15 @@ def form_findings(
             "message": f"1 件あたりの出力の形は{kind}なので、出力 {name} を"
             f"件数の次元を含めて{dims}の形にしてください (今は "
             f"{shape_text(shape)})。"
-        }], []
+        }], unknown
     if vocabulary is None or len(shape) < 2 or shape[-1] == vocabulary:
-        return [], []
+        return [], unknown
     tokenizer = f"{outline.target.model} の " if outline.target else ""
     found = [{
         "level": "error", "id": f"outputs.{name}",
         "message": f"出力 {name} の最後の次元 (語彙の数) を {vocabulary} に"
         f"してください (今は {shape[-1]})。正解の文は {tokenizer}tokenizer "
-        f"の語彙の {vocabulary} 個の番号で書いてあります。"
+        f"で番号にしてあり、語彙は {vocabulary} 個です。"
     }]
 
     return found, []
@@ -5741,8 +5801,10 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
     warnings: list[str] = []
     kind = "pretrained"
     message = ""
+    # 読むのは比べるときだけ (どちらの確認も飛ばす保存では読まない)
     outline = (
         NO_OUTLINE if target.problem_path is None
+        or (body.accept_pretrained and body.accept_contract)
         else dataset_outline(target.dataset)
     )
     if not body.accept_pretrained and target.problem_path is not None:

@@ -5915,17 +5915,34 @@ def test_pretrained_findings_target() -> None:
     )
     assert "tokenizer の revision をコミットのハッシュにして" in warnings[0]
 
-    # 入力の前処理と正解の tokenizer が別のモデルなら, それぞれ比べる
-    other = DatasetOutline(
-        {"input_features": PretrainedRef(
-            model="openai/whisper-small", revision=HASH_A
-        )},
-        target=WHISPER
-    )
-    found, _ = pretrained_findings(other, speech_spec({
-        "model_name": "openai/whisper-small", "revision": HASH_A
-    }))
-    assert [item["message"][:5] for item in found] == ["正解の文は"]
+    # 入力の前処理と正解の tokenizer が別のモデルか別のハッシュなら, 逆向き
+    # の直し方を並べずに 1 件の案内にする
+    for model, revision in (("openai/whisper-small", HASH_A),
+                            ("openai/whisper-tiny", HASH_B)):
+        other = DatasetOutline(
+            {"input_features": PretrainedRef(model=model, revision=revision)},
+            target=WHISPER
+        )
+        found, warnings = pretrained_findings(other, speech_spec({
+            "model_name": model, "revision": revision
+        }))
+        assert len(found) == 1 and warnings == []
+        assert found[0]["message"] == (
+            f"入力 input_features の前処理 ({model} {revision}) と正解の文の "
+            f"tokenizer (openai/whisper-tiny {HASH_A}) が別のモデルかリビジョン"
+            "なので、whisper をどちらにも合わせられません。データの分析の段階"
+            "で、2 つを同じモデルの同じリビジョンにしてデータセットを書き出し"
+            "直してください。"
+        )
+
+    # 件ごとの長さ lengths が先にあっても, 文を出すノードと比べる
+    spec = speech_spec({"model_name": "openai/whisper-small",
+                        "revision": HASH_A})
+    spec["nodes"]["size"] = {"unit": "op.Mean", "params": {"dim": 1},
+                             "inputs": "decoder_input_ids"}
+    spec["outputs"] = {"lengths": "size", "logits": "whisper:logits"}
+    found, _ = pretrained_findings(target, spec)
+    assert [item["id"] for item in found] == ["nodes.whisper.model_name"]
 
     # 最初の出力を出すノードが既製の重みでないか, 重みを読まなければ比べ
     # ない
@@ -5986,8 +6003,8 @@ def test_form_findings(monkeypatch: pytest.MonkeyPatch) -> None:
     assert found == [{
         "level": "error", "id": "outputs.logits",
         "message": "出力 logits の最後の次元 (語彙の数) を 51865 にして"
-        "ください (今は 384)。正解の文は openai/whisper-tiny の tokenizer の"
-        "語彙の 51865 個の番号で書いてあります。"
+        "ください (今は 384)。正解の文は openai/whisper-tiny の tokenizer で"
+        "番号にしてあり、語彙は 51865 個です。"
     }]
     assert notes == []
 
@@ -6010,6 +6027,23 @@ def test_form_findings(monkeypatch: pytest.MonkeyPatch) -> None:
     assert found == []
     assert notes == ["出力 logits の形を推定できないので、次元の数と語彙の数"
                      "は確認していません: 設定を読めません"]
+
+    # 件ごとの長さ lengths が先にあっても, 文の出力を比べる
+    shapes[:] = [{"kind": "tensor", "shape": [4, 16, 384]}]
+    found, _ = form_findings(text, assembly, {
+        **spec, "outputs": {"lengths": "whisper:logits",
+                            "logits": "whisper:logits"}
+    })
+    assert [item["id"] for item in found] == ["outputs.logits"]
+
+    # 正解が文なのに語彙の数を読めなければ, 確かめていないことを知らせる
+    shapes[:] = [{"kind": "tensor", "shape": [4, 16, 384]}]
+    found, notes = form_findings(
+        DatasetOutline({}, target_kind="text"), None, spec
+    )
+    assert found == []
+    assert notes == ["データセットから語彙の数を読めないため、出力 logits の"
+                     "最後の次元の大きさは確認していません。"]
 
     # 正解が文でなく部品の組も無ければ, 形を推定しない
     shapes[:] = []

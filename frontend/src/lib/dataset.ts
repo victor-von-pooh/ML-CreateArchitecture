@@ -882,9 +882,9 @@ function fillNode(
  * 既製の重みを読むノードの model_name と revision を, データセットの前処理のモデルの名前と
  * リビジョンにそろえる. 前処理は同じモデルの同じリビジョンの重みとしか合わず, 違うとエラーに
  * ならずに予測だけが悪くなるため. 入力にかけた前処理 (tokenizer か feature extractor) は
- * その入力に直につながるノードに, 正解の文を番号にした tokenizer は定義の最初の出力を出す
- * ノード (文を出すノード) にそろえる. 同じノードを入力の前処理で別のモデルにそろえたときは,
- * 正解の tokenizer では書き換えず, 2 つの前処理が食い違うことを知らせる
+ * その入力に直につながるノードに, 正解の文を番号にした tokenizer は定義の lengths でない最初の
+ * 出力を出すノード (文を出すノード) にそろえる. 同じノードを入力の前処理で別のモデルか別の
+ * リビジョンにそろえたときは, 正解の tokenizer では書き換えず, 2 つの前処理が食い違うことを知らせる
  *
  * @param spec - 入力を入れた後の定義
  * @param info - データセットの入力
@@ -906,25 +906,31 @@ function fillPretrained(
   const target = info.target_tokenizer ?? null
   if (sources.size === 0 && !target) return spec
   const nodes = { ...spec.nodes }
-  // 入力の前処理でそろえたノードと, そのモデルの名前
-  const filled = new Map<string, string>()
+  // 入力の前処理でそろえたノードと, その前処理
+  const filled = new Map<string, PretrainedSource>()
   for (const wire of specWires(spec, units)) {
     const source = sources.get(wire.source)
     const current = nodes[wire.target]
     if (!source || !current || !hasParam(units, current.unit, 'model_name')) continue
-    filled.set(wire.target, source.model)
+    filled.set(wire.target, source)
     const next = fillNode(wire.target, current, source, 'データセットの前処理', units, notes)
     if (next) nodes[wire.target] = next
   }
-  const first = Object.values(spec.outputs)[0]
+  // 件ごとの長さ (lengths) は文の出力でないので除く (学習のスクリプトと同じ読み方)
+  const first = Object.entries(spec.outputs).find(([key]) => key !== 'lengths')?.[1]
   const name = target && first ? parseRef(first).name : null
   const current = name ? nodes[name] : undefined
   if (target && name && current && hasParam(units, current.unit, 'model_name')) {
-    const model = filled.get(name)
-    if (model !== undefined && model !== target.model) {
+    const source = filled.get(name)
+    if (
+      source &&
+      (source.model !== target.model || (source.revision ?? null) !== (target.revision ?? null))
+    ) {
+      const text = (item: PretrainedSource) =>
+        item.revision ? `${item.model} ${item.revision}` : item.model
       notes.push(
-        `正解の文の tokenizer (${target.model}) と入力の前処理 (${model}) が別のモデルなので、${name} は入力の前処理に合わせました。` +
-          `${STAGE_NAMES.data}の段階で、2 つを同じモデルにしてデータセットを書き出し直してください。`,
+        `正解の文の tokenizer (${text(target)}) と入力の前処理 (${text(source)}) が別のモデルかリビジョンなので、${name} は入力の前処理に合わせました。` +
+          `${STAGE_NAMES.data}の段階で、2 つを同じモデルの同じリビジョンにしてデータセットを書き出し直してください。`,
       )
     } else {
       const next = fillNode(name, current, target, '正解の文の tokenizer ', units, notes)
@@ -1252,7 +1258,7 @@ export function applyDatasetInputs(
     // 既製のモデルの頭をそのまま使う定義は, 語彙の数をモデルが決める (引数では変えない)
     notes.push(
       `出力 ${outputNames[0]!} の語彙の数は、既製のモデルを読む ${source} が決めます。` +
-        `正解の文の語彙の数 ${outputs} と同じかは、保存するときに確かめます。`,
+        `正解の文の語彙の数 ${outputs} と同じかは、問題を選んで保存するときに確かめます。`,
     )
   } else {
     notes.push(

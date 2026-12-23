@@ -492,7 +492,7 @@ describe('applyDatasetInputs', () => {
     )
     // 語彙の数は既製のモデルが決めるので, 引数を手で入れる案内を出さない
     expect(notes).toContain(
-      '出力 logits の語彙の数は、既製のモデルを読む whisper が決めます。正解の文の語彙の数 51865 と同じかは、保存するときに確かめます。',
+      '出力 logits の語彙の数は、既製のモデルを読む whisper が決めます。正解の文の語彙の数 51865 と同じかは、問題を選んで保存するときに確かめます。',
     )
     expect(notes.join('\n')).not.toContain('手で入れて')
     expect(datasetSummary(SPEECH, {}, { text: '文' })).toBe(
@@ -533,8 +533,29 @@ describe('applyDatasetInputs', () => {
     )
     expect(mixed.spec.nodes.whisper!.params!.model_name).toBe('openai/whisper-tiny')
     expect(mixed.notes).toContain(
-      '正解の文の tokenizer (openai/whisper-small) と入力の前処理 (openai/whisper-tiny) が別のモデルなので、whisper は入力の前処理に合わせました。データの分析の段階で、2 つを同じモデルにしてデータセットを書き出し直してください。',
+      `正解の文の tokenizer (openai/whisper-small) と入力の前処理 (openai/whisper-tiny ${'f'.repeat(40)}) が別のモデルかリビジョンなので、whisper は入力の前処理に合わせました。データの分析の段階で、2 つを同じモデルの同じリビジョンにしてデータセットを書き出し直してください。`,
     )
+  })
+
+  it('正解の tokenizer は lengths でない最初の出力のノードにそろえ, 同じモデルの別のリビジョンは書き換えない', () => {
+    const spec = speechSpec()
+    spec.nodes.size = { unit: 'nn.ReLU', inputs: 'decoder_input_ids' }
+    spec.outputs = { lengths: 'size', logits: 'whisper:logits' }
+    const textOnly: DatasetInfo = {
+      ...SPEECH,
+      inputs: [{ name: 'input_features', shape: [4, 80, 3000], dtype: 'float32' }],
+    }
+    spec.nodes.whisper!.params = { model_name: 'openai/whisper-base' }
+    const applied = applyDatasetInputs(spec, textOnly, units)
+    expect(applied.spec.nodes.whisper!.params!.model_name).toBe('openai/whisper-tiny')
+    // 入力の前処理と同じモデルでもリビジョンが違えば, 入力の前処理に合わせて知らせる
+    const revised = applyDatasetInputs(
+      speechSpec(),
+      { ...SPEECH, target_tokenizer: { model: 'openai/whisper-tiny', revision: 'e'.repeat(40) } },
+      units,
+    )
+    expect(revised.spec.nodes.whisper!.params!.revision).toBe('f'.repeat(40))
+    expect(revised.notes.join('\n')).toContain('別のモデルかリビジョンなので')
   })
 
   it('正解が文で, 最後が全結合の定義は, 出す値の数を語彙の数にする', () => {
