@@ -161,8 +161,8 @@ class TargetBody(BaseModel):
 
 
 class PretrainedRef(BaseModel):
-    # 入力にかけた既製のモデルの前処理 (ML-EDA の model_inputs の tokenizer
-    # か feature_extractor)
+    # 入力にかけた既製のモデルの前処理 (ML-EDA の model_inputs の
+    # tokenizer, feature_extractor, image_processor のどれか)
     model: str = Field(
         description="モデルの名前 (Hugging Face の名前か手元のディレクトリ)"
     )
@@ -195,6 +195,11 @@ class DatasetInput(BaseModel):
         description="既製のモデルの feature extractor で特徴を取り出した"
         "音声の入力の, 当てはめた feature extractor のモデルの名前と "
         "revision"
+    )
+    image_processor: Optional[PretrainedRef] = Field(
+        default=None,
+        description="画像の前処理器 (既製のモデルのもの) で書き出した "
+        "pixel_values に当てはめた, 前処理器のモデルの名前と revision"
     )
 
 
@@ -769,14 +774,13 @@ def positive_int(value: Any) -> Optional[int]:
 
 def pretrained_ref(value: Any) -> Optional[PretrainedRef]:
     """
-    model_inputs の入力の tokenizer か feature_extractor を, モデルの名前と
-    revision にする関数
+    model_inputs の入力の前処理 (tokenizer, feature_extractor,
+    image_processor のどれか) を, モデルの名前と revision にする関数
 
     Parameters
     ----------
     value: Any
-        model_inputs の入力の tokenizer か feature_extractor
-        ({model, revision})
+        model_inputs の入力の前処理 ({model, revision})
 
     Returns
     ----------
@@ -1913,7 +1917,10 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
             dataset_shape=list(item["shape"]),
             vocabulary=positive_int(item.get("vocabulary")),
             tokenizer=pretrained_ref(item.get("tokenizer")),
-            feature_extractor=pretrained_ref(item.get("feature_extractor"))
+            feature_extractor=pretrained_ref(
+                item.get("feature_extractor")
+            ),
+            image_processor=pretrained_ref(item.get("image_processor"))
         )
         for item in info["inputs"] if isinstance(item, dict)
         and "name" in item
@@ -2212,7 +2219,8 @@ def input_kind(dataset: Path) -> Optional[str]:
         1 つ), pretrained_text (tokenizer を持つ input_ids と
         attention_mask の 2 つ), pointcloud ((バッチ, 点の数, 3) の
         float32 の入力 1 つ), audio (既製のモデルの feature_extractor を
-        持つ入力 1 つ) か table (他の 2 次元の入力 1 つ). 読めない,
+        持つ入力 1 つ) か table (他の 2 次元の入力 1 つ). 既製のモデルの
+        image_processor を持つ入力 1 つは, 4 次元なら image. 読めない,
         入力が 1 つでない (pretrained_text を除く), 他の形の場合は None
     """
     # 説明だけを読む ML-EDA の入力の求め方 (無い, 読めない場合は雛形無し)
@@ -2247,6 +2255,12 @@ def input_kind(dataset: Path) -> Optional[str]:
     if item.get("vocabulary") is not None:
         # 単語の番号の列 (語彙の大きさを持つ 2 次元の入力) は文
         kind = "text" if size == 2 else None
+        return kind
+    if pretrained_ref(item.get("image_processor")) is not None:
+        # 既製のモデルの画像の前処理器で書き出した画像 (ML-EDA の
+        # model_inputs の image_processor). 平らにしたパッチなど 4 次元で
+        # ない値は, 画像の雛形が読めないので見分けない
+        kind = "image" if size == 4 else None
         return kind
     if pretrained_ref(item.get("feature_extractor")) is not None:
         # 既製のモデルの特徴の抽出で書き出した音声 (ML-EDA の model_inputs
@@ -5237,7 +5251,8 @@ def dataset_outline(dataset: Optional[str]) -> DatasetOutline:
     Returns
     ----------
     outline: DatasetOutline
-        sources (入力の名前から前処理 (tokenizer か feature_extractor)),
+        sources (入力の名前から前処理 (tokenizer, feature_extractor,
+        image_processor のどれか)),
         target (正解の文を番号にした tokenizer), target_kind (正解の種類),
         outputs (出す値の数. 正解が文なら語彙の数). 読めない場合と, ファイル
         1 つのデータセット (ランキングとクラスタリング) は NO_OUTLINE
@@ -5263,8 +5278,10 @@ def dataset_outline(dataset: Optional[str]) -> DatasetOutline:
             item.get("name"), str
         ):
             continue
-        source = pretrained_ref(item.get("tokenizer")) or pretrained_ref(
-            item.get("feature_extractor")
+        source = (
+            pretrained_ref(item.get("tokenizer"))
+            or pretrained_ref(item.get("feature_extractor"))
+            or pretrained_ref(item.get("image_processor"))
         )
         if source is not None:
             sources[item["name"]] = source
@@ -5495,10 +5512,11 @@ def pretrained_findings(
     既製の重みのノードの名前とリビジョンを, データセットの前処理と比べる
     関数
 
-    入力にかけた前処理 (tokenizer か feature_extractor) は入力に直接つながる
-    ノードと, 正解の文を番号にした tokenizer は定義の最初の出力を出す
-    ノード (文を出すノード) と比べる. 既製のモデルの前処理と重みが別の
-    モデルか別のリビジョンだと, エラーにならずに予測だけが悪くなるため
+    入力にかけた前処理 (tokenizer, feature_extractor, image_processor) は
+    入力に直接つながるノードと, 正解の文を番号にした tokenizer は定義の
+    最初の出力を出すノード (文を出すノード) と比べる. 既製のモデルの
+    前処理と重みが別のモデルか別のリビジョンだと, エラーにならずに予測
+    だけが悪くなるため
 
     Parameters
     ----------
