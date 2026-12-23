@@ -1960,3 +1960,171 @@ describe('applyDatasetInputs (既製の重みの画像の分類の雛形)', () =
     expect(tvChannelsNote('backbone', 'image', 1)).toContain('「RGB への変換」')
   })
 })
+
+describe('applyDatasetInputs (文を出す既製のモデル)', () => {
+  /** 既製の文から文へのモデル (hf.AutoModelForSeq2SeqLM. revision の既定は main) */
+  const seq2seq: UnitSpec = {
+    ...units.get('hf.AutoAudioModel')!,
+    name: 'hf.AutoModelForSeq2SeqLM',
+    inputs: [
+      { name: 'input_ids', description: '', optional: false, variadic: false },
+      { name: 'attention_mask', description: '', optional: true, variadic: false },
+      { name: 'decoder_input_ids', description: '', optional: false, variadic: false },
+    ],
+    outputs: [{ name: 'logits', description: '', optional: false, variadic: false }],
+  }
+  /** 既製の画像から文へのモデル (hf.AutoModelForImageTextToText. revision の既定は main) */
+  const captioner: UnitSpec = {
+    ...seq2seq,
+    name: 'hf.AutoModelForImageTextToText',
+    inputs: [
+      { name: 'pixel_values', description: '', optional: false, variadic: false },
+      { name: 'decoder_input_ids', description: '', optional: false, variadic: false },
+    ],
+  }
+  const withText = new Map([...units, [seq2seq.name, seq2seq], [captioner.name, captioner]])
+
+  const OPUS = { model: 'Helsinki-NLP/opus-mt-ja-en', revision: 'a'.repeat(40) }
+  const VIT_GPT2 = { model: 'nlpconnect/vit-gpt2-image-captioning', revision: 'b'.repeat(40) }
+
+  /** 同梱の例 pretrained_text_to_text と同じ形の定義 (既製の Marian をそのまま置く) */
+  function translationSpec(): Spec {
+    return {
+      ...emptySpec(),
+      inputs: {
+        input_ids: { shape: [2, 16], dtype: 'int64' },
+        attention_mask: { shape: [2, 16], dtype: 'int64', fill: 'ones' },
+        decoder_input_ids: { shape: [2, 16], dtype: 'int64' },
+      },
+      nodes: {
+        marian: {
+          unit: seq2seq.name,
+          params: { model_name: 'Helsinki-NLP/opus-mt-en-de' },
+          inputs: {
+            input_ids: 'input_ids',
+            attention_mask: 'attention_mask',
+            decoder_input_ids: 'decoder_input_ids',
+          },
+        },
+      },
+      outputs: { logits: 'marian:logits' },
+    }
+  }
+
+  /** 同梱の例 pretrained_image_to_text と同じ形の定義 (既製の ViT と GPT-2 の組をそのまま置く) */
+  function captionSpec(): Spec {
+    return {
+      ...emptySpec(),
+      inputs: {
+        pixel_values: { shape: [2, 3, 224, 224] },
+        decoder_input_ids: { shape: [2, 16], dtype: 'int64' },
+      },
+      nodes: {
+        vit_gpt2: {
+          unit: captioner.name,
+          params: { model_name: 'google/vit-base-patch16-224' },
+          inputs: { pixel_values: 'pixel_values', decoder_input_ids: 'decoder_input_ids' },
+        },
+      },
+      outputs: { logits: 'vit_gpt2:logits' },
+    }
+  }
+
+  /** 翻訳の元の文と正解の文の組のデータセット (どちらも同じ tokenizer の番号) */
+  const TRANSLATION: DatasetInfo = {
+    path: '/data/sentences',
+    inputs: [
+      { name: 'input_ids', shape: [4, 64], dtype: 'int64', tokenizer: OPUS },
+      { name: 'attention_mask', shape: [4, 64], dtype: 'int64' },
+    ],
+    task: null,
+    target: 'en',
+    target_kind: 'text',
+    target_tokenizer: OPUS,
+    outputs: 60716,
+  }
+
+  /** 画像と説明文の組のデータセット (画像は既製のモデルの画像の前処理器で変換したもの) */
+  const CAPTION: DatasetInfo = {
+    path: '/data/captions',
+    inputs: [
+      {
+        name: 'pixel_values',
+        shape: [4, 3, 224, 224],
+        dtype: 'float32',
+        image_processor: VIT_GPT2,
+      },
+    ],
+    task: null,
+    target: 'caption',
+    target_kind: 'text',
+    target_tokenizer: VIT_GPT2,
+    outputs: 50257,
+  }
+
+  it('翻訳では, 入力の tokenizer と正解の tokenizer が集まるノードを 1 度だけそろえ, 教師の並びを残す', () => {
+    const { spec, notes } = applyDatasetInputs(translationSpec(), TRANSLATION, withText)
+    expect(spec.nodes.marian!.params).toEqual({ model_name: OPUS.model, revision: OPUS.revision })
+    expect(spec.inputs.input_ids!.shape).toEqual([4, 64])
+    expect(spec.inputs.attention_mask!.shape).toEqual([4, 64])
+    expect(spec.inputs.decoder_input_ids).toEqual({ shape: [4, 16], dtype: 'int64' })
+    expect(notes).toContain(
+      `marian の model_name を、データセットの前処理と同じ ${OPUS.model} にしました。`,
+    )
+    // 正解の tokenizer は入力の前処理と同じなので, 同じことを 2 度知らせない
+    expect(notes.join('\n')).not.toContain('正解の文の tokenizer')
+    expect(notes).toContain(
+      '出力 logits の語彙の数は、既製のモデルを読む marian が決めます。正解の文の語彙の数 60716 と同じかは、問題を選んで保存するときに確かめます。',
+    )
+    expect(datasetSummary(TRANSLATION, {}, { text: '文' })).toBe(
+      'データセットから入れました: 入力 input_ids [4, 64]、attention_mask [4, 64]、正解 en (文)、語彙の数 60716。',
+    )
+  })
+
+  it('画像の説明文では, 画像の前処理器と正解の tokenizer が集まるノードを 1 度だけそろえる', () => {
+    const { spec, notes } = applyDatasetInputs(captionSpec(), CAPTION, withText)
+    expect(spec.nodes.vit_gpt2!.params).toEqual({
+      model_name: VIT_GPT2.model,
+      revision: VIT_GPT2.revision,
+    })
+    expect(spec.inputs.pixel_values!.shape).toEqual([4, 3, 224, 224])
+    expect(spec.inputs.decoder_input_ids).toEqual({ shape: [4, 16], dtype: 'int64' })
+    expect(notes).toContain(
+      `vit_gpt2 の revision を、データセットの前処理と同じ ${VIT_GPT2.revision} にしました。`,
+    )
+    expect(notes.join('\n')).not.toContain('正解の文の tokenizer')
+    // 画像の前処理器がリビジョンを持たなければ, 部品に残った別のリビジョンを既定に戻す
+    const unpinned: DatasetInfo = {
+      ...CAPTION,
+      inputs: [{ ...CAPTION.inputs[0]!, image_processor: { model: VIT_GPT2.model } }],
+      target_tokenizer: { model: VIT_GPT2.model },
+    }
+    const reset = applyDatasetInputs(spec, unpinned, withText)
+    expect(reset.spec.nodes.vit_gpt2!.params).toEqual({ model_name: VIT_GPT2.model })
+    expect(reset.notes).toContain(
+      'データセットの前処理は既定のリビジョンで読んだものなので、vit_gpt2 の revision を既定 (main) に戻しました。',
+    )
+  })
+
+  it('入力の前処理と正解の tokenizer が食い違えば, 入力の前処理に合わせて知らせる', () => {
+    const translation = applyDatasetInputs(
+      translationSpec(),
+      { ...TRANSLATION, target_tokenizer: { model: 'Helsinki-NLP/opus-mt-en-jap' } },
+      withText,
+    )
+    expect(translation.spec.nodes.marian!.params!.model_name).toBe(OPUS.model)
+    expect(translation.notes).toContain(
+      `正解の文の tokenizer (Helsinki-NLP/opus-mt-en-jap) と入力の前処理 (${OPUS.model} ${OPUS.revision}) が別のモデルかリビジョンなので、marian は入力の前処理に合わせました。データの分析の段階で、2 つを同じモデルの同じリビジョンにしてデータセットを書き出し直してください。`,
+    )
+    const caption = applyDatasetInputs(
+      captionSpec(),
+      { ...CAPTION, target_tokenizer: { ...VIT_GPT2, revision: 'c'.repeat(40) } },
+      withText,
+    )
+    expect(caption.spec.nodes.vit_gpt2!.params!.revision).toBe(VIT_GPT2.revision)
+    expect(caption.notes.join('\n')).toContain(
+      'と入力の前処理 (nlpconnect/vit-gpt2-image-captioning ' +
+        `${VIT_GPT2.revision}) が別のモデルかリビジョンなので、vit_gpt2 は入力の前処理に合わせました。`,
+    )
+  })
+})

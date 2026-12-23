@@ -176,7 +176,8 @@ def test_dataset_inputs_stub(
     assert body["inputs"] == [
         {"name": "x", "shape": [4, 7], "dtype": "float32",
          "dataset_shape": [None, 7], "vocabulary": None,
-         "tokenizer": None, "feature_extractor": None}
+         "tokenizer": None, "feature_extractor": None,
+         "image_processor": None}
     ]
     assert body["target_kind"] is None
     assert body["outputs"] == 3 and body["task"] == "classification"
@@ -342,7 +343,8 @@ def test_dataset_inputs_items(client: TestClient, tmp_path: Path) -> None:
     assert body["inputs"] == [{
         "name": "image", "shape": [4, 3, 32, 32], "dtype": "float32",
         "dataset_shape": [None, 3, 32, 32], "vocabulary": None,
-        "tokenizer": None, "feature_extractor": None
+        "tokenizer": None, "feature_extractor": None,
+        "image_processor": None
     }]
     assert body["target_kind"] == "mask" and body["task"] is None
     assert body["outputs"] == 3 and len(body["classes"]) == 3
@@ -1998,8 +2000,8 @@ def test_column_example(
 
 def test_pretrained_ref() -> None:
     """
-    model_inputs の tokenizer と feature_extractor を, 名前のあるものだけ
-    モデルの名前と revision にすることを確かめる関数
+    model_inputs の前処理 (tokenizer, feature_extractor, image_processor)
+    を, 名前のあるものだけモデルの名前と revision にすることを確かめる関数
 
     Returns
     ----------
@@ -2030,6 +2032,13 @@ def test_pretrained_ref() -> None:
     )
     assert item.model_dump()["feature_extractor"] == {
         "model": "openai/whisper-tiny", "revision": None
+    }
+    item = DatasetInput(
+        name="pixel_values", shape=[4, 3, 224, 224], dtype="float32",
+        image_processor=pretrained_ref({"model": VIT_GPT2.model})
+    )
+    assert item.model_dump()["image_processor"] == {
+        "model": VIT_GPT2.model, "revision": None
     }
 
 
@@ -2103,6 +2112,20 @@ def test_input_kind(
     inputs[:] = [{**whisper, "shape": [None, 1, 80, 3000]}]
     assert input_kind(dataset) == "audio"
     inputs[:] = [{**whisper, "feature_extractor": {"model": ""}}]
+    assert input_kind(dataset) is None
+
+    # 既製のモデルの画像の前処理器で書き出した画像 (image_processor を持つ
+    # 入力 1 つ) は, 音声と取り違えず画像. 前処理器が形を決めるので形に
+    # 依らない. 名前の無い image_processor は形で見分ける
+    pixels = {"name": "pixel_values", "shape": [None, 3, 224, 224],
+              "dtype": "float32",
+              "image_processor": VIT_GPT2.model_dump()}
+    inputs[:] = [pixels]
+    assert input_kind(dataset) == "image"
+    inputs[:] = [{**pixels, "shape": [None, 3, 224]}]
+    assert input_kind(dataset) == "image"
+    inputs[:] = [{**pixels, "image_processor": {"model": ""},
+                  "shape": [None, 3, 224]}]
     assert input_kind(dataset) is None
 
 
@@ -2928,7 +2951,8 @@ def test_dataset_inputs_anomaly(client: TestClient, tmp_path: Path) -> None:
         assert body["inputs"] == [{
             "name": "x", "shape": [4, 3], "dtype": "float32",
             "dataset_shape": [None, 3], "vocabulary": None, "tokenizer": None,
-            "feature_extractor": None
+            "feature_extractor": None,
+            "image_processor": None
         }]
         assert body["outputs"] == 3
         assert body["anomaly"] == {
@@ -3216,7 +3240,8 @@ def test_dataset_inputs_uplift(client: TestClient, tmp_path: Path) -> None:
     assert body["inputs"] == [{
         "name": "x", "shape": [4, 5], "dtype": "float32",
         "dataset_shape": [None, 5], "vocabulary": None, "tokenizer": None,
-        "feature_extractor": None
+        "feature_extractor": None,
+        "image_processor": None
     }]
     assert body["outputs"] == 1
     assert body["uplift"] == {
@@ -3641,7 +3666,8 @@ def test_dataset_inputs_price(client: TestClient, tmp_path: Path) -> None:
     assert body["inputs"] == [{
         "name": "x", "shape": [4, 5], "dtype": "float32",
         "dataset_shape": [None, 5], "vocabulary": None, "tokenizer": None,
-        "feature_extractor": None
+        "feature_extractor": None,
+        "image_processor": None
     }]
     assert body["outputs"] == 1
     assert body["uplift"] is None
@@ -3931,7 +3957,8 @@ def test_dataset_inputs_demand(client: TestClient, tmp_path: Path) -> None:
     assert body["inputs"] == [{
         "name": "x", "shape": [4, 5], "dtype": "float32",
         "dataset_shape": [None, 5], "vocabulary": None, "tokenizer": None,
-        "feature_extractor": None
+        "feature_extractor": None,
+        "image_processor": None
     }]
     assert body["outputs"] == 4
     assert body["price"] is None
@@ -5429,6 +5456,16 @@ def test_regression_output_without_last_dim() -> None:
 HASH_A = "a" * 40
 HASH_B = "b" * 40
 
+# 翻訳の元の文と正解の文を番号にした tokenizer (同梱の例
+# pretrained_text_to_text のモデル)
+OPUS = PretrainedRef(model="Helsinki-NLP/opus-mt-ja-en", revision=HASH_A)
+
+# 画像の前処理器と正解の文の tokenizer (同梱の例 pretrained_image_to_text
+# のモデル)
+VIT_GPT2 = PretrainedRef(
+    model="nlpconnect/vit-gpt2-image-captioning", revision=HASH_B
+)
+
 
 def audio_spec(params: dict[str, Any]) -> dict[str, Any]:
     """
@@ -5645,6 +5682,8 @@ def test_dataset_outline(
         {"name": "attention_mask", "shape": [None, 16000]},
         {"name": "input_ids", "shape": [None, 8],
          "tokenizer": {"model": "bert-base-uncased"}},
+        {"name": "pixel_values", "shape": [None, 3, 224, 224],
+         "image_processor": VIT_GPT2.model_dump()},
     ]
     info: dict[str, Any] = {"inputs": inputs}
     eda = SimpleNamespace(model_inputs=lambda path: info)
@@ -5656,6 +5695,7 @@ def test_dataset_outline(
             for name, ref in outline.sources.items()} == {
         "input_values": ("facebook/wav2vec2-base", HASH_A),
         "input_ids": ("bert-base-uncased", None),
+        "pixel_values": (VIT_GPT2.model, HASH_B),
     }
     assert (outline.target, outline.target_kind, outline.outputs) == (
         None, None, None
@@ -6234,3 +6274,205 @@ def test_project_save_speech(
     assert detail["kind"] == "dataset"
     assert [item["id"] for item in detail["findings"]] == ["outputs.logits"]
     assert "語彙の数" in detail["findings"][0]["message"]
+
+
+# 文を出す課題の受け渡しの例の名前, 定義, データセットの入力, 正解の文の
+# tokenizer, 語彙の数 (翻訳は文から文, 画像の説明文は画像から文)
+SEQ2SEQ_CASES = [
+    pytest.param(
+        "pretrained_text_to_text",
+        {
+            "input_ids": {"shape": [4, 16], "dtype": "int64"},
+            "attention_mask": {"shape": [4, 16], "dtype": "int64",
+                               "fill": "ones"},
+            "decoder_input_ids": {"shape": [4, 16], "dtype": "int64"},
+        },
+        "hf.AutoModelForSeq2SeqLM",
+        [{"name": "input_ids", "shape": [None, 16], "dtype": "int64",
+          "row": 0, "tokenizer": OPUS.model_dump()},
+         {"name": "attention_mask", "shape": [None, 16], "dtype": "int64",
+          "row": 1}],
+        OPUS, 60716, id="translation"
+    ),
+    pytest.param(
+        "pretrained_image_to_text",
+        {
+            "pixel_values": {"shape": [4, 3, 224, 224]},
+            "decoder_input_ids": {"shape": [4, 16], "dtype": "int64"},
+        },
+        "hf.AutoModelForImageTextToText",
+        [{"name": "pixel_values", "shape": [None, 3, 224, 224],
+          "dtype": "float32", "image_processor": VIT_GPT2.model_dump()}],
+        VIT_GPT2, 50257, id="caption"
+    ),
+]
+
+
+def seq2seq_spec(
+    inputs: dict[str, Any], unit: str, params: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    データセットの入力と教師の並びから, 既製のモデルで次の番号のロジットを
+    出す定義 (同梱の例 pretrained_text_to_text と pretrained_image_to_text
+    と同じ形) を作る関数
+
+    Parameters
+    ----------
+    inputs: dict[str, Any]
+        定義の入力 (全てを文を出すノードに同じ名前でつなぐ)
+    unit: str
+        文を出すノードの部品
+    params: dict[str, Any]
+        文を出すノード model の引数
+
+    Returns
+    ----------
+    spec: dict[str, Any]
+        定義 (出力 logits)
+    """
+    spec = {
+        "format_version": 1, "inputs": inputs,
+        "nodes": {"model": {
+            "unit": unit, "params": params,
+            "inputs": {name: name for name in inputs}
+        }},
+        "outputs": {"logits": "model:logits"}
+    }
+
+    return spec
+
+
+@pytest.mark.parametrize(
+    ("example", "inputs", "unit", "dataset_inputs", "source", "vocabulary"),
+    SEQ2SEQ_CASES
+)
+def test_project_save_seq2seq(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    example: str, inputs: dict[str, Any], unit: str,
+    dataset_inputs: list[dict[str, Any]], source: PretrainedRef,
+    vocabulary: int
+) -> None:
+    """
+    翻訳と画像の説明文の問題で, 受け渡しが勧める例を返し, 入力の前処理と
+    正解の文の tokenizer が同じノードに集まる定義を名前とリビジョンが
+    そろえばそのまま保存でき, 食い違えば止めることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        ML-Quest, ML-EDA と形の推定の差し替え
+    example: str
+        受け渡しが勧める例の名前
+    inputs: dict[str, Any]
+        定義の入力
+    unit: str
+        文を出すノードの部品
+    dataset_inputs: list[dict[str, Any]]
+        ML-EDA の model_inputs の入力
+    source: PretrainedRef
+        入力の前処理と正解の文の tokenizer のモデル
+    vocabulary: int
+        正解の文の語彙の数
+
+    Returns
+    ----------
+    None
+    """
+    # 勧める例は今の ML-ModelControl の同梱の例にある
+    assert example in project_module.example_names()
+
+    # 受け渡しは ML-Quest の設計どおりに手で作る (型 assembly の文の出力)
+    project = make_project_dir(tmp_path / "proj").resolve()
+    problem = tmp_path / "store" / "seq2seq.yaml"
+    problem.parent.mkdir()
+    problem.write_text("name: seq2seq\n")
+    dataset = project / "outputs" / "dataset"
+    dataset.mkdir(parents=True)
+    spec_path = project / "models" / "model.yaml"
+    record = {
+        "model": {"project_model_spec": str(spec_path), "example": example},
+        "data": {"project_dataset": str(dataset)},
+        "project": {"path": str(project)},
+        "assembly": {"output_part": "text", "method_part": "based",
+                     "shape": "sequence", "width": "vocabulary"},
+    }
+    monkeypatch.setitem(sys.modules, "ml_quest", SpeechQuest(record))
+
+    # データセットは ML-EDA の入力と正解の文の組の説明
+    info = {
+        "inputs": dataset_inputs, "task": None, "target": "text",
+        "classes": None, "target_kind": "text",
+        "target_tokenizer": source.model_dump(), "outputs": vocabulary,
+    }
+    monkeypatch.setitem(
+        sys.modules, "ml_eda", SimpleNamespace(model_inputs=lambda path: info)
+    )
+
+    def inferred(spec: Any) -> dict[str, Any]:
+        result = {"outputs": {"logits": {"kind": "tensor",
+                                         "shape": [4, 16, vocabulary]}},
+                  "nodes": {}, "issues": [], "estimated_only": False,
+                  "params": None}
+        return result
+
+    monkeypatch.setattr(project_module, "inferred_shapes", inferred)
+
+    # 勧める例が保存先に付き, データセットは入力の前処理も返す
+    response = client.post(
+        "/api/project/target", json={"path": str(problem)}
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["example"] == example
+    response = client.post(
+        "/api/dataset/inputs", json={"path": str(dataset)}
+    )
+    assert response.status_code == 200, response.text
+    first = response.json()["inputs"][0]
+    key = "tokenizer" if "tokenizer" in dataset_inputs[0] else (
+        "image_processor"
+    )
+    assert first[key] == source.model_dump()
+    assert response.json()["target_tokenizer"] == source.model_dump()
+
+    # 入力の前処理と正解の tokenizer にそろえた定義はそのまま保存できる
+    filled = seq2seq_spec(inputs, unit, {"model_name": source.model,
+                                         "revision": source.revision})
+    response = client.put(
+        "/api/project/model", json={"path": str(problem), "spec": filled}
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["warnings"] == []
+    assert spec_path.is_file()
+
+    # 文を出すノードの名前が前処理と違えば止める (入力の前処理と比べ済み
+    # なので, 正解の tokenizer では同じことを 2 度言わない)
+    response = client.put("/api/project/model", json={
+        "path": str(problem), "overwrite": True,
+        "spec": seq2seq_spec(inputs, unit, {"model_name": "other/model",
+                                            "revision": source.revision})
+    })
+    assert response.status_code == 409, response.text
+    detail = response.json()["detail"]
+    assert detail["kind"] == "pretrained"
+    assert [item["id"] for item in detail["findings"]] == [
+        "nodes.model.model_name"
+    ]
+    assert detail["findings"][0]["message"].startswith(
+        f"入力 {dataset_inputs[0]['name']} は"
+    )
+
+    # 入力の前処理と正解の tokenizer が食い違うデータセットは, 1 件の案内
+    # で止める
+    info["target_tokenizer"] = {"model": "other/model",
+                                "revision": source.revision}
+    response = client.put("/api/project/model", json={
+        "path": str(problem), "overwrite": True, "spec": filled
+    })
+    assert response.status_code == 409, response.text
+    findings = response.json()["detail"]["findings"]
+    assert len(findings) == 1
+    assert "別のモデルかリビジョンなので" in findings[0]["message"]
