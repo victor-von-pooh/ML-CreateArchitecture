@@ -82,7 +82,45 @@ class StubQuest:
 
         return record
 
-    def model_contract(self, problem: dict[str, Any]) -> None:
+    def recipe_decoding(self, recipe: Any) -> str:
+        """
+        文の戻し方を既定の autoregressive とみなす関数
+
+        Parameters
+        ----------
+        recipe: Any
+            データセットのレシピ (使わない)
+
+        Returns
+        ----------
+        decoding: str
+            autoregressive
+        """
+        decoding = "autoregressive"
+
+        return decoding
+
+    def recipe_model_example(self, example: Any, recipe: Any) -> Any:
+        """
+        受け渡しの雛形を替えずに返す関数
+
+        Parameters
+        ----------
+        example: Any
+            受け渡しの model.example
+        recipe: Any
+            データセットのレシピ (使わない)
+
+        Returns
+        ----------
+        example: Any
+            受け取った雛形
+        """
+        return example
+
+    def model_contract(
+        self, problem: dict[str, Any], decoding: Any = None
+    ) -> None:
         """
         骨組みの約束が無いとみなす関数
 
@@ -90,6 +128,8 @@ class StubQuest:
         ----------
         problem: dict[str, Any]
             問題の設定 (使わない)
+        decoding: Any = None
+            文の戻し方 (使わない)
 
         Returns
         ----------
@@ -98,7 +138,8 @@ class StubQuest:
         return None
 
     def check_model_contract(
-        self, problem: dict[str, Any], spec: Any, widths: Any = None
+        self, problem: dict[str, Any], spec: Any, widths: Any = None,
+        decoding: Any = None
     ) -> list[dict[str, Any]]:
         """
         約束の無い骨組みの確認 (合わない所無し) を返す関数
@@ -111,6 +152,8 @@ class StubQuest:
             定義 (使わない)
         widths: Any = None
             最後の大きさの数 (使わない)
+        decoding: Any = None
+            文の戻し方 (使わない)
 
         Returns
         ----------

@@ -102,6 +102,9 @@ COLUMN_TASKS = MappingProxyType({
 # 書けるモデルの定義の拡張子
 SPEC_SUFFIXES = (".yaml", ".yml")
 
+# ML-EDA がデータセットに書き出す, 当てはめたレシピのファイルの名前
+RECIPE_FILE = "recipe.yaml"
+
 # 他の段階のファイルを読めないときの例外 (ライブラリの中の形の崩れも
 # 含む. 表を読む部品が無い場合は, 表を読む所で missing_reader が 501 に
 # する)
@@ -2309,6 +2312,36 @@ def assembly_parts(stages: Any) -> Optional[AssemblyParts]:
     return parts
 
 
+def dataset_recipe(dataset: Any) -> Optional[dict[str, Any]]:
+    """
+    記録のデータセットの, ML-EDA が当てはめたレシピを読む関数
+
+    Parameters
+    ----------
+    dataset: Any
+        データセットのディレクトリ (ML-Quest の handoff の
+        data.project_dataset か, 保存先の記録のデータセット)
+
+    Returns
+    ----------
+    recipe: Optional[dict[str, Any]]
+        レシピ (場所が無い, 相対の場所, 読めない, 辞書でない場合は None.
+        ML-Quest は None を既定の文の戻し方とみなす)
+    """
+    # 読めない理由は問わない (雛形と約束の確認は既定の戻し方で続けるため)
+    recipe = None
+    if not isinstance(dataset, str) or not dataset:
+        return recipe
+    try:
+        path = absolute_path(dataset) / RECIPE_FILE
+        loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (HTTPException, *READ_ERRORS):
+        return recipe
+    recipe = loaded if isinstance(loaded, dict) else None
+
+    return recipe
+
+
 def recommended_example(problem: Any, stages: Any) -> Optional[str]:
     """
     問題の設定と受け渡しの値から, 問題の役割に合う雛形の名前を返す関数
@@ -2323,7 +2356,9 @@ def recommended_example(problem: Any, stages: Any) -> Optional[str]:
     Returns
     ----------
     example: Optional[str]
-        同梱の例の名前. ML-Quest の model.example を先に使い, 無ければ,
+        同梱の例の名前. ML-Quest の model.example を, 記録のデータセットの
+        レシピの文の戻し方に合う例に替えて (recipe_model_example) 先に使い,
+        無ければ,
         選べる作り方 (一から学習か既製の重みを元に学ぶ) を答えた列の
         予測だけ, 記録のデータセットの入力の種類 (このアプリが読んで求める) を渡した
         ML-Quest の column_model_example で選ぶ (無ければ None. 当たるかは
@@ -2334,12 +2369,20 @@ def recommended_example(problem: Any, stages: Any) -> Optional[str]:
     Raises
     ----------
     HTTPException
-        ML-Quest が無いか, column_model_applies の無い古いバージョンの場合は
-        501
+        ML-Quest が無いか, column_model_applies か recipe_model_example の
+        無い古いバージョンの場合は 501
     """
-    # ML-Quest が決めた雛形
+    # ML-Quest が決めた雛形. 文の戻し方で替える例は, 記録のデータセットの
+    # レシピを渡して ML-Quest の recipe_model_example で決め直す (選ぶ規則
+    # は ML-Quest にあり, このアプリには写さない)
     model = section(stages, "model")
-    example = known_example(model.get("example"))
+    given = model.get("example")
+    if isinstance(given, str):
+        recipe = dataset_recipe(section(stages, "data").get("project_dataset"))
+        given = load_library(
+            "ml_quest", "recipe_model_example"
+        ).recipe_model_example(given, recipe)
+    example = known_example(given)
     if example is not None:
         return example
 
@@ -4220,7 +4263,9 @@ def contract_findings(
     約束に合うかを確かめる関数
 
     約束は ML-Quest の model_contract と check_model_contract が持ち, この
-    アプリにはコピーしない. 定義の出力は形を持たないので, 出力の形の大きさ
+    アプリにはコピーしない. 型 assembly の文の約束は戻し方で変わるので,
+    記録のデータセットのレシピから ML-Quest の recipe_decoding で読んだ
+    戻し方を渡す. 定義の出力は形を持たないので, 出力の形の大きさ
     だけは, ML-ModelControl の形の推定の結果と約束の数をこのアプリで比べる
 
     Parameters
@@ -4248,10 +4293,11 @@ def contract_findings(
     # 問題の設定の無い保存先と, 約束の無い骨組みは確認無し
     if target.problem_path is None:
         return [], [], {}
-    quest = load_library("ml_quest", "check_model_contract")
+    quest = load_library("ml_quest", "recipe_decoding")
     problem = read_problem(Path(target.problem_path))
+    decoding = quest.recipe_decoding(dataset_recipe(target.dataset))
     try:
-        contract = quest.model_contract(problem)
+        contract = quest.model_contract(problem, decoding)
     except READ_ERRORS as error:
         raise HTTPException(
             422,
@@ -4268,7 +4314,7 @@ def contract_findings(
     if levels is not None:
         widths["levels"] = levels
     try:
-        found = quest.check_model_contract(problem, spec, widths)
+        found = quest.check_model_contract(problem, spec, widths, decoding)
     except READ_ERRORS as error:
         raise HTTPException(
             422,

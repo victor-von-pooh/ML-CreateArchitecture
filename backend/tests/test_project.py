@@ -822,7 +822,45 @@ class StubQuest:
 
         return record
 
-    def model_contract(self, problem: dict[str, Any]) -> None:
+    def recipe_decoding(self, recipe: Any) -> str:
+        """
+        文の戻し方を既定の autoregressive とみなす関数
+
+        Parameters
+        ----------
+        recipe: Any
+            データセットのレシピ (使わない)
+
+        Returns
+        ----------
+        decoding: str
+            autoregressive
+        """
+        decoding = "autoregressive"
+
+        return decoding
+
+    def recipe_model_example(self, example: Any, recipe: Any) -> Any:
+        """
+        受け渡しの雛形を替えずに返す関数
+
+        Parameters
+        ----------
+        example: Any
+            受け渡しの model.example
+        recipe: Any
+            データセットのレシピ (使わない)
+
+        Returns
+        ----------
+        example: Any
+            受け取った雛形
+        """
+        return example
+
+    def model_contract(
+        self, problem: dict[str, Any], decoding: Any = None
+    ) -> None:
         """
         骨組みの約束が無いとみなす関数
 
@@ -830,6 +868,8 @@ class StubQuest:
         ----------
         problem: dict[str, Any]
             問題の設定 (使わない)
+        decoding: Any = None
+            文の戻し方 (使わない)
 
         Returns
         ----------
@@ -841,7 +881,8 @@ class StubQuest:
         return contract
 
     def check_model_contract(
-        self, problem: dict[str, Any], spec: Any, widths: Any = None
+        self, problem: dict[str, Any], spec: Any, widths: Any = None,
+        decoding: Any = None
     ) -> list[dict[str, Any]]:
         """
         約束の無い骨組みの確認 (合わない所無し) を返す関数
@@ -854,6 +895,8 @@ class StubQuest:
             定義 (使わない)
         widths: Any = None
             最後の大きさの数 (使わない)
+        decoding: Any = None
+            文の戻し方 (使わない)
 
         Returns
         ----------
@@ -1996,6 +2039,28 @@ def test_column_example(
     record = stages()
     record["model"]["example"] = "unet_segmentation"
     assert recommended_example(classification, record) == "unet_segmentation"
+
+    # 文字起こしの雛形は, 記録のデータセットのレシピの文の戻し方で ML-Quest
+    # の recipe_model_example が決め直す (CTC なら CTC の例. レシピが無い
+    # か, 1 語ずつ生成する戻し方なら受け渡しの例のまま)
+    record["model"]["example"] = "pretrained_speech_to_text"
+    assert recommended_example(classification, record) == (
+        "pretrained_speech_to_text"
+    )
+    for decoding, expected in (
+        ("ctc", "pretrained_speech_to_text_ctc"),
+        ("autoregressive", "pretrained_speech_to_text"),
+    ):
+        (dataset / "recipe.yaml").write_text(yaml.safe_dump({
+            "target_steps": [{"op": "pretrained_tokenizer",
+                              "state": {"decoding": decoding}}]
+        }))
+        assert recommended_example(classification, record) == expected
+    # 読めないレシピは無いものとみなす
+    (dataset / "recipe.yaml").write_text("[壊れた")
+    assert recommended_example(classification, record) == (
+        "pretrained_speech_to_text"
+    )
 
 
 def test_pretrained_ref() -> None:
@@ -4757,8 +4822,9 @@ def test_project_save_old_quest(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    問題の設定から決めた保存先で, check_model_contract の無い古い ML-Quest
-    なら, 入れ直し方の案内付きの 501 で書かないことを確かめる関数
+    問題の設定から決めた保存先で, 約束の確認に要る recipe_decoding の無い
+    古い ML-Quest なら, 入れ直し方の案内付きの 501 で書かないことを
+    確かめる関数
 
     Parameters
     ----------
@@ -4793,7 +4859,7 @@ def test_project_save_old_quest(
         "/api/project/model", json={"path": str(problem), "spec": SPEC}
     )
     assert response.status_code == 501, response.text
-    assert "check_model_contract" in response.json()["detail"]
+    assert "recipe_decoding" in response.json()["detail"]
     assert not spec_path.exists()
 
 
@@ -6127,7 +6193,9 @@ class SpeechQuest(StubQuest):
         # 部品の組で書き出す型
         return "assembly"
 
-    def model_contract(self, problem: Any) -> dict[str, Any]:
+    def model_contract(
+        self, problem: Any, decoding: Any = None
+    ) -> dict[str, Any]:
         """
         型 assembly の文の出力の部品の約束を返す関数
 
@@ -6135,6 +6203,8 @@ class SpeechQuest(StubQuest):
         ----------
         problem: Any
             問題の設定 (使わない)
+        decoding: Any = None
+            文の戻し方 (使わない. 1 語ずつ生成する約束を返す)
 
         Returns
         ----------
@@ -6274,6 +6344,166 @@ def test_project_save_speech(
     assert detail["kind"] == "dataset"
     assert [item["id"] for item in detail["findings"]] == ["outputs.logits"]
     assert "語彙の数" in detail["findings"][0]["message"]
+
+
+class CtcQuest(SpeechQuest):
+    # CTC の文字起こしの ML-Quest. 戻し方の読み方と雛形の替え方は本物の
+    # ML-Quest の関数を使い, 約束の関数が受けた戻し方を残す
+
+    def __init__(self, record: dict[str, Any], quest: Any):
+        super().__init__(record)
+        self.recipe_decoding = quest.recipe_decoding
+        self.recipe_model_example = quest.recipe_model_example
+        self.decodings: list[Any] = []
+
+    def model_contract(
+        self, problem: Any, decoding: Any = None
+    ) -> dict[str, Any]:
+        """
+        受けた戻し方を残し, CTC の文の約束 (教師の並びの無いもの) を返す
+        関数
+
+        Parameters
+        ----------
+        problem: Any
+            問題の設定 (使わない)
+        decoding: Any = None
+            文の戻し方
+
+        Returns
+        ----------
+        contract: dict[str, Any]
+            名前を問わないデータセットの入力だけを受ける約束
+        """
+        self.decodings.append(decoding)
+        contract = super().model_contract(problem, decoding)
+        contract["inputs"] = contract["inputs"][:1]
+        contract["procedure"] = None
+        contract["decoding"] = decoding
+
+        return contract
+
+    def check_model_contract(
+        self, problem: Any, spec: Any, widths: Any = None,
+        decoding: Any = None
+    ) -> list[dict[str, Any]]:
+        """
+        受けた戻し方を残し, 合わない所無しを返す関数
+
+        Parameters
+        ----------
+        problem: Any
+            問題の設定 (使わない)
+        spec: Any
+            定義 (使わない)
+        widths: Any = None
+            最後の大きさの数 (使わない)
+        decoding: Any = None
+            文の戻し方
+
+        Returns
+        ----------
+        found: list[dict[str, Any]]
+            空の並び
+        """
+        self.decodings.append(decoding)
+        found: list[dict[str, Any]] = []
+
+        return found
+
+
+def test_project_save_ctc(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    データセットのレシピの文の戻し方が ctc の文字起こしで, 勧める雛形を
+    CTC の例に替え, 約束の確認に戻し方を渡し, 特徴の抽出と正解の
+    tokenizer にそろえた CTC の定義を保存できることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        ML-Quest, ML-EDA と形の推定の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # 戻し方の読み方と雛形の替え方は本物の ML-Quest のもの
+    quest = pytest.importorskip("ml_quest")
+    project = make_project_dir(tmp_path / "proj").resolve()
+    problem = tmp_path / "store" / "speech.yaml"
+    problem.parent.mkdir()
+    problem.write_text("name: speech\n")
+    dataset = project / "outputs" / "dataset"
+    dataset.mkdir(parents=True)
+    (dataset / "recipe.yaml").write_text(yaml.safe_dump({
+        "target_steps": [{"op": "pretrained_tokenizer",
+                          "state": {"decoding": "ctc", "blank": 0}}]
+    }))
+    spec_path = project / "models" / "model.yaml"
+    record = {
+        "model": {"project_model_spec": str(spec_path),
+                  "example": "pretrained_speech_to_text"},
+        "data": {"project_dataset": str(dataset)},
+        "project": {"path": str(project)},
+        "assembly": {"output_part": "text", "method_part": "based",
+                     "shape": "sequence", "width": "vocabulary"},
+    }
+    stub = CtcQuest(record, quest)
+    monkeypatch.setitem(sys.modules, "ml_quest", stub)
+
+    # データセットは ML-EDA の波形と正解の文の組の説明 (同じ CTC のモデル)
+    wav2vec = {"model": "facebook/wav2vec2-base-960h", "revision": HASH_A}
+    info = {
+        "inputs": [{"name": "input_values", "shape": [None, 80000],
+                    "dtype": "float32", "feature_extractor": wav2vec}],
+        "task": None, "target": "text", "classes": None,
+        "target_kind": "text", "target_tokenizer": wav2vec, "outputs": 32,
+    }
+    monkeypatch.setitem(
+        sys.modules, "ml_eda", SimpleNamespace(model_inputs=lambda path: info)
+    )
+
+    def inferred(spec: Any) -> dict[str, Any]:
+        result = {"outputs": {"logits": {"kind": "tensor",
+                                         "shape": [4, 249, 32]}},
+                  "nodes": {}, "issues": [], "estimated_only": False,
+                  "params": None}
+        return result
+
+    monkeypatch.setattr(project_module, "inferred_shapes", inferred)
+
+    # 勧める雛形は CTC の例 (今の ML-ModelControl の同梱の例にある名前)
+    response = client.post(
+        "/api/project/target", json={"path": str(problem)}
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["example"] == "pretrained_speech_to_text_ctc"
+
+    # そろえた CTC の定義は保存でき, 約束の 2 つの関数は ctc を受ける
+    spec = {
+        "format_version": 1,
+        "inputs": {"input_values": {"shape": [4, 80000]}},
+        "nodes": {"wav2vec": {
+            "unit": "hf.AutoModelForCTC", "params": dict(
+                model_name=wav2vec["model"], revision=HASH_A
+            ),
+            "inputs": {"input_values": "input_values"},
+        }},
+        "outputs": {"logits": "wav2vec:logits"},
+    }
+    response = client.put(
+        "/api/project/model", json={"path": str(problem), "spec": spec}
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["warnings"] == []
+    assert spec_path.is_file()
+    assert stub.decodings == ["ctc", "ctc"]
 
 
 # 文を出す課題の受け渡しの例の名前, 定義, データセットの入力, 正解の文の
