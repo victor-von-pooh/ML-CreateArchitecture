@@ -5300,8 +5300,9 @@ def dataset_outline(dataset: Optional[str]) -> DatasetOutline:
         sources (入力の名前から前処理 (tokenizer, feature_extractor,
         image_processor のどれか)),
         target (正解の文を番号にした tokenizer), target_kind (正解の種類),
-        outputs (出す値の数. 正解が文なら語彙の数). 読めない場合と, ファイル
-        1 つのデータセット (ランキングとクラスタリング) は NO_OUTLINE
+        outputs (出す値の数. 正解が文なら語彙の数, 時間の区間ならクラスの
+        数). 読めない場合と, ファイル 1 つのデータセット (ランキングと
+        クラスタリング) は NO_OUTLINE
     """
     # 説明だけを読む ML-EDA の入力の求め方 (幅を求めるほどの手間は不要.
     # 読めなければ前処理があるかも分からないので比べない)
@@ -5661,20 +5662,31 @@ ITEM_NAMES: Mapping[str, str] = MappingProxyType({
     "vector": "ベクトル", "sequence": "並び", "grid": "格子", "set": "集まり",
 })
 
+# 出力の最後の次元を比べる正解の種類 (ML-EDA の model_inputs の
+# target_kind) と, 最後の次元の大きさの呼び方. どちらもデータセットの
+# outputs と比べる (文は正解の文を番号にした tokenizer の語彙の数, 時間の
+# 区間は区間のラベルの数. ML-Quest の部品は (件数, 並びの長さか刻み,
+# この数) で読む)
+LAST_WIDTH_WORDS: Mapping[str, str] = MappingProxyType({
+    "text": "語彙の数", "segments": "クラスの数",
+})
+
 
 def form_findings(
     outline: DatasetOutline, assembly: Optional[AssemblyParts],
     spec: dict[str, Any]
 ) -> tuple[list[dict[str, Any]], list[str]]:
     """
-    定義の最初の出力の形を, 受け渡しの 1 件あたりの出力の形と, 正解が文の
-    データセットの語彙の数と比べる関数
+    定義の最初の出力の形を, 受け渡しの 1 件あたりの出力の形と, 正解が文か
+    時間の区間のデータセットの最後の次元の大きさと比べる関数
 
     定義の出力は形を持たないので, ML-ModelControl の形の推定で求める.
     次元の数は 1 件あたりの出力の形 (assembly の shape) で決まる. 正解が文
-    なら, 最後の次元は 1 つの位置に出す値の数で, データセットの outputs
-    (正解の文を番号にした tokenizer の語彙の数) と同じにする (ML-Quest の
-    文の出力の部品は (件数, 並びの長さ, 語彙の数) で読むため)
+    か時間の区間なら, 最後の次元は 1 つの位置に出す値の数で, データセット
+    の outputs と同じにする. 文は正解の文を番号にした tokenizer の語彙の
+    数で, 時間の区間は区間のラベルの数 (ML-Quest の文の出力の部品は
+    (件数, 並びの長さ, 語彙の数), 時間の区間の出力の部品は (件数, 刻み,
+    クラスの数) で読むため)
 
     Parameters
     ----------
@@ -5692,25 +5704,26 @@ def form_findings(
     notes: list[str]
         形を推定できず確かめなかった通知
     """
-    # 比べるものが無ければ形を推定しない (推定は重いため)
+    # 比べるものが無ければ形を推定しない (推定は重いため). 最後の次元は
+    # 正解が文か時間の区間のときだけ比べる
     ranks = ITEM_RANKS.get(assembly.shape or "") if assembly else None
-    text = outline.target_kind == "text"
-    vocabulary = outline.outputs if text else None
+    last = LAST_WIDTH_WORDS.get(outline.target_kind or "")
+    width = outline.outputs if last is not None else None
     listed = spec.get("outputs")
     outputs = listed if isinstance(listed, dict) else {}
     name = first_output(outputs)
     if name is None:
         return [], []
     unknown = (
-        [f"データセットから語彙の数を読めないため、出力 {name} の最後の"
+        [f"データセットから{last}を読めないため、出力 {name} の最後の"
          "次元の大きさは確認していません。"]
-        if text and vocabulary is None else []
+        if last is not None and width is None else []
     )
-    if ranks is None and vocabulary is None:
+    if ranks is None and width is None:
         return [], unknown
     words = "と".join(
-        word for word, used in (("次元の数", ranks), ("語彙の数", vocabulary))
-        if used is not None
+        word for word, used in (("次元の数", ranks), (last, width))
+        if used is not None and word is not None
     )
 
     # 推定できなければ止めない (既製のモデルの設定を読めないなど, 学習で
@@ -5734,17 +5747,23 @@ def form_findings(
         return [{
             "level": "error", "id": f"outputs.{name}",
             "message": f"1 件あたりの出力の形は{kind}なので、出力 {name} を"
-            f"件数の次元を含めて{dims}の形にしてください (今は "
+            f"件数の次元を含めて {dims}の形にしてください (今は "
             f"{shape_text(shape)})。"
         }], unknown
-    if vocabulary is None or len(shape) < 2 or shape[-1] == vocabulary:
+    if width is None or len(shape) < 2 or shape[-1] == width:
         return [], unknown
-    tokenizer = f"{outline.target.model} の " if outline.target else ""
+
+    # 直し方に添える数の出どころ (区間のラベルの種類か, 正解の文の語彙)
+    if outline.target_kind == "segments":
+        reason = f"正解の区間のラベルは {width} 種類です。"
+    else:
+        tokenizer = f"{outline.target.model} の " if outline.target else ""
+        reason = (f"正解の文は {tokenizer}tokenizer で番号にしてあり、語彙は "
+                  f"{width} 個です。")
     found = [{
         "level": "error", "id": f"outputs.{name}",
-        "message": f"出力 {name} の最後の次元 (語彙の数) を {vocabulary} に"
-        f"してください (今は {shape[-1]})。正解の文は {tokenizer}tokenizer "
-        f"で番号にしてあり、語彙は {vocabulary} 個です。"
+        "message": f"出力 {name} の最後の次元 ({last}) を {width} にして"
+        f"ください (今は {shape[-1]})。{reason}"
     }]
 
     return found, []

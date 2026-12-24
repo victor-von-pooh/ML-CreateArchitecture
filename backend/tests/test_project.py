@@ -2,6 +2,7 @@ import copy
 import json
 import shutil
 import sys
+import wave
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -13,7 +14,7 @@ import pytest
 import yaml
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-from ml_modelcontrol import load_spec
+from ml_modelcontrol import load_example, load_spec
 from samples import (
     CLASSIFICATION_SAMPLE,
     EFFECT_SAMPLE,
@@ -6067,9 +6068,9 @@ def test_pretrained_findings_target() -> None:
 
 def test_form_findings(monkeypatch: pytest.MonkeyPatch) -> None:
     """
-    正解が文のデータセットでは最初の出力の最後の次元を語彙の数と比べ,
-    受け渡しの部品の組があれば次元の数を 1 件あたりの出力の形と比べる
-    ことを確かめる関数
+    正解が文のデータセットでは最初の出力の最後の次元を語彙の数と, 時間の
+    区間のデータセットではクラスの数と比べ, 受け渡しの部品の組があれば
+    次元の数を 1 件あたりの出力の形と比べることを確かめる関数
 
     Parameters
     ----------
@@ -6119,7 +6120,7 @@ def test_form_findings(monkeypatch: pytest.MonkeyPatch) -> None:
     found, _ = form_findings(text, assembly, spec)
     assert found[0]["message"] == (
         "1 件あたりの出力の形は並びなので、出力 logits を件数の次元を含めて"
-        "3 次元の形にしてください (今は [4, 51865])。"
+        " 3 次元の形にしてください (今は [4, 51865])。"
     )
 
     # 部品の組が無くても, 正解が文なら語彙の数を比べる
@@ -6149,6 +6150,35 @@ def test_form_findings(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     assert found == []
     assert notes == ["データセットから語彙の数を読めないため、出力 logits の"
+                     "最後の次元の大きさは確認していません。"]
+
+    # 時間の区間は, 最後の次元を区間のラベルの数と比べる (刻みの数は比べない)
+    segments = DatasetOutline({}, target_kind="segments", outputs=3)
+    frames = project_module.AssemblyParts(
+        output_part="segments", method_part="based", shape="sequence",
+        width="classes"
+    )
+    shapes[:] = [{"kind": "tensor", "shape": [4, 499, 3]}]
+    assert form_findings(segments, frames, spec) == ([], [])
+    shapes[:] = [{"kind": "tensor", "shape": [4, 499, 2]}]
+    found, notes = form_findings(segments, frames, spec)
+    assert found == [{
+        "level": "error", "id": "outputs.logits",
+        "message": "出力 logits の最後の次元 (クラスの数) を 3 にしてください"
+        " (今は 2)。正解の区間のラベルは 3 種類です。"
+    }]
+    assert notes == []
+    shapes[:] = [{"error": "設定を読めません"}]
+    assert form_findings(segments, frames, spec)[1] == [
+        "出力 logits の形を推定できないので、次元の数とクラスの数は確認して"
+        "いません: 設定を読めません"
+    ]
+    shapes[:] = [{"kind": "tensor", "shape": [4, 499, 2]}]
+    found, notes = form_findings(
+        DatasetOutline({}, target_kind="segments"), frames, spec
+    )
+    assert found == []
+    assert notes == ["データセットからクラスの数を読めないため、出力 logits の"
                      "最後の次元の大きさは確認していません。"]
 
     # 正解が文でなく部品の組も無ければ, 形を推定しない
@@ -6504,6 +6534,130 @@ def test_project_save_ctc(
     assert response.json()["warnings"] == []
     assert spec_path.is_file()
     assert stub.decodings == ["ctc", "ctc"]
+
+
+def test_project_save_segments(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    音声の中の時間の区間の問題で, 勧める雛形が pretrained_audio_segments に
+    なり, 頭の出力をクラスの数にした定義が約束の確認を通って保存でき, クラス
+    の数が違えば止まることを確かめる関数
+
+    問題の設定, データセットの書き出し, 約束は本物の ML-Quest と ML-EDA を
+    使う. データセットは特徴の抽出の代わりに波形の長さをそろえる手順で
+    書き出し, 既製のモデルを読まない (ネットワークに出ない)
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        形の推定の差し替え (既製のモデルの設定を読むのにネットワークが
+        要るため)
+
+    Returns
+    ----------
+    None
+    """
+    # 1 秒の無音の WAV 12 件と, 3 種類のラベルの区間の表
+    quest = pytest.importorskip("ml_quest")
+    eda = pytest.importorskip("ml_eda")
+    folder = tmp_path / "sounds"
+    folder.mkdir()
+    labels = ["birds", "speech", "music"]
+    lines = ["file_name,start,end,label"]
+    for number in range(12):
+        with wave.open(str(folder / f"{number}.wav"), "wb") as sound:
+            sound.setnchannels(1)
+            sound.setsampwidth(2)
+            sound.setframerate(16000)
+            sound.writeframes(b"\x00\x00" * 16000)
+        lines.append(f"{number}.wav,0.2,0.6,{labels[number % 3]}")
+    (folder / "segments.csv").write_text("\n".join(lines) + "\n")
+
+    # 問題の設定の段階: 区間を出す問題を書き出して記録
+    part = quest.PART
+    problem = quest.example_problem(
+        quest.find_example("scratch", "predict", "classification")
+    )
+    columns = [str(name) for name in eda.load_data(folder).frame.columns]
+    for key, value in [
+        ("information.columns", columns),
+        (f"{part}.target.kind", "segments"), (f"{part}.output", "segments"),
+        (f"{part}.target.column", "segments"),
+        ("information.known",
+         [name for name in columns if name != "segments"]),
+        ("information.forbidden", []), (f"{part}.method", "partial"),
+        (f"{part}.evaluation.metric", "segment_error"),
+    ]:
+        problem = quest.answer(problem, key, value)
+    problem = quest.attach_data(problem, str(folder),
+                                copy_to=str(tmp_path / "copies"))
+    project = tmp_path / "proj"
+    quest.make_project(problem, project)
+    problem = quest.record_project(problem, project)
+    path = tmp_path / "store" / "segments.yaml"
+    quest.save_problem(problem, path)
+
+    # データの分析の段階: 下書きの区間の正解の手順で書き出す (長さは特徴の
+    # 抽出の代わりに波形の長さをそろえる手順で 1 秒に)
+    start = quest.recipe_from(problem)
+    recipe = start["recipe"]
+    assert recipe["target_steps"] == [{"op": "segment_frames"}]
+    recipe["item_steps"] = [{"op": "fix_length", "seconds": 1.0,
+                             "align": "start"}]
+    load = start["load"]
+    data = eda.load_data(load["path"], loader=load["loader"],
+                         **(load["options"] or {}))
+    eda.export_dataset(data, recipe, Path(problem["project"]["dataset"]))
+
+    # 勧める雛形は時間の区間の例で, 部品の組は刻みごとのクラスの並び
+    response = client.post("/api/project/target", json={"path": str(path)})
+    assert response.status_code == 200, response.text
+    assert response.json()["example"] == "pretrained_audio_segments"
+    assert response.json()["assembly"]["width"] == "classes"
+    response = client.post("/api/dataset/inputs", json={
+        "path": problem["project"]["dataset"], "problem": str(path)
+    })
+    assert response.status_code == 200, response.text
+    info = response.json()
+    assert info["target_kind"] == "segments"
+    assert info["classes"] == ["birds", "music", "speech"]
+    assert info["outputs"] == 3
+
+    # 形の推定は, 頭の out_features を最後の次元にした (件数, 刻み, クラス)
+    def inferred(spec: Any) -> dict[str, Any]:
+        width = spec["nodes"]["head"]["params"]["out_features"]
+        result = {"outputs": {"logits": {"kind": "tensor",
+                                         "shape": [4, 49, width]}},
+                  "nodes": {}, "issues": [], "estimated_only": False,
+                  "params": None}
+        return result
+
+    monkeypatch.setattr(project_module, "inferred_shapes", inferred)
+
+    # 例のままの頭 (2 クラス) は, データセットのクラスの数で止まる
+    spec = load_example("pretrained_audio_segments")
+    response = client.put("/api/project/model",
+                          json={"path": str(path), "spec": spec})
+    assert response.status_code == 409, response.text
+    detail = response.json()["detail"]
+    assert detail["kind"] == "dataset"
+    assert [item["message"] for item in detail["findings"]] == [
+        "出力 logits の最後の次元 (クラスの数) を 3 にしてください (今は 2)。"
+        "正解の区間のラベルは 3 種類です。"
+    ]
+
+    # 頭をクラスの数にすると, 本物の ML-Quest の約束の確認を通って保存できる
+    spec["nodes"]["head"]["params"]["out_features"] = 3
+    response = client.put("/api/project/model",
+                          json={"path": str(path), "spec": spec})
+    assert response.status_code == 200, response.text
+    assert response.json()["notes"] == []
+    assert (project / "models" / "model.yaml").is_file()
 
 
 # 文を出す課題の受け渡しの例の名前, 定義, データセットの入力, 正解の文の
