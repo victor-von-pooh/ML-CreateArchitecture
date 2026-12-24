@@ -6808,9 +6808,12 @@ def test_project_save_denoise(client: TestClient, tmp_path: Path) -> None:
     assert info["outputs"] == 1
     assert info["inputs"][0]["shape"][1:] == [1, 64000]
 
-    # 例の入力の長さをデータセットに合わせると, 約束の確認を通って保存できる
+    # 雛形の入力の名前はデータセットの入力と同じ x (違うと, 画面は入力を
+    # 入れ直さず, データセットと形が合わないとして保存を止める). 画面が
+    # 「入力と出力を作る」で入れる形にすると, 約束の確認を通って保存できる
     spec = load_example("denoise_audio")
-    spec["inputs"]["waveform"]["shape"] = [2, 1, 64000]
+    assert list(spec["inputs"]) == [item["name"] for item in info["inputs"]]
+    spec["inputs"]["x"]["shape"] = info["inputs"][0]["shape"]
     response = client.put("/api/project/model",
                           json={"path": str(path), "spec": spec})
     assert response.status_code == 200, response.text

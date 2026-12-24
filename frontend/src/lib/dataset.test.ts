@@ -13,6 +13,7 @@ import {
   type TemplateMatch,
   type TemplatePlace,
 } from './dataset'
+import { datasetMismatch } from './datasetMismatch'
 import { emptySpec, type Spec, type UnitSpec } from './graph'
 
 /** バックエンドの /api/names が返すタスクの名前 (ML-Quest の表のうちテストで使うもの) */
@@ -1962,16 +1963,16 @@ describe('applyDatasetInputs (既製の重みの画像の分類の雛形)', () =
 })
 
 describe('applyDatasetInputs (雑音の除去の雛形)', () => {
-  /** 同梱の例 denoise_audio を縮めた定義 (波形から差分を推定して入力に足す. 1 チャンネル) */
+  /** 同梱の例 denoise_audio を縮めた定義 (波形 x から差分を推定して入力に足す. 1 チャンネル) */
   function denoiseSpec(): Spec {
     return {
       ...emptySpec(),
-      inputs: { waveform: { shape: [2, 1, 16000] } },
+      inputs: { x: { shape: [2, 1, 16000] } },
       nodes: {
         enc: {
           unit: 'nn.Conv1d',
           params: { in_channels: 1, out_channels: 32, kernel_size: 7, padding: 3 },
-          inputs: 'waveform',
+          inputs: 'x',
         },
         enc_act: { unit: 'nn.PReLU', inputs: 'enc' },
         head: {
@@ -1979,7 +1980,7 @@ describe('applyDatasetInputs (雑音の除去の雛形)', () => {
           params: { in_channels: 32, out_channels: 1, kernel_size: 1 },
           inputs: 'enc_act',
         },
-        add: { unit: 'op.Add', inputs: { xs: ['waveform', 'head'] } },
+        add: { unit: 'op.Add', inputs: { xs: ['x', 'head'] } },
       },
       outputs: { denoised: 'add' },
     }
@@ -1999,24 +2000,26 @@ describe('applyDatasetInputs (雑音の除去の雛形)', () => {
 
   /** 雛形 denoise_audio の書き換える場所 (ML-ModelControl の TEMPLATE_ARGS) */
   const places: Places = {
-    channels: [
-      inputAt('waveform', 1),
-      paramAt('enc', 'in_channels'),
-      paramAt('head', 'out_channels'),
-    ],
+    channels: [inputAt('x', 1), paramAt('enc', 'in_channels'), paramAt('head', 'out_channels')],
   }
 
-  it('雛形のままなら, チャンネル数をデータセットの入力に合わせる (長さは雛形の例のまま)', () => {
+  it('雛形のままなら, チャンネル数と長さをデータセットの入力に合わせ, 保存を止める食い違いが残らない', () => {
     const { spec, notes, values } = viaTemplate('denoise_audio', denoiseSpec(), places, STEREO)
     expect(values).toEqual({ channels: 2 })
-    // データセットの入力 x と雛形の入力 waveform は名前が違うので, 形は入れ直さない.
-    // 長さを変えない畳み込みなので, 例の長さ 16000 のままでも 64000 の音声を通せる
-    expect(spec.inputs.waveform!.shape).toEqual([2, 2, 16000])
+    // 雛形の入力の名前はデータセットと同じ x なので, 形をデータセットの形で入れ直す
+    expect(spec.inputs.x!.shape).toEqual([4, 2, 64000])
     expect(spec.nodes.enc!.params).toMatchObject({ in_channels: 2, out_channels: 32 })
     expect(spec.nodes.head!.params).toMatchObject({ in_channels: 32, out_channels: 2 })
     expect(notes.at(-1)).toBe(
       '雛形の引数 channels (チャンネル数) を 1 から 2 にしました ' +
-        '(入力 waveform の形の 2 番目、enc の in_channels、head の out_channels)。',
+        '(入力 x の形の 2 番目、enc の in_channels、head の out_channels)。',
+    )
+    expect(notes.join('\n')).not.toContain('名前が違う')
+    // 「この場所に保存」を止める, データセットとの形の食い違いが無い
+    expect(datasetMismatch(spec, STEREO)).toBeNull()
+    // 雛形を開いたまま (入力と出力を作る前) は, 長さが違うので保存を止める
+    expect(datasetMismatch(denoiseSpec(), STEREO)).toContain(
+      'データセットの入力の形 x [バッチ, 2, 64000] と今の定義の入力 x [2, 1, 16000] が違います',
     )
   })
 })

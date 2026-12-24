@@ -24,7 +24,7 @@ from typing import Any, NamedTuple, Optional
 
 import yaml
 from fastapi import APIRouter, HTTPException, Request
-from ml_modelcontrol import get_unit, infer, list_examples
+from ml_modelcontrol import ARG_NAMES, get_unit, infer, list_examples
 from ml_modelcontrol.spec import parse_ref
 from pydantic import BaseModel, Field, ValidationError
 
@@ -5668,10 +5668,11 @@ ITEM_NAMES: Mapping[str, str] = MappingProxyType({
 # の数と, 時間の区間は最後の次元を区間のラベルの数と比べる (ML-Quest の
 # 部品は (件数, 並びの長さか刻み, この数) で読む). 音声は 2 番目の次元を
 # 正解の音声のチャンネル数と比べる (ML-Quest の雑音の除去の部品は, 入力と
-# 同じ (件数, チャンネル, 標本の数) で読む)
+# 同じ (件数, チャンネル, 標本の数) で読む). チャンネル数の呼び方は, 雛形の
+# 引数 channels の名前 (ML-ModelControl の ARG_NAMES) から受け取る
 WIDTH_AXES: Mapping[str, tuple[int, str]] = MappingProxyType({
     "text": (-1, "語彙の数"), "segments": (-1, "クラスの数"),
-    "audio": (1, "チャンネル数"),
+    "audio": (1, ARG_NAMES["channels"]),
 })
 
 
@@ -5814,9 +5815,11 @@ def audio_findings(
     if len(shape) != 3:
         return []
     if shape[1] != channels:
+        # 呼び方は WIDTH_AXES と同じく雛形の引数の名前から受け取る
+        word = WIDTH_AXES["audio"][1]
         return [{
             "level": "error", "id": f"outputs.{name}",
-            "message": f"出力 {name} の 2 番目の次元 (チャンネル数) を "
+            "message": f"出力 {name} の 2 番目の次元 ({word}) を "
             f"{channels} にしてください (今は {shape[1]})。正解の音声は"
             f"入力と同じ形にそろえてあり、{channels} チャンネルです。"
         }]
