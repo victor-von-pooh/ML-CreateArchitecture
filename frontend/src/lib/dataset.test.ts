@@ -1961,6 +1961,75 @@ describe('applyDatasetInputs (既製の重みの画像の分類の雛形)', () =
   })
 })
 
+describe('applyDatasetInputs (時間の区間の雛形)', () => {
+  /** 刻みと隠れ層の軸を入れ替える部品と, 特徴ごとのバッチ正規化 */
+  const withFrames = new Map([
+    ...units,
+    ['op.Transpose', unit('op.Transpose', ['dim0', 'dim1'])],
+    ['nn.BatchNorm1d', unit('nn.BatchNorm1d', ['num_features'])],
+  ])
+
+  const WAV2VEC = { model: 'facebook/wav2vec2-base', revision: 'e'.repeat(40) }
+
+  /** 同梱の例 pretrained_audio_segments と同じ形の定義 (既製の wav2vec 2.0 の後ろに刻みごとの頭) */
+  function segmentsSpec(): Spec {
+    return {
+      ...emptySpec(),
+      inputs: { input_values: { shape: [2, 160000] } },
+      nodes: {
+        backbone: {
+          unit: 'hf.AutoAudioModel',
+          params: { model_name: 'facebook/wav2vec2-base' },
+          inputs: { input_values: 'input_values' },
+        },
+        to_features: {
+          unit: 'op.Transpose',
+          params: { dim0: 1, dim1: 2 },
+          inputs: 'backbone:last_hidden_state',
+        },
+        norm: { unit: 'nn.BatchNorm1d', params: { num_features: 768 }, inputs: 'to_features' },
+        to_steps: { unit: 'op.Transpose', params: { dim0: 1, dim1: 2 }, inputs: 'norm' },
+        head: {
+          unit: 'nn.Linear',
+          params: { in_features: 768, out_features: 2 },
+          inputs: 'to_steps',
+        },
+      },
+      outputs: { logits: 'head' },
+    }
+  }
+
+  /** 波形と区間の正解のデータセット (ML-EDA の model_inputs. 区間のラベルは 3 種類) */
+  const SEGMENTS: DatasetInfo = {
+    path: '/data/meetings',
+    inputs: [
+      { name: 'input_values', shape: [4, 80000], dtype: 'float32', feature_extractor: WAV2VEC },
+    ],
+    task: null,
+    target: 'segments',
+    classes: ['music', 'noise', 'speech'],
+    target_kind: 'segments',
+    outputs: 3,
+  }
+
+  it('頭の out_features をクラスの数に, 本体の model_name と revision を特徴の抽出にそろえる', () => {
+    const { spec, notes } = applyDatasetInputs(segmentsSpec(), SEGMENTS, withFrames)
+    expect(spec.inputs.input_values!.shape).toEqual([4, 80000])
+    expect(spec.nodes.backbone!.params).toEqual({
+      model_name: WAV2VEC.model,
+      revision: WAV2VEC.revision,
+    })
+    expect(spec.nodes.head!.params).toEqual({ in_features: 768, out_features: 3 })
+    // 正規化の幅は本体の隠れ層の大きさで, データセットでは変えない
+    expect(spec.nodes.norm!.params).toEqual({ num_features: 768 })
+    expect(notes).toContain('head の out_features を 3 にしました。')
+    expect(notes).toContain(
+      `backbone の revision を、データセットの前処理と同じ ${WAV2VEC.revision} にしました。`,
+    )
+    expect(notes.join('\n')).not.toContain('手で入れて')
+  })
+})
+
 describe('applyDatasetInputs (文を出す既製のモデル)', () => {
   /** 既製の文から文へのモデル (hf.AutoModelForSeq2SeqLM. revision の既定は main) */
   const seq2seq: UnitSpec = {
