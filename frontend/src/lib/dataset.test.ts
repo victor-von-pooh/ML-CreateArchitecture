@@ -1982,7 +1982,21 @@ describe('applyDatasetInputs (文を出す既製のモデル)', () => {
       { name: 'decoder_input_ids', description: '', optional: false, variadic: false },
     ],
   }
-  const withText = new Map([...units, [seq2seq.name, seq2seq], [captioner.name, captioner]])
+  /** 既製の CTC で音声から文を出すモデル (hf.AutoModelForCTC. 文の側の入力は無い) */
+  const ctc: UnitSpec = {
+    ...seq2seq,
+    name: 'hf.AutoModelForCTC',
+    inputs: [
+      { name: 'input_values', description: '', optional: true, variadic: false },
+      { name: 'input_features', description: '', optional: true, variadic: false },
+    ],
+  }
+  const withText = new Map([
+    ...units,
+    [seq2seq.name, seq2seq],
+    [captioner.name, captioner],
+    [ctc.name, ctc],
+  ])
 
   const OPUS = { model: 'Helsinki-NLP/opus-mt-ja-en', revision: 'a'.repeat(40) }
   const VIT_GPT2 = { model: 'nlpconnect/vit-gpt2-image-captioning', revision: 'b'.repeat(40) }
@@ -2103,6 +2117,69 @@ describe('applyDatasetInputs (文を出す既製のモデル)', () => {
     expect(reset.spec.nodes.vit_gpt2!.params).toEqual({ model_name: VIT_GPT2.model })
     expect(reset.notes).toContain(
       'データセットの前処理は既定のリビジョンで読んだものなので、vit_gpt2 の revision を既定 (main) に戻しました。',
+    )
+  })
+
+  const WAV2VEC = { model: 'facebook/wav2vec2-base-960h', revision: 'd'.repeat(40) }
+
+  /** 同梱の例 pretrained_speech_to_text_ctc と同じ形の定義 (既製の wav2vec 2.0 をそのまま置く) */
+  function ctcSpec(): Spec {
+    return {
+      ...emptySpec(),
+      inputs: { input_values: { shape: [2, 160000] } },
+      nodes: {
+        wav2vec: {
+          unit: ctc.name,
+          params: { model_name: WAV2VEC.model },
+          inputs: { input_values: 'input_values' },
+        },
+      },
+      outputs: { logits: 'wav2vec:logits' },
+    }
+  }
+
+  /** 波形と正解の文の組のデータセット (特徴の抽出と正解の tokenizer は同じ CTC のモデル) */
+  const CTC_SPEECH: DatasetInfo = {
+    path: '/data/speech',
+    inputs: [
+      { name: 'input_values', shape: [4, 80000], dtype: 'float32', feature_extractor: WAV2VEC },
+    ],
+    task: null,
+    target: 'text',
+    target_kind: 'text',
+    target_tokenizer: WAV2VEC,
+    outputs: 32,
+  }
+
+  it('CTC の文字起こしでも, 特徴の抽出と正解の tokenizer が集まるノードを 1 度だけそろえる', () => {
+    const { spec, notes } = applyDatasetInputs(ctcSpec(), CTC_SPEECH, withText)
+    expect(spec.nodes.wav2vec!.params).toEqual({
+      model_name: WAV2VEC.model,
+      revision: WAV2VEC.revision,
+    })
+    expect(spec.inputs.input_values!.shape).toEqual([4, 80000])
+    expect(Object.keys(spec.inputs)).toEqual(['input_values'])
+    expect(notes).toContain(
+      `wav2vec の revision を、データセットの前処理と同じ ${WAV2VEC.revision} にしました。`,
+    )
+    expect(notes.join('\n')).not.toContain('正解の文の tokenizer')
+    expect(notes).toContain(
+      '出力 logits の語彙の数は、既製のモデルを読む wav2vec が決めます。正解の文の語彙の数 32 と同じかは、問題を選んで保存するときに確かめます。',
+    )
+    // 入力の前処理が無くても, 正解の tokenizer で文を出すノードをそろえる
+    const other = ctcSpec()
+    other.nodes.wav2vec!.params = { model_name: 'facebook/wav2vec2-large-960h' }
+    const textOnly = applyDatasetInputs(
+      other,
+      { ...CTC_SPEECH, inputs: [{ name: 'input_values', shape: [4, 80000], dtype: 'float32' }] },
+      withText,
+    )
+    expect(textOnly.spec.nodes.wav2vec!.params).toEqual({
+      model_name: WAV2VEC.model,
+      revision: WAV2VEC.revision,
+    })
+    expect(textOnly.notes).toContain(
+      `wav2vec の model_name を、正解の文の tokenizer と同じ ${WAV2VEC.model} にしました。`,
     )
   })
 
