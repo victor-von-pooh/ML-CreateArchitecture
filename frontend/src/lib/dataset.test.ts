@@ -13,6 +13,7 @@ import {
   type TemplateMatch,
   type TemplatePlace,
 } from './dataset'
+import { datasetMismatch } from './datasetMismatch'
 import { emptySpec, type Spec, type UnitSpec } from './graph'
 
 /** バックエンドの /api/names が返すタスクの名前 (ML-Quest の表のうちテストで使うもの) */
@@ -1958,6 +1959,68 @@ describe('applyDatasetInputs (既製の重みの画像の分類の雛形)', () =
     const { notes } = applyDatasetInputs(pretrained(), images(1), units)
     expect(notes).toContain(tvChannelsNote('backbone', 'image', 1))
     expect(tvChannelsNote('backbone', 'image', 1)).toContain('「RGB への変換」')
+  })
+})
+
+describe('applyDatasetInputs (雑音の除去の雛形)', () => {
+  /** 同梱の例 denoise_audio を縮めた定義 (波形 x から差分を推定して入力に足す. 1 チャンネル) */
+  function denoiseSpec(): Spec {
+    return {
+      ...emptySpec(),
+      inputs: { x: { shape: [2, 1, 16000] } },
+      nodes: {
+        enc: {
+          unit: 'nn.Conv1d',
+          params: { in_channels: 1, out_channels: 32, kernel_size: 7, padding: 3 },
+          inputs: 'x',
+        },
+        enc_act: { unit: 'nn.PReLU', inputs: 'enc' },
+        head: {
+          unit: 'nn.Conv1d',
+          params: { in_channels: 32, out_channels: 1, kernel_size: 1 },
+          inputs: 'enc_act',
+        },
+        add: { unit: 'op.Add', inputs: { xs: ['x', 'head'] } },
+      },
+      outputs: { denoised: 'add' },
+    }
+  }
+
+  /** 雑音の入った波形と, 入力にそろえた正解の音声のデータセット (ML-EDA の model_inputs. 2 チャンネルを 4 秒) */
+  const STEREO: DatasetInfo = {
+    path: '/data/noisy',
+    inputs: [
+      { name: 'x', shape: [4, 2, 64000], dtype: 'float32', dataset_shape: [null, 2, 64000] },
+    ],
+    task: null,
+    target: 'clean',
+    target_kind: 'audio',
+    outputs: 2,
+  }
+
+  /** 雛形 denoise_audio の書き換える場所 (ML-ModelControl の TEMPLATE_ARGS) */
+  const places: Places = {
+    channels: [inputAt('x', 1), paramAt('enc', 'in_channels'), paramAt('head', 'out_channels')],
+  }
+
+  it('雛形のままなら, チャンネル数と長さをデータセットの入力に合わせ, 保存を止める食い違いが残らない', () => {
+    const { spec, notes, values } = viaTemplate('denoise_audio', denoiseSpec(), places, STEREO)
+    expect(values).toEqual({ channels: 2 })
+    // 雛形の入力の名前はデータセットと同じ x なので, 形をデータセットの形で入れ直す
+    expect(spec.inputs.x!.shape).toEqual([4, 2, 64000])
+    expect(spec.nodes.enc!.params).toMatchObject({ in_channels: 2, out_channels: 32 })
+    expect(spec.nodes.head!.params).toMatchObject({ in_channels: 32, out_channels: 2 })
+    expect(notes.at(-1)).toBe(
+      '雛形の引数 channels (チャンネル数) を 1 から 2 にしました ' +
+        '(入力 x の形の 2 番目、enc の in_channels、head の out_channels)。',
+    )
+    expect(notes.join('\n')).not.toContain('名前が違う')
+    // 「この場所に保存」を止める, データセットとの形の食い違いが無い
+    expect(datasetMismatch(spec, STEREO)).toBeNull()
+    // 雛形を開いたまま (入力と出力を作る前) は, 長さが違うので保存を止める
+    expect(datasetMismatch(denoiseSpec(), STEREO)).toContain(
+      'データセットの入力の形 x [バッチ, 2, 64000] と今の定義の入力 x [2, 1, 16000] が違います',
+    )
   })
 })
 

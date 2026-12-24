@@ -6660,6 +6660,182 @@ def test_project_save_segments(
     assert (project / "models" / "model.yaml").is_file()
 
 
+def test_audio_form_findings() -> None:
+    """
+    正解が音声のデータセットでは, 最初の出力の 2 番目の次元をチャンネル数
+    と, 最後の次元を入力の標本の数と比べ, 合わなければ直し方を出すことを
+    確かめる関数 (形の推定は本物の ML-ModelControl)
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    # 雑音の除去の部品の組 (並び. チャンネル数を幅にする)
+    outline = DatasetOutline({}, target_kind="audio", outputs=1)
+    assembly = project_module.AssemblyParts(
+        output_part="denoise", method_part="scratch", shape="sequence",
+        width="channels"
+    )
+    form_findings = project_module.form_findings
+
+    # 同梱の例のままなら, 入力と同じ (件数, 1, 16000) で合う
+    spec = load_example("denoise_audio")
+    assert form_findings(outline, assembly, spec) == ([], [])
+
+    # 頭の出すチャンネル数が違えば, 2 番目の次元を直すよう伝える
+    two = copy.deepcopy(spec)
+    two["nodes"]["head"]["params"]["out_channels"] = 2
+    two["nodes"]["add"] = {
+        "unit": "op.Add", "inputs": {"xs": ["head", "head"]}
+    }
+    found, notes = form_findings(outline, assembly, two)
+    assert notes == []
+    assert [item["message"] for item in found] == [
+        "出力 denoised の 2 番目の次元 (チャンネル数) を 1 にしてください "
+        "(今は 2)。正解の音声は入力と同じ形にそろえてあり、1 チャンネルです。"
+    ]
+
+    # 長さを半分にする畳み込みは, 標本の数を直すよう伝える
+    short = copy.deepcopy(spec)
+    short["nodes"]["head"]["params"].update({"kernel_size": 2, "stride": 2})
+    short["nodes"]["add"] = {"unit": "op.Add",
+                             "inputs": {"xs": ["head", "head"]}}
+    found, _ = form_findings(outline, assembly, short)
+    assert [item["message"] for item in found] == [
+        "出力 denoised の最後の次元 (標本の数) を入力と同じ 16000 にして"
+        "ください (今は 8000)。正解の音声は入力と同じ長さにそろえてあります。"
+        "長さを変える部品 (stride のある畳み込みなど) を見直してください。"
+    ]
+
+    # チャンネル数を読めなければ, 確かめなかったと通知する
+    unread = DatasetOutline({}, target_kind="audio", outputs=None)
+    found, notes = form_findings(unread, None, spec)
+    assert found == []
+    assert notes == [
+        "データセットからチャンネル数を読めないため、出力 denoised の 2 番目"
+        "の次元の大きさは確認していません。"
+    ]
+
+
+def test_project_save_denoise(client: TestClient, tmp_path: Path) -> None:
+    """
+    音声から雑音を除く問題で, 勧める雛形が denoise_audio になり, 例の
+    まま約束の確認を通って保存でき, チャンネル数が違えば止まることを
+    確かめる関数
+
+    問題の設定, データセットの書き出し, 約束は本物の ML-Quest と ML-EDA を
+    使い, 形の推定は本物の ML-ModelControl で行う (ネットワークに出ない)
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 雑音の入った 0.5 秒の WAV を noisy/ に, 正解を clean/ に 12 組と,
+    # 正解の表 metadata.csv
+    quest = pytest.importorskip("ml_quest")
+    eda = pytest.importorskip("ml_eda")
+    folder = tmp_path / "sounds"
+    for name in ("noisy", "clean"):
+        (folder / name).mkdir(parents=True)
+    lines = ["file_name,clean"]
+    for number in range(12):
+        for name in ("noisy", "clean"):
+            with wave.open(str(folder / name / f"{number}.wav"),
+                           "wb") as sound:
+                sound.setnchannels(1)
+                sound.setsampwidth(2)
+                sound.setframerate(16000)
+                sound.writeframes(b"\x00\x00" * 8000)
+        lines.append(f"noisy/{number}.wav,clean/{number}.wav")
+    (folder / "metadata.csv").write_text("\n".join(lines) + "\n")
+
+    # 問題の設定の段階: 雑音を除く問題を書き出して記録
+    part = quest.PART
+    columns = [str(name) for name in eda.load_data(folder).frame.columns]
+    problem = quest.example_problem("解約の引き止め")
+    for key, value in [
+        ("information.columns", columns),
+        (f"{part}.target.kind", "audio"), (f"{part}.output", "audio"),
+    ]:
+        problem = quest.answer(problem, key, value)
+    problem = quest.attach_data(problem, str(folder),
+                                copy_to=str(tmp_path / "copies"))
+    for key, value in [
+        (f"{part}.target.column", "clean"),
+        ("information.known", [name for name in columns if name != "clean"]),
+        ("information.forbidden", []), (f"{part}.method", "scratch"),
+        (f"{part}.evaluation.metric", "si_sdr"),
+    ]:
+        problem = quest.answer(problem, key, value)
+    project = tmp_path / "proj"
+    quest.make_project(problem, project)
+    problem = quest.record_project(problem, project)
+    path = tmp_path / "store" / "denoise.yaml"
+    quest.save_problem(problem, path)
+
+    # データの分析の段階: 下書きのレシピのまま (16 kHz, 1 チャンネル, 4 秒)
+    # 書き出す
+    start = quest.recipe_from(problem)
+    recipe = start["recipe"]
+    assert recipe["target_steps"] == [{"op": "align_audio"}]
+    load = start["load"]
+    data = eda.load_data(load["path"], loader=load["loader"],
+                         **(load["options"] or {}))
+    eda.export_dataset(data, recipe, Path(problem["project"]["dataset"]))
+
+    # 勧める雛形は雑音の除去の例で, 部品の組はチャンネル数を幅にした並び
+    response = client.post("/api/project/target", json={"path": str(path)})
+    assert response.status_code == 200, response.text
+    assert response.json()["example"] == "denoise_audio"
+    assert response.json()["assembly"]["width"] == "channels"
+    response = client.post("/api/dataset/inputs", json={
+        "path": problem["project"]["dataset"], "problem": str(path)
+    })
+    assert response.status_code == 200, response.text
+    info = response.json()
+    assert info["target_kind"] == "audio"
+    assert info["outputs"] == 1
+    assert info["inputs"][0]["shape"][1:] == [1, 64000]
+
+    # 雛形の入力の名前はデータセットの入力と同じ x (違うと, 画面は入力を
+    # 入れ直さず, データセットと形が合わないとして保存を止める). 画面が
+    # 「入力と出力を作る」で入れる形にすると, 約束の確認を通って保存できる
+    spec = load_example("denoise_audio")
+    assert list(spec["inputs"]) == [item["name"] for item in info["inputs"]]
+    spec["inputs"]["x"]["shape"] = info["inputs"][0]["shape"]
+    response = client.put("/api/project/model",
+                          json={"path": str(path), "spec": spec})
+    assert response.status_code == 200, response.text
+    assert response.json()["notes"] == []
+    assert (project / "models" / "model.yaml").is_file()
+
+    # 2 チャンネルを出す頭は, データセットのチャンネル数で止まる
+    spec["nodes"]["head"]["params"]["out_channels"] = 2
+    spec["nodes"]["add"] = {"unit": "op.Add",
+                            "inputs": {"xs": ["head", "head"]}}
+    response = client.put("/api/project/model", json={
+        "path": str(path), "spec": spec, "overwrite": True
+    })
+    assert response.status_code == 409, response.text
+    detail = response.json()["detail"]
+    assert detail["kind"] == "dataset"
+    assert [item["message"] for item in detail["findings"]] == [
+        "出力 denoised の 2 番目の次元 (チャンネル数) を 1 にしてください "
+        "(今は 2)。正解の音声は入力と同じ形にそろえてあり、1 チャンネルです。"
+    ]
+
+
 # 文を出す課題の受け渡しの例の名前, 定義, データセットの入力, 正解の文の
 # tokenizer, 語彙の数 (翻訳は文から文, 画像の説明文は画像から文)
 SEQ2SEQ_CASES = [
