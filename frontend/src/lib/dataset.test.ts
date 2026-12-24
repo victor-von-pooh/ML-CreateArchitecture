@@ -1961,6 +1961,66 @@ describe('applyDatasetInputs (既製の重みの画像の分類の雛形)', () =
   })
 })
 
+describe('applyDatasetInputs (雑音の除去の雛形)', () => {
+  /** 同梱の例 denoise_audio を縮めた定義 (波形から差分を推定して入力に足す. 1 チャンネル) */
+  function denoiseSpec(): Spec {
+    return {
+      ...emptySpec(),
+      inputs: { waveform: { shape: [2, 1, 16000] } },
+      nodes: {
+        enc: {
+          unit: 'nn.Conv1d',
+          params: { in_channels: 1, out_channels: 32, kernel_size: 7, padding: 3 },
+          inputs: 'waveform',
+        },
+        enc_act: { unit: 'nn.PReLU', inputs: 'enc' },
+        head: {
+          unit: 'nn.Conv1d',
+          params: { in_channels: 32, out_channels: 1, kernel_size: 1 },
+          inputs: 'enc_act',
+        },
+        add: { unit: 'op.Add', inputs: { xs: ['waveform', 'head'] } },
+      },
+      outputs: { denoised: 'add' },
+    }
+  }
+
+  /** 雑音の入った波形と, 入力にそろえた正解の音声のデータセット (ML-EDA の model_inputs. 2 チャンネルを 4 秒) */
+  const STEREO: DatasetInfo = {
+    path: '/data/noisy',
+    inputs: [
+      { name: 'x', shape: [4, 2, 64000], dtype: 'float32', dataset_shape: [null, 2, 64000] },
+    ],
+    task: null,
+    target: 'clean',
+    target_kind: 'audio',
+    outputs: 2,
+  }
+
+  /** 雛形 denoise_audio の書き換える場所 (ML-ModelControl の TEMPLATE_ARGS) */
+  const places: Places = {
+    channels: [
+      inputAt('waveform', 1),
+      paramAt('enc', 'in_channels'),
+      paramAt('head', 'out_channels'),
+    ],
+  }
+
+  it('雛形のままなら, チャンネル数をデータセットの入力に合わせる (長さは雛形の例のまま)', () => {
+    const { spec, notes, values } = viaTemplate('denoise_audio', denoiseSpec(), places, STEREO)
+    expect(values).toEqual({ channels: 2 })
+    // データセットの入力 x と雛形の入力 waveform は名前が違うので, 形は入れ直さない.
+    // 長さを変えない畳み込みなので, 例の長さ 16000 のままでも 64000 の音声を通せる
+    expect(spec.inputs.waveform!.shape).toEqual([2, 2, 16000])
+    expect(spec.nodes.enc!.params).toMatchObject({ in_channels: 2, out_channels: 32 })
+    expect(spec.nodes.head!.params).toMatchObject({ in_channels: 32, out_channels: 2 })
+    expect(notes.at(-1)).toBe(
+      '雛形の引数 channels (チャンネル数) を 1 から 2 にしました ' +
+        '(入力 waveform の形の 2 番目、enc の in_channels、head の out_channels)。',
+    )
+  })
+})
+
 describe('applyDatasetInputs (時間の区間の雛形)', () => {
   /** 刻みと隠れ層の軸を入れ替える部品と, 特徴ごとのバッチ正規化 */
   const withFrames = new Map([

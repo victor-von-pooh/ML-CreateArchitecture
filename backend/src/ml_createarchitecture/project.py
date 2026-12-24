@@ -5662,13 +5662,16 @@ ITEM_NAMES: Mapping[str, str] = MappingProxyType({
     "vector": "ベクトル", "sequence": "並び", "grid": "格子", "set": "集まり",
 })
 
-# 出力の最後の次元を比べる正解の種類 (ML-EDA の model_inputs の
-# target_kind) と, 最後の次元の大きさの呼び方. どちらもデータセットの
-# outputs と比べる (文は正解の文を番号にした tokenizer の語彙の数, 時間の
-# 区間は区間のラベルの数. ML-Quest の部品は (件数, 並びの長さか刻み,
-# この数) で読む)
-LAST_WIDTH_WORDS: Mapping[str, str] = MappingProxyType({
-    "text": "語彙の数", "segments": "クラスの数",
+# 出力の 1 つの次元の大きさを比べる正解の種類 (ML-EDA の model_inputs の
+# target_kind) と, 比べる次元の位置と大きさの呼び方. どれもデータセットの
+# outputs と比べる. 文は最後の次元を正解の文を番号にした tokenizer の語彙
+# の数と, 時間の区間は最後の次元を区間のラベルの数と比べる (ML-Quest の
+# 部品は (件数, 並びの長さか刻み, この数) で読む). 音声は 2 番目の次元を
+# 正解の音声のチャンネル数と比べる (ML-Quest の雑音の除去の部品は, 入力と
+# 同じ (件数, チャンネル, 標本の数) で読む)
+WIDTH_AXES: Mapping[str, tuple[int, str]] = MappingProxyType({
+    "text": (-1, "語彙の数"), "segments": (-1, "クラスの数"),
+    "audio": (1, "チャンネル数"),
 })
 
 
@@ -5677,8 +5680,8 @@ def form_findings(
     spec: dict[str, Any]
 ) -> tuple[list[dict[str, Any]], list[str]]:
     """
-    定義の最初の出力の形を, 受け渡しの 1 件あたりの出力の形と, 正解が文か
-    時間の区間のデータセットの最後の次元の大きさと比べる関数
+    定義の最初の出力の形を, 受け渡しの 1 件あたりの出力の形と, 正解が文,
+    時間の区間, 音声のどれかのデータセットの出す値の数と比べる関数
 
     定義の出力は形を持たないので, ML-ModelControl の形の推定で求める.
     次元の数は 1 件あたりの出力の形 (assembly の shape) で決まる. 正解が文
@@ -5686,7 +5689,11 @@ def form_findings(
     の outputs と同じにする. 文は正解の文を番号にした tokenizer の語彙の
     数で, 時間の区間は区間のラベルの数 (ML-Quest の文の出力の部品は
     (件数, 並びの長さ, 語彙の数), 時間の区間の出力の部品は (件数, 刻み,
-    クラスの数) で読むため)
+    クラスの数) で読むため). 正解が音声なら, 出力は入力と同じ形にそろえる
+    ので, 2 番目の次元をデータセットの outputs (チャンネル数) と, 最後の
+    次元を最初の入力の最後の次元 (標本の数) と同じにする (ML-Quest の
+    雑音の除去の部品は, 正解の波形と同じ (件数, チャンネル, 標本の数) で
+    読むため)
 
     Parameters
     ----------
@@ -5704,19 +5711,21 @@ def form_findings(
     notes: list[str]
         形を推定できず確かめなかった通知
     """
-    # 比べるものが無ければ形を推定しない (推定は重いため). 最後の次元は
-    # 正解が文か時間の区間のときだけ比べる
+    # 比べるものが無ければ形を推定しない (推定は重いため). 1 つの次元の
+    # 大きさは, 正解が文, 時間の区間, 音声のどれかのときだけ比べる
     ranks = ITEM_RANKS.get(assembly.shape or "") if assembly else None
-    last = LAST_WIDTH_WORDS.get(outline.target_kind or "")
+    axis, last = WIDTH_AXES.get(outline.target_kind or "", (-1, None))
     width = outline.outputs if last is not None else None
+    # 数で始まる呼び方は, 前の「の」との間を空ける
+    where = "最後の次元" if axis == -1 else f" {axis + 1} 番目の次元"
     listed = spec.get("outputs")
     outputs = listed if isinstance(listed, dict) else {}
     name = first_output(outputs)
     if name is None:
         return [], []
     unknown = (
-        [f"データセットから{last}を読めないため、出力 {name} の最後の"
-         "次元の大きさは確認していません。"]
+        [f"データセットから{last}を読めないため、出力 {name} の{where}の"
+         "大きさは確認していません。"]
         if last is not None and width is None else []
     )
     if ranks is None and width is None:
@@ -5750,6 +5759,8 @@ def form_findings(
             f"件数の次元を含めて {dims}の形にしてください (今は "
             f"{shape_text(shape)})。"
         }], unknown
+    if outline.target_kind == "audio" and width is not None:
+        return audio_findings(spec, name, shape, width), unknown
     if width is None or len(shape) < 2 or shape[-1] == width:
         return [], unknown
 
@@ -5767,6 +5778,66 @@ def form_findings(
     }]
 
     return found, []
+
+
+def audio_findings(
+    spec: dict[str, Any], name: str, shape: list[Optional[int]],
+    channels: int
+) -> list[dict[str, Any]]:
+    """
+    正解が音声のデータセットで, 定義の最初の出力の形が入力にそろうかを
+    比べる関数
+
+    出力は (件数, チャンネル, 標本の数) で, チャンネル数はデータセットの
+    outputs (正解の音声のチャンネル数) と, 標本の数は最初の入力の最後の
+    次元と同じにする (正解の波形は入力と同じ形にそろえてあるため)
+
+    Parameters
+    ----------
+    spec: dict[str, Any]
+        保存する定義
+    name: str
+        最初の出力の名前
+    shape: list[Optional[int]]
+        推定した最初の出力の形 (件数の次元を含む)
+    channels: int
+        データセットの outputs (正解の音声のチャンネル数)
+
+    Returns
+    ----------
+    found: list[dict[str, Any]]
+        合わない所 (level, id, message. id は outputs.<名前>). チャンネル
+        数を先に比べ, 合えば標本の数を比べる
+    """
+    # 次元の数が 3 でなければ, 何の次元か分からないので比べない (次元の数
+    # は受け渡しの 1 件あたりの出力の形で確かめる)
+    if len(shape) != 3:
+        return []
+    if shape[1] != channels:
+        return [{
+            "level": "error", "id": f"outputs.{name}",
+            "message": f"出力 {name} の 2 番目の次元 (チャンネル数) を "
+            f"{channels} にしてください (今は {shape[1]})。正解の音声は"
+            f"入力と同じ形にそろえてあり、{channels} チャンネルです。"
+        }]
+
+    # 標本の数は, 最初の入力の最後の次元 (読めなければ比べない)
+    inputs = spec.get("inputs")
+    first = (next(iter(inputs.values()), None)
+             if isinstance(inputs, dict) else None)
+    sizes = first.get("shape") if isinstance(first, dict) else None
+    samples = sizes[-1] if isinstance(sizes, list) and sizes else None
+    if not isinstance(samples, int) or shape[2] in (None, samples):
+        return []
+    found = [{
+        "level": "error", "id": f"outputs.{name}",
+        "message": f"出力 {name} の最後の次元 (標本の数) を入力と同じ "
+        f"{samples} にしてください (今は {shape[2]})。正解の音声は入力と"
+        "同じ長さにそろえてあります。長さを変える部品 (stride のある畳み込み"
+        "など) を見直してください。"
+    }]
+
+    return found
 
 
 def saved_output_shape(

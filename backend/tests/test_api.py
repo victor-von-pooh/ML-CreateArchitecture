@@ -578,6 +578,10 @@ def test_examples(client: TestClient) -> None:
     assert model["spec"]["outputs"] == {"recon": "dec2"}
     assert model["spec"]["nodes"]["dec2"]["params"]["out_features"] == 16
     assert model["spec"]["inputs"]["x"]["shape"] == [8, 16]
+    # 雑音の除去は, 入力の波形と同じ形の denoised を出す (1 チャンネル)
+    model = client.get("/api/examples/denoise_audio").json()
+    assert model["spec"]["outputs"] == {"denoised": "add"}
+    assert model["spec"]["inputs"]["waveform"]["shape"] == [2, 1, 16000]
     nope = client.get("/api/examples/nope")
     assert nope.status_code == 404
     assert nope.json()["detail"] == "例 nope が見つかりません。"
