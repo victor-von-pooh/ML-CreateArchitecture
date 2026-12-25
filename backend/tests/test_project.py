@@ -6217,7 +6217,7 @@ def test_assembly_parts() -> None:
 
 class SpeechQuest(StubQuest):
     # 型 assembly の文を出す問題の ML-Quest (受け渡しの model.example と
-    # assembly, 約束は ML-Quest の docs/DESIGN.md の 14 の節のとおりに作る)
+    # assembly は, ML-Quest が書く形のとおりに作る)
 
     def skeleton_type(self, problem: Any) -> str:
         # 部品の組で書き出す型
@@ -6288,7 +6288,7 @@ def test_project_save_speech(
     ----------
     None
     """
-    # 受け渡しは ML-Quest の設計どおりに手で作る (型 assembly の文の出力)
+    # 受け渡しは ML-Quest が書く形のとおりに手で作る (型 assembly の文の出力)
     project = make_project_dir(tmp_path / "proj").resolve()
     problem = tmp_path / "store" / "speech.yaml"
     problem.parent.mkdir()
@@ -6945,7 +6945,7 @@ def test_project_save_seq2seq(
     # 勧める例は今の ML-ModelControl の同梱の例にある
     assert example in project_module.example_names()
 
-    # 受け渡しは ML-Quest の設計どおりに手で作る (型 assembly の文の出力)
+    # 受け渡しは ML-Quest が書く形のとおりに手で作る (型 assembly の文の出力)
     project = make_project_dir(tmp_path / "proj").resolve()
     problem = tmp_path / "store" / "seq2seq.yaml"
     problem.parent.mkdir()

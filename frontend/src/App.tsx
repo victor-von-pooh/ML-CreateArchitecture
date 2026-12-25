@@ -1013,7 +1013,7 @@ function Editor() {
     )
   }
 
-  // 前提が不足 (R16) の間は, ① に前提が不足の文と戻るボタンだけを出し, ② と ③ は出さない
+  // 前提が不足の間は, ① に前提が不足の文と戻るボタンだけを出し, ② と ③ は出さない
   const blocked = progress?.state === 'blocked'
   // 問題の設定が完了していないときの, 答える問い (名前は API が ML-Quest から返す値). 戻るボタンは
   // 最初の問いの節を開く (問題の設定の段階のクエリパラメータ `section`)
@@ -1045,7 +1045,7 @@ function Editor() {
               : '組み立てたら、「データセットと学習のプロジェクト」の「この場所に保存」で、学習のプロジェクトに保存します。'
   const lead = (
     <>
-      {/* 前提が不足の間は, 前提が不足の文と戻るボタンだけを出す (R32) */}
+      {/* 前提が不足の間は, 前提が不足の文と戻るボタンだけを出す */}
       {startNotice && !blocked && (
         <p role="status" title={startNotice.title} className="text-[13px] text-ink-2">
           {startNotice.text}

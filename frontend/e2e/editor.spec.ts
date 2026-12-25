@@ -540,12 +540,10 @@ test('エラーのある定義を部分モデルにする前に確かめる', as
   await expect(page.getByRole('button', { name: /^sub\.e2e_broken/ })).toHaveCount(0)
 })
 
-// ML-Studio の「段階をまたぐ言葉」の表で使わない言い方 (ML-ModelControl が返す文も表の語で出す)
+// 画面で使わない言い方の例 (ML-ModelControl が返す文にも当てはめる)
 const AVOIDED = ['誤り', '削除', '追加', 'キャンセル']
 
-test('ML-ModelControl が返すエラーと通知の文は, ML-Studio の用語の表の語で出る', async ({
-  page,
-}) => {
+test('ML-ModelControl が返すエラーと通知の文に, 画面で使わない言い方が出ない', async ({ page }) => {
   // エラーのある定義 (必須の引数と入力元の無い層) を開き, 確認のエラーを詳細に出す
   await openEditor(page)
   await page.getByRole('button', { name: '開く' }).click()

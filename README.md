@@ -105,7 +105,6 @@ model = build_model(Path("~/.ml-createarchitecture/models/first_mlp.yaml").expan
 ## 文書
 
 - [操作ガイド](docs/GUIDE.md): 画面を操作する順に並べたガイド. 分岐と合流, エラーの直し方, 部分モデル, 下書き, データセットと学習のプロジェクト, 自作の部品, 操作の一覧を説明する. 最後の章は「困ったとき」
-- [設計](docs/DESIGN.md): 今の設計と決まり. 他のリポジトリ (ML-ModelControl, ML-EDA, ML-Quest) との約束, 画面, API, 用語, 保存場所, 安全を書く
 
 ## 開発
 
@@ -127,7 +126,7 @@ README の画面の例 (`docs/images/*.png`) と, 操作ガイドの図 (`docs/i
 | `backend/` | API (Python, FastAPI). ML-ModelControl の確認, 形の推定, 書き出しの機能を呼び出し, 定義のファイルを保存する |
 | `frontend/` | 画面 (TypeScript, React, Vite, React Flow) |
 | `ML-ModelControl/` | submodule (モデルの定義のライブラリ) |
-| `docs/` | 操作ガイド, 設計, 画面の例 (`images/`. README と操作ガイドで使う) |
+| `docs/` | 操作ガイド, 画面の例 (`images/`. README と操作ガイドで使う) |
 
 ## ライセンス
 
