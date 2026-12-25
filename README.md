@@ -91,13 +91,13 @@ make setup EXTRAS="project torchvision timm"          # 一部だけ
 
 `EXTRAS` に書ける名前は次の通り: `project` (ML-EDA, ML-Quest, pyarrow. 既定), `geometric` (PyTorch Geometric), `huggingface`, `torchvision`, `timm`, `torchaudio`, `einops`, `kornia`, `monai`, `smp` (segmentation_models_pytorch), `all` (外部のライブラリの全て).
 
-保存した定義は `~/.ml-createarchitecture/models/<名前>.yaml` に保存される (保存場所は環境変数 `ML_CREATEARCHITECTURE_HOME` で変えられる). [ML-ModelControl](https://github.com/victor-von-pooh/ML-ModelControl) の `build_model` で `nn.Module` に変換できる.
+保存した定義は `~/.ml-createarchitecture/models/<名前>.yaml` に置かれる (保存場所は環境変数 `ML_CREATEARCHITECTURE_HOME` で変えられる). [ML-ModelControl](https://github.com/victor-von-pooh/ML-ModelControl) の `build_model` で `nn.Module` に変換できる.
 
 ```python
 from pathlib import Path
 from ml_modelcontrol import build_model
 
-model = build_model(Path("~/.ml-createarchitecture/models/first_mlp.yaml").expanduser())
+model = build_model(Path("~/.ml-createarchitecture/models/<名前>.yaml").expanduser())
 ```
 
 問題の設定の段階で書き出した学習のプロジェクトがある場合は, 上の「データセットと学習のプロジェクト」を使う. データセットから入力と出力を作り, 定義を学習のプロジェクトに保存できる. 保存先を問題の設定から決めた場合は, 書き込む前に, 定義が, 学習スクリプトの雛形が読む入力と出力に合うかを確認する. 合わなければ, 直す場所を示す. ML-Found で学習する手順は [ML-ModelControl](https://github.com/victor-von-pooh/ML-ModelControl) の README を参照.
