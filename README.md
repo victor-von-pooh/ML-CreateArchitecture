@@ -80,7 +80,7 @@ make serve   # 画面をビルドして http://127.0.0.1:8766 で起動 (使う�
 
 起動すると, 画面のビルドのログの後に `ML-CreateArchitecture を開く: http://127.0.0.1:8766/api/auth?token=...` の行が出る. その URL をブラウザで開く (トークンは起動ごとに変わる). 毎回同じトークンを使う場合は, 環境変数 `ML_CREATEARCHITECTURE_TOKEN` で指定する. ポートは `make serve PORT=8800` のように変えられる. 問題の一覧は, ML-Pathfinder の保存場所 `~/.ml-pathfinder/` から読む. この場所は, ML-Pathfinder と同じ環境変数 `ML_PATHFINDER_HOME` で変えられる.
 
-自作の部品を使うときは, 部品を宣言したモジュールの名前を環境変数 `ML_CREATEARCHITECTURE_MODULES` に `,` で区切って書いて起動する. モジュールは, バックエンドの Python から import できる場所に置く (`PYTHONPATH` か, バックエンドの環境に入れたパッケージ). `make serve` は `backend` のディレクトリで起動するので, `PYTHONPATH` は絶対パスで書く. 読めないモジュールがあると起動しない. モジュールを直したら起動し直す. 部品の書き方は [ML-ModelControl の README](https://github.com/victor-von-pooh/ML-ModelControl#readme) にある.
+自作の部品を使うときは, 部品を宣言したモジュールの名前を環境変数 `ML_CREATEARCHITECTURE_MODULES` に `,` で区切って書いて起動する. モジュールを置いたディレクトリは, 環境変数 `PYTHONPATH` に足して, バックエンドの Python から import できるようにする. `make serve` は `backend` のディレクトリで起動するので, `PYTHONPATH` は絶対パスで書く. バックエンドの環境にパッケージとして入れると, `make setup` のたびに消える. 読めないモジュールがあると起動しない. モジュールを直したら起動し直す. 部品の書き方は [ML-ModelControl の README](https://github.com/victor-von-pooh/ML-ModelControl#readme) にある.
 
 外部のライブラリの部品を使う場合は, `make setup` に `EXTRAS` を付けて, そのライブラリをバックエンドに入れる. 入れていないライブラリの部品には, 一覧に「使えない」と理由が出る. 全て入れると数 GB になり, 時間がかかる. `EXTRAS` を付けると既定の `project` が置き換わるので, `project` も一緒に書く. `EXTRAS` から外したライブラリは, `make setup` をやり直すとアンインストールされる.
 
