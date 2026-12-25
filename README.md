@@ -100,7 +100,7 @@ from ml_modelcontrol import build_model
 model = build_model(Path("~/.ml-createarchitecture/models/<名前>.yaml").expanduser())
 ```
 
-問題の設定の段階で書き出した学習のプロジェクトがある場合は, 上の「データセットと学習のプロジェクト」を使う. データセットから入力と出力を作り, 定義を学習のプロジェクトに保存できる. 保存先を問題の設定から決めた場合は, 書き込む前に, 定義が, 学習スクリプトの雛形が読む入力と出力に合うかを確認する. 合わなければ, 直す場所を示す. ML-Found で学習する手順は [ML-ModelControl](https://github.com/victor-von-pooh/ML-ModelControl) の README を参照.
+問題の設定の段階で書き出した学習のプロジェクトがある場合は, 上の「データセットと学習のプロジェクト」を使う. データセットから入力と出力を作り, 定義を学習のプロジェクトに保存できる. 保存先を問題の設定から決めた場合は, 書き込む前に, 定義が, 学習スクリプトの雛形が読む入力と出力に合うかを確認する. 合わなければ, 直す場所を示す. 学習のスクリプトで定義からモデルを組み立てる方法は [ML-ModelControl](https://github.com/victor-von-pooh/ML-ModelControl) の README に, 学習のプロジェクトの作り方は [ML-Found](https://github.com/victor-von-pooh/ML-Found) の README にある.
 
 ## 開発
 
