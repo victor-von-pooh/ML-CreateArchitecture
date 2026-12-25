@@ -3802,7 +3802,7 @@ def answers_progress(
     HTTPException
         ML-Quest が model_answer_version の無い古いバージョンの場合は 501
     """
-    # 比べる値が無い定義は済みにし, 新しさが分からないと書く (R13)
+    # 比べる値が無い定義は済みにし, 新しさが分からないと書く
     saved = None if mark is None else mark["answers"]
     if saved is None:
         progress = progress_state(

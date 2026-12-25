@@ -105,7 +105,6 @@ model = build_model(Path("~/.ml-createarchitecture/models/first_mlp.yaml").expan
 ## 文書
 
 - [操作ガイド](docs/GUIDE.md): 画面を操作する順に並べたガイド. 分岐と合流, エラーの直し方, 部分モデル, 下書き, データセットと学習のプロジェクト, 自作の部品, 操作の一覧を説明する. 最後の章は「困ったとき」
-- [設計](docs/DESIGN.md): 今の設計と決まり. 他のリポジトリ (ML-ModelControl, ML-EDA, ML-Quest) との約束, 画面, API, 用語, 保存場所, 安全を書く
 
 ## 開発
 

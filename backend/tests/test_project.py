@@ -6217,7 +6217,7 @@ def test_assembly_parts() -> None:
 
 class SpeechQuest(StubQuest):
     # 型 assembly の文を出す問題の ML-Quest (受け渡しの model.example と
-    # assembly, 約束は ML-Quest の docs/DESIGN.md の 14 の節のとおりに作る)
+    # assembly は, ML-Quest が書く形のとおりに作る)
 
     def skeleton_type(self, problem: Any) -> str:
         # 部品の組で書き出す型
