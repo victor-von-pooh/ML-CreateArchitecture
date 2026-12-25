@@ -126,7 +126,7 @@ README の画面の例 (`docs/images/*.png`) と, 操作ガイドの図 (`docs/i
 | `backend/` | API (Python, FastAPI). ML-ModelControl の確認, 形の推定, 書き出しの機能を呼び出し, 定義のファイルを保存する |
 | `frontend/` | 画面 (TypeScript, React, Vite, React Flow) |
 | `ML-ModelControl/` | submodule (モデルの定義のライブラリ) |
-| `docs/` | 操作ガイド, 設計, 画面の例 (`images/`. README と操作ガイドで使う) |
+| `docs/` | 操作ガイド, 画面の例 (`images/`. README と操作ガイドで使う) |
 
 ## ライセンス
 
