@@ -91,8 +91,6 @@ make setup EXTRAS="project torchvision timm"          # 一部だけ
 
 `EXTRAS` に書ける名前は次の通り: `project` (ML-EDA, ML-Quest, pyarrow. 既定), `geometric` (PyTorch Geometric), `huggingface`, `torchvision`, `timm`, `torchaudio`, `einops`, `kornia`, `monai`, `smp` (segmentation_models_pytorch), `all` (外部のライブラリの全て).
 
-新規の画面には入力 `x` (形 `[4, 16]`) がある. `x` を選び, `/` を押して `nn.Linear` と打ち, Enter を押すと, `x` につながった `linear1` が置かれる. 右の詳細で `in_features` を `16`, `out_features` を `4` にする. 上の「出力」を押すと, 「パラメータ数 68」「エラー 0 件」になる. 名前を書いて「保存」(Ctrl+S) を押すと保存される.
-
 保存した定義は `~/.ml-createarchitecture/models/<名前>.yaml` に保存される (保存場所は環境変数 `ML_CREATEARCHITECTURE_HOME` で変えられる). [ML-ModelControl](https://github.com/victor-von-pooh/ML-ModelControl) の `build_model` で `nn.Module` に変換できる.
 
 ```python
