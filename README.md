@@ -44,7 +44,7 @@
 - **パラメータの状態**: 凍結, 評価モードの固定, ゼロ初期化, 重みの共有, 外部の重みの読み込みを設定する (ML-ModelControl の定義のバージョン 2)
 - **引数に書く部品**: 別の部品を引数に取るクラス (`nn.TransformerEncoder` の `encoder_layer` など) では, 引数に入れる部品を選び, その部品の引数も入れ子で書く (ML-ModelControl の定義のバージョン 3)
 - **学習済みの重みのライセンス**: 重みを読む部品のノードで, 次の項目を確認できる: ライセンス, 商用で使えるか, 表示の義務, 出どころの表記, 重みの大きさ, パラメータ数. 同梱の例と部品の一覧では, 置く前にライセンス, 重みの大きさ, パラメータ数, 配布元のページを確認できる. 申請制の重みを読めなかった場合は, 理由と次にすることが日本語で出る
-- **自作の部品**: 研究で書いた `nn.Module` を部品の一覧に加える. 読み込むモジュールは起動の設定に書く
+- **自作の部品**: 研究で書いた `nn.Module` を部品の一覧に加える. 読み込み方は「導入と起動」にある
 - **データセットと学習のプロジェクト**: データの分析の段階で書き出したデータセットから, 入力の名前と形, 出力の大きさを入れる. 定義は, 問題の設定の段階で書き出した学習のプロジェクトに保存する. 保存先は, 学習のスクリプトが読む場所か, `models/` の下の名前 (学習・評価の段階で比べるモデルの候補) のどちらか. 問題の設定の段階で保存した問題を一覧から選ぶと, データセットと保存先の両方の場所が入る. 新しく始める場合は, 役割に合う雛形があればそれを開く (画像の分類は `cnn_classifier`, 表の分類と回帰は `mlp` など). ML-Studio から開いた場合は, 部品の一覧を畳み, 雛形をおすすめの形として示す. 入力と出力の幅は, 問題の種類ごとに学習のスクリプトと同じ方法で決め, どう決めたかを示す
   - 表の生成: 入力と出力の幅を, エンコード後の列数にする
   - ランキング: 入力 `user` と `item` の大きさを, 学習用のユーザーの数とアイテムの数にする (反応の表のうち, 学習用の部分にいる数)
@@ -78,7 +78,9 @@ make setup   # submodule と, Python と Node.js の依存を入れる (ML-EDA, 
 make serve   # 画面をビルドして http://127.0.0.1:8766 で起動 (使う間は端末を開いたままにする. Ctrl+C で止める)
 ```
 
-起動すると, 画面のビルドのログの後に `ML-CreateArchitecture を開く: http://127.0.0.1:8766/api/auth?token=...` の行が出る. その URL をブラウザで開く (トークンは起動ごとに変わる). 毎回同じトークンを使う場合は, 環境変数 `ML_CREATEARCHITECTURE_TOKEN` で指定する. ポートは `make serve PORT=8800` のように変えられる.
+起動すると, 画面のビルドのログの後に `ML-CreateArchitecture を開く: http://127.0.0.1:8766/api/auth?token=...` の行が出る. その URL をブラウザで開く (トークンは起動ごとに変わる). 毎回同じトークンを使う場合は, 環境変数 `ML_CREATEARCHITECTURE_TOKEN` で指定する. ポートは `make serve PORT=8800` のように変えられる. 問題の一覧は, ML-Pathfinder の保存場所 `~/.ml-pathfinder/` から読む. この場所は, ML-Pathfinder と同じ環境変数 `ML_PATHFINDER_HOME` で変えられる.
+
+自作の部品を使うときは, 部品を宣言したモジュールの名前を環境変数 `ML_CREATEARCHITECTURE_MODULES` に `,` で区切って書いて起動する. モジュールを置いたディレクトリは, 環境変数 `PYTHONPATH` に足して, バックエンドの Python から import できるようにする. `make serve` は `backend` のディレクトリで起動するので, `PYTHONPATH` は絶対パスで書く. バックエンドの環境にパッケージとして入れると, `make setup` のたびに消える. 読めないモジュールがあると起動しない. モジュールを直したら起動し直す. 部品の書き方は [ML-ModelControl の README](https://github.com/victor-von-pooh/ML-ModelControl#readme) にある.
 
 外部のライブラリの部品を使う場合は, `make setup` に `EXTRAS` を付けて, そのライブラリをバックエンドに入れる. 入れていないライブラリの部品には, 一覧に「使えない」と理由が出る. 全て入れると数 GB になり, 時間がかかる. `EXTRAS` を付けると既定の `project` が置き換わるので, `project` も一緒に書く. `EXTRAS` から外したライブラリは, `make setup` をやり直すとアンインストールされる.
 
@@ -89,22 +91,16 @@ make setup EXTRAS="project torchvision timm"          # 一部だけ
 
 `EXTRAS` に書ける名前は次の通り: `project` (ML-EDA, ML-Quest, pyarrow. 既定), `geometric` (PyTorch Geometric), `huggingface`, `torchvision`, `timm`, `torchaudio`, `einops`, `kornia`, `monai`, `smp` (segmentation_models_pytorch), `all` (外部のライブラリの全て).
 
-新規の画面には入力 `x` (形 `[4, 16]`) がある. `x` を選び, `/` を押して `nn.Linear` と打ち, Enter を押すと, `x` につながった `linear1` が置かれる. 右の詳細で `in_features` を `16`, `out_features` を `4` にする. 上の「出力」を押すと, 「パラメータ数 68」「エラー 0 件」になる. 名前を書いて「保存」(Ctrl+S) を押すと保存される.
-
-保存した定義は `~/.ml-createarchitecture/models/<名前>.yaml` に保存される (保存場所は環境変数 `ML_CREATEARCHITECTURE_HOME` で変えられる). [ML-ModelControl](https://github.com/victor-von-pooh/ML-ModelControl) の `build_model` で `nn.Module` に変換できる.
+保存した定義は `~/.ml-createarchitecture/models/<名前>.yaml` に置かれる (保存場所は環境変数 `ML_CREATEARCHITECTURE_HOME` で変えられる). [ML-ModelControl](https://github.com/victor-von-pooh/ML-ModelControl) の `build_model` で `nn.Module` に変換できる.
 
 ```python
 from pathlib import Path
 from ml_modelcontrol import build_model
 
-model = build_model(Path("~/.ml-createarchitecture/models/first_mlp.yaml").expanduser())
+model = build_model(Path("~/.ml-createarchitecture/models/<名前>.yaml").expanduser())
 ```
 
-問題の設定の段階で書き出した学習のプロジェクトがある場合は, 上の「データセットと学習のプロジェクト」を使う. データセットから入力と出力を作り, 定義を学習のプロジェクトに保存できる. 保存先を問題の設定から決めた場合は, 書き込む前に, 定義が, 学習スクリプトの雛形が読む入力と出力に合うかを確認する. 合わなければ, 直す場所を示す (操作ガイドの 9 章). ML-Found で学習する手順は [ML-ModelControl](https://github.com/victor-von-pooh/ML-ModelControl) の README を参照.
-
-## 文書
-
-- [操作ガイド](docs/GUIDE.md): 画面を操作する順に並べたガイド. 分岐と合流, エラーの直し方, 部分モデル, 下書き, データセットと学習のプロジェクト, 自作の部品, 操作の一覧を説明する. 最後の章は「困ったとき」
+問題の設定の段階で書き出した学習のプロジェクトがある場合は, 上の「データセットと学習のプロジェクト」を使う. データセットから入力と出力を作り, 定義を学習のプロジェクトに保存できる. 保存先を問題の設定から決めた場合は, 書き込む前に, 定義が, 学習スクリプトの雛形が読む入力と出力に合うかを確認する. 合わなければ, 直す場所を示す. ML-Found で学習する手順は [ML-ModelControl](https://github.com/victor-von-pooh/ML-ModelControl) の README を参照.
 
 ## 開発
 
@@ -119,14 +115,14 @@ cd frontend && pnpm e2e   # e2e テスト (アプリを起動し, ブラウザ�
 
 `make dev-frontend` で起動する画面のサーバーは, `/api` への要求を Host を変えずに転送する (`frontend/vite.config.ts` の `changeOrigin: false`). バックエンドは Origin と Host が違う書き込みを拒否する. このため, Host を転送先に書き換えると, 画面からの書き込みが全て 403 になる.
 
-README の画面の例 (`docs/images/*.png`) と, 操作ガイドの図 (`docs/images/guide/*.png`) を撮り直す手順は次の通り. まず `cd frontend && pnpm build && bash e2e/serve.sh` で, e2e テストの見本を置いて起動する. 次に, 別の端末で `cd frontend && node e2e/screenshots.ts` を実行する (Chrome を使う).
+README の画面の例 (`docs/images/*.png`) を撮り直す手順は次の通り. まず `cd frontend && pnpm build && bash e2e/serve.sh` で, e2e テストの見本を置いて起動する. 次に, 別の端末で `cd frontend && node e2e/screenshots.ts` を実行する (Chrome を使う).
 
 | ディレクトリ | 内容 |
 | --- | --- |
 | `backend/` | API (Python, FastAPI). ML-ModelControl の確認, 形の推定, 書き出しの機能を呼び出し, 定義のファイルを保存する |
 | `frontend/` | 画面 (TypeScript, React, Vite, React Flow) |
 | `ML-ModelControl/` | submodule (モデルの定義のライブラリ) |
-| `docs/` | 操作ガイド, 画面の例 (`images/`. README と操作ガイドで使う) |
+| `docs/` | README の画面の例 (`images/`) |
 
 ## ライセンス
 
