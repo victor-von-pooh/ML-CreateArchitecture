@@ -100,11 +100,7 @@ from ml_modelcontrol import build_model
 model = build_model(Path("~/.ml-createarchitecture/models/first_mlp.yaml").expanduser())
 ```
 
-問題の設定の段階で書き出した学習のプロジェクトがある場合は, 上の「データセットと学習のプロジェクト」を使う. データセットから入力と出力を作り, 定義を学習のプロジェクトに保存できる. 保存先を問題の設定から決めた場合は, 書き込む前に, 定義が, 学習スクリプトの雛形が読む入力と出力に合うかを確認する. 合わなければ, 直す場所を示す (操作ガイドの 9 章). ML-Found で学習する手順は [ML-ModelControl](https://github.com/victor-von-pooh/ML-ModelControl) の README を参照.
-
-## 文書
-
-- [操作ガイド](docs/GUIDE.md): 画面を操作する順に並べたガイド. 分岐と合流, エラーの直し方, 部分モデル, 下書き, データセットと学習のプロジェクト, 自作の部品, 操作の一覧を説明する. 最後の章は「困ったとき」
+問題の設定の段階で書き出した学習のプロジェクトがある場合は, 上の「データセットと学習のプロジェクト」を使う. データセットから入力と出力を作り, 定義を学習のプロジェクトに保存できる. 保存先を問題の設定から決めた場合は, 書き込む前に, 定義が, 学習スクリプトの雛形が読む入力と出力に合うかを確認する. 合わなければ, 直す場所を示す. ML-Found で学習する手順は [ML-ModelControl](https://github.com/victor-von-pooh/ML-ModelControl) の README を参照.
 
 ## 開発
 
@@ -119,14 +115,14 @@ cd frontend && pnpm e2e   # e2e テスト (アプリを起動し, ブラウザ�
 
 `make dev-frontend` で起動する画面のサーバーは, `/api` への要求を Host を変えずに転送する (`frontend/vite.config.ts` の `changeOrigin: false`). バックエンドは Origin と Host が違う書き込みを拒否する. このため, Host を転送先に書き換えると, 画面からの書き込みが全て 403 になる.
 
-README の画面の例 (`docs/images/*.png`) と, 操作ガイドの図 (`docs/images/guide/*.png`) を撮り直す手順は次の通り. まず `cd frontend && pnpm build && bash e2e/serve.sh` で, e2e テストの見本を置いて起動する. 次に, 別の端末で `cd frontend && node e2e/screenshots.ts` を実行する (Chrome を使う).
+README の画面の例 (`docs/images/*.png`) を撮り直す手順は次の通り. まず `cd frontend && pnpm build && bash e2e/serve.sh` で, e2e テストの見本を置いて起動する. 次に, 別の端末で `cd frontend && node e2e/screenshots.ts` を実行する (Chrome を使う).
 
 | ディレクトリ | 内容 |
 | --- | --- |
 | `backend/` | API (Python, FastAPI). ML-ModelControl の確認, 形の推定, 書き出しの機能を呼び出し, 定義のファイルを保存する |
 | `frontend/` | 画面 (TypeScript, React, Vite, React Flow) |
 | `ML-ModelControl/` | submodule (モデルの定義のライブラリ) |
-| `docs/` | 操作ガイド, 画面の例 (`images/`. README と操作ガイドで使う) |
+| `docs/` | README の画面の例 (`images/`) |
 
 ## ライセンス
 
