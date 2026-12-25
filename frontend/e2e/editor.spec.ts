@@ -540,7 +540,7 @@ test('エラーのある定義を部分モデルにする前に確かめる', as
   await expect(page.getByRole('button', { name: /^sub\.e2e_broken/ })).toHaveCount(0)
 })
 
-// 画面で使わない言い方の例 (正は ML-Studio の parts/screen-words.json. ML-ModelControl が返す文にも当てはめる)
+// 画面で使わない言い方の例 (ML-ModelControl が返す文にも当てはめる)
 const AVOIDED = ['誤り', '削除', '追加', 'キャンセル']
 
 test('ML-ModelControl が返すエラーと通知の文に, 画面で使わない言い方が出ない', async ({ page }) => {
