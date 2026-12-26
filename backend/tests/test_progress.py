@@ -500,7 +500,7 @@ def test_blocked(setup: Setup) -> None:
     assert progress["next"] is None
 
 
-def test_skip(setup: Setup) -> None:
+def test_skip(setup: Setup, monkeypatch: pytest.MonkeyPatch) -> None:
     """
     要らない段階は skip, データが要らない問題はデータセットを前提に
     しないことを確かめる関数
@@ -509,6 +509,8 @@ def test_skip(setup: Setup) -> None:
     ----------
     setup: Setup
         試験の場
+    monkeypatch: pytest.MonkeyPatch
+        モジュールの差し替え
 
     Returns
     ----------
@@ -533,6 +535,16 @@ def test_skip(setup: Setup) -> None:
     progress = setup.progress()
     assert progress["state"] == "skip" and progress["back"] is None
     assert progress["next"] is None
+    assert progress["summary"] == "この問題ではモデルの定義は必要ありません。"
+
+    # 要らない理由の文があれば, その文を出す (合う雛形の無い問題)
+    reason = "コードを自分で用意する問題なので、必要ありません。"
+    needs = {"data": {"needed": False},
+             "model": {"needed": False, "reason": reason}}
+    stub = StubQuest({})
+    monkeypatch.setattr(stub, "stage_needs", lambda problem: needs)
+    monkeypatch.setitem(sys.modules, "ml_quest", stub)
+    assert setup.progress()["summary"] == reason
 
 
 def test_answers_stale(setup: Setup) -> None:
