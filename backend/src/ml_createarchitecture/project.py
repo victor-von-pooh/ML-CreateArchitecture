@@ -2356,13 +2356,13 @@ def recommended_example(problem: Any, stages: Any) -> Optional[str]:
     Returns
     ----------
     example: Optional[str]
-        同梱の例の名前. ML-Quest の model.example を, 記録のデータセットの
-        レシピの文の戻し方に合う例に替えて (recipe_model_example) 先に使い,
-        無ければ,
-        選べる作り方 (一から学習か既製の重みを元に学ぶ) を答えた列の
-        予測だけ, 記録のデータセットの入力の種類 (このアプリが読んで求める) を渡した
-        ML-Quest の column_model_example で選ぶ (無ければ None. 当たるかは
-        column_model_applies で先に判定し, 当たらなければデータセットを読まない).
+        同梱の例の名前 (無ければ None). ML-Quest の model.example を先に
+        使い, 無ければ, 選べる作り方 (一から学習か既製の重みを元に学ぶ) を
+        答えた列の予測だけ, 記録のデータセットの入力の種類 (このアプリが
+        読んで求める) を渡した ML-Quest の column_model_example で選ぶ
+        (当たるかは column_model_applies で先に判定し, 当たらなければ
+        データセットを読まない). どちらも, 記録のデータセットのレシピ (文の
+        戻し方, 画像の前処理器) に合う例に recipe_model_example で決め直す.
         文は, 既製の重みを元に学ぶなら tokenizer で番号にしたもの, 一から
         学習なら自前の語彙で番号にしたものだけを文として渡す
 
@@ -2405,7 +2405,13 @@ def recommended_example(problem: Any, stages: Any) -> Optional[str]:
     if kind in TEXT_KINDS:
         based = based_method(problem) is not None
         kind = "text" if (kind == "pretrained_text") == based else None
-    example = known_example(choose(problem, kind))
+    # 既製のモデルの画像の前処理器をかけたデータセットでは, 同じモデルを
+    # 読む雛形に替える (規則は同じく ML-Quest の recipe_model_example)
+    example = known_example(
+        quest.recipe_model_example(
+            choose(problem, kind), dataset_recipe(dataset)
+        )
+    )
 
     return example
 

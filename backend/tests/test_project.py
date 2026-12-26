@@ -1966,6 +1966,24 @@ def test_column_example(
         )
     # 一から学習の音声の分類は雛形無し (ML-Quest の表に無い)
     assert recommended_example(classification, stages()) is None
+
+    # 既製のモデルの画像の前処理器で書き出した画像は, 同じモデルを読む
+    # 雛形 (torchvision の雛形は前処理と重みのモデルが合わないため).
+    # 一から学習では替えない
+    recipe = dataset / "recipe.yaml"
+    recipe.write_text(yaml.safe_dump({
+        "item_steps": [{"op": "pretrained_image_processor",
+                        "model": "google/vit-base-patch16-224"}]
+    }))
+    inputs[:] = [{"name": "pixel_values", "shape": [None, 3, 224, 224],
+                  "image_processor": {"model": "google/vit-base-patch16-224"}}]
+    for method in ("head", "partial", "finetune"):
+        based = quest.answer(classification, f"{quest.PART}.method", method)
+        assert recommended_example(based, stages()) == "hf_image_classifier"
+        based = quest.answer(based, f"{quest.PART}.task", "regression")
+        assert recommended_example(based, stages()) == "hf_image_regressor"
+    assert recommended_example(classification, stages()) == "cnn_classifier"
+    recipe.unlink()
     inputs[:] = [{"name": "x", "shape": [None, 5]}]
 
     # タスクを回帰にした問題: 表の回帰は mlp, 画像の回帰は雛形無し
