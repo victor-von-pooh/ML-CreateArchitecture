@@ -23,7 +23,7 @@ class StubQuest:
         self.items: list[dict[str, Any]] = []
         # 問いの並びと節の名前 (直すところの名前に使う)
         self.asked: list[dict[str, Any]] = []
-        self.SECTIONS: dict[int, str] = {}
+        self.titles: dict[int, str] = {}
 
     def upgrade_problem(self, problem: dict[str, Any]) -> dict[str, Any]:
         """
@@ -40,6 +40,22 @@ class StubQuest:
             同じ値
         """
         return problem
+
+    def section_titles(self, problem: dict[str, Any]) -> dict[int, str]:
+        """
+        節の番号から名前への対応を返す関数
+
+        Parameters
+        ----------
+        problem: dict[str, Any]
+            問題の設定 (使わない)
+
+        Returns
+        ----------
+        titles: dict[int, str]
+            保存した名前
+        """
+        return self.titles
 
     def get_value(self, problem: dict[str, Any], key: str) -> Any:
         """
@@ -742,7 +758,7 @@ def test_unfinished_problem(
 
     # 問いに結べる直すところは, 問いの並びの順に節と題を書く. 答えていない
     # 問いだけなら「答えてください」
-    stub.SECTIONS = {1: "課題", 5: "機械学習の役割"}
+    stub.titles = {1: "課題", 5: "機械学習の役割"}
     stub.asked = [
         {"id": "issue.pain", "section": 1, "title": "何に困っていますか",
          "answered": False},
@@ -1103,6 +1119,41 @@ def test_real_quest_missing(
         "message": f"「{pain['title']}」に答えてください。",
     }
     assert f"「{pain['title']}」" in body["summary"]
+
+
+def test_real_quest_section_title(
+    client: TestClient, pathfinder_home: Path
+) -> None:
+    """
+    実物の ML-Quest で, 行動の損得を聞かない課題の 7 の節を, 課題の種類に
+    合わせた名前で返すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    pathfinder_home: Path
+        問題の保存場所の元
+
+    Returns
+    ----------
+    None
+    """
+    pytest.importorskip("ml_quest")
+    # 取り出す件数を答えていない異常の検知 (7 の節に直すところが残る)
+    for kind, title in (("decide", "損得と制約"), ("learn", "制約")):
+        def change(problem: dict[str, Any], kind: str = kind) -> None:
+            problem["issue"]["kind"] = kind
+            problem["ml"]["parts"][0]["target"]["kind"] = "anomaly"
+
+        real_problem(pathfinder_home, change)
+        response = client.get("/api/progress", params={"problem": IDENT})
+        assert response.status_code == 200, response.text
+        titles = {
+            item["id"]: item["section_title"]
+            for item in response.json()["missing"]
+        }
+        assert titles["ml.parts.0.anomaly.capacity"] == title
 
 
 def test_real_quest_retired_method(
