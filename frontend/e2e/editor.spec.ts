@@ -1332,8 +1332,9 @@ test('同梱の例を開く前に, 学習済みの重みのライセンスと引
   await expect(bert).toContainText('微調整したモデルは、元の重みのライセンスを引き継ぎます。')
   // 開く前に見る分だけ (推論パッケージの扱いなどは置いた後の詳細で見る)
   await expect(bert).not.toContainText('推論パッケージ')
-  // 本体を backbone と呼ぶ既製の重みの例は 4 つ (画像の分類と回帰, 音声の分類, 時間の区間)
-  await expect(dialog.getByRole('region', { name: 'backbone の学習済みの重み' })).toHaveCount(4)
+  // 本体を backbone と呼ぶ既製の重みの例は 6 つ (torchvision と Hugging Face の
+  // それぞれで画像の分類と回帰, 音声の分類, 時間の区間)
+  await expect(dialog.getByRole('region', { name: 'backbone の学習済みの重み' })).toHaveCount(6)
   // 重みを読まない例には出さない
   const cnn = dialog.getByRole('listitem').filter({ hasText: /^cnn_classifier/ })
   await expect(cnn.getByRole('region')).toHaveCount(0)
