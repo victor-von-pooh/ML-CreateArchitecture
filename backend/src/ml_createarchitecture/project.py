@@ -3966,9 +3966,10 @@ def progress_of(
             422, "問題の設定のバージョンを読めません。"
         ) from error
     if needs["model"]["needed"] is False:
-        progress = progress_state(
-            "skip", "この問題ではモデルの定義は必要ありません。"
-        )
+        # ML-Quest が理由の文を返せば, その文を出す
+        progress = progress_state("skip", needs["model"].get(
+            "reason", "この問題ではモデルの定義は必要ありません。"
+        ))
         return progress
     data_needed = needs["data"]["needed"] is not False
 
