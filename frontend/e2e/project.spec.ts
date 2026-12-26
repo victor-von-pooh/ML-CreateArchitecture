@@ -636,7 +636,7 @@ test('保存先の確認と雛形の読み込みの間は「入力と出力を�
   await expect(page.locator('[data-id="dec2"]')).toContainText('[4, 3]', { timeout: 20_000 })
 })
 
-test('雛形の読み込みの間に入力と出力が入ったら, 雛形を開かずに作った定義を残す', async ({
+test('雛形の読み込みの間に入力と出力が入ったら, 雛形は開かず, 作った定義を残す', async ({
   page,
 }) => {
   await openEditor(page)

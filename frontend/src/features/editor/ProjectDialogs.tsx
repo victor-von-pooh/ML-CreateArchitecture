@@ -1373,7 +1373,7 @@ export function ProjectDialog({
   onApply: (info: DatasetInputs, template: DatasetTemplate) => DatasetApplied
   /** プロジェクトに書いた (書いたファイルの場所と, 書いた定義) */
   onSaved: (path: string, spec: Spec) => void
-  /** 問題の設定の雛形の定義を開き, 開いたかを返す (読み込みを始めたときの定義 base から変わっていれば開かない. 開いた通知はこのダイアログに出す) */
+  /** 問題の設定の雛形の定義を開き, 開いたかを返す (今の定義が, 読み込みを始めたときの定義 base から変わっていれば開かない. 開いた通知はこのダイアログに出す) */
   onTemplate: (spec: Spec, base: Spec) => boolean
   onClose: () => void
 }) {
@@ -1437,7 +1437,7 @@ export function ProjectDialog({
     onSuccess: (model, { example, problem, id, base }) => {
       if (id !== latestTemplate.current) return
       // 読み込みの間に入力と出力を作るなどして定義が変わっていれば, 開かない (開かなかった
-      // 理由は, 今の定義から決めて雛形の欄に出る)
+      // 理由は, 今の定義をもとに決まり, 雛形の欄に出る)
       if (!onTemplate(model.spec as unknown as Spec, base)) return
       setFound((current) =>
         current
@@ -1457,7 +1457,7 @@ export function ProjectDialog({
   // 保存先を確認している途中か
   const [resolving, setResolving] = useState(false)
   // 確認が済むと雛形を開くことがあるので, 開き終わるまで入力と出力を作らせない (選んだ問題を
-  // 一覧から探す間も, 済むと確認が始まるので同じ)
+  // 一覧から探している間も同じ. 探し終わると確認が始まるため)
   const waiting =
     resolving || stage?.pending
       ? '保存先を確認しています。終わると「入力と出力を作る」を押せます。'
