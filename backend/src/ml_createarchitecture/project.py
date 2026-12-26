@@ -3835,9 +3835,9 @@ def missing_questions(quest: Any, problem: Any) -> list[dict[str, Any]]:
     """
     問題の設定で, 直すところ (確認の error) が残る問いを並べる関数
 
-    問いの題と節の名前は ML-Quest の questions と SECTIONS から取る (この
-    リポジトリにコピーを持たないため). ml.use が真でない問題は, その問いも
-    並べる
+    問いの題と節の名前は ML-Quest の questions と section_titles から取る
+    (このリポジトリにコピーを持たないため. 節の名前は課題の種類で変わる).
+    ml.use が真でない問題は, その問いも並べる
 
     Parameters
     ----------
@@ -3863,13 +3863,14 @@ def missing_questions(quest: Any, problem: Any) -> list[dict[str, Any]]:
     if quest.get_value(problem, "ml.use") is not True:
         errors.setdefault("ml.use", "")
     missing: list[dict[str, Any]] = []
+    titles = quest.section_titles(problem)
     for question in quest.questions(problem):
         if question["id"] not in errors:
             continue
         section = question["section"]
         missing.append({
             "id": question["id"], "section": section,
-            "section_title": quest.SECTIONS.get(section),
+            "section_title": titles.get(section),
             "title": question["title"],
             "answered": bool(question.get("answered")),
             "message": errors.pop(question["id"]),
@@ -3972,7 +3973,7 @@ def progress_of(
     data_needed = needs["data"]["needed"] is not False
 
     # 書きかけの問題 (ml.use が真でないか, check に error が残る) の判定
-    quest = load_library("ml_quest", "upgrade_problem")
+    quest = load_library("ml_quest", "section_titles")
     upgraded = quest.upgrade_problem(problem)
     unfinished = quest.get_value(upgraded, "ml.use") is not True or any(
         item["level"] == "error" for item in quest.check(upgraded)
