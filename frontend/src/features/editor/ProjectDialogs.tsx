@@ -20,11 +20,18 @@ import { PlaceDetails } from '../../components/PlaceDetails'
 import { Badge, Button, Dialog, ErrorBox, Spinner, type BadgeTone } from '../../components/ui'
 import { useDatasetMatch } from '../../lib/datasetMismatch'
 import { useProgressChange } from '../../lib/progress'
-import { templateValues, type ArgNames, type TemplateApplied } from '../../lib/dataset'
-import type { Spec } from '../../lib/graph'
+import {
+  applyDatasetInputs,
+  pretrainedBodies,
+  templateValues,
+  type ArgNames,
+  type TemplateApplied,
+} from '../../lib/dataset'
+import type { Spec, UnitSpec } from '../../lib/graph'
 import { withoutEnd } from '../../lib/format'
 import { nextStepText, problemIdOf, STAGE_NAMES, useStage } from '../../lib/stage'
 import { rememberedModelName, rememberModelName } from '../../lib/projectModelNames'
+import type { InferredShapes } from '../../lib/subgraph'
 import { templateAction, templateConfirm, templateReason } from '../../lib/template'
 import { stateName, useStateNames } from '../../lib/useNames'
 import { useShortPath } from '../../lib/useShortPath'
@@ -54,13 +61,15 @@ function remember(key: string, value: string): void {
 /**
  * データセットを入れる前の準備: 読んだときの定義 (入れる前に今の定義と照らすため), 雛形のままの
  * 定義を書き換えた結果 (雛形でなければ null), 雛形を照らせなかった通知と, 通知に出す雛形の引数の
- * 名前の表 (読んだときに読めた表. 定義に入れる通知も同じ表で作り, 名前の有無が混ざらないように)
+ * 名前の表 (読んだときに読めた表. 定義に入れる通知も同じ表で作り, 名前の有無が混ざらないように),
+ * 既製のモデルの出力の幅を知るための形の推定の結果 (要らないか, 推定できなければ null)
  */
 export type DatasetTemplate = {
   base: Spec
   applied: TemplateApplied | null
   notes: string[]
   argNames: ArgNames
+  inferred: InferredShapes | null
 }
 
 /**
@@ -84,7 +93,7 @@ async function adaptToDataset(
   spec: Spec,
   info: DatasetInputs,
   argNames: ArgNames,
-): Promise<DatasetTemplate> {
+): Promise<Omit<DatasetTemplate, 'inferred'>> {
   if (info.anomaly?.score === 'distance') return { base: spec, applied: null, notes: [], argNames }
   try {
     const match = await api.matchTemplate(spec)
@@ -109,6 +118,21 @@ async function adaptToDataset(
       argNames,
     }
   }
+}
+
+/**
+ * 既製のモデルの名前を前処理にそろえた定義の形を推定する (後ろの部品の幅を, 既製のモデルの出力に
+ * 合わせるため). 前処理をかけた入力を読む既製のモデルが無いか, 確認に失敗したら null
+ */
+async function inferBodies(
+  api: Api,
+  spec: Spec,
+  info: DatasetInputs,
+  units: Map<string, UnitSpec>,
+): Promise<InferredShapes | null> {
+  const trial = applyDatasetInputs(spec, info, units).spec
+  if (pretrainedBodies(trial, info, units).length === 0) return null
+  return api.check(trial).catch(() => null)
 }
 
 /**
@@ -524,6 +548,7 @@ export function ExperimentCopies({
  */
 function DatasetSection({
   spec,
+  units,
   number,
   primary,
   onDone,
@@ -547,6 +572,8 @@ function DatasetSection({
   mismatch: boolean
   /** 入れる先の本体の定義 (雛形のままかを照らす) */
   spec: Spec
+  /** 部品の一覧 (既製のモデルのノードと, 後ろの部品を見分けるため) */
+  units: Map<string, UnitSpec>
   /** 選べない理由 (部分モデルを編集している間. 選べる場合は null) */
   disabled: string | null
   /** 終わるのを待つ理由 (保存先の確認と雛形の読み込みの間. 先に作ると, 後から開いた雛形で消えるため. 待たないなら null) */
@@ -596,7 +623,9 @@ function DatasetSection({
       const names = await queryClient
         .fetchQuery({ queryKey: ['names'], queryFn: api.names, staleTime: Infinity })
         .catch(() => null)
-      return { info, template: await adaptToDataset(api, spec, info, names?.args ?? {}) }
+      const template = await adaptToDataset(api, spec, info, names?.args ?? {})
+      const inferred = template.applied ? null : await inferBodies(api, spec, info, units)
+      return { info, template: { ...template, inferred } }
     },
   })
   return (
@@ -1347,6 +1376,7 @@ function ProjectSaveSection({
  */
 export function ProjectDialog({
   spec,
+  units,
   editing,
   fresh,
   dirty,
@@ -1363,6 +1393,8 @@ export function ProjectDialog({
   onForeignAccept: () => void
   /** 保存する定義全体 */
   spec: Spec
+  /** 部品の一覧 */
+  units: Map<string, UnitSpec>
   /** 編集している部分モデルの名前 (本体なら null. データセットの入力は本体だけ) */
   editing: string | null
   /** 今の定義が新しく始める定義か (雛形をそのまま開いてよいか) */
@@ -1508,6 +1540,7 @@ export function ProjectDialog({
           done={datasetMade}
           mismatch={match.status === 'mismatch'}
           spec={spec}
+          units={units}
           disabled={
             editing === null
               ? null
