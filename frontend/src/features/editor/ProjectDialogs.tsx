@@ -529,6 +529,7 @@ function DatasetSection({
   onDone,
   done,
   disabled,
+  waiting,
   suggested,
   problem,
   onApply,
@@ -548,6 +549,8 @@ function DatasetSection({
   spec: Spec
   /** 選べない理由 (部分モデルを編集している間. 選べる場合は null) */
   disabled: string | null
+  /** 終わるのを待つ理由 (保存先の確認と雛形の読み込みの間. 先に作ると, 後から開いた雛形で消えるため. 待たないなら null) */
+  waiting: string | null
   /** 学習のスクリプトが読むデータセットの場所 (問題の設定の記録か, 無ければ config の data.dataset. この欄に打つ前か, 一覧から問題の設定を選んだ場合に入れる) */
   suggested: Suggestion | null
   /** 最後に保存先を確かめた問題の設定のファイル (表の生成なら幅を符号化した行の幅に, 並べるなら入力の大きさを学習用のユーザーとアイテムの数に, 異常の検知なら度合いの決め方を, 効果を見積もるならデータセットの説明に無い処置の列と行の id の列の名前を, 価格の最適化ならデータセットの説明に無い値段, 原価, 商品の id と行の id の列の名前を, 需要の予測と発注なら出力の値の数にする学ぶ分位点の水準を読むため. 無ければ null) */
@@ -580,6 +583,7 @@ function DatasetSection({
   const [result, setResult] = useState<DatasetApplied | null>(null)
   const titleId = useId()
   const disabledId = useId()
+  const waitingId = useId()
   const hintId = useId()
   const state: StepState = disabled ? 'blocked' : done ? 'done' : primary ? 'next' : 'todo'
   // 定義に入れるのは mutate に渡した onSuccess (読んでいる間にダイアログを
@@ -607,7 +611,7 @@ function DatasetSection({
         className="space-y-3"
         onSubmit={(event) => {
           event.preventDefault()
-          if (path.trim() && !read.isPending && !disabled) {
+          if (path.trim() && !read.isPending && !disabled && !waiting) {
             setResult(null)
             read.mutate(
               { target: path.trim(), from: problem },
@@ -638,14 +642,19 @@ function DatasetSection({
         <Button
           type="submit"
           variant={primary ? 'primary' : 'secondary'}
-          disabled={!path.trim() || read.isPending || disabled !== null}
-          aria-describedby={disabled ? disabledId : undefined}
+          disabled={!path.trim() || read.isPending || disabled !== null || waiting !== null}
+          aria-describedby={disabled ? disabledId : waiting ? waitingId : undefined}
         >
           {read.isPending ? '読んでいます…' : '入力と出力を作る'}
         </Button>
         {disabled && (
           <p id={disabledId} className="text-xs text-warning-text">
             {disabled}
+          </p>
+        )}
+        {waiting && !disabled && (
+          <p id={waitingId} className="text-xs text-ink-3">
+            {waiting}
           </p>
         )}
         {/* 作った結果は画面の定義にだけあるので, 開き直した後などに合わなければ理由を出す */}
@@ -932,6 +941,7 @@ function ProjectSaveSection({
   onTarget,
   onFailed,
   onSavingChange,
+  onResolvingChange,
   foreign,
   onForeignAccept,
   blocked,
@@ -960,6 +970,8 @@ function ProjectSaveSection({
   onFailed: () => void
   /** 保存の途中かが変わった (途中はダイアログを閉じないため) */
   onSavingChange: (saving: boolean) => void
+  /** 保存先を確認している途中かが変わった (途中は入力と出力を作らせないため) */
+  onResolvingChange: (resolving: boolean) => void
 }) {
   const short = useShortPath()
   const api = useApi()
@@ -1050,6 +1062,9 @@ function ProjectSaveSection({
     }
   }
   const { mutate: resolveMutate } = resolve
+  useEffect(() => {
+    onResolvingChange(resolve.isPending)
+  }, [resolve.isPending, onResolvingChange])
   const resolveTarget = useCallback(
     (request: { text: string; named: string; chosen: boolean; reason?: string }) => {
       latest.current += 1
@@ -1358,8 +1373,8 @@ export function ProjectDialog({
   onApply: (info: DatasetInputs, template: DatasetTemplate) => DatasetApplied
   /** プロジェクトに書いた (書いたファイルの場所と, 書いた定義) */
   onSaved: (path: string, spec: Spec) => void
-  /** 問題の設定の雛形の定義を開く (開いた通知はこのダイアログに出す) */
-  onTemplate: (spec: Spec) => void
+  /** 問題の設定の雛形の定義を開き, 開いたかを返す (今の定義が, 読み込みを始めたときの定義 base から変わっていれば開かない. 開いた通知はこのダイアログに出す) */
+  onTemplate: (spec: Spec, base: Spec) => boolean
   onClose: () => void
 }) {
   const api = useApi()
@@ -1410,11 +1425,20 @@ export function ProjectDialog({
       ? 'データセットと入力の形が合わないので、このまま保存すると学習が失敗します。先に「入力と出力を作る」を押してください。'
       : null
   const load = useMutation({
-    mutationFn: ({ example }: { example: string; problem: string | null; id: number }) =>
-      api.getExample(example),
-    onSuccess: (model, { example, problem, id }) => {
+    mutationFn: ({
+      example,
+    }: {
+      example: string
+      problem: string | null
+      id: number
+      /** 読み込みを始めたときの定義 */
+      base: Spec
+    }) => api.getExample(example),
+    onSuccess: (model, { example, problem, id, base }) => {
       if (id !== latestTemplate.current) return
-      onTemplate(model.spec as unknown as Spec)
+      // 読み込みの間に入力と出力を作るなどして定義が変わっていれば, 開かない (開かなかった
+      // 理由は, 今の定義をもとに決まり, 雛形の欄に出る)
+      if (!onTemplate(model.spec as unknown as Spec, base)) return
       setFound((current) =>
         current
           ? { ...current, opened: true }
@@ -1428,8 +1452,18 @@ export function ProjectDialog({
   const [saving, setSaving] = useState(false)
   const openTemplate = (example: string, problem: string | null) => {
     latestTemplate.current += 1
-    load.mutate({ example, problem, id: latestTemplate.current })
+    load.mutate({ example, problem, id: latestTemplate.current, base: spec })
   }
+  // 保存先を確認している途中か
+  const [resolving, setResolving] = useState(false)
+  // 確認が済むと雛形を開くことがあるので, 開き終わるまで入力と出力を作らせない (選んだ問題を
+  // 一覧から探している間も同じ. 探し終わると確認が始まるため)
+  const waiting =
+    resolving || stage?.pending
+      ? '保存先を確認しています。終わると「入力と出力を作る」を押せます。'
+      : load.isPending
+        ? '雛形を開いています。終わると「入力と出力を作る」を押せます。'
+        : null
   // 次に押す手順 (緑のボタンは 1 つ). 書いた後は次の段階へのボタン. 雛形は開かなかった
   // 理由の無いもの (読めずに開けなかったもの) だけを次にする (理由があれば開くかを選ぶ手順)
   const next: 'template' | 'dataset' | 'save' | 'stage' = written
@@ -1479,6 +1513,7 @@ export function ProjectDialog({
               ? null
               : `部分モデル sub.${editing} を編集している間は選べません。データセットの入力は本体の入力なので、本体に戻ってから選んでください。`
           }
+          waiting={waiting}
           suggested={suggested}
           problem={problemPath}
           onApply={onApply}
@@ -1540,9 +1575,11 @@ export function ProjectDialog({
             setProblemPath(null)
             setSuggested(null)
             latestTemplate.current += 1
+            load.reset()
             setFound(null)
           }}
           onSavingChange={setSaving}
+          onResolvingChange={setResolving}
         />
       </div>
     </Dialog>

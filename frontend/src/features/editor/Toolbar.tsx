@@ -305,7 +305,7 @@ export function Toolbar({
   /** 別の問題の物と知って保存すると決めた (画面の定義を選んだ問題の物にする) */
   onForeignAccept: () => void
   /** 問題の設定の役割に合う雛形の定義を開く */
-  onTemplate: (spec: Spec) => void
+  onTemplate: (spec: Spec, base: Spec) => boolean
   /** URL で頼まれた枠 (無ければ null). 作り直されても, 閉じるまでこの枠を開いておく */
   requestedDialog?: UrlDialog | null
   /** 頼まれた枠が, 進捗の次の操作から自動で頼んだものか (別の枠を開いている間は開かない) */

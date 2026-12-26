@@ -1328,7 +1328,10 @@ function Editor() {
             setSavedNotice({ text: `${short(path)} に保存しました。`, title: path })
             window.setTimeout(() => setSavedNotice(null), 3000)
           }}
-          onTemplate={(loaded) => {
+          onTemplate={(loaded, base) => {
+            // 読み込みの間に定義が変わっていれば開かない (作った入力と出力や, 変えた定義を
+            // 雛形で消さないため)
+            if (!sameDefinition(base, latest.current)) return false
             // 保存する名前はそのまま (開いているデータセットとプロジェクトの
             // ダイアログを閉じずに, 続けて入力と出力を作って保存できるように).
             // 開いた通知はダイアログの中に出す. 前の定義の通知は消す
@@ -1347,6 +1350,7 @@ function Editor() {
             setSaved('')
             showReadable()
             setSelected(null)
+            return true
           }}
         >
           <DecideIssues spec={spec} check={checkData} licenses={licenses} onPick={pick} />

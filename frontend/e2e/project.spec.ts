@@ -579,6 +579,93 @@ test('雛形のある問題の設定を新しく始めるときに選ぶと雛�
   expect(await unload).toBe('beforeunload')
 })
 
+/**
+ * 次の 1 回の要求の応答を止めておき, 返した関数を呼ぶと通す (2 回目からは止めない).
+ * page.route の times は使わない (times の回数を使い切ると Playwright が割り込みをやめ, 止めている要求も
+ * そのまま通るため)
+ */
+async function holdNext(page: Page, url: string) {
+  let release = () => {}
+  let used = false
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route(url, async (route) => {
+    if (used) return route.continue()
+    used = true
+    const response = await route.fetch()
+    await held
+    await route.fulfill({ response })
+  })
+  return release
+}
+
+test('保存先の確認と雛形の読み込みの間は「入力と出力を作る」を押せず, 開いた雛形に作った入力と出力が残る', async ({
+  page,
+}) => {
+  await openEditor(page)
+  const releaseTarget = await holdNext(page, '**/api/project/target')
+  const releaseTemplate = await holdNext(page, '**/api/examples/tabular_autoencoder')
+  const dialog = await openDialog(page)
+  const data = dialog.getByRole('region', { name: 'データセットから入力と出力を作る' })
+  const make = data.getByRole('button', { name: '入力と出力を作る' })
+  // 場所を打ってあっても, 終わるまで押せない
+  await data.getByLabel('データセットのフォルダ').fill(`${anomalyProject}/outputs/dataset`)
+  await expect(make).toBeEnabled()
+  await dialog
+    .getByRole('list', { name: '問題の設定の段階で保存した問題' })
+    .getByRole('button', { name: /e2e の異常の検知/ })
+    .click()
+  await expect(make).toBeDisabled()
+  await expect(make).toHaveAccessibleDescription(
+    '保存先を確認しています。終わると「入力と出力を作る」を押せます。',
+  )
+  releaseTarget()
+  await expect(make).toHaveAccessibleDescription(
+    '雛形を開いています。終わると「入力と出力を作る」を押せます。',
+  )
+  await expect(make).toBeDisabled()
+  releaseTemplate()
+  const note = dialog.getByRole('region', { name: '役割に合う雛形' })
+  await expect(note.getByRole('status')).toContainText('雛形 tabular_autoencoder を開きました')
+
+  // 開き終わると押せて, 雛形の定義に入力と出力が入ったまま残る
+  await make.click()
+  await expect(data.getByRole('status')).toContainText(
+    '定義が雛形 tabular_autoencoder のままなので、データに合わせる引数を雛形の書き換え',
+  )
+  await dialog.getByRole('button', { name: '閉じる' }).click()
+  await expect(page.locator('[data-id="dec2"]')).toContainText('[4, 3]', { timeout: 20_000 })
+})
+
+test('雛形の読み込みの間に入力と出力が入ったら, 雛形は開かず, 作った定義を残す', async ({
+  page,
+}) => {
+  await openEditor(page)
+  const dialog = await openDialog(page)
+  const data = dialog.getByRole('region', { name: 'データセットから入力と出力を作る' })
+  // データセットを読んでいる間に, 一覧から雛形のある問題を選ぶ
+  const releaseInputs = await holdNext(page, '**/api/dataset/inputs')
+  const releaseTemplate = await holdNext(page, '**/api/examples/tabular_autoencoder')
+  await data.getByLabel('データセットのフォルダ').fill(dataset)
+  await data.getByRole('button', { name: '入力と出力を作る' }).click()
+  await expect(data.getByRole('button', { name: '読んでいます…' })).toBeDisabled()
+  await dialog
+    .getByRole('list', { name: '問題の設定の段階で保存した問題' })
+    .getByRole('button', { name: /e2e の異常の検知/ })
+    .click()
+  await expect(data).toContainText('雛形を開いています。')
+  releaseInputs()
+  await expect(data.getByRole('status')).toContainText('入力 x [4, 3]')
+  releaseTemplate()
+
+  // 雛形で置き換えず, 開かなかった理由と「雛形を開く」を出す
+  const note = dialog.getByRole('region', { name: '役割に合う雛形' })
+  await expect(note.getByRole('button', { name: '雛形 tabular_autoencoder を開く' })).toBeEnabled()
+  await expect(note.getByRole('status')).toContainText('保存していない変更があるので開いていません')
+  await dialog.getByRole('button', { name: '閉じる' }).click()
+  await expect(page.locator('[data-id="head"]')).toContainText('[4, 3]', { timeout: 20_000 })
+  await expect(page.locator('[data-id="dec2"]')).toHaveCount(0)
+})
+
 test('異常の検知の問題の設定を新しく始めるときに選ぶと自己符号化器の雛形を開き, 入力と出力の幅を学習に使う列の数にする', async ({
   page,
 }) => {
