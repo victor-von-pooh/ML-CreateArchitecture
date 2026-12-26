@@ -1300,6 +1300,7 @@ function Editor() {
               unitsFor(current),
               adapted,
               template.argNames,
+              template.inferred,
             )
             setHistory(applied.spec)
             setBaseline(withStateVersion(applied.spec))

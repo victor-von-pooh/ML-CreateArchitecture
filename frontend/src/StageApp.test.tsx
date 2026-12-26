@@ -397,6 +397,178 @@ function switchProject(view: ReturnType<typeof renderStage>, project: string | n
   )
 }
 
+describe('既製のモデルの画像の前処理器で書き出したデータセット', () => {
+  type Defined = { nodes: Record<string, { params: Record<string, unknown> }> }
+
+  /**
+   * ViT-Base を読む定義 (本体, バッチ正規化, 全結合の頭) を開き, 幅の違う DINOv2-small の前処理を
+   * かけたデータセットから入力と出力を作る. checked は確認に渡った定義
+   *
+   * @param infer - DINOv2-small にした定義の確認への応答
+   */
+  async function makeFromProcessed(infer: () => Response) {
+    const port = (name: string) => ({ name, description: '', optional: false, variadic: false })
+    const unit = (name: string, params: string[], output = 'out') => ({
+      name,
+      category: 'test',
+      source: 'test',
+      description: '',
+      params: params.map((param) => ({
+        name: param,
+        kind: 'int',
+        default: null,
+        required: true,
+        description: '',
+        minimum: null,
+        maximum: null,
+        choices: null,
+      })),
+      inputs: [port('input')],
+      outputs: [port(output)],
+      forward_params: [],
+      extra_params: false,
+      available: true,
+      reason: '',
+    })
+    recordedModels = {
+      aaaaaaaaaaaa: {
+        ...RECORDED,
+        inputs: { pixel_values: { shape: [2, 3, 224, 224], ui: { x: 40, y: 160 } } },
+        nodes: {
+          backbone: {
+            unit: 'hf.AutoVisionModel',
+            params: { model_name: 'google/vit-base-patch16-224' },
+            inputs: 'pixel_values',
+          },
+          norm: {
+            unit: 'nn.BatchNorm1d',
+            params: { num_features: 768 },
+            inputs: 'backbone:pooler_output',
+          },
+          head: {
+            unit: 'nn.Linear',
+            params: { in_features: 768, out_features: 2 },
+            inputs: 'norm',
+          },
+        },
+      },
+    }
+    const fetchMock = stubApi('/api/model', null, 404, {
+      path: '/work/aaaaaaaaaaaa/outputs/dataset',
+      inputs: [
+        {
+          name: 'pixel_values',
+          shape: [2, 3, 224, 224],
+          dtype: 'float32',
+          dataset_shape: [null, 3, 224, 224],
+          image_processor: { model: 'facebook/dinov2-small' },
+        },
+      ],
+      task: 'classification',
+      outputs: 3,
+    })
+    const base = fetchMock.getMockImplementation()!
+    const checked: Defined[] = []
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.endsWith('/units')) {
+        return Response.json([
+          unit('hf.AutoVisionModel', ['model_name'], 'pooler_output'),
+          unit('nn.BatchNorm1d', ['num_features']),
+          unit('nn.Linear', ['in_features', 'out_features']),
+        ])
+      }
+      if (url.endsWith('/templates/match')) return Response.json(null)
+      if (url.endsWith('/check')) {
+        const { spec } = JSON.parse(String(init?.body)) as { spec: Defined }
+        checked.push(spec)
+        return spec.nodes.backbone?.params.model_name === 'facebook/dinov2-small'
+          ? infer()
+          : Response.json(CHECKED)
+      }
+      return base(input, init)
+    })
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    await screen.findByText(/この問題に記録した定義を開きました/)
+    const dialog = await openProjectDialog()
+    const data = within(dialog).getByRole('region', { name: 'データセットから入力と出力を作る' })
+    await waitFor(() =>
+      expect(within(data).getByRole('textbox', { name: 'データセットのフォルダ' })).toHaveValue(
+        '/work/aaaaaaaaaaaa/outputs/dataset',
+      ),
+    )
+    fireEvent.click(within(data).getByRole('button', { name: '入力と出力を作る' }))
+    await within(data).findByText(
+      'backbone の model_name を、データセットの前処理と同じ facebook/dinov2-small にしました。',
+    )
+    return { fetchMock, dialog, data, checked }
+  }
+
+  /** 形の推定の応答 (本体の幅は 384 で, バッチ正規化で止まる) */
+  const narrow = () =>
+    Response.json({
+      ...CHECKED,
+      ok: false,
+      nodes: {
+        backbone: {
+          status: 'ok',
+          params: 0,
+          trainable: 0,
+          outputs: { pooler_output: { kind: 'tensor', shape: [2, 384], dtype: 'float32' } },
+        },
+      },
+    })
+
+  it('入力と出力を作ると, 既製のモデルを前処理にそろえ, 後ろの幅をその出力に合わせる', async () => {
+    const { data, checked } = await makeFromProcessed(narrow)
+    for (const text of ['norm の num_features', 'head の in_features']) {
+      expect(
+        within(data).getByText(`${text} を、backbone の出力に合わせて 384 にしました。`),
+      ).toBeInTheDocument()
+    }
+    // 画面の定義に入ったかは, 落ち着いた後の確認に渡った定義で見る
+    await waitFor(() => {
+      const { nodes } = checked.at(-1)!
+      expect(nodes.norm!.params).toEqual({ num_features: 384 })
+      expect(nodes.head!.params).toEqual({ in_features: 384, out_features: 3 })
+    })
+  })
+
+  it('既製のモデルの名前と 2 つの幅の変更は, 1 回の「元に戻す」で全て戻る', async () => {
+    const { fetchMock, dialog } = await makeFromProcessed(narrow)
+    fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
+    await openAdjust()
+    fireEvent.click(screen.getByRole('button', { name: '元に戻す' }))
+    // 戻す前の定義はもう無い (入れたときの変更が 1 回にまとまっている)
+    expect(screen.getByRole('button', { name: '元に戻す' })).toBeDisabled()
+    // 戻った定義は, 学習のプロジェクトに書く中身で見る
+    const again = await openProjectDialog()
+    const saving = await within(again).findByRole('group', { name: '保存先' })
+    fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
+    await waitFor(() => {
+      const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')
+      const { nodes } = (JSON.parse(String(put?.[1]?.body)) as { spec: Defined }).spec
+      expect(nodes.backbone!.params).toEqual({ model_name: 'google/vit-base-patch16-224' })
+      expect(nodes.norm!.params).toEqual({ num_features: 768 })
+      expect(nodes.head!.params).toEqual({ in_features: 768, out_features: 2 })
+    })
+  })
+
+  it('形の推定が失敗しても, 幅を変えずに入力と出力は入れる', async () => {
+    const { data, checked } = await makeFromProcessed(
+      () => new Response(JSON.stringify({ detail: '推定できません' }), { status: 500 }),
+    )
+    expect(within(data).getByText('済み')).toBeInTheDocument()
+    expect(within(data).queryByText(/の出力に合わせて/)).toBeNull()
+    expect(within(data).getByText('head の out_features を 3 にしました。')).toBeInTheDocument()
+    await waitFor(() => {
+      const { nodes } = checked.at(-1)!
+      expect(nodes.norm!.params).toEqual({ num_features: 768 })
+      expect(nodes.head!.params).toEqual({ in_features: 768, out_features: 3 })
+    })
+  })
+})
+
 describe('ML-Studio で選んだ問題が替わったとき', () => {
   it('問題に記録した定義を開き, 記録の無い問題では白紙で開く', async () => {
     recordedModels = { aaaaaaaaaaaa: RECORDED }

@@ -1,7 +1,9 @@
 // データセット (ML-EDA の model_inputs) の入力と出す値の数を, 定義に入れる
 
+import { fitBodyWidths } from './bodyWidths'
 import { parseRef, renameItem, specWires, type InputDef, type Spec, type UnitSpec } from './graph'
 import { STAGE_NAMES } from './stage'
+import type { InferredShapes } from './subgraph'
 
 /** データセットの入力 (形はバッチの次元を例の大きさにしたもの. dataset_shape は決まらない次元が null の形) */
 
@@ -881,6 +883,28 @@ function fillNode(
 }
 
 /**
+ * 前処理をかけた入力を直に読む既製のモデルのノードの名前 (model_name を持つ部品)
+ *
+ * @param spec - 入力を入れた後の定義
+ * @param info - データセットの入力
+ * @param units - 部品の一覧
+ */
+export function pretrainedBodies(
+  spec: Spec,
+  info: DatasetInfo,
+  units: Map<string, UnitSpec>,
+): string[] {
+  const names = new Set(info.inputs.flatMap((item) => (pretrainedSource(item) ? [item.name] : [])))
+  const found = specWires(spec, units).flatMap((wire) => {
+    const node = spec.nodes[wire.target]
+    return names.has(wire.source) && node && hasParam(units, node.unit, 'model_name')
+      ? [wire.target]
+      : []
+  })
+  return [...new Set(found)]
+}
+
+/**
  * 既製の重みを読むノードの model_name と revision を, データセットの前処理のモデルの名前と
  * リビジョンにそろえる. 前処理は同じモデルの同じリビジョンの重みとしか合わず, 違うとエラーに
  * ならずに予測だけが悪くなるため. 入力にかけた前処理 (tokenizer, feature extractor,
@@ -955,6 +979,7 @@ function fillPretrained(
  * (チャンネル), num_embeddings の引数は文の語の番号の入力の語彙の大きさにする.
  * 既製のモデルの前処理 (tokenizer, feature extractor, 画像の前処理器) をかけた入力に
  * 直につながる model_name と revision の引数は, 前処理のモデルの名前とリビジョンにする.
+ * その後ろの幅の引数は, 形の推定の結果 (inferred) があれば既製のモデルの出力に合わせる.
  * 3 チャンネルでない画像の入力に直につながる tv.Model には, RGB への変換を足す案内を出す.
  * 出す値の数: 部品の無い定義で入力が 2 次元なら全結合の head を置いて出力に
  * つなぎ, 出力が 1 つでつなぎ元が out_features か out_channels を持てばそれ
@@ -990,6 +1015,7 @@ export function applyDatasetInputs(
   units: Map<string, UnitSpec>,
   template: TemplateApplied | null = null,
   argNames: ArgNames = {},
+  inferred: InferredShapes | null = null,
 ): DatasetApplied {
   // 入力の形は骨組みが読む形 (約束の入力の offset を最後の次元に足す)
   const given = contractInputs(raw)
@@ -1130,6 +1156,9 @@ export function applyDatasetInputs(
     }
   }
   next = fillPretrained({ ...next, nodes }, info, units, notes)
+  if (inferred) {
+    next = fitBodyWidths(next, pretrainedBodies(next, info, units), inferred, units, notes)
+  }
 
   // 需要の予測と発注の出力の値の数 (学ぶ分位点の水準の数. ML-EDA の outputs の 1 は水準
   // 1 つあたりなので使わない. 部品の無い定義は, 水準が分かれば下の全結合の head の値の数にする)

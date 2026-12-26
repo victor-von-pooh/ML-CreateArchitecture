@@ -773,6 +773,7 @@ export function Toolbar({
       {dialog === 'project' && (
         <ProjectDialog
           spec={{ ...whole, name }}
+          units={units}
           editing={editing}
           fresh={startsFresh(whole, dirty)}
           dirty={dirty}
