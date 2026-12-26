@@ -37,10 +37,10 @@
 
 ## できること
 
-- **組み立てる**: 部品を一覧から選んで置き, 線でつなぎ, 引数をフォームで決める. 部品には, `nn.Linear` のような層, 足し算や連結のような演算, PyTorch Geometric, Hugging Face, torchvision, timm などのモデルがある. 保存した定義を 1 つの部品として重ねて使える
-- **確かめる**: 編集するたびに定義を確かめ, ノードごとの出力の形とパラメータ数を推定する. エラーには理由と直し方が付く. 学習済みの重みを読む部品では, ライセンス, 商用で使えるか, 重みの大きさを確かめられる
+- **組み立てる**: 部品を一覧から選んで置き, 線でつなぎ, 引数をフォームで決める. 部品には, `nn.Linear` のような層, 足し算や連結のような演算, PyTorch Geometric, Hugging Face, torchvision, timm などのモデルがある. 保存した定義を 1 つの部品として重ねて使える. 別の部品を引数に取るクラス (`nn.TransformerEncoder` の `encoder_layer` など) では, 引数に入れる部品も書ける
+- **確認する**: 編集するたびに定義を確認し, ノードごとの出力の形とパラメータ数を推定する. エラーには理由と直し方が付く. 学習済みの重みを読む部品では, ライセンス, 商用で使えるか, 重みの大きさを確認できる
 - **例と雛形から始める**: 同梱の例や, 役割ごとの雛形から始められる
-- **パラメータの状態**: 凍結, 評価モードの固定, ゼロ初期化, 重みの共有, 外部の重みの読み込みを設定する. 別の部品を引数に取るクラス (`nn.TransformerEncoder` の `encoder_layer` など) では, 引数に入れる部品も書ける
+- **パラメータの状態**: 凍結, 評価モードの固定, ゼロ初期化, 重みの共有, 外部の重みの読み込みを設定する
 - **自作の部品**: 研究で書いた `nn.Module` を部品の一覧に加える. 読み込み方は「導入と起動」にある
 - **データセットと学習のプロジェクトにつなぐ**: データの分析の段階で書き出したデータセットから, 入力の名前と形, 出力の大きさを入れる. 定義は, 問題の設定の段階で書き出した学習のプロジェクトに保存する. 保存先は, 学習のスクリプトが読む場所か, `models/` の下の名前 (学習・評価の段階で比べるモデルの候補) のどちらか. 学習の実験に残った定義のコピーを開いて手直しすることもできる
 - **書き出す**: 定義の YAML と, 同じ計算をする Python のコードをコピーかダウンロードできる. Python のコードは ML-ModelControl を入れていない環境でも動く
@@ -75,6 +75,8 @@ make setup EXTRAS="project torchvision timm"          # 一部だけ
 
 `EXTRAS` に書ける名前は次の通り: `project` (ML-EDA, ML-Quest, pyarrow. 既定), `geometric` (PyTorch Geometric), `huggingface`, `torchvision`, `timm`, `torchaudio`, `einops`, `kornia`, `monai`, `smp` (segmentation_models_pytorch), `all` (外部のライブラリの全て).
 
+Hugging Face で利用の申請が必要な重み (申請制の重み) を読むときは, 申請が承認されたアカウントのトークンを環境変数 `HF_TOKEN` に設定してから起動する.
+
 保存した定義は `~/.ml-createarchitecture/models/<名前>.yaml` に置かれる (保存場所は環境変数 `ML_CREATEARCHITECTURE_HOME` で変えられる). [ML-ModelControl](https://github.com/victor-von-pooh/ML-ModelControl) の `build_model` で `nn.Module` に変換できる.
 
 ```python
@@ -84,7 +86,7 @@ from ml_modelcontrol import build_model
 model = build_model(Path("~/.ml-createarchitecture/models/<名前>.yaml").expanduser())
 ```
 
-問題の設定の段階で書き出した学習のプロジェクトがある場合は, 定義を学習のプロジェクトに保存する (上の「データセットと学習のプロジェクトにつなぐ」). 学習のスクリプトで定義からモデルを組み立てる方法は [ML-ModelControl](https://github.com/victor-von-pooh/ML-ModelControl) の README に, 学習のプロジェクトの作り方は [ML-Found](https://github.com/victor-von-pooh/ML-Found) の README にある.
+問題の設定の段階で書き出した学習のプロジェクトがある場合は, 定義を学習のプロジェクトに保存できる (上の「データセットと学習のプロジェクトにつなぐ」). 学習のスクリプトで定義からモデルを組み立てる方法は [ML-ModelControl](https://github.com/victor-von-pooh/ML-ModelControl) の README に, 学習のプロジェクトの作り方は [ML-Found](https://github.com/victor-von-pooh/ML-Found) の README にある.
 
 ## 開発
 
