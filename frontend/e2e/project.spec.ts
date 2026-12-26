@@ -581,8 +581,8 @@ test('雛形のある問題の設定を新しく始めるときに選ぶと雛�
 
 /**
  * 次の 1 回の要求の応答を止めておき, 返した関数を呼ぶと通す (2 回目からは止めない).
- * page.route の times は使わない (止めている要求が残っていても, 使い終わった route が無くなった時点で
- * Playwright が割り込みをやめ, 止めている要求が通ってしまうため)
+ * page.route の times は使わない (times の回数を使い切ると Playwright が割り込みをやめ, 止めている要求も
+ * そのまま通るため)
  */
 async function holdNext(page: Page, url: string) {
   let release = () => {}

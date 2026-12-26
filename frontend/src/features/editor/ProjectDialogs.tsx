@@ -1456,12 +1456,14 @@ export function ProjectDialog({
   }
   // 保存先を確認している途中か
   const [resolving, setResolving] = useState(false)
-  // 確認が済むと雛形を開くことがあるので, 開き終わるまで入力と出力を作らせない
-  const waiting = resolving
-    ? '保存先を確認しています。終わると「入力と出力を作る」を押せます。'
-    : load.isPending
-      ? '雛形を開いています。終わると「入力と出力を作る」を押せます。'
-      : null
+  // 確認が済むと雛形を開くことがあるので, 開き終わるまで入力と出力を作らせない (選んだ問題を
+  // 一覧から探す間も, 済むと確認が始まるので同じ)
+  const waiting =
+    resolving || stage?.pending
+      ? '保存先を確認しています。終わると「入力と出力を作る」を押せます。'
+      : load.isPending
+        ? '雛形を開いています。終わると「入力と出力を作る」を押せます。'
+        : null
   // 次に押す手順 (緑のボタンは 1 つ). 書いた後は次の段階へのボタン. 雛形は開かなかった
   // 理由の無いもの (読めずに開けなかったもの) だけを次にする (理由があれば開くかを選ぶ手順)
   const next: 'template' | 'dataset' | 'save' | 'stage' = written
@@ -1573,6 +1575,7 @@ export function ProjectDialog({
             setProblemPath(null)
             setSuggested(null)
             latestTemplate.current += 1
+            load.reset()
             setFound(null)
           }}
           onSavingChange={setSaving}
