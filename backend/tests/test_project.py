@@ -1587,6 +1587,7 @@ def test_list_problems(client: TestClient, tmp_path: Path) -> None:
     assert first["name"] == problem["name"] and first["created_at"]
     assert first["project"] == str(project.resolve())
     assert first["dataset"] == str(project.resolve() / "outputs" / "dataset")
+    assert first["composed"] is False
     response = client.post(
         "/api/project/target", json={"path": str(recorded)}
     )
@@ -1617,8 +1618,17 @@ def test_list_problems(client: TestClient, tmp_path: Path) -> None:
     assert "問題のファイルではありません" in entries["d"]["reason"]
     assert entries["d"]["name"] == "d"
 
+    # config に networks があれば, 式で組み立てる課題
+    config = project / "configs" / "default" / "train.yaml"
+    config.write_text(
+        config.read_text() + "networks:\n  u: {spec: models/u.yaml}\n"
+    )
+    response = client.get("/api/problems")
+    assert [entry["composed"] for entry in response.json()["problems"]
+            if entry["path"] == str(recorded)] == [True]
+
     # 記録のプロジェクトを消すと, 使えなくなり理由が付く
-    (project / "configs" / "default" / "train.yaml").unlink()
+    config.unlink()
     response = client.get("/api/problems")
     first = next(
         entry for entry in response.json()["problems"]
@@ -5110,6 +5120,179 @@ def test_project_save_column_shape(
     assert yaml.safe_load(spec_path.read_text())["inputs"]["x"]["shape"] == [
         8, 16
     ]
+
+
+def write_networks(client: TestClient, saved: Path, row: Any) -> Path:
+    """
+    プロジェクトの学習の設定に networks を足して, 式で組み立てる課題にする関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    saved: Path
+        保存した problem.yaml
+    row: Any
+        定義の保存先 models/model.yaml を読むモデル u の inputs と outputs
+
+    Returns
+    ----------
+    project: Path
+        プロジェクトのディレクトリ
+    """
+    # 式で使う名前 image は, データセットの x
+    target = client.post(
+        "/api/project/target", json={"path": str(saved)}
+    ).json()
+    assert target["composed"] is False
+    project = Path(target["project"])
+    config = project / "configs" / "default" / "train.yaml"
+    settings = yaml.safe_load(config.read_text())
+    settings["data"]["names"] = {"image": "x"}
+    settings["networks"] = {
+        "G": {"spec": "models/G.yaml", "inputs": {"z": {"shape": [8]}},
+              "outputs": {"out": {"shape": [1]}}},
+        "u": {"spec": "models/model.yaml", **row}, "T": {"copies": "u"}
+    }
+    config.write_text(yaml.safe_dump(settings, sort_keys=False))
+
+    return project
+
+
+def test_formula_model_is_not_compared_with_dataset(
+    client: TestClient, tmp_path: Path, pathfinder_home: Path
+) -> None:
+    """
+    式で組み立てる課題のモデルだけ, データセットの入力と形が違っても保存でき,
+    式が渡すものと数か形が違えば断ることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    pathfinder_home: Path
+        ML-Pathfinder の保存場所
+
+    Returns
+    ----------
+    None
+    """
+    # 他の課題では, データセットの x [バッチ, 2] と違う定義を断る
+    quest = pytest.importorskip("ml_quest")
+    eda = pytest.importorskip("ml_eda")
+    saved = churn_project(quest, eda, tmp_path, pathfinder_home)
+    spec = {
+        **SPEC, "inputs": {"a": {"shape": [2, 1]}, "b": {"shape": [2, 1]}},
+        "nodes": {
+            "both": {"unit": "op.Concat", "params": {"dim": -1},
+                     "inputs": {"xs": ["a", "b"]}},
+            "fc": {"unit": "nn.Linear", "inputs": "both",
+                   "params": {"in_features": 2, "out_features": 1}}
+        }
+    }
+    body = {"path": str(saved), "spec": spec}
+    response = client.put("/api/project/model", json=body)
+    assert response.status_code == 409, response.text
+    assert response.json()["detail"]["kind"] == "dataset"
+
+    # 式で組み立てる課題では, 同じ定義を保存できる
+    project = write_networks(client, saved, {
+        "inputs": {"place": {"shape": [1]}, "time": {"shape": [1]}},
+        "outputs": {"out": {"shape": [1]}}
+    })
+    for path in (saved, project):
+        response = client.post(
+            "/api/project/target", json={"path": str(path)}
+        )
+        assert response.json()["composed"] is True
+    response = client.put("/api/project/model", json=body)
+    assert response.status_code == 200, response.text
+    assert response.json()["notes"] == []
+
+    # 入力の数が違う定義と形が違う定義は断り, 直さずに保存することも選べる
+    body["overwrite"] = True
+    response = client.put("/api/project/model", json={**body, "spec": SPEC})
+    assert response.status_code == 409, response.text
+    detail = response.json()["detail"]
+    assert detail["kind"] == "contract"
+    assert detail["findings"] == [{
+        "level": "error", "id": "inputs",
+        "message": "式がこのモデルに渡すものは 2 つ (place、time) です。定義の"
+                   "入力を 2 つにしてください (今は 1 つ)。"
+    }]
+    wide = {**spec, "inputs": {**spec["inputs"], "b": {"shape": [2, 3]}}}
+    response = client.put("/api/project/model", json={**body, "spec": wide})
+    assert response.status_code == 409, response.text
+    assert response.json()["detail"]["findings"] == [{
+        "level": "error", "id": "inputs.b",
+        "message": "入力 b の形を、式が渡す time の形 [バッチ, 1] にしてください "
+                   "(今は [2, 3])。"
+    }]
+    response = client.put("/api/project/model", json={
+        **body, "spec": wide, "accept_contract": True
+    })
+    assert response.status_code == 200, response.text
+
+
+def test_formula_model_takes_data(
+    client: TestClient, tmp_path: Path, pathfinder_home: Path
+) -> None:
+    """
+    データの 1 件の中身を受け取るモデルは, 式で組み立てる課題でもデータセットの
+    形と比べ, 入力の名前は比べないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    pathfinder_home: Path
+        ML-Pathfinder の保存場所
+
+    Returns
+    ----------
+    None
+    """
+    quest = pytest.importorskip("ml_quest")
+    eda = pytest.importorskip("ml_eda")
+    saved = churn_project(quest, eda, tmp_path, pathfinder_home)
+    project = write_networks(client, saved, {
+        "inputs": {"image": {"data": "image"}},
+        "outputs": {"out": {"shape": [2]}}
+    })
+
+    # 出力がまだ無く, 形も違う定義は断る
+    body = {"path": str(saved), "spec": SPEC, "overwrite": True}
+    response = client.put("/api/project/model", json={
+        **body, "spec": {**SPEC, "outputs": {}}
+    })
+    assert response.status_code == 409, response.text
+    assert response.json()["detail"]["findings"] == [{
+        "level": "error", "id": "outputs",
+        "message": "式がこのモデルから受け取るものは 1 つ (out) です。定義の"
+                   "出力を 1 つにしてください (今は 0 つ)。"
+    }, {
+        "level": "error", "id": "inputs.x",
+        "message": "入力 x の形を、式が渡す image の形 [バッチ, 2] にしてください "
+                   "(今は [4, 3])。"
+    }]
+    spec = {
+        **SPEC, "inputs": {"photo": {"shape": [4, 2]}},
+        "nodes": {"fc": {"unit": "nn.Linear", "inputs": "photo",
+                         "params": {"in_features": 2, "out_features": 2}}}
+    }
+    response = client.put("/api/project/model", json={**body, "spec": spec})
+    assert response.status_code == 200, response.text
+    assert response.json()["notes"] == []
+
+    # データセットを読めなければ, 理由を伝えて保存する
+    shutil.rmtree(project / "outputs" / "dataset")
+    response = client.put("/api/project/model", json=body)
+    assert response.status_code == 200, response.text
+    assert "入力の形は確認していません" in response.json()["notes"][0]
 
 
 def test_progress_column_shape(

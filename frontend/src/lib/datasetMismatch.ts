@@ -79,7 +79,8 @@ export function useDatasetMatch(
 
 /**
  * ML-Studio で選んだ問題に記録したデータセットの入力の形を読み, 開いている定義の入力と違うときの
- * 通知の文を返す. 問題を選んでいない間, 読み込み中, 読めなかった間は null
+ * 通知の文を返す. 問題を選んでいない間, 読み込み中, 読めなかった間は null. 式で組み立てる課題も
+ * null (データセットの入力をそのままモデルに渡さないので, 違っていても正しいため)
  */
 export function useDatasetMismatch(project: string | null, spec: Spec): string | null {
   const api = useApi()
@@ -90,7 +91,7 @@ export function useDatasetMismatch(project: string | null, spec: Spec): string |
     retry: false,
   })
   const entry = problems.data?.problems.find((item) => problemIdOf(item.path) === project)
-  const dataset = entry?.usable ? (entry.dataset ?? null) : null
+  const dataset = entry?.usable && !entry.composed ? (entry.dataset ?? null) : null
   const match = useDatasetMatch(dataset, entry?.path ?? null, spec)
   return match.status === 'mismatch' ? match.text : null
 }

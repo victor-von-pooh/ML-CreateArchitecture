@@ -180,8 +180,8 @@ function PathField({
   )
 }
 
-/** 手順の状態 (済み, 次に押す, まだ, 選べる, 選べない, 前の問題から引き継いでいない) */
-type StepState = 'done' | 'next' | 'todo' | 'optional' | 'blocked' | 'none'
+/** 手順の状態 (済み, 次に押す, まだ, 選べる, 選べない, 前の問題から引き継いでいない, 要らない) */
+type StepState = 'done' | 'next' | 'todo' | 'optional' | 'blocked' | 'none' | 'skip'
 
 // 手順の状態のラベルの色と語 (状態の名前は名詞の形)
 // 「次」は動いている状態でなく次の手順の目印なので, 状態の印を出さない (mark: false)
@@ -192,6 +192,7 @@ const STEP_LABELS: Record<StepState, { tone: BadgeTone; text: string; mark?: boo
   optional: { tone: 'todo', text: '任意' },
   blocked: { tone: 'warn', text: '選べません' },
   none: { tone: 'warn', text: '引き継ぎなし' },
+  skip: { tone: 'todo', text: '不要' },
 }
 
 /**
@@ -562,7 +563,10 @@ function DatasetSection({
   problem,
   onApply,
   mismatch,
+  composed,
 }: {
+  /** 式で組み立てる課題か (入力と出力を式が決めるので, 作る欄の代わりに理由を出す) */
+  composed: boolean
   /** 手順の番号 */
   number: number
   /** 次に押す手順か (ボタンを緑にする) */
@@ -631,6 +635,21 @@ function DatasetSection({
       return { info, template: { ...template, inferred } }
     },
   })
+  if (composed) {
+    return (
+      <section aria-labelledby={titleId} className="space-y-3">
+        <StepHeading
+          id={titleId}
+          number={number}
+          title="データセットから入力と出力を作る"
+          state="skip"
+        />
+        <p className="text-[13px] text-ink-2">
+          この課題では、モデルが受け取るものと出すものを、問題の設定で書いた式が決めます。データセットから作らずに、そのまま保存できます。
+        </p>
+      </section>
+    )
+  }
   return (
     <section aria-labelledby={titleId} className="space-y-3">
       <StepHeading
@@ -1627,7 +1646,10 @@ export function ProjectDialog({
   // 保存するまで画面の定義にだけあり, ダイアログを開き直すと datasetDone は消えるため)
   const [datasetDone, setDatasetDone] = useState(false)
   const [written, setWritten] = useState(false)
-  const match = useDatasetMatch(suggested?.path ?? null, problemPath, spec)
+  // 最後に保存先を確かめた課題が, 式で組み立てる課題か. データセットの入力をそのままモデルに
+  // 渡さないので, 入力の形は比べず, 入力と出力も作らせない (作ると, 式に合う定義が崩れるため)
+  const [composed, setComposed] = useState(false)
+  const match = useDatasetMatch(composed ? null : (suggested?.path ?? null), problemPath, spec)
   const datasetMade =
     editing === null && (match.status === 'match' || (datasetDone && match.status !== 'mismatch'))
   // 引き継いだ定義のある問題では, 入力と出力を合わせた後に, モデルの中に合わない所が残っていないかを
@@ -1728,7 +1750,7 @@ export function ProjectDialog({
       ? 'carried'
       : template && !openedAny && template.reason === null
         ? 'template'
-        : !datasetMade && editing === null
+        : !datasetMade && !composed && editing === null
           ? 'dataset'
           : 'save'
   const numbers = template || carriedSpec ? { dataset: 2, save: 3 } : { dataset: 1, save: 2 }
@@ -1775,6 +1797,7 @@ export function ProjectDialog({
           onDone={() => setDatasetDone(true)}
           done={datasetMade}
           mismatch={match.status === 'mismatch'}
+          composed={composed}
           spec={spec}
           units={units}
           disabled={
@@ -1834,6 +1857,7 @@ export function ProjectDialog({
             setChecked(text)
             setProblemPath(target.problem_path ?? null)
             setSuggested({ path: target.dataset ?? null, chosen })
+            setComposed(target.composed)
             // 雛形は, 新しく始める場合だけ開く (今の定義も保存先の定義も上書きしない)
             const example = target.example ?? null
             setNoTemplate(example ? null : (target.example_note ?? null))
@@ -1871,6 +1895,7 @@ export function ProjectDialog({
             setChecked(null)
             setProblemPath(null)
             setSuggested(null)
+            setComposed(false)
             latestTemplate.current += 1
             load.reset()
             setInherited(null)
