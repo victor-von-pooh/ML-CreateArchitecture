@@ -1775,7 +1775,10 @@ export interface components {
             /** Owner */
             owner: string;
             /** Key */
-            key: number | string;
+            key: number | string | [
+                string,
+                number
+            ];
             /** Scale */
             scale: number;
         };

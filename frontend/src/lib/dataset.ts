@@ -242,11 +242,14 @@ export interface DatasetApplied {
   backTo?: 'problem' | 'data'
 }
 
-/** 雛形の書き換える場所 (API の TemplatePlace. 種類 input は入力の形の軸, param はノードの引数, shape はノードの引数 shape の要素) */
+/**
+ * 雛形の書き換える場所 (API の TemplatePlace. 種類 input は入力の形の軸, param はノードの引数,
+ * shape はノードの引数 shape の要素, item はノードの引数の並びの 1 つの要素で鍵は [引数の名前, 番号])
+ */
 export interface TemplatePlace {
   kind: string
   owner: string
-  key: number | string
+  key: number | string | [string, number]
   /** 倍率 (値 × 倍率を書く) */
   scale: number
 }
@@ -417,6 +420,10 @@ export function sameDefinition(first: Spec, second: Spec): boolean {
 /** 雛形の書き換えた場所を読み上げやすい文字にする */
 function placeText(place: TemplatePlace): string {
   const times = place.scale > 1 ? ` (× ${place.scale})` : ''
+  if (Array.isArray(place.key)) {
+    const [param, index] = place.key
+    return `${place.owner} の ${param} の ${index + 1} 番目${times}`
+  }
   const order = typeof place.key === 'number' ? `${place.key + 1} 番目` : String(place.key)
   if (place.kind === 'input') {
     return `入力 ${place.owner} の形の ${order}`

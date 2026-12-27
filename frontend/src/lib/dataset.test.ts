@@ -264,7 +264,9 @@ function readPlace(spec: Spec, place: TemplatePlace): number {
       ? spec.inputs[place.owner]!.shape![key as number]!
       : place.kind === 'shape'
         ? (spec.nodes[place.owner]!.params!.shape as number[])[key as number]!
-        : (spec.nodes[place.owner]!.params![key] as number)
+        : Array.isArray(key)
+          ? (spec.nodes[place.owner]!.params![key[0]] as number[])[key[1]]!
+          : (spec.nodes[place.owner]!.params![key as string] as number)
   return raw / place.scale
 }
 
@@ -277,6 +279,8 @@ function writePlaces(spec: Spec, places: Places, values: Record<string, number>)
       if (place.kind === 'input') next.inputs[place.owner]!.shape![place.key as number] = written
       else if (place.kind === 'shape') {
         ;(next.nodes[place.owner]!.params!.shape as number[])[place.key as number] = written
+      } else if (Array.isArray(place.key)) {
+        ;(next.nodes[place.owner]!.params![place.key[0]] as number[])[place.key[1]] = written
       } else next.nodes[place.owner]!.params![place.key as string] = written
     }
   }
@@ -2335,5 +2339,50 @@ describe('applyDatasetInputs (文を出す既製のモデル)', () => {
       'と入力の前処理 (nlpconnect/vit-gpt2-image-captioning ' +
         `${VIT_GPT2.revision}) が別のモデルかリビジョンなので、vit_gpt2 は入力の前処理に合わせました。`,
     )
+  })
+})
+
+describe('applyDatasetInputs (数値の配列)', () => {
+  /** 同梱の例 field_to_field_2d の入力と, 出す大きさを書く Upsample (16 × 16 の 1 チャンネルを出す) */
+  const field: Spec = {
+    ...emptySpec(),
+    inputs: { x: { shape: [4, 1, 16, 16] } },
+    nodes: {
+      enc: {
+        unit: 'nn.Conv2d',
+        params: { in_channels: 1, out_channels: 8, kernel_size: 3 },
+        inputs: 'x',
+      },
+      up: { unit: 'nn.Upsample', params: { size: [16, 16] }, inputs: 'enc' },
+    },
+    outputs: { y: 'up' },
+  }
+
+  it('並びの 1 つの要素を書き換えた場所は, 引数の名前と何番目かで知らせる', () => {
+    const fieldUnits = new Map([...units, ['nn.Upsample', unit('nn.Upsample', ['size'])]])
+    const info: DatasetInfo = {
+      path: '/data/heat',
+      inputs: [{ name: 'x', shape: [4, 1, 16, 16], dtype: 'float32' }],
+      task: 'regression',
+      target_kind: 'array',
+      outputs: 1,
+    }
+    const adapted = {
+      name: 'field_to_field_2d',
+      spec: {
+        ...field,
+        nodes: { ...field.nodes, up: { ...field.nodes.up!, params: { size: [32, 24] } } },
+      },
+      args: [
+        {
+          name: 'height',
+          before: 16,
+          after: 32,
+          places: [{ kind: 'item', owner: 'up', key: ['size', 0] as [string, number], scale: 1 }],
+        },
+      ],
+    }
+    const { notes } = applyDatasetInputs(field, info, fieldUnits, adapted)
+    expect(notes).toContain('雛形の引数 height を 16 から 32 にしました (up の size の 1 番目)。')
   })
 })

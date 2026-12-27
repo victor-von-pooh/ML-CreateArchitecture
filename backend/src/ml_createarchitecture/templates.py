@@ -33,10 +33,11 @@ READ_ERRORS = (KeyError, IndexError, TypeError, ValueError, AttributeError)
 
 class TemplatePlace(BaseModel):
     # 種類 (input は入力の shape の軸, param はノードの引数, shape はノード
-    # の引数 shape の要素), 入力かノードの名前, 軸か引数の名前, 倍率
+    # の引数 shape の要素, item はノードの引数の並びの 1 つの要素), 入力か
+    # ノードの名前, 軸か引数の名前 (item は (引数の名前, 並びの番号)), 倍率
     kind: str
     owner: str
-    key: Union[int, str]
+    key: Union[int, str, tuple[str, int]]
     scale: int
 
 
