@@ -328,19 +328,22 @@ def test_array_form_uses_dataset_size() -> None:
     ]
 
     # データセットの形で計算できない定義 (チャンネル数が違う) は, 定義に
-    # 書いた形で比べて止める. 比べたのは定義の形なので, 理由は添えない
+    # 書いた形で比べて止め, 計算できない理由も警告として足す
     found, notes = form_findings(outline, ASSEMBLY, conv_spec(16, 2, 2))
     assert [item["message"].split("正解の")[0] for item in found] == [
         "出力 y の 2 番目の次元 (出すチャンネル数) を 1 にしてください "
-        "(今は 2)。"
+        "(今は 2)。",
+        found[1]["message"]
     ]
+    assert [item["level"] for item in found] == ["error", "warning"]
+    assert "データセットの入力 [4, 1, 32, 32]" in found[1]["message"]
     assert notes == []
 
 
 def test_array_form_over_limit() -> None:
     """
-    データセットの入力の形で推定しない定義は, 定義に書いた例の大きさで
-    正解と比べて止めずに, 確かめなかったと通知することを確かめる関数
+    データセットの入力の形では推定の上限を超える定義は, 例の大きさで正解と
+    比べず, 保存も止めずに, 確かめなかったと通知することを確かめる関数
 
     Parameters
     ----------
@@ -359,9 +362,9 @@ def test_array_form_over_limit() -> None:
     found, notes = form_findings(large, ASSEMBLY, conv_spec(64, 1, 1))
     assert found == []
     assert notes == [
-        "出力 y の形を推定できないので、出すチャンネル数は確認していません: "
-        "入力 x の例の要素数 (16777216) が上限 (10000000) を超えるので、形を"
-        "推定しません。"
+        "データセットの入力 [4, 1, 2048, 2048] では出力 y の形を推定できない"
+        "ので、出すチャンネル数と空間の大きさは確認していません: 入力 x の例の"
+        "要素数 (16777216) が上限 (10000000) を超えるので、形を推定しません。"
     ]
 
     # 件数が決まらない定義も推定しないだけなので, 学習すると失敗するとは
@@ -379,7 +382,7 @@ def test_array_form_over_limit() -> None:
 def test_array_form_notes_failure() -> None:
     """
     定義に書いた形では正解と合い, データセットの入力の形では計算できない
-    定義は, 止めずに計算できない理由を通知することを確かめる関数
+    定義は, 保存は止めずに, 計算できない理由を警告することを確かめる関数
 
     Parameters
     ----------
@@ -413,13 +416,63 @@ def test_array_form_notes_failure() -> None:
         "outputs": {"y": "field"},
     }
     found, notes = project_module.form_findings(outline, ASSEMBLY, spec)
-    assert found == []
-    assert len(notes) == 1
-    assert notes[0].startswith(
+    assert notes == []
+    assert [item["level"] for item in found] == ["warning"]
+    assert found[0]["message"].startswith(
         "データセットの入力 [4, 1, 16, 16] ではノード fc を計算できないので、"
         "このまま学習すると失敗します: "
     )
-    assert "in_features" in notes[0]
+    assert "in_features" in found[0]["message"]
+
+
+def test_array_form_single_example() -> None:
+    """
+    定義の件数が 1 でも, 学習で流れる 2 件以上なら計算できるモデルを
+    止めないことを確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    # 16 × 16 は 4 回縮めると 1 × 1 になり, チャンネルごとの GroupNorm は
+    # 1 件だと計算できない. 定義の例の 64 × 64 なら 1 件でも計算できる
+    outline = DatasetOutline(
+        {}, target_kind="array", outputs=1, target_shape=(1, 16, 16),
+        input_shape=(1, 16, 16)
+    )
+    nodes: dict[str, Any] = {}
+    source = "x"
+    for index in range(4):
+        nodes[f"down{index}"] = {
+            "unit": "nn.Conv2d",
+            "params": {"in_channels": 8 if index else 1, "out_channels": 8,
+                       "kernel_size": 3, "stride": 2, "padding": 1},
+            "inputs": source
+        }
+        source = f"down{index}"
+    nodes["norm"] = {
+        "unit": "nn.GroupNorm",
+        "params": {"num_groups": 8, "num_channels": 8}, "inputs": source
+    }
+    nodes["up"] = {
+        "unit": "nn.Upsample", "params": {"scale_factor": 16},
+        "inputs": "norm"
+    }
+    nodes["field"] = {
+        "unit": "nn.Conv2d",
+        "params": {"in_channels": 8, "out_channels": 1, "kernel_size": 1},
+        "inputs": "up"
+    }
+    spec: dict[str, Any] = {
+        "format_version": 1, "name": "small", "nodes": nodes,
+        "inputs": {"x": {"shape": [1, 1, 64, 64]}},
+        "outputs": {"y": "field"},
+    }
+    assert project_module.form_findings(outline, ASSEMBLY, spec) == ([], [])
 
 
 def test_array_save_uses_dataset_size(
@@ -447,6 +500,44 @@ def test_array_save_uses_dataset_size(
     })
     assert response.status_code == 200, response.text
     assert response.json()["notes"] == []
+    assert response.json()["warnings"] == []
+
+
+def test_array_save_warns_failure(client: TestClient, tmp_path: Path) -> None:
+    """
+    データセットの入力では計算できないモデルは, 保存したら警告を返し, 別の
+    理由で止めるときも計算できない理由を返すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # データセットは 3 チャンネル, 定義の入力は 1 チャンネル. 出す大きさも
+    # 違えば止めて, 両方を伝える
+    path, _ = array_problem(tmp_path, (3, 16, 16), (1, 16, 16))
+    reason = "データセットの入力 [4, 3, 16, 16] ではノード"
+    refused = client.put("/api/project/model", json={
+        "path": str(path), "spec": conv_spec(16, 1, 2)
+    })
+    assert refused.status_code == 409
+    detail = refused.json()["detail"]
+    assert [item["level"] for item in detail["findings"]] == ["error"]
+    assert [reason in item for item in detail["notes"]] == [True]
+
+    # 出す大きさが合えば保存して, 計算できないことを警告する
+    saved = client.put("/api/project/model", json={
+        "path": str(path), "spec": conv_spec(16, 1, 1)
+    })
+    assert saved.status_code == 200, saved.text
+    assert [reason in item for item in saved.json()["warnings"]] == [True]
+    assert saved.json()["notes"] == []
 
 
 @pytest.mark.parametrize("inputs,expected", [

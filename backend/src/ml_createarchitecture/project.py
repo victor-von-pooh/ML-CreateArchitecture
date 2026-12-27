@@ -649,7 +649,7 @@ class ProjectSaved(BaseModel):
         default_factory=list,
         description="既製のモデルのリビジョンがデータセットの前処理と同じ"
         "中身かを確かめられなかった警告 (どちらかがコミットのハッシュで"
-        "ない場合)"
+        "ない場合) と, データセットの入力の形では計算できない警告"
     )
 
 
@@ -5960,10 +5960,11 @@ def form_findings(
     Returns
     ----------
     found: list[dict[str, Any]]
-        合わない所 (level, id, message. id は outputs.<名前>)
+        合わない所 (level, id, message. id は outputs.<名前>). データ
+        セットの入力の形で計算できないことは, level を warning にして足す
+        (保存は止めない)
     notes: list[str]
-        形を推定できず確かめなかった通知と, データセットの入力の形では
-        計算できない通知
+        形を推定できず確かめなかった通知
     """
     # 比べるものが無ければ形を推定しない (推定は重いため). 1 つの次元の
     # 大きさは, 正解が文, 時間の区間, 音声のどれかのときだけ比べる
@@ -5988,6 +5989,8 @@ def form_findings(
         word for word, used in (("次元の数", ranks), (last, width))
         if used is not None and word is not None
     )
+    if outline.target_kind == "array" and len(outline.target_shape or ()) > 1:
+        words += "と空間の大きさ"
 
     # 推定できなければ止めない (既製のモデルの設定を読めないなど, 学習で
     # 止まるとは限らないため). 数値の配列は, 学習で流すデータセットの入力の
@@ -6003,7 +6006,7 @@ def form_findings(
     )
     result = inferred_shapes(sized)
     value = result["outputs"].get(name)
-    failure: list[str] = []
+    failure: list[dict[str, Any]] = []
     if given is not None and (
         value is None or (isinstance(value, dict) and "error" in value)
     ) and computed_error(result, outputs[name], name):
@@ -6015,20 +6018,22 @@ def form_findings(
                 for node, item in result["nodes"].items()
                 if item["status"] == "error"
             ), (f"出力 {name}", unsized_reason(result, outputs[name], name)))
-            failure = [
-                f"データセットの入力 {given} では{place} を計算できないので、"
-                f"このまま学習すると失敗します: {why}"
-            ]
+            failure = [{
+                "level": "warning", "id": f"outputs.{name}",
+                "message": f"データセットの入力 {given} では{place} を計算"
+                f"できないので、このまま学習すると失敗します: {why}"
+            }]
             value = written
             given = None
     if value is None or (isinstance(value, dict) and "error" in value):
         why = unsized_reason(result, outputs[name], name)
-        return [], [*unknown, f"出力 {name} の形を推定できないので、{words}"
-                    f"は確認していません: {why}"]
+        basis = "" if given is None else f"データセットの入力 {given} では"
+        return [], [*unknown, f"{basis}出力 {name} の形を推定できないので、"
+                    f"{words}は確認していません: {why}"]
     why_not = shape_reason(value)
     if why_not is not None:
-        return [], [*unknown, *failure,
-                    f"出力 {name} の{words}は確認していません: {why_not}"]
+        return failure, [*unknown, f"出力 {name} の{words}は確認していま"
+                         f"せん: {why_not}"]
     shape = value["shape"]
 
     # 次元の数を先に (違えば最後の次元が何の大きさかも分からないため)
@@ -6045,8 +6050,7 @@ def form_findings(
         return audio_findings(spec, name, shape, width), unknown
     if outline.target_kind == "array" and outline.target_shape is not None:
         found = array_findings(name, shape, outline.target_shape, given)
-        # 定義の形でも合わない所があれば, 直す所を 1 つに絞るため理由は省略
-        return found, unknown if found else [*unknown, *failure]
+        return [*found, *failure], unknown
     if width is None or len(shape) < 2 or shape[-1] == width:
         return [], unknown
 
@@ -6074,7 +6078,9 @@ def sized_spec(
 
     定義に書いた入力の大きさは例で, 学習ではデータセットの大きさが流れる.
     大きさを保つモデルや割合で広げるモデルは, 入力の大きさで出力の大きさが
-    変わるので, 例の大きさのままでは正しいモデルを止めることがある
+    変わるので, 例の大きさのままでは正しいモデルを止めることがある. 件数が 1
+    の例は 2 にする (大きさが 1 まで縮む所の正規化は, 学習で流れる 2 件以上
+    なら計算できるのに, 1 件ではエラーになることがあるため)
 
     Parameters
     ----------
@@ -6101,8 +6107,9 @@ def sized_spec(
         return spec
     if shape[1:] == list(input_shape):
         return spec
+    count = 2 if shape[0] == 1 else shape[0]
     sized = {
-        **spec, "inputs": {name: {**entry, "shape": [shape[0], *input_shape]}}
+        **spec, "inputs": {name: {**entry, "shape": [count, *input_shape]}}
     }
 
     return sized
@@ -6418,8 +6425,13 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
         # 正解が文か, 部品の組で書き出す問題は, 最初の出力の形を比べる
         # (列の予測の形の確認と重ねないため, 合わない所が無いときだけ)
         if not found:
-            found, more = form_findings(outline, target.assembly, body.spec)
-            notes = [*notes, *more]
+            listed, more = form_findings(outline, target.assembly, body.spec)
+            found = [item for item in listed if item["level"] == "error"]
+            # 学習すると失敗する注意は, 保存したら警告に, 止めるなら通知に
+            cautions = [str(item["message"]) for item in listed
+                        if item["level"] == "warning"]
+            notes = [*notes, *more, *(cautions if found else [])]
+            warnings = [*warnings, *cautions]
         kind = "dataset"
         message = (
             "モデルの入力と出力に、データセットと形が合わない所が "
