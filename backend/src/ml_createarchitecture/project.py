@@ -24,7 +24,13 @@ from typing import Any, NamedTuple, Optional
 
 import yaml
 from fastapi import APIRouter, HTTPException, Request
-from ml_modelcontrol import ARG_NAMES, get_unit, infer, list_examples
+from ml_modelcontrol import (
+    ARG_NAMES,
+    array_values,
+    get_unit,
+    infer,
+    list_examples,
+)
 from ml_modelcontrol.spec import parse_ref
 from pydantic import BaseModel, Field, ValidationError
 
@@ -414,6 +420,32 @@ class DemandWidth(BaseModel):
     )
 
 
+class ArrayFit(BaseModel):
+    # 数値の配列のデータセットの形と, その形に合う雛形 (ML-Quest の
+    # array_model_example と ML-ModelControl の array_values が決める)
+    input_shape: list[int] = Field(
+        description="1 件の入力の形 (チャンネル, 空間...)"
+    )
+    target_shape: list[int] = Field(
+        description="1 件の正解の形 (チャンネル, 空間...)"
+    )
+    example: Optional[str] = Field(
+        default=None,
+        description="形に合う雛形 (ML-ModelControl の同梱の例の名前. 合う"
+        "ものが無ければ無し)"
+    )
+    values: Optional[dict[str, int]] = Field(
+        default=None,
+        description="雛形の引数の名前ごとの, 形から求めた値 (array_values. "
+        "雛形が無いか, 値を求められなければ無し)"
+    )
+    note: Optional[str] = Field(
+        default=None,
+        description="形に合う雛形が無い理由か, 値を求められなかった理由の"
+        "案内"
+    )
+
+
 class DatasetInputs(BaseModel):
     # データセットの場所と, ML-EDA の model_inputs の結果
     path: str
@@ -433,6 +465,11 @@ class DatasetInputs(BaseModel):
         "ないデータセットは無し)"
     )
     outputs: Optional[int] = None
+    array: Optional[ArrayFit] = Field(
+        default=None,
+        description="正解が数値の配列のデータセットの, 入力と正解の形と, "
+        "形に合う雛形の引数の値 (他の種類のデータセットは無し)"
+    )
     table: Optional[TableWidth] = Field(
         default=None,
         description="表の生成の問題の設定で, 入力と出力の幅にしたエンコード後の"
@@ -523,6 +560,11 @@ class ProjectTarget(BaseModel):
         description="問題の設定の役割に合う雛形 (ML-ModelControl の"
         "同梱の例の名前. 合うものが無ければ無し)"
     )
+    example_note: Optional[str] = Field(
+        default=None,
+        description="役割に合う雛形が無い理由の案内 (書き出した数値の配列の"
+        "データセットの形に合う雛形が無いときだけ. 他は無し)"
+    )
     assembly: Optional[AssemblyParts] = Field(
         default=None,
         description="型 assembly の問題で使う部品の組 (ML-Quest の受け渡しの "
@@ -607,7 +649,7 @@ class ProjectSaved(BaseModel):
         default_factory=list,
         description="既製のモデルのリビジョンがデータセットの前処理と同じ"
         "中身かを確かめられなかった警告 (どちらかがコミットのハッシュで"
-        "ない場合)"
+        "ない場合) と, データセットの入力の形では計算できない警告"
     )
 
 
@@ -750,6 +792,30 @@ def absolute_path(text: str) -> Path:
         ) from error
 
     return path
+
+
+def positive_ints(value: Any) -> Optional[tuple[int, ...]]:
+    """
+    正の整数の並びならタプルにし, 他は None を返す関数
+
+    Parameters
+    ----------
+    value: Any
+        model_inputs の値 (正解の配列の形など)
+
+    Returns
+    ----------
+    numbers: Optional[tuple[int, ...]]
+        正の整数だけの空でない並び (他は None)
+    """
+    # 並びでない値と, 正の整数でない要素を含む並びは読まない
+    numbers = None
+    if isinstance(value, (list, tuple)) and value and all(
+        positive_int(item) is not None for item in value
+    ):
+        numbers = tuple(int(item) for item in value)
+
+    return numbers
 
 
 def positive_int(value: Any) -> Optional[int]:
@@ -2059,7 +2125,8 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
             target_tokenizer=pretrained_ref(info.get("target_tokenizer")),
             outputs=outputs if isinstance(outputs, int)
             and not isinstance(outputs, bool) and outputs > 0 else None,
-            table=table, anomaly=anomaly, uplift=uplift,
+            array=array_fit(info), table=table, anomaly=anomaly,
+            uplift=uplift,
             price=price, demand=demand,
             based=None if problem is None else based_method(problem),
             offsets={} if problem is None else contract_offsets(problem)
@@ -2112,6 +2179,137 @@ def contract_offsets(problem: Any) -> dict[str, int]:
             offsets[str(item.get("name"))] = offset
 
     return offsets
+
+
+def array_fit(info: Any) -> Optional[ArrayFit]:
+    """
+    数値の配列のデータセットの形から, 合う雛形と引数の値を求める関数
+
+    雛形は ML-Quest の array_model_example が, 引数の値は ML-ModelControl の
+    array_values が決める (規則はこのアプリに写さない). チャンネルの軸の
+    読み方はデータの分析の段階で替えられるので, 問題の設定の受け渡しの
+    model.example でなく, 書き出したデータセットの形から決める
+
+    Parameters
+    ----------
+    info: Any
+        ML-EDA の model_inputs の結果
+
+    Returns
+    ----------
+    fit: Optional[ArrayFit]
+        入力と正解の形と, 合う雛形, 引数の値, 雛形が無いか値を求められない
+        ときの案内. 正解が数値の配列のデータセットでないか, ML-Quest が
+        無いか古いときは None (雛形を勧めるだけなので, 止めない)
+    """
+    # 正解が数値の配列のデータセットだけ
+    fit = None
+    if not isinstance(info, dict) or info.get("target_kind") != "array":
+        return fit
+    try:
+        quest = load_library("ml_quest", "array_model_example")
+        found = quest.array_model_example(info)
+    except (HTTPException, *READ_ERRORS):
+        return fit
+    if found is None:
+        return fit
+
+    # 雛形があれば引数の値を (形が合わなければ理由を案内に), 無ければ理由を
+    # 案内に
+    example = found["example"]
+    values = None
+    note = None
+    if example is None:
+        note = no_example_note(found["input_shape"], found["target_shape"])
+    else:
+        try:
+            values = array_values(
+                example, found["input_shape"], found["target_shape"]
+            )
+        except ValueError as error:
+            note = str(error)
+    fit = ArrayFit(
+        input_shape=found["input_shape"], target_shape=found["target_shape"],
+        example=example, values=values, note=note
+    )
+
+    return fit
+
+
+def no_example_note(
+    input_shape: list[int], target_shape: list[int]
+) -> str:
+    """
+    数値の配列の形に合う雛形が無いときの案内の文を作る関数
+
+    無い理由の文は ML-Quest の array_example_gap が持つ (データの分析の段階の
+    気付きと同じ理由にするため)
+
+    Parameters
+    ----------
+    input_shape: list[int]
+        1 件の入力の形 (チャンネル, 空間...)
+    target_shape: list[int]
+        1 件の正解の形
+
+    Returns
+    ----------
+    note: str
+        理由と, 自分で組めば使えることを伝える文
+
+    Raises
+    ----------
+    HTTPException
+        ML-Quest が古く array_example_gap が無い場合は 501
+    """
+    # 理由は「…ので」で終わる (合う雛形が無ければ必ず返る)
+    gap = load_library("ml_quest.data", "array_example_gap")
+    reason = gap.array_example_gap(input_shape, target_shape)
+    lead = f"{reason}、" if reason else ""
+    note = (
+        f"{lead}形に合う雛形がありません。正解と同じ形の配列を出すモデルを自分で"
+        "組み立てれば、学習と推論に使えます。"
+    )
+
+    return note
+
+
+def array_target_fit(
+    assembly: Optional[AssemblyParts], dataset: Any
+) -> Optional[ArrayFit]:
+    """
+    数値の配列の問題の, 書き出したデータセットの形に合う雛形を求める関数
+
+    Parameters
+    ----------
+    assembly: Optional[AssemblyParts]
+        受け渡しの部品の組
+    dataset: Any
+        書き出したデータセットの場所 (ML-Quest の handoff の
+        data.project_dataset)
+
+    Returns
+    ----------
+    fit: Optional[ArrayFit]
+        形に合う雛形 (出力の部品が数値の配列でないか, データセットを書き出して
+        いないか読めないときは None. 受け渡しの model.example は書き出す前の
+        データから決めたもので, 書き出し直しで変わることがあるため, 書き出した
+        後はこの値を使う)
+    """
+    # 出力の部品が数値の配列で, 書き出したデータセットがあるときだけ
+    fit = None
+    if assembly is None or assembly.output_part != "array" or not (
+        isinstance(dataset, str) and dataset
+    ):
+        return fit
+    try:
+        eda = load_library("ml_eda", "model_inputs")
+        info = eda.model_inputs(absolute_path(dataset))
+    except (HTTPException, ImportError, *READ_ERRORS):
+        return fit
+    fit = array_fit(info)
+
+    return fit
 
 
 def optional_text(record: dict[str, Any], key: str) -> Optional[str]:
@@ -2624,9 +2822,16 @@ def from_problem(problem_path: Path) -> Optional[ProjectTarget]:
         dataset=str(dataset) if dataset else None,
         problem=name if isinstance(name, str) else None,
         problem_path=str(problem_path),
-        example=recommended_example(problem, stages),
         assembly=assembly_parts(stages)
     )
+    # 数値の配列は, 書き出したデータセットの形に合う雛形 (無ければ理由の案内).
+    # 他は問題の設定の役割に合う雛形
+    fit = array_target_fit(target.assembly, dataset)
+    if fit is None:
+        target.example = recommended_example(problem, stages)
+    else:
+        target.example = known_example(fit.example)
+        target.example_note = fit.note
 
     return target
 
@@ -5286,6 +5491,8 @@ class DatasetOutline(NamedTuple):
     target: Optional[PretrainedRef] = None
     target_kind: Optional[str] = None
     outputs: Optional[int] = None
+    target_shape: Optional[tuple[int, ...]] = None
+    input_shape: Optional[tuple[int, ...]] = None
 
 
 # データセットの説明を読めなかったときの空の値 (何とも比べない)
@@ -5309,8 +5516,10 @@ def dataset_outline(dataset: Optional[str]) -> DatasetOutline:
         image_processor のどれか)),
         target (正解の文を番号にした tokenizer), target_kind (正解の種類),
         outputs (出す値の数. 正解が文なら語彙の数, 時間の区間ならクラスの
-        数). 読めない場合と, ファイル 1 つのデータセット (ランキングと
-        クラスタリング) は NO_OUTLINE
+        数, 数値の配列ならチャンネルの数), target_shape (正解が数値の配列
+        なら 1 件の形), input_shape (入力が 1 つなら 1 件の形). 読めない
+        場合と, ファイル 1 つのデータセット (ランキングとクラスタリング) は
+        NO_OUTLINE
     """
     # 説明だけを読む ML-EDA の入力の求め方 (幅を求めるほどの手間は不要.
     # 読めなければ前処理があるかも分からないので比べない)
@@ -5343,10 +5552,39 @@ def dataset_outline(dataset: Optional[str]) -> DatasetOutline:
     outline = DatasetOutline(
         sources=sources, target=pretrained_ref(info.get("target_tokenizer")),
         target_kind=optional_text(info, "target_kind"),
-        outputs=positive_int(info.get("outputs"))
+        outputs=positive_int(info.get("outputs")),
+        target_shape=positive_ints(info.get("target_shape")),
+        input_shape=only_input_shape(inputs)
     )
 
     return outline
+
+
+def only_input_shape(inputs: Any) -> Optional[tuple[int, ...]]:
+    """
+    入力が 1 つのデータセットの, 1 件の入力の形を返す関数
+
+    Parameters
+    ----------
+    inputs: Any
+        ML-EDA の model_inputs の inputs
+
+    Returns
+    ----------
+    shape: Optional[tuple[int, ...]]
+        件数の次元を除いた形 (入力が 1 つでないか, 決まらない次元があれば
+        None)
+    """
+    # 入力が 2 つ以上なら, 定義のどの入力の形かを決められない
+    shape = None
+    if isinstance(inputs, list) and len(inputs) == 1 and isinstance(
+        inputs[0], dict
+    ):
+        dims = inputs[0].get("shape")
+        if isinstance(dims, (list, tuple)):
+            shape = positive_ints(dims[1:])
+
+    return shape
 
 
 class SourceWords(NamedTuple):
@@ -5676,11 +5914,14 @@ ITEM_NAMES: Mapping[str, str] = MappingProxyType({
 # の数と, 時間の区間は最後の次元を区間のラベルの数と比べる (ML-Quest の
 # 部品は (件数, 並びの長さか刻み, この数) で読む). 音声は 2 番目の次元を
 # 正解の音声のチャンネル数と比べる (ML-Quest の雑音の除去の部品は, 入力と
-# 同じ (件数, チャンネル, 標本の数) で読む). チャンネル数の呼び方は, 雛形の
-# 引数 channels の名前 (ML-ModelControl の ARG_NAMES) から受け取る
+# 同じ (件数, チャンネル, 標本の数) で読む). 数値の配列は 2 番目の次元を
+# 正解の配列のチャンネル数と比べる (ML-Quest の部品は正解と同じ (件数,
+# チャンネル, 空間...) で読む). チャンネル数の呼び方は, 雛形の引数の名前
+# (ML-ModelControl の ARG_NAMES) から受け取る
 WIDTH_AXES: Mapping[str, tuple[int, str]] = MappingProxyType({
     "text": (-1, "語彙の数"), "segments": (-1, "クラスの数"),
     "audio": (1, ARG_NAMES["channels"]),
+    "array": (1, ARG_NAMES["channels_out"]),
 })
 
 
@@ -5702,7 +5943,10 @@ def form_findings(
     ので, 2 番目の次元をデータセットの outputs (チャンネル数) と, 最後の
     次元を最初の入力の最後の次元 (標本の数) と同じにする (ML-Quest の
     雑音の除去の部品は, 正解の波形と同じ (件数, チャンネル, 標本の数) で
-    読むため)
+    読むため). 正解が数値の配列なら, 出力を正解の配列の形 (チャンネルと
+    空間の大きさ) にそろえる (ML-Quest の部品が正解と同じ形で読むため).
+    数値の配列の出力の形は, 定義に書いた例の大きさではなく, 学習で流れる
+    データセットの入力の形で推定する
 
     Parameters
     ----------
@@ -5716,7 +5960,9 @@ def form_findings(
     Returns
     ----------
     found: list[dict[str, Any]]
-        合わない所 (level, id, message. id は outputs.<名前>)
+        合わない所 (level, id, message. id は outputs.<名前>). データ
+        セットの入力の形で計算できないことは, level を warning にして足す
+        (保存は止めない)
     notes: list[str]
         形を推定できず確かめなかった通知
     """
@@ -5743,19 +5989,51 @@ def form_findings(
         word for word, used in (("次元の数", ranks), (last, width))
         if used is not None and word is not None
     )
+    if outline.target_kind == "array" and len(outline.target_shape or ()) > 1:
+        words += "と空間の大きさ"
 
     # 推定できなければ止めない (既製のモデルの設定を読めないなど, 学習で
-    # 止まるとは限らないため)
-    result = inferred_shapes(spec)
+    # 止まるとは限らないため). 数値の配列は, 学習で流すデータセットの入力の
+    # 形で推定し, その形で計算がエラーになれば定義に書いた形で推定する.
+    # 入力が推定の上限を超えるなど, 計算のエラーでなければ定義の形に戻さない
+    # (例の大きさの出力を正解と比べると, 正しいモデルも止めるため)
+    sized = (
+        sized_spec(spec, outline.input_shape)
+        if outline.target_kind == "array" else spec
+    )
+    given = None if sized is spec else shape_text(
+        next(iter(sized["inputs"].values()))["shape"]
+    )
+    result = inferred_shapes(sized)
     value = result["outputs"].get(name)
+    failure: list[dict[str, Any]] = []
+    if given is not None and (
+        value is None or (isinstance(value, dict) and "error" in value)
+    ) and computed_error(result, outputs[name], name):
+        written = inferred_shapes(spec)["outputs"].get(name)
+        if isinstance(written, dict) and "error" not in written:
+            # 計算が止まった最初のノード (無ければ出力の取り出しのエラー)
+            place, why = next((
+                (f"ノード {node}", str(item["error"]))
+                for node, item in result["nodes"].items()
+                if item["status"] == "error"
+            ), (f"出力 {name}", unsized_reason(result, outputs[name], name)))
+            failure = [{
+                "level": "warning", "id": f"outputs.{name}",
+                "message": f"データセットの入力 {given} では{place} を計算"
+                f"できないので、このまま学習すると失敗します: {why}"
+            }]
+            value = written
+            given = None
     if value is None or (isinstance(value, dict) and "error" in value):
         why = unsized_reason(result, outputs[name], name)
-        return [], [*unknown, f"出力 {name} の形を推定できないので、{words}"
-                    f"は確認していません: {why}"]
+        basis = "" if given is None else f"データセットの入力 {given} では"
+        return [], [*unknown, f"{basis}出力 {name} の形を推定できないので、"
+                    f"{words}は確認していません: {why}"]
     why_not = shape_reason(value)
     if why_not is not None:
-        return [], [*unknown,
-                    f"出力 {name} の{words}は確認していません: {why_not}"]
+        return failure, [*unknown, f"出力 {name} の{words}は確認していま"
+                         f"せん: {why_not}"]
     shape = value["shape"]
 
     # 次元の数を先に (違えば最後の次元が何の大きさかも分からないため)
@@ -5770,6 +6048,9 @@ def form_findings(
         }], unknown
     if outline.target_kind == "audio" and width is not None:
         return audio_findings(spec, name, shape, width), unknown
+    if outline.target_kind == "array" and outline.target_shape is not None:
+        found = array_findings(name, shape, outline.target_shape, given)
+        return [*found, *failure], unknown
     if width is None or len(shape) < 2 or shape[-1] == width:
         return [], unknown
 
@@ -5787,6 +6068,51 @@ def form_findings(
     }]
 
     return found, []
+
+
+def sized_spec(
+    spec: dict[str, Any], input_shape: Optional[tuple[int, ...]]
+) -> dict[str, Any]:
+    """
+    定義のただ 1 つの入力の形を, データセットの入力の形に替えた定義を返す関数
+
+    定義に書いた入力の大きさは例で, 学習ではデータセットの大きさが流れる.
+    大きさを保つモデルや割合で広げるモデルは, 入力の大きさで出力の大きさが
+    変わるので, 例の大きさのままでは正しいモデルを止めることがある. 件数が 1
+    の例は 2 にする (大きさが 1 まで縮む所の正規化は, 学習で流れる 2 件以上
+    なら計算できるのに, 1 件ではエラーになることがあるため)
+
+    Parameters
+    ----------
+    spec: dict[str, Any]
+        保存する定義 (書き換えない)
+    input_shape: Optional[tuple[int, ...]]
+        データセットの 1 件の入力の形 (分からなければ None)
+
+    Returns
+    ----------
+    sized: dict[str, Any]
+        形を替えた定義のコピー (入力が 1 つでないか, 次元の数が違うか,
+        形が同じなら元の定義)
+    """
+    # 次元の数が違う入力は, 替えると何の次元か分からなくなるのでそのまま
+    inputs = spec.get("inputs")
+    if input_shape is None or not isinstance(inputs, dict) or (
+        len(inputs) != 1
+    ):
+        return spec
+    name, entry = next(iter(inputs.items()))
+    shape = entry.get("shape") if isinstance(entry, dict) else None
+    if not isinstance(shape, list) or len(shape) != len(input_shape) + 1:
+        return spec
+    if shape[1:] == list(input_shape):
+        return spec
+    count = 2 if shape[0] == 1 else shape[0]
+    sized = {
+        **spec, "inputs": {name: {**entry, "shape": [count, *input_shape]}}
+    }
+
+    return sized
 
 
 def audio_findings(
@@ -5849,6 +6175,100 @@ def audio_findings(
     }]
 
     return found
+
+
+def array_findings(
+    name: str, shape: list[Optional[int]], target_shape: tuple[int, ...],
+    given: Optional[str] = None
+) -> list[dict[str, Any]]:
+    """
+    正解が数値の配列のデータセットで, 定義の最初の出力の形が正解の配列に
+    そろうかを比べる関数
+
+    出力は (件数, チャンネル, 空間...) で, チャンネルと空間の大きさは正解の
+    配列の 1 件の形 (target_shape) と同じにする. 次元の数, チャンネル,
+    空間の軸の順に比べ, 最初に違う所を伝える
+
+    Parameters
+    ----------
+    name: str
+        最初の出力の名前
+    shape: list[Optional[int]]
+        推定した最初の出力の形 (件数の次元を含む)
+    target_shape: tuple[int, ...]
+        正解の配列の 1 件の形 (チャンネル, 空間...)
+    given: Optional[str] = None
+        定義の入力の形をデータセットの形に替えて推定したときの, 替えた形の
+        文字 (定義の形のまま推定したなら None)
+
+    Returns
+    ----------
+    found: list[dict[str, Any]]
+        合わない所 (level, id, message. id は outputs.<名前>)
+    """
+    # 替えた形で推定したなら, 画面のノードに出る形 (定義の形で推定) と違う
+    # 理由も伝える
+    word = WIDTH_AXES["array"][1]
+    wanted = "" if given is None else (
+        f"今の形は、データセットの入力 {given} で計算したものです。"
+    )
+
+    # 正解の配列の形の呼び方 (空間が無い軸は書かない)
+    wanted += f"正解の配列は {target_shape[0]} チャンネル"
+    if len(target_shape) > 1:
+        wanted += f"で、空間の大きさは {size_text(target_shape[1:])} です。"
+    else:
+        wanted += "です。"
+
+    # 次元の数を先に (違えば, 何の次元が違うのか分からないため).
+    # 大きさが決まらない次元 (None) は比べない
+    message = None
+    if len(shape) != len(target_shape) + 1:
+        message = (
+            f"出力 {name} を件数の次元を含めて {len(target_shape) + 1} 次元の"
+            f"形にしてください (今は {shape_text(shape)})。{wanted}"
+        )
+    elif shape[1] not in (None, target_shape[0]):
+        message = (
+            f"出力 {name} の 2 番目の次元 ({word}) を {target_shape[0]} に"
+            f"してください (今は {shape[1]})。{wanted}"
+        )
+    else:
+        for axis, (made, want) in enumerate(
+            zip(shape[2:], target_shape[1:], strict=True), start=3
+        ):
+            if made in (None, want):
+                continue
+            message = (
+                f"出力 {name} の {axis} 番目の次元を {want} にしてください "
+                f"(今は {made})。{wanted}大きさを縮めたり広げたりする部品 "
+                "(stride のある畳み込み、Upsample など) を見直してください。"
+            )
+            break
+    found = [] if message is None else [{
+        "level": "error", "id": f"outputs.{name}", "message": message
+    }]
+
+    return found
+
+
+def size_text(sizes: tuple[int, ...]) -> str:
+    """
+    空間の軸ごとの大きさを, 画面の文に入れる文字にする関数
+
+    Parameters
+    ----------
+    sizes: tuple[int, ...]
+        軸ごとの大きさ
+
+    Returns
+    ----------
+    text: str
+        大きさを × でつないだ文字 (例: 32 × 32)
+    """
+    text = " × ".join(str(size) for size in sizes)
+
+    return text
 
 
 def saved_output_shape(
@@ -6005,8 +6425,13 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
         # 正解が文か, 部品の組で書き出す問題は, 最初の出力の形を比べる
         # (列の予測の形の確認と重ねないため, 合わない所が無いときだけ)
         if not found:
-            found, more = form_findings(outline, target.assembly, body.spec)
-            notes = [*notes, *more]
+            listed, more = form_findings(outline, target.assembly, body.spec)
+            found = [item for item in listed if item["level"] == "error"]
+            # 学習すると失敗する注意は, 保存したら警告に, 止めるなら通知に
+            cautions = [str(item["message"]) for item in listed
+                        if item["level"] == "warning"]
+            notes = [*notes, *more, *(cautions if found else [])]
+            warnings = [*warnings, *cautions]
         kind = "dataset"
         message = (
             "モデルの入力と出力に、データセットと形が合わない所が "

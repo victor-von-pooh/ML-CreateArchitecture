@@ -833,6 +833,31 @@ export function TemplateNote({
   )
 }
 
+/**
+ * 役割に合う雛形が無い理由の通知 (書き出した数値の配列のデータセットの形に合う雛形が無いとき. 理由と,
+ * 自分で組めば使えることは ML-Quest の理由を使ってバックエンドが作る)
+ */
+export function NoTemplateNote({ note }: { note: string }) {
+  const titleId = useId()
+  return (
+    <section aria-labelledby={titleId} className="space-y-2">
+      <StepHeading
+        id={titleId}
+        title={
+          <>
+            <LayoutTemplate size={14} className="text-accent" aria-hidden />
+            役割に合う雛形
+          </>
+        }
+        state="blocked"
+      />
+      <p role="status" className="text-[13px]">
+        {note}
+      </p>
+    </section>
+  )
+}
+
 /** 保存先の決め方の説明 */
 /**
  * 保存先を画面の文に出す短い形. 学習のプロジェクトの下なら「学習のプロジェクトの models/model.yaml」,
@@ -1432,6 +1457,8 @@ export function ProjectDialog({
   const [checked, setChecked] = useState<string | null>(null)
   // 最後に確かめた問題の設定の雛形と, 保存先に定義があるか (無ければ null)
   const [found, setFound] = useState<FoundTemplate | null>(null)
+  // 最後に確かめた問題の設定の, 役割に合う雛形が無い理由 (雛形があるか, 理由が無ければ null)
+  const [noTemplate, setNoTemplate] = useState<string | null>(null)
   // 開かなかった理由は, 描くたびに今の定義と保存先から決める (確かめた時点の理由を残すと,
   // 保存した後も「保存していない変更がある」と出るため)
   const template: Template | null = found && {
@@ -1532,6 +1559,7 @@ export function ProjectDialog({
             }}
           />
         )}
+        {!template && noTemplate && <NoTemplateNote note={noTemplate} />}
         <hr className="border-line" />
         <DatasetSection
           number={numbers.dataset}
@@ -1586,6 +1614,7 @@ export function ProjectDialog({
             setSuggested({ path: target.dataset ?? null, chosen })
             // 雛形は, 新しく始める場合だけ開く (今の定義も保存先の定義も上書きしない)
             const example = target.example ?? null
+            setNoTemplate(example ? null : (target.example_note ?? null))
             const action = templateAction({ example, chosen, fresh, exists: target.exists })
             latestTemplate.current += 1
             load.reset()
@@ -1610,6 +1639,7 @@ export function ProjectDialog({
             latestTemplate.current += 1
             load.reset()
             setFound(null)
+            setNoTemplate(null)
           }}
           onSavingChange={setSaving}
           onResolvingChange={setResolving}

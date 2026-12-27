@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { TemplateNote } from './ProjectDialogs'
+import { NoTemplateNote, TemplateNote } from './ProjectDialogs'
 
 describe('TemplateNote', () => {
   it('開いた雛形は通知だけを出す', () => {
@@ -91,5 +91,16 @@ describe('TemplateNote', () => {
       />,
     )
     expect(screen.getByRole('button', { name: '開いています…' })).toBeDisabled()
+  })
+})
+
+describe('NoTemplateNote', () => {
+  it('雛形が無い理由を「選べません」の表示と一緒に出し, 開くボタンは出さない', () => {
+    render(<NoTemplateNote note="次元の数が違うので、形に合う雛形がありません。" />)
+    expect(screen.getByRole('region', { name: '役割に合う雛形' })).toHaveTextContent('選べません')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '次元の数が違うので、形に合う雛形がありません。',
+    )
+    expect(screen.queryByRole('button')).toBeNull()
   })
 })

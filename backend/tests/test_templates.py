@@ -63,6 +63,56 @@ def test_match_bundled(client: TestClient, name: str) -> None:
         assert len(arg["places"]) == len(TEMPLATE_ARGS[name][arg["name"]])
 
 
+def test_array_template_places(client: TestClient) -> None:
+    """
+    数値の配列の雛形の, 並びの 1 つの要素を書き換える場所 (種類 item) を
+    API が (引数の名前, 並びの番号) で返し, 渡した大きさに書き換えることを
+    確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+
+    Returns
+    ----------
+    None
+    """
+    # 高さと幅は, 4 つの Upsample の size の 1 つ目と 2 つ目
+    spec = load_example("field_to_field_2d")
+    match = client.post("/api/templates/match", json={"spec": spec}).json()
+    places = {arg["name"]: arg["places"] for arg in match["args"]}
+    assert places["height"][0] == {
+        "kind": "item", "owner": "up1", "key": ["size", 0], "scale": 1
+    }
+    assert [place["key"] for place in places["width"]] == [["size", 1]] * 4
+
+    # 2 チャンネルを 24 × 16 で出す形に書き換える
+    response = client.post(
+        "/api/templates/adapt",
+        json={
+            "spec": spec, "name": "field_to_field_2d",
+            "values": {"channels_out": 2, "height": 24, "width": 16}
+        }
+    )
+    assert response.status_code == 200, response.text
+    adapted = response.json()
+    nodes = adapted["spec"]["nodes"]
+    assert nodes["head"]["params"]["out_channels"] == 2
+    assert [nodes[name]["params"]["size"]
+            for name in ("up1", "up2", "up3", "up_x")] == [[24, 16]] * 4
+    assert [(arg["name"], arg["after"]) for arg in adapted["args"]] == [
+        ("channels_out", 2), ("height", 24), ("width", 16)
+    ]
+    assert adapted["args"][1]["places"][0]["key"] == ["size", 0]
+
+    # 書き換えた後も, 今の値を雛形の引数として読める
+    again = client.post("/api/templates/match", json={"spec": adapted["spec"]})
+    assert {arg["name"]: arg["value"] for arg in again.json()["args"]} == {
+        "channels_in": 1, "channels_out": 2, "height": 24, "width": 16
+    }
+
+
 def test_match_ignores_layout(client: TestClient) -> None:
     """
     位置, 名前, 説明, 入力の形と型を変えても雛形とみなし, 一度書き換えた

@@ -13,6 +13,8 @@ const dataset = fileURLToPath(new URL('.work/dataset', import.meta.url))
 const masks = fileURLToPath(new URL('.work/masks', import.meta.url))
 // 128 点の観測の点群から 64 点の点群を当てるファイルの組 (バージョン 2)
 const clouds = fileURLToPath(new URL('.work/clouds', import.meta.url))
+// 8 × 8 の 1 チャンネルの場から 12 × 16 の 2 チャンネルの場を当てる数値の配列のデータセット
+const arrays = fileURLToPath(new URL('.work/arrays', import.meta.url))
 const project = fileURLToPath(new URL('.work/project', import.meta.url))
 const modelFile = `${project}/models/model.yaml`
 // 役割に合う雛形 (two_tower_retrieval) のある問題の設定のプロジェクト
@@ -241,6 +243,39 @@ test('同梱の点群の例を, ファイルの組のデータセットの入力
     '雛形の引数 points_out (出す点の数) は 64 のままです',
   )
   await again.getByRole('button', { name: '閉じる' }).click()
+})
+
+test('同梱の数値の配列の例を, 数値の配列のデータセットのチャンネル数と出す配列の大きさに合わせる', async ({
+  page,
+}) => {
+  await openEditor(page)
+  await page.getByRole('button', { name: '開く', exact: true }).click()
+  await page.getByRole('button', { name: 'field_to_field_2d', exact: true }).click()
+  await expect(page.locator('[data-id="head"]')).toContainText('[4, 1, 32, 32]', {
+    timeout: 20_000,
+  })
+
+  const dialog = await openDialog(page)
+  const section = dialog.getByRole('region', { name: 'データセットから入力と出力を作る' })
+  await section.getByLabel('データセットのフォルダ').fill(arrays)
+  await section.getByRole('button', { name: '入力と出力を作る' }).click()
+
+  // 入力の形と正解の形を伝え, 出すチャンネル数と高さと幅を雛形の書き換えで関わる場所にそろえて入れる
+  const result = section.getByRole('status')
+  await expect(result).toContainText('入力 x [4, 1, 8, 8]')
+  await expect(result).toContainText('正解の形 [2, 12, 16]')
+  await expect(result).toContainText(
+    '雛形の引数 channels_out (出すチャンネル数) を 1 から 2 にしました (head の out_channels、skip の out_channels)',
+  )
+  await expect(result).toContainText(
+    '雛形の引数 height (出す配列の高さ) を 32 から 12 にしました (up1 の size の 1 番目、up2 の size の 1 番目、up3 の size の 1 番目、up_x の size の 1 番目)',
+  )
+  await expect(result).toContainText('雛形の引数 width (出す配列の幅) を 32 から 16 にしました')
+  await dialog.getByRole('button', { name: '閉じる' }).click()
+  await expect(page.locator('[data-id="head"]')).toContainText('[4, 2, 12, 16]', {
+    timeout: 20_000,
+  })
+  await expect(decide(page)).toContainText('エラー 0 件')
 })
 
 test('同梱の拡散の例に表のデータセットを入れると, 残す時刻の入力のバッチをそろえて形が出る', async ({

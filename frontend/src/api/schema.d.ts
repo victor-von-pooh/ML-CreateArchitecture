@@ -853,6 +853,36 @@ export interface components {
             /** Home */
             home: string;
         };
+        /** ArrayFit */
+        ArrayFit: {
+            /**
+             * Input Shape
+             * @description 1 件の入力の形 (チャンネル, 空間...)
+             */
+            input_shape: number[];
+            /**
+             * Target Shape
+             * @description 1 件の正解の形 (チャンネル, 空間...)
+             */
+            target_shape: number[];
+            /**
+             * Example
+             * @description 形に合う雛形 (ML-ModelControl の同梱の例の名前. 合うものが無ければ無し)
+             */
+            example?: string | null;
+            /**
+             * Values
+             * @description 雛形の引数の名前ごとの, 形から求めた値 (array_values. 雛形が無いか, 値を求められなければ無し)
+             */
+            values?: {
+                [key: string]: number;
+            } | null;
+            /**
+             * Note
+             * @description 形に合う雛形が無い理由か, 値を求められなかった理由の案内
+             */
+            note?: string | null;
+        };
         /** AssemblyParts */
         AssemblyParts: {
             /**
@@ -1000,6 +1030,8 @@ export interface components {
             target_tokenizer?: components["schemas"]["PretrainedRef"] | null;
             /** Outputs */
             outputs?: number | null;
+            /** @description 正解が数値の配列のデータセットの, 入力と正解の形と, 形に合う雛形の引数の値 (他の種類のデータセットは無し) */
+            array?: components["schemas"]["ArrayFit"] | null;
             /** @description 表の生成の問題の設定で, 入力と出力の幅にしたエンコード後の列数 (他の種類の問題では無し) */
             table?: components["schemas"]["TableWidth"] | null;
             /** @description ランキングの問題の設定で, 入力 user と item の大きさにした学習用のユーザーとアイテムの数 (他の種類の問題では無し) */
@@ -1589,7 +1621,7 @@ export interface components {
             notes?: string[];
             /**
              * Warnings
-             * @description 既製のモデルのリビジョンがデータセットの前処理と同じ中身かを確かめられなかった警告 (どちらかがコミットのハッシュでない場合)
+             * @description 既製のモデルのリビジョンがデータセットの前処理と同じ中身かを確かめられなかった警告 (どちらかがコミットのハッシュでない場合) と, データセットの入力の形では計算できない警告
              */
             warnings?: string[];
         };
@@ -1623,6 +1655,11 @@ export interface components {
              * @description 問題の設定の役割に合う雛形 (ML-ModelControl の同梱の例の名前. 合うものが無ければ無し)
              */
             example?: string | null;
+            /**
+             * Example Note
+             * @description 役割に合う雛形が無い理由の案内 (書き出した数値の配列のデータセットの形に合う雛形が無いときだけ. 他は無し)
+             */
+            example_note?: string | null;
             /** @description 型 assembly の問題で使う部品の組 (ML-Quest の受け渡しの assembly. 型 assembly でない問題と, 問題の記録から決めていない保存先は無し) */
             assembly?: components["schemas"]["AssemblyParts"] | null;
             /**
@@ -1775,7 +1812,10 @@ export interface components {
             /** Owner */
             owner: string;
             /** Key */
-            key: number | string;
+            key: number | string | [
+                string,
+                number
+            ];
             /** Scale */
             scale: number;
         };
