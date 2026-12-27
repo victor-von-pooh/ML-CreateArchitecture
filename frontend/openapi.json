@@ -950,6 +950,71 @@
         ],
         "title": "AppInfo"
       },
+      "ArrayFit": {
+        "properties": {
+          "input_shape": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Input Shape",
+            "description": "1 件の入力の形 (チャンネル, 空間...)"
+          },
+          "target_shape": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Target Shape",
+            "description": "1 件の正解の形 (チャンネル, 空間...)"
+          },
+          "example": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Example",
+            "description": "形に合う雛形 (ML-ModelControl の同梱の例の名前. 合うものが無ければ無し)"
+          },
+          "values": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Values",
+            "description": "雛形の引数の名前ごとの, 形から求めた値 (array_values. 雛形が無いか, 値を求められなければ無し)"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "形に合う雛形が無い理由と, 値を求められなかった理由の案内"
+          }
+        },
+        "type": "object",
+        "required": [
+          "input_shape",
+          "target_shape"
+        ],
+        "title": "ArrayFit"
+      },
       "AssemblyParts": {
         "properties": {
           "output_part": {
@@ -1317,6 +1382,17 @@
               }
             ],
             "title": "Outputs"
+          },
+          "array": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArrayFit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "正解が数値の配列のデータセットの, 入力と正解の形と, 形に合う雛形の引数の値 (他の種類のデータセットは無し)"
           },
           "table": {
             "anyOf": [
@@ -2807,6 +2883,18 @@
             ],
             "title": "Example",
             "description": "問題の設定の役割に合う雛形 (ML-ModelControl の同梱の例の名前. 合うものが無ければ無し)"
+          },
+          "example_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Example Note",
+            "description": "役割に合う雛形が無い理由の案内 (書き出した数値の配列のデータセットの形に合う雛形が無いときだけ. 他は無し)"
           },
           "assembly": {
             "anyOf": [

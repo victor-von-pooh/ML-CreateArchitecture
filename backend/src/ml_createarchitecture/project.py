@@ -24,7 +24,13 @@ from typing import Any, NamedTuple, Optional
 
 import yaml
 from fastapi import APIRouter, HTTPException, Request
-from ml_modelcontrol import ARG_NAMES, get_unit, infer, list_examples
+from ml_modelcontrol import (
+    ARG_NAMES,
+    array_values,
+    get_unit,
+    infer,
+    list_examples,
+)
 from ml_modelcontrol.spec import parse_ref
 from pydantic import BaseModel, Field, ValidationError
 
@@ -414,6 +420,32 @@ class DemandWidth(BaseModel):
     )
 
 
+class ArrayFit(BaseModel):
+    # 数値の配列のデータセットの形と, その形に合う雛形 (ML-Quest の
+    # array_model_example と ML-ModelControl の array_values が決める)
+    input_shape: list[int] = Field(
+        description="1 件の入力の形 (チャンネル, 空間...)"
+    )
+    target_shape: list[int] = Field(
+        description="1 件の正解の形 (チャンネル, 空間...)"
+    )
+    example: Optional[str] = Field(
+        default=None,
+        description="形に合う雛形 (ML-ModelControl の同梱の例の名前. 合う"
+        "ものが無ければ無し)"
+    )
+    values: Optional[dict[str, int]] = Field(
+        default=None,
+        description="雛形の引数の名前ごとの, 形から求めた値 (array_values. "
+        "雛形が無いか, 値を求められなければ無し)"
+    )
+    note: Optional[str] = Field(
+        default=None,
+        description="形に合う雛形が無い理由と, 値を求められなかった理由の"
+        "案内"
+    )
+
+
 class DatasetInputs(BaseModel):
     # データセットの場所と, ML-EDA の model_inputs の結果
     path: str
@@ -433,6 +465,11 @@ class DatasetInputs(BaseModel):
         "ないデータセットは無し)"
     )
     outputs: Optional[int] = None
+    array: Optional[ArrayFit] = Field(
+        default=None,
+        description="正解が数値の配列のデータセットの, 入力と正解の形と, "
+        "形に合う雛形の引数の値 (他の種類のデータセットは無し)"
+    )
     table: Optional[TableWidth] = Field(
         default=None,
         description="表の生成の問題の設定で, 入力と出力の幅にしたエンコード後の"
@@ -522,6 +559,11 @@ class ProjectTarget(BaseModel):
         default=None,
         description="問題の設定の役割に合う雛形 (ML-ModelControl の"
         "同梱の例の名前. 合うものが無ければ無し)"
+    )
+    example_note: Optional[str] = Field(
+        default=None,
+        description="役割に合う雛形が無い理由の案内 (書き出した数値の配列の"
+        "データセットの形に合う雛形が無いときだけ. 他は無し)"
     )
     assembly: Optional[AssemblyParts] = Field(
         default=None,
@@ -2059,7 +2101,8 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
             target_tokenizer=pretrained_ref(info.get("target_tokenizer")),
             outputs=outputs if isinstance(outputs, int)
             and not isinstance(outputs, bool) and outputs > 0 else None,
-            table=table, anomaly=anomaly, uplift=uplift,
+            array=array_fit(info), table=table, anomaly=anomaly,
+            uplift=uplift,
             price=price, demand=demand,
             based=None if problem is None else based_method(problem),
             offsets={} if problem is None else contract_offsets(problem)
@@ -2112,6 +2155,137 @@ def contract_offsets(problem: Any) -> dict[str, int]:
             offsets[str(item.get("name"))] = offset
 
     return offsets
+
+
+def array_fit(info: Any) -> Optional[ArrayFit]:
+    """
+    数値の配列のデータセットの形から, 合う雛形と引数の値を求める関数
+
+    雛形は ML-Quest の array_model_example が, 引数の値は ML-ModelControl の
+    array_values が決める (規則はこのアプリに写さない). チャンネルの軸の
+    読み方はデータの分析の段階で替えられるので, 問題の設定の受け渡しの
+    model.example でなく, 書き出したデータセットの形から決める
+
+    Parameters
+    ----------
+    info: Any
+        ML-EDA の model_inputs の結果
+
+    Returns
+    ----------
+    fit: Optional[ArrayFit]
+        入力と正解の形と, 合う雛形, 引数の値, 雛形が無いか値を求められない
+        ときの案内. 正解が数値の配列のデータセットでないか, ML-Quest が
+        無いか古いときは None (雛形を勧めるだけなので, 止めない)
+    """
+    # 正解が数値の配列のデータセットだけ
+    fit = None
+    if not isinstance(info, dict) or info.get("target_kind") != "array":
+        return fit
+    try:
+        quest = load_library("ml_quest", "array_model_example")
+        found = quest.array_model_example(info)
+    except (HTTPException, *READ_ERRORS):
+        return fit
+    if found is None:
+        return fit
+
+    # 雛形があれば引数の値を (形が合わなければ理由を案内に), 無ければ理由を
+    # 案内に
+    example = found["example"]
+    values = None
+    note = None
+    if example is None:
+        note = no_example_note(found["input_shape"], found["target_shape"])
+    else:
+        try:
+            values = array_values(
+                example, found["input_shape"], found["target_shape"]
+            )
+        except ValueError as error:
+            note = str(error)
+    fit = ArrayFit(
+        input_shape=found["input_shape"], target_shape=found["target_shape"],
+        example=example, values=values, note=note
+    )
+
+    return fit
+
+
+def no_example_note(
+    input_shape: list[int], target_shape: list[int]
+) -> str:
+    """
+    数値の配列の形に合う雛形が無いときの案内の文を作る関数
+
+    無い理由の文は ML-Quest の array_example_gap が持つ (データの分析の段階の
+    気付きと同じ理由にするため)
+
+    Parameters
+    ----------
+    input_shape: list[int]
+        1 件の入力の形 (チャンネル, 空間...)
+    target_shape: list[int]
+        1 件の正解の形
+
+    Returns
+    ----------
+    note: str
+        理由と, 自分で組めば使えることを伝える文
+
+    Raises
+    ----------
+    HTTPException
+        ML-Quest が古く array_example_gap が無い場合は 501
+    """
+    # 理由は「…ので」で終わる (合う雛形が無ければ必ず返る)
+    gap = load_library("ml_quest.data", "array_example_gap")
+    reason = gap.array_example_gap(input_shape, target_shape)
+    lead = f"{reason}、" if reason else ""
+    note = (
+        f"{lead}選べる雛形がありません。正解と同じ形の配列を出すモデルを自分で"
+        "組み立てれば、学習と推論に使えます。"
+    )
+
+    return note
+
+
+def array_target_fit(
+    assembly: Optional[AssemblyParts], dataset: Any
+) -> Optional[ArrayFit]:
+    """
+    数値の配列の問題の, 書き出したデータセットの形に合う雛形を求める関数
+
+    Parameters
+    ----------
+    assembly: Optional[AssemblyParts]
+        受け渡しの部品の組
+    dataset: Any
+        書き出したデータセットの場所 (ML-Quest の handoff の
+        data.project_dataset)
+
+    Returns
+    ----------
+    fit: Optional[ArrayFit]
+        形に合う雛形 (出力の部品が数値の配列でないか, データセットを書き出して
+        いないか読めないときは None. 受け渡しの model.example は書き出す前の
+        データから決めたもので, 書き出し直しで変わることがあるため, 書き出した
+        後はこの値を使う)
+    """
+    # 出力の部品が数値の配列で, 書き出したデータセットがあるときだけ
+    fit = None
+    if assembly is None or assembly.output_part != "array" or not (
+        isinstance(dataset, str) and dataset
+    ):
+        return fit
+    try:
+        eda = load_library("ml_eda", "model_inputs")
+        info = eda.model_inputs(absolute_path(dataset))
+    except (HTTPException, ImportError, *READ_ERRORS):
+        return fit
+    fit = array_fit(info)
+
+    return fit
 
 
 def optional_text(record: dict[str, Any], key: str) -> Optional[str]:
@@ -2624,9 +2798,16 @@ def from_problem(problem_path: Path) -> Optional[ProjectTarget]:
         dataset=str(dataset) if dataset else None,
         problem=name if isinstance(name, str) else None,
         problem_path=str(problem_path),
-        example=recommended_example(problem, stages),
         assembly=assembly_parts(stages)
     )
+    # 数値の配列は, 書き出したデータセットの形に合う雛形 (無ければ理由の案内).
+    # 他は問題の設定の役割に合う雛形
+    fit = array_target_fit(target.assembly, dataset)
+    if fit is None:
+        target.example = recommended_example(problem, stages)
+    else:
+        target.example = known_example(fit.example)
+        target.example_note = fit.note
 
     return target
 
