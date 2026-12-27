@@ -576,6 +576,11 @@ class ProjectTarget(BaseModel):
         description="名前の保存先が既定の保存先 (記録か config の "
         "model.spec) と同じファイルか"
     )
+    composed: bool = Field(
+        default=False,
+        description="式で組み立てる課題のプロジェクトか (モデルが受け取る"
+        "ものと出すものを式が決めるので, データセットの入力と比べない)"
+    )
 
 
 class ProblemEntry(BaseModel):
@@ -596,6 +601,11 @@ class ProblemEntry(BaseModel):
     example: Optional[str] = Field(
         default=None,
         description="役割に合う雛形 (ML-ModelControl の同梱の例の名前)"
+    )
+    composed: bool = Field(
+        default=False,
+        description="式で組み立てる課題のプロジェクトか (モデルの入力を"
+        "データセットの入力と比べない)"
     )
 
 
@@ -2822,7 +2832,8 @@ def from_problem(problem_path: Path) -> Optional[ProjectTarget]:
         dataset=str(dataset) if dataset else None,
         problem=name if isinstance(name, str) else None,
         problem_path=str(problem_path),
-        assembly=assembly_parts(stages)
+        assembly=assembly_parts(stages),
+        composed=bool(config_networks(root))
     )
     # 数値の配列は, 書き出したデータセットの形に合う雛形 (無ければ理由の案内).
     # 他は問題の設定の役割に合う雛形
@@ -3070,7 +3081,8 @@ def resolve_target(text: str, name: Optional[str] = None) -> ProjectTarget:
             )
         found = ProjectTarget(
             path=str(spec_path), source="project", exists=spec_path.exists(),
-            project=str(path), dataset=config_dataset(path)
+            project=str(path), dataset=config_dataset(path),
+            composed=bool(config_networks(path))
         )
     target = check_target(with_name(found, name))
 
@@ -3100,6 +3112,55 @@ def with_name(target: ProjectTarget, name: Optional[str]) -> ProjectTarget:
     return chosen
 
 
+def read_config(project: Path) -> Any:
+    """
+    プロジェクトの骨組みの config を読む関数
+
+    Parameters
+    ----------
+    project: Path
+        プロジェクトのディレクトリ
+
+    Returns
+    ----------
+    config: Any
+        config の中身 (読めなければ None)
+    """
+    try:
+        config = yaml.safe_load(
+            (project / PROJECT_CONFIG).read_text(encoding="utf-8")
+        )
+    except (OSError, UnicodeDecodeError, yaml.YAMLError):
+        config = None
+
+    return config
+
+
+def config_networks(project: Path) -> dict[str, dict[str, Any]]:
+    """
+    骨組みの config の networks を返す関数
+
+    networks は, 式で組み立てる課題の config だけにある. モデルごとに, 定義
+    の場所 (spec) と, 式がモデルに渡すもの (inputs), 式がモデルから受け取る
+    もの (outputs) を持つ
+
+    Parameters
+    ----------
+    project: Path
+        プロジェクトのディレクトリ
+
+    Returns
+    ----------
+    networks: dict[str, dict[str, Any]]
+        モデルの名前から networks の 1 行 (式で組み立てる課題でなければ空)
+    """
+    rows = section(read_config(project), "networks")
+    networks = {str(name): row for name, row in rows.items()
+                if isinstance(row, dict)}
+
+    return networks
+
+
 def config_dataset(project: Path) -> Optional[str]:
     """
     骨組みの config の data.dataset を, プロジェクトのディレクトリからの
@@ -3119,14 +3180,7 @@ def config_dataset(project: Path) -> Optional[str]:
         データセットの場所 (config を読めないか, 書いていなければ None)
     """
     # 候補に出すだけなので, 読めない config は黙って候補無し
-    try:
-        config = yaml.safe_load(
-            (project / PROJECT_CONFIG).read_text(encoding="utf-8")
-        )
-    except (OSError, UnicodeDecodeError, yaml.YAMLError):
-        dataset = None
-        return dataset
-    value = section(config, "data").get("dataset")
+    value = section(read_config(project), "data").get("dataset")
     if not isinstance(value, str) or not value.strip():
         dataset = None
         return dataset
@@ -3153,14 +3207,7 @@ def config_spec(project: Path) -> Path:
         プロジェクトからのモデルの定義の場所
     """
     # 読めない config と書いていない場合は既定の models/model.yaml
-    try:
-        config = yaml.safe_load(
-            (project / PROJECT_CONFIG).read_text(encoding="utf-8")
-        )
-    except (OSError, UnicodeDecodeError, yaml.YAMLError):
-        spec = DEFAULT_SPEC
-        return spec
-    value = section(config, "model").get("spec")
+    value = section(read_config(project), "model").get("spec")
     spec = (Path(value) if isinstance(value, str) and value.strip()
             else DEFAULT_SPEC)
 
@@ -3415,6 +3462,7 @@ def problem_entry(path: Path) -> ProblemEntry:
     entry.dataset = target.dataset
     entry.target = target.path
     entry.example = target.example
+    entry.composed = target.composed
 
     return entry
 
@@ -4580,6 +4628,133 @@ def contract_findings(
     notes += unsized
 
     return found, notes, widths
+
+
+def port_shape(
+    port: Any, names: dict[str, Any], given: Optional[list[Optional[int]]]
+) -> Optional[list[Optional[int]]]:
+    """
+    式がモデルに渡すものの形を, バッチの次元を足して返す関数
+
+    Parameters
+    ----------
+    port: Any
+        config の networks の inputs の 1 つ (shape は 1 件の形, data は形を
+        まねるデータの名前)
+    names: dict[str, Any]
+        config の data.names (式で使う名前から, データセットの中の名前)
+    given: Optional[list[Optional[int]]]
+        データセットの 1 件の中身 x の形 (分からなければ None)
+
+    Returns
+    ----------
+    shape: Optional[list[Optional[int]]]
+        形 (先頭はバッチの None. データを読むまで決まらなければ None)
+    """
+    # 形の書いていないものは, データの 1 件の中身を渡すときだけ形が分かる
+    sizes = port.get("shape") if isinstance(port, dict) else None
+    if isinstance(sizes, list):
+        shape: Optional[list[Optional[int]]] = [None, *sizes]
+        return shape
+    source = port.get("data") if isinstance(port, dict) else None
+    shape = given if source is not None and names.get(source) == "x" else None
+
+    return shape
+
+
+def formula_findings(
+    target: ProjectTarget, spec: dict[str, Any]
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """
+    式で組み立てる課題で, 定義の入力と出力が, 式がモデルに渡すものとモデル
+    から受け取るものに合うかを確かめる関数
+
+    学習のスクリプトは, 式に書いた順にモデルへ渡す. このため, 名前は比べず
+    に, 数と, 並び順の同じもの同士の形を比べる
+
+    Parameters
+    ----------
+    target: ProjectTarget
+        保存先
+    spec: dict[str, Any]
+        保存する定義
+
+    Returns
+    ----------
+    found: list[dict[str, Any]]
+        合わない所 (level, id, message. id は直す場所)
+    notes: list[str]
+        形を確かめなかった理由
+    """
+    # 保存先の定義を読むモデル (学習に使わない名前の保存先は確認無し)
+    if target.project is None:
+        return [], []
+    root = Path(target.project)
+    config = read_config(root)
+    row = next((
+        item for item in config_networks(root).values()
+        if isinstance(item.get("spec"), str)
+        and same_file((root / item["spec"]).resolve(), Path(target.path))
+    ), None)
+    if row is None:
+        return [], []
+
+    # 渡すものと受け取るものの数 (入力の数が違えば, 形は比べない)
+    found = []
+    for key, label, verb in (("inputs", "入力", "に渡すもの"),
+                             ("outputs", "出力", "から受け取るもの")):
+        wanted, listed = section(row, key), section(spec, key)
+        if len(wanted) != len(listed):
+            found.append({
+                "level": "error", "id": key,
+                "message": (f"式がこのモデル{verb}は {len(wanted)} つ "
+                            f"({'、'.join(map(str, wanted))}) です。定義の"
+                            f"{label}を {len(wanted)} つにしてください (今は "
+                            f"{len(listed)} つ)。")
+            })
+    ports, inputs = section(row, "inputs"), section(spec, "inputs")
+    if len(ports) != len(inputs):
+        return found, []
+
+    # データの 1 件の中身を渡すモデルだけ, データセットを読む (読めなくても
+    # 保存は継続. 確認を助けるもののため)
+    given, notes = None, []
+    if target.dataset is not None and any(
+        isinstance(port, dict) and "shape" not in port
+        for port in ports.values()
+    ):
+        try:
+            items = read_dataset_inputs(DatasetBody(
+                path=target.dataset, problem=target.problem_path
+            )).inputs
+            given = next((item.dataset_shape for item in items
+                          if item.name == "x"), None)
+        except Exception as error:
+            notes = [f"記録されているデータセット {target.dataset} を読めない"
+                     f"ため、入力の形は確認していません: "
+                     f"{dataset_reason(error)}"]
+
+    # 並び順の同じもの同士の形 (先頭のバッチと, 決まらない次元は比べない)
+    names = section(section(config, "data"), "names")
+    for (name, port), (own, entry) in zip(
+        ports.items(), inputs.items(), strict=True
+    ):
+        dims = port_shape(port, names, given)
+        shape = entry.get("shape") if isinstance(entry, dict) else None
+        if dims is None or not isinstance(shape, list):
+            continue
+        if len(shape) != len(dims) or any(
+            at > 0 and dim is not None and dim != shape[at]
+            for at, dim in enumerate(dims)
+        ):
+            found.append({
+                "level": "error", "id": f"inputs.{own}",
+                "message": (f"入力 {own} の形を、式が渡す {name} の形 "
+                            f"{shape_text(dims)} にしてください (今は "
+                            f"{shape_text(shape)})。")
+            })
+
+    return found, notes
 
 
 def learned_levels(problem: Any) -> Optional[int]:
@@ -6432,7 +6607,10 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
     # (学習を始めてから食い違いに気付かないため. 直さずに書く指定では確認
     # 無し)
     if not found and not body.accept_contract:
-        found, notes, widths = contract_findings(target, body.spec)
+        if target.composed:
+            found, notes = formula_findings(target, body.spec)
+        else:
+            found, notes, widths = contract_findings(target, body.spec)
         message = (
             "モデルの入力と出力に、学習スクリプトの雛形が読む形と"
             f"合わない所が {len(found)} 件あります。直してから保存するか、"
@@ -6441,8 +6619,9 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
         kind = "contract"
 
     # 入力の形をデータセットで決める骨組みは, データセットの形と比べる
-    # (約束が無く, 学習を始めてから初めて食い違いに気付くため)
-    if not found and not body.accept_contract and (
+    # (約束が無く, 学習を始めてから初めて食い違いに気付くため). 式で組み立て
+    # る課題は比べない (データセットの入力をそのままモデルに渡さないため)
+    if not found and not body.accept_contract and not target.composed and (
         target.problem_path is not None
     ):
         found, more = column_findings(

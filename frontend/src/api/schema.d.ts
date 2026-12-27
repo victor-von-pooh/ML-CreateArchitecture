@@ -1729,6 +1729,12 @@ export interface components {
              * @description 役割に合う雛形 (ML-ModelControl の同梱の例の名前)
              */
             example?: string | null;
+            /**
+             * Composed
+             * @description 式で組み立てる課題のプロジェクトか (モデルの入力をデータセットの入力と比べない)
+             * @default false
+             */
+            composed: boolean;
         };
         /** ProblemList */
         ProblemList: {
@@ -1852,6 +1858,12 @@ export interface components {
              * @default false
              */
             default: boolean;
+            /**
+             * Composed
+             * @description 式で組み立てる課題のプロジェクトか (モデルが受け取るものと出すものを式が決めるので, データセットの入力と比べない)
+             * @default false
+             */
+            composed: boolean;
         };
         /** RankSize */
         RankSize: {

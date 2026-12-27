@@ -31,6 +31,7 @@ function entryOf(id: string, name: string, reason: string | null = null): Proble
     dataset: reason === null ? `${project}/outputs/dataset` : null,
     target: reason === null ? `${project}/models/model.yaml` : null,
     example: null,
+    composed: false,
   }
 }
 
@@ -68,6 +69,14 @@ const CHECKED = {
   yaml: '',
 }
 
+/** 式で組み立てる課題にする問題の識別子 (試しごとに空に戻す) */
+let composedIds: string[] = []
+
+/** 式で組み立てる課題にした問題か */
+function composedProblem(entry: ProblemEntry): boolean {
+  return composedIds.includes(entry.path.split('/').at(-2)!)
+}
+
 /** 保存先を確かめた結果 (保存場所の問題の設定か, 保存場所の外のプロジェクトのディレクトリ) */
 function targetOf(text: string): ProjectTarget {
   const entry = PROBLEMS.problems.find((item) => item.path === text)
@@ -82,6 +91,7 @@ function targetOf(text: string): ProjectTarget {
       problem_path: entry.path,
       example: null,
       default: false,
+      composed: composedProblem(entry),
     }
   }
   return {
@@ -94,6 +104,7 @@ function targetOf(text: string): ProjectTarget {
     problem_path: `${text}/problem.yaml`,
     example: null,
     default: false,
+    composed: false,
   }
 }
 
@@ -136,7 +147,13 @@ function stubApi(
     if (path === '/units') return Response.json([])
     if (path === '/check') return Response.json(CHECKED)
     if (path === '/models' || path === '/examples') return Response.json([])
-    if (path === '/problems') return Response.json(PROBLEMS)
+    if (path === '/problems') {
+      const problems = PROBLEMS.problems.map((entry) => ({
+        ...entry,
+        composed: composedProblem(entry),
+      }))
+      return Response.json({ ...PROBLEMS, problems })
+    }
     if (path.startsWith('/progress?')) {
       return typeof progress === 'number'
         ? new Response(JSON.stringify({ detail: '読めません' }), { status: progress })
@@ -244,6 +261,7 @@ beforeEach(() => {
   )
   window.localStorage.clear()
   recordedModels = {}
+  composedIds = []
   readGate = null
   recordedName = null
   document.documentElement.classList.remove('dark')
@@ -317,6 +335,33 @@ describe('データセットの入力の形の食い違い', () => {
     })
     return { dialog, saving, data }
   }
+
+  it('式で組み立てる課題では比べず, そのまま保存できる', async () => {
+    composedIds = ['aaaaaaaaaaaa']
+    const { dialog, saving, data } = await openWithRecorded(IMAGE_INPUTS)
+    // 作る欄は出さない (押すと, 式に合う定義の入力がデータセットの入力に替わるため)
+    expect(within(data).getByText('不要')).toBeInTheDocument()
+    expect(within(data).getByText(/問題の設定で書いた式が決めます/)).toBeInTheDocument()
+    expect(within(data).queryByRole('button')).toBeNull()
+    expect(screen.queryByText(BAND)).toBeNull()
+    fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
+    expect(await within(dialog).findByText(/保存しました/)).toBeInTheDocument()
+  })
+
+  it('式で組み立てる課題から他の課題に選び替えると, また比べて保存を止める', async () => {
+    composedIds = ['aaaaaaaaaaaa']
+    const { dialog, data } = await openWithRecorded(IMAGE_INPUTS)
+    expect(within(data).getByText('不要')).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByText('問題から選ぶ'))
+    fireEvent.click(await within(dialog).findByRole('button', { name: /解約の予測/ }))
+    await within(data).findByText(/今の定義の入力の形が、データセットと合いません/)
+    const saving = await within(dialog).findByRole('group', { name: '保存先' })
+    expect(within(saving).getByRole('button', { name: 'この場所に保存' })).toBeDisabled()
+    // データセットの欄は, 選び替えた課題の場所
+    expect(within(data).getByRole('textbox', { name: 'データセットのフォルダ' })).toHaveValue(
+      '/work/bbbbbbbbbbbb/outputs/dataset',
+    )
+  })
 
   it('ダイアログでは, 定義の入力がデータセットと合わなければ保存を止め, 理由を出す', async () => {
     const { saving, data } = await openWithRecorded(IMAGE_INPUTS)
