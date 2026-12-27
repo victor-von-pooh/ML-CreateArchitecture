@@ -38,6 +38,7 @@ import {
   subgraphCheckTarget,
   writeSubgraph,
 } from './lib/subgraph'
+import { carriedText, useCarried } from './lib/carried'
 import { applyDatasetInputs, datasetSummary, sameDefinition } from './lib/dataset'
 import { useDebounced } from './lib/debounce'
 import { failedNodes, formatTime, withoutEnd } from './lib/format'
@@ -410,6 +411,8 @@ function Editor() {
   }
   // 問題に記録したデータセットの入力の形と今の定義の入力が違うときの通知
   const mismatch = useDatasetMismatch(project, whole)
+  // 前の問題で選んだモデルの定義を, 引き継いだかと引き継がなかった理由 (頼まれていない問題は無し)
+  const carriedRead = useCarried(project)
   // 画面の定義がどの問題のものか (最後に画面へ開いた問題. 問題を選んでいない間の定義は null).
   // 素早く替えたときに, 画面に開いていない問題の下書きへ別の問題の定義を書かないため
   const onScreen = useRef<string | null | undefined>(undefined)
@@ -1043,12 +1046,21 @@ function Editor() {
             : isUnstarted(whole)
               ? '「データセットと学習のプロジェクト」で入力と出力を作るか、「同梱の例から始める」で例を開きます。部品を 1 つずつ並べるときは、下の「調整する」を開きます。'
               : '組み立てたら、「データセットと学習のプロジェクト」の「この場所に保存」で、学習のプロジェクトに保存します。'
+  const carriedNote =
+    carriedRead?.failure ??
+    (carriedRead?.carried && carriedText(carriedRead.carried, whole, unitsFor(whole)))
   const lead = (
     <>
       {/* 前提が不足の間は, 前提が不足の文と戻るボタンだけを出す */}
       {startNotice && !blocked && (
         <p role="status" title={startNotice.title} className="text-[13px] text-ink-2">
           {startNotice.text}
+        </p>
+      )}
+      {/* 引き継いだかと理由は, 段階を開けばいつも見えるように, 前提が不足の間も出す */}
+      {carriedNote && (
+        <p role="status" aria-label="前の問題からの引き継ぎ" className="text-[13px] text-ink-2">
+          {carriedNote}
         </p>
       )}
       {progress?.state === 'skip' && (
@@ -1352,6 +1364,10 @@ function Editor() {
             showReadable()
             setSelected(null)
             return true
+          }}
+          onFix={(id) => {
+            if (id === null) openAdjust()
+            else pick(id)
           }}
         >
           <DecideIssues spec={spec} check={checkData} licenses={licenses} onPick={pick} />

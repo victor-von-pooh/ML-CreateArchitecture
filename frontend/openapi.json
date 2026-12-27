@@ -851,6 +851,132 @@
           }
         }
       }
+    },
+    "/api/problems/carry": {
+      "post": {
+        "summary": "Carry Model",
+        "description": "前の問題で選んだモデルの定義を, 次の問題の始まりの定義として預かる関数\n\n今の定義を写しておくので, 後で前の問題を変えても消しても, 次の問題は\n変わらない. 引き継げないときも, 理由を画面に出すために記録を残す. 同じ\n問題にもう一度頼まれたら, 前の記録と入れ替える\n\nParameters\n----------\nrequest: Request\n    リクエスト\nbody: ModelCarry\n    次の問題と前の問題の場所と, 選んだモデルを学習した実験\n\nReturns\n----------\ncarried: ModelCarried\n    預かった定義か, 引き継がなかった理由\n\nRaises\n----------\nHTTPException\n    保存場所に無い問題は 404, 読めないか, 記録を書けなければ 422",
+        "operationId": "carry_model",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelCarry"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelCarried"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/problems/carried": {
+      "get": {
+        "summary": "Read Carried",
+        "description": "問題の始まりの定義として預かった, 前の問題のモデルの定義を返す関数\n\n次の問題を作った後に, 使う人が問題の答えを変えることがあるので, 引き継げる\nかは開くたびに確かめる\n\nParameters\n----------\nrequest: Request\n    リクエスト\nproblem: str\n    問題の識別子 (保存場所の直下のディレクトリの名前)\n\nReturns\n----------\ncarried: Optional[ModelCarried]\n    預かった定義か, 引き継がなかった理由 (頼まれていない問題は None)\n\nRaises\n----------\nHTTPException\n    問題が無いか識別子の形が違えば 404, 読めない問題は 422",
+        "operationId": "read_carried",
+        "parameters": [
+          {
+            "name": "problem",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Problem"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ModelCarried"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Read Carried"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/problems/owned/delete": {
+      "post": {
+        "summary": "Delete Owned",
+        "description": "消す問題のために預かった定義を消す関数\n\n呼び方と返す形は, ほかの段階の消す API と同じ. 学習のプロジェクトに\n保存した定義は, プロジェクトのフォルダと一緒に扱うので触らない\n\nParameters\n----------\nrequest: Request\n    リクエスト\nbody: OwnedDelete\n    消す問題の識別子 (ほかの値は使わない)\n\nReturns\n----------\ndeleted: OwnedDeleted\n    空の並び\n\nRaises\n----------\nHTTPException\n    形の違う識別子は 404, 消せなければ 500",
+        "operationId": "delete_owned",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnedDelete"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnedDeleted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2056,6 +2182,77 @@
         ],
         "title": "MatchBody"
       },
+      "ModelCarried": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "前の問題の名前"
+          },
+          "spec": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spec",
+            "description": "前の問題で選んだモデルの定義 (引き継がなければ無し)"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "引き継がなかった理由 (引き継げば無し)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "ModelCarried"
+      },
+      "ModelCarry": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "次の問題の problem.yaml の場所"
+          },
+          "previous": {
+            "type": "string",
+            "title": "Previous",
+            "description": "前の問題の problem.yaml の場所"
+          },
+          "run": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run",
+            "description": "選んだモデルを学習した実験 (前の問題の学習のプロジェクトの実験の保存場所からの <名前>/<日付>/<時刻>. 分からなければ無し)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "previous"
+        ],
+        "title": "ModelCarry"
+      },
       "ModelFile": {
         "properties": {
           "name": {
@@ -2209,6 +2406,64 @@
           "status"
         ],
         "title": "NodeResult"
+      },
+      "OwnedDelete": {
+        "properties": {
+          "problem_id": {
+            "type": "string",
+            "title": "Problem Id"
+          },
+          "problem_file": {
+            "type": "string",
+            "title": "Problem File",
+            "default": ""
+          },
+          "projects": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Projects"
+          }
+        },
+        "type": "object",
+        "required": [
+          "problem_id"
+        ],
+        "title": "OwnedDelete"
+      },
+      "OwnedDeleted": {
+        "properties": {
+          "remove": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Remove"
+          },
+          "keep": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Keep"
+          },
+          "busy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Busy"
+          }
+        },
+        "type": "object",
+        "title": "OwnedDeleted"
       },
       "PathBody": {
         "properties": {

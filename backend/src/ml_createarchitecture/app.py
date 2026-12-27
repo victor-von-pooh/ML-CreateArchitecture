@@ -14,6 +14,8 @@ from fastapi.staticfiles import StaticFiles
 from ml_modelcontrol import register_units_from
 
 from ml_createarchitecture.api import router
+from ml_createarchitecture.carried import CarriedStore
+from ml_createarchitecture.carried import router as carried_router
 from ml_createarchitecture.experiments import router as experiments_router
 from ml_createarchitecture.parts import PartMiddleware
 from ml_createarchitecture.project import router as project_router
@@ -48,7 +50,10 @@ TITLE = "ML-CreateArchitecture"
 VERSION = "0.1.0"
 
 # API だけのアプリに加える router (どれも頭なし)
-ROUTERS = [router, project_router, experiments_router, templates_router]
+ROUTERS = [
+    router, project_router, experiments_router, templates_router,
+    carried_router
+]
 
 
 def route_id(route: APIRoute) -> str:
@@ -409,10 +414,11 @@ def create_api(
         get_custom_modules() if modules is None else modules
     )
 
-    # モデルの定義のファイルの保存場所と, 問題の設定の保存場所をアプリに保存
-    # (ルートは request.app.state から)
+    # モデルの定義のファイルと, 次の問題のために預かった定義の保存場所と,
+    # 問題の設定の保存場所をアプリに保存 (ルートは request.app.state から)
     home = data_dir or get_data_dir()
     app.state.store = ModelStore(home / "models")
+    app.state.carried = CarriedStore(home / "carried")
     app.state.problems_dir = problems_dir or get_problems_dir()
 
     # API の登録

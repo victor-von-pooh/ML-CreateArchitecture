@@ -32,6 +32,10 @@ const priceProject = fileURLToPath(new URL('.work/price_project', import.meta.ur
 // 商品の id, 日付, 在庫の数の列の, 需要の記録の表がある. 学習の設定の学ぶ水準は 4 つ)
 const demandProject = fileURLToPath(new URL('.work/demand_project', import.meta.url))
 
+// 前の問題のモデルの定義を引き継ぐ, 列が 1 つ増えた次の問題のプロジェクトと, 問題の保存場所
+const carriedProject = fileURLToPath(new URL('.work/carried_c1c1c1c1c1c1', import.meta.url))
+const problems = fileURLToPath(new URL('.work/pathfinder/problems', import.meta.url))
+
 // プロジェクトへの保存は 2 回目に上書きを確かめるので, 書いた順に実行
 test.describe.configure({ mode: 'serial' })
 
@@ -45,7 +49,7 @@ const written = [
     'e2e_narrow.yaml',
     'e2e_remembered.yaml',
   ].map((name) => `${project}/models/${name}`),
-  ...[anomalyProject, upliftProject, priceProject, demandProject, rankProject].map(
+  ...[anomalyProject, upliftProject, priceProject, demandProject, rankProject, carriedProject].map(
     (place) => `${place}/models/model.yaml`,
   ),
 ]
@@ -612,6 +616,57 @@ test('雛形のある問題の設定を新しく始めるときに選ぶと雛�
   )
   await page.close({ runBeforeUnload: true })
   expect(await unload).toBe('beforeunload')
+})
+
+test('前の問題で選んだモデルの定義を開き, 中が合わなければ保存を止めて, 直すか雛形から始めるかを選べる', async ({
+  page,
+}) => {
+  // ML-Studio の代わりに, 次の問題の始まりの定義を頼む
+  const asked = await page.request.post('/api/problems/carry', {
+    data: {
+      path: `${problems}/c1c1c1c1c1c1/problem.yaml`,
+      previous: `${problems}/c0c0c0c0c0c0/problem.yaml`,
+      run: 'e2e_run/2026-11-20/10-00-00',
+    },
+  })
+  expect(asked.ok()).toBe(true)
+  await openEditor(page)
+  let dialog = await openDialog(page)
+  await dialog
+    .getByRole('list', { name: '問題の設定の段階で保存した問題' })
+    .getByRole('button', { name: /e2e の次の月の解約/ })
+    .click()
+  const carried = dialog.getByRole('region', { name: '前の問題で選んだモデル' })
+  await expect(carried.getByRole('status')).toContainText(
+    '前の問題「e2e の前の月の解約」で選んだモデルの定義を開きました',
+  )
+  const template = dialog.getByRole('region', { name: '役割に合う雛形' })
+  await expect(template.getByRole('status')).toContainText(
+    '前の問題で選んだモデルの定義を開いたので開いていません',
+  )
+
+  // 列が 1 つ増えたので, 入力の直後の正規化が合わない. 保存は止め, 直す部品を開ける
+  await dialog.getByRole('button', { name: '入力と出力を作る' }).click()
+  const misfit = dialog.getByRole('region', { name: 'モデルの中で合わない所' })
+  await expect(misfit.getByRole('listitem')).toContainText('norm: ', { timeout: 20_000 })
+  const save = dialog.getByRole('button', { name: 'この場所に保存' })
+  await expect(save).toBeDisabled()
+  await misfit.getByRole('button', { name: '「調整する」で直す' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('complementary', { name: '詳細' })).toContainText('nn.LayerNorm')
+
+  // 雛形から始めれば, 入力と出力を作って保存できる
+  dialog = await openDialog(page)
+  await dialog
+    .getByRole('list', { name: '問題の設定の段階で保存した問題' })
+    .getByRole('button', { name: /e2e の次の月の解約/ })
+    .click()
+  page.once('dialog', (confirm) => void confirm.accept())
+  await misfit.getByRole('button', { name: '雛形 mlp から始める' }).click()
+  await expect(template.getByRole('status')).toContainText('雛形 mlp を開きました')
+  await dialog.getByRole('button', { name: '入力と出力を作る' }).click()
+  await expect(misfit).toHaveCount(0)
+  await expectSaved(page, dialog, `${carriedProject}/models/model.yaml`)
 })
 
 /**

@@ -808,6 +808,127 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/problems/carry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Carry Model
+         * @description 前の問題で選んだモデルの定義を, 次の問題の始まりの定義として預かる関数
+         *
+         *     今の定義を写しておくので, 後で前の問題を変えても消しても, 次の問題は
+         *     変わらない. 引き継げないときも, 理由を画面に出すために記録を残す. 同じ
+         *     問題にもう一度頼まれたら, 前の記録と入れ替える
+         *
+         *     Parameters
+         *     ----------
+         *     request: Request
+         *         リクエスト
+         *     body: ModelCarry
+         *         次の問題と前の問題の場所と, 選んだモデルを学習した実験
+         *
+         *     Returns
+         *     ----------
+         *     carried: ModelCarried
+         *         預かった定義か, 引き継がなかった理由
+         *
+         *     Raises
+         *     ----------
+         *     HTTPException
+         *         保存場所に無い問題は 404, 読めないか, 記録を書けなければ 422
+         */
+        post: operations["carry_model"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/problems/carried": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Carried
+         * @description 問題の始まりの定義として預かった, 前の問題のモデルの定義を返す関数
+         *
+         *     次の問題を作った後に, 使う人が問題の答えを変えることがあるので, 引き継げる
+         *     かは開くたびに確かめる
+         *
+         *     Parameters
+         *     ----------
+         *     request: Request
+         *         リクエスト
+         *     problem: str
+         *         問題の識別子 (保存場所の直下のディレクトリの名前)
+         *
+         *     Returns
+         *     ----------
+         *     carried: Optional[ModelCarried]
+         *         預かった定義か, 引き継がなかった理由 (頼まれていない問題は None)
+         *
+         *     Raises
+         *     ----------
+         *     HTTPException
+         *         問題が無いか識別子の形が違えば 404, 読めない問題は 422
+         */
+        get: operations["read_carried"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/problems/owned/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete Owned
+         * @description 消す問題のために預かった定義を消す関数
+         *
+         *     呼び方と返す形は, ほかの段階の消す API と同じ. 学習のプロジェクトに
+         *     保存した定義は, プロジェクトのフォルダと一緒に扱うので触らない
+         *
+         *     Parameters
+         *     ----------
+         *     request: Request
+         *         リクエスト
+         *     body: OwnedDelete
+         *         消す問題の識別子 (ほかの値は使わない)
+         *
+         *     Returns
+         *     ----------
+         *     deleted: OwnedDeleted
+         *         空の並び
+         *
+         *     Raises
+         *     ----------
+         *     HTTPException
+         *         形の違う識別子は 404, 消せなければ 500
+         */
+        post: operations["delete_owned"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1302,6 +1423,44 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** ModelCarried */
+        ModelCarried: {
+            /**
+             * Name
+             * @description 前の問題の名前
+             */
+            name: string;
+            /**
+             * Spec
+             * @description 前の問題で選んだモデルの定義 (引き継がなければ無し)
+             */
+            spec?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Reason
+             * @description 引き継がなかった理由 (引き継げば無し)
+             */
+            reason?: string | null;
+        };
+        /** ModelCarry */
+        ModelCarry: {
+            /**
+             * Path
+             * @description 次の問題の problem.yaml の場所
+             */
+            path: string;
+            /**
+             * Previous
+             * @description 前の問題の problem.yaml の場所
+             */
+            previous: string;
+            /**
+             * Run
+             * @description 選んだモデルを学習した実験 (前の問題の学習のプロジェクトの実験の保存場所からの <名前>/<日付>/<時刻>. 分からなければ無し)
+             */
+            run?: string | null;
+        };
         /** ModelFile */
         ModelFile: {
             /** Name */
@@ -1375,6 +1534,31 @@ export interface components {
             trainable: number;
             /** Error */
             error?: string | null;
+        };
+        /** OwnedDelete */
+        OwnedDelete: {
+            /** Problem Id */
+            problem_id: string;
+            /**
+             * Problem File
+             * @default
+             */
+            problem_file: string;
+            /** Projects */
+            projects?: string[];
+        };
+        /** OwnedDeleted */
+        OwnedDeleted: {
+            /** Remove */
+            remove?: {
+                [key: string]: unknown;
+            }[];
+            /** Keep */
+            keep?: {
+                [key: string]: unknown;
+            }[];
+            /** Busy */
+            busy?: string | null;
         };
         /** PathBody */
         PathBody: {
@@ -2673,6 +2857,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TemplateAdapted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    carry_model: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelCarry"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelCarried"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_carried: {
+        parameters: {
+            query: {
+                problem: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelCarried"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_owned: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnedDelete"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnedDeleted"];
                 };
             };
             /** @description Validation Error */
