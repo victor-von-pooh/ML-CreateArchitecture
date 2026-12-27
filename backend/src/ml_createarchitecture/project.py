@@ -441,7 +441,7 @@ class ArrayFit(BaseModel):
     )
     note: Optional[str] = Field(
         default=None,
-        description="形に合う雛形が無い理由と, 値を求められなかった理由の"
+        description="形に合う雛形が無い理由か, 値を求められなかった理由の"
         "案内"
     )
 
@@ -2267,7 +2267,7 @@ def no_example_note(
     reason = gap.array_example_gap(input_shape, target_shape)
     lead = f"{reason}、" if reason else ""
     note = (
-        f"{lead}選べる雛形がありません。正解と同じ形の配列を出すモデルを自分で"
+        f"{lead}形に合う雛形がありません。正解と同じ形の配列を出すモデルを自分で"
         "組み立てれば、学習と推論に使えます。"
     )
 
@@ -5492,6 +5492,7 @@ class DatasetOutline(NamedTuple):
     target_kind: Optional[str] = None
     outputs: Optional[int] = None
     target_shape: Optional[tuple[int, ...]] = None
+    input_shape: Optional[tuple[int, ...]] = None
 
 
 # データセットの説明を読めなかったときの空の値 (何とも比べない)
@@ -5516,7 +5517,7 @@ def dataset_outline(dataset: Optional[str]) -> DatasetOutline:
         target (正解の文を番号にした tokenizer), target_kind (正解の種類),
         outputs (出す値の数. 正解が文なら語彙の数, 時間の区間ならクラスの
         数, 数値の配列ならチャンネルの数), target_shape (正解が数値の配列
-        なら 1 件の形). 読めない場合と, ファイル 1 つのデータセット
+        なら 1 件の形), input_shape (入力が 1 つなら 1 件の形). 読めない場合と, ファイル 1 つのデータセット
         (ランキングとクラスタリング) は NO_OUTLINE
     """
     # 説明だけを読む ML-EDA の入力の求め方 (幅を求めるほどの手間は不要.
@@ -5551,10 +5552,38 @@ def dataset_outline(dataset: Optional[str]) -> DatasetOutline:
         sources=sources, target=pretrained_ref(info.get("target_tokenizer")),
         target_kind=optional_text(info, "target_kind"),
         outputs=positive_int(info.get("outputs")),
-        target_shape=positive_ints(info.get("target_shape"))
+        target_shape=positive_ints(info.get("target_shape")),
+        input_shape=only_input_shape(inputs)
     )
 
     return outline
+
+
+def only_input_shape(inputs: Any) -> Optional[tuple[int, ...]]:
+    """
+    入力が 1 つのデータセットの, 1 件の入力の形を返す関数
+
+    Parameters
+    ----------
+    inputs: Any
+        ML-EDA の model_inputs の inputs
+
+    Returns
+    ----------
+    shape: Optional[tuple[int, ...]]
+        件数の次元を除いた形 (入力が 1 つでないか, 決まらない次元があれば
+        None)
+    """
+    # 入力が 2 つ以上なら, 定義のどの入力の形かを決められない
+    shape = None
+    if isinstance(inputs, list) and len(inputs) == 1 and isinstance(
+        inputs[0], dict
+    ):
+        dims = inputs[0].get("shape")
+        if isinstance(dims, (list, tuple)):
+            shape = positive_ints(dims[1:])
+
+    return shape
 
 
 class SourceWords(NamedTuple):
@@ -5957,9 +5986,18 @@ def form_findings(
     )
 
     # 推定できなければ止めない (既製のモデルの設定を読めないなど, 学習で
-    # 止まるとは限らないため)
-    result = inferred_shapes(spec)
+    # 止まるとは限らないため). 数値の配列は, 学習で流すデータセットの入力の
+    # 形で推定し, その形で推定できなければ定義に書いた形で推定する
+    result = inferred_shapes(
+        sized_spec(spec, outline.input_shape)
+        if outline.target_kind == "array" else spec
+    )
     value = result["outputs"].get(name)
+    if outline.target_kind == "array" and (
+        value is None or (isinstance(value, dict) and "error" in value)
+    ):
+        result = inferred_shapes(spec)
+        value = result["outputs"].get(name)
     if value is None or (isinstance(value, dict) and "error" in value):
         why = unsized_reason(result, outputs[name], name)
         return [], [*unknown, f"出力 {name} の形を推定できないので、{words}"
@@ -6001,6 +6039,46 @@ def form_findings(
     }]
 
     return found, []
+
+
+def sized_spec(
+    spec: dict[str, Any], input_shape: Optional[tuple[int, ...]]
+) -> dict[str, Any]:
+    """
+    定義のただ 1 つの入力の形を, データセットの入力の形に替えた定義を返す関数
+
+    定義に書いた入力の大きさは例で, 学習ではデータセットの大きさが流れる.
+    大きさを保つモデルや割合で広げるモデルは, 入力の大きさで出力の大きさが
+    変わるので, 例の大きさのままでは正しいモデルを止めることがある
+
+    Parameters
+    ----------
+    spec: dict[str, Any]
+        保存する定義 (書き換えない)
+    input_shape: Optional[tuple[int, ...]]
+        データセットの 1 件の入力の形 (分からなければ None)
+
+    Returns
+    ----------
+    sized: dict[str, Any]
+        形を替えた定義のコピー (入力が 1 つでないか, 次元の数が違えば
+        元の定義)
+    """
+    # 次元の数が違う入力は, 替えると何の次元か分からなくなるのでそのまま
+    inputs = spec.get("inputs")
+    if input_shape is None or not isinstance(inputs, dict) or (
+        len(inputs) != 1
+    ):
+        return spec
+    name, entry = next(iter(inputs.items()))
+    shape = entry.get("shape") if isinstance(entry, dict) else None
+    if not isinstance(shape, list) or len(shape) != len(input_shape) + 1:
+        return spec
+    sized = {
+        **spec, "inputs": {name: {**entry, "shape": [shape[0], *input_shape]}}
+    }
+
+    return sized
 
 
 def audio_findings(
@@ -6119,7 +6197,7 @@ def array_findings(
                 continue
             message = (
                 f"出力 {name} の {axis} 番目の次元を {want} にしてください "
-                f"(今は {made})。{wanted}縮めたり広げたりする部品 "
+                f"(今は {made})。{wanted}大きさを縮めたり広げたりする部品 "
                 "(stride のある畳み込み, Upsample など) を見直してください。"
             )
             break

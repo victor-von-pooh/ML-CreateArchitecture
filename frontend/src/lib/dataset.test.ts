@@ -2432,13 +2432,13 @@ describe('applyDatasetInputs (数値の配列)', () => {
         target_shape: [1, 32],
         example: null,
         values: null,
-        note: '入力の空間は 2 次元、正解の空間は 1 次元で、次元の数が違うので、選べる雛形がありません。',
+        note: '入力の空間は 2 次元、正解の空間は 1 次元で、次元の数が違うので、形に合う雛形がありません。',
       },
     }
     const gap = viaTemplate('field_to_field_2d', field, places, none)
     expect(gap.values).toEqual({})
     expect(gap.notes).toContain(
-      '入力の空間は 2 次元、正解の空間は 1 次元で、次元の数が違うので、選べる雛形がありません。雛形 field_to_field_2d の引数は今の値のままです。',
+      '入力の空間は 2 次元、正解の空間は 1 次元で、次元の数が違うので、形に合う雛形がありません。雛形 field_to_field_2d の引数は今の値のままです。',
     )
   })
 
@@ -2446,15 +2446,15 @@ describe('applyDatasetInputs (数値の配列)', () => {
     const own: Spec = { ...emptySpec(), nodes: { ...field.nodes } }
     const { notes } = applyDatasetInputs(own, finer, units)
     expect(notes).toContain(
-      '正解の配列は 1 件が [2, 12, 16] (チャンネル数 2) の形です。出力は、件数の次元に続けて、この形にしてください。',
+      '正解の配列は 1 件が [2, 12, 16] (チャンネル数 2) の形です。出力の形は、件数の次元の後ろにこの形を続けたものにしてください。',
     )
     expect(notes).toContain('この形に合う雛形は field_to_field_2d です。')
     expect(notes.join('')).not.toContain('最後の部品の引数に手で入れてください')
     const none: DatasetInfo = {
       ...finer,
-      array: { ...finer.array!, example: null, values: null, note: '選べる雛形がありません。' },
+      array: { ...finer.array!, example: null, values: null, note: '形に合う雛形がありません。' },
     }
-    expect(applyDatasetInputs(own, none, units).notes).toContain('選べる雛形がありません。')
+    expect(applyDatasetInputs(own, none, units).notes).toContain('形に合う雛形がありません。')
   })
 
   it('入れた結果の頭には, 出力の値の数の代わりに正解の形を出す', () => {

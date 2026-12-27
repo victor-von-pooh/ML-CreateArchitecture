@@ -879,7 +879,7 @@ export interface components {
             } | null;
             /**
              * Note
-             * @description 形に合う雛形が無い理由と, 値を求められなかった理由の案内
+             * @description 形に合う雛形が無い理由か, 値を求められなかった理由の案内
              */
             note?: string | null;
         };

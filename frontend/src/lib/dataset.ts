@@ -205,7 +205,7 @@ export interface ArrayFit {
   example?: string | null
   /** 雛形の引数の名前ごとの, 形から求めた値 (雛形が無いか, 値を求められなければ無い) */
   values?: Record<string, number> | null
-  /** 形に合う雛形が無い理由と, 値を求められなかった理由の案内 */
+  /** 形に合う雛形が無い理由か, 値を求められなかった理由の案内 */
   note?: string | null
 }
 
@@ -1344,11 +1344,11 @@ export function applyDatasetInputs(
   return { spec: next, notes }
 }
 
-/** 数値の配列の出力の形の通知 (雛形を使わない定義に. 形に合う雛形か, 無い理由も添える) */
+/** 数値の配列の出力の形を伝える文 (雛形を使わない定義に出す. 形に合う雛形か, それが無い理由も添える) */
 function arrayNotes(array: ArrayFit): string[] {
   const notes = [
     `正解の配列は 1 件が ${shapeText(array.target_shape)} (チャンネル数 ${array.target_shape[0]}) の形です。` +
-      '出力は、件数の次元に続けて、この形にしてください。',
+      '出力の形は、件数の次元の後ろにこの形を続けたものにしてください。',
   ]
   if (array.note) notes.push(array.note)
   else if (array.example) notes.push(`この形に合う雛形は ${array.example} です。`)

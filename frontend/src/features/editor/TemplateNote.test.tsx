@@ -95,11 +95,11 @@ describe('TemplateNote', () => {
 })
 
 describe('NoTemplateNote', () => {
-  it('雛形が無い理由を「選べません」の見出しと一緒に出し, 開くボタンは出さない', () => {
-    render(<NoTemplateNote note="次元の数が違うので、選べる雛形がありません。" />)
+  it('雛形が無い理由を「選べません」の表示と一緒に出し, 開くボタンは出さない', () => {
+    render(<NoTemplateNote note="次元の数が違うので、形に合う雛形がありません。" />)
     expect(screen.getByRole('region', { name: '役割に合う雛形' })).toHaveTextContent('選べません')
     expect(screen.getByRole('status')).toHaveTextContent(
-      '次元の数が違うので、選べる雛形がありません。',
+      '次元の数が違うので、形に合う雛形がありません。',
     )
     expect(screen.queryByRole('button')).toBeNull()
   })

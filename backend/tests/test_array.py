@@ -213,7 +213,7 @@ def test_array_form_findings() -> None:
     found, _ = form_findings(outline, ASSEMBLY, narrow)
     assert [item["message"] for item in found] == [
         "出力 y の 4 番目の次元を 16 にしてください (今は 8)。正解の配列は "
-        "2 チャンネルで、空間の大きさは 24 × 16 です。縮めたり広げたりする部品 "
+        "2 チャンネルで、空間の大きさは 24 × 16 です。大きさを縮めたり広げたりする部品 "
         "(stride のある畳み込み, Upsample など) を見直してください。"
     ]
 
@@ -244,6 +244,112 @@ def test_array_form_findings() -> None:
         "データセットから出すチャンネル数を読めないため、出力 y の 2 番目の"
         "次元の大きさは確認していません。"
     ]
+
+
+def conv_spec(size: int, channels: int, scale: int) -> dict[str, Any]:
+    """
+    大きさを保つ畳み込みの後で, 空間の大きさを割合で広げる定義を作る関数
+
+    Parameters
+    ----------
+    size: int
+        定義に書く入力の高さと幅
+    channels: int
+        入力と出力のチャンネル数
+    scale: int
+        広げる割合
+
+    Returns
+    ----------
+    spec: dict[str, Any]
+        定義
+    """
+    spec = {
+        "format_version": 1, "name": "keep_size",
+        "inputs": {"x": {"shape": [4, channels, size, size]}},
+        "nodes": {
+            "conv": {
+                "unit": "nn.Conv2d",
+                "params": {
+                    "in_channels": channels, "out_channels": channels,
+                    "kernel_size": 3, "padding": 1
+                },
+                "inputs": "x"
+            },
+            "up": {
+                "unit": "nn.Upsample", "params": {"scale_factor": scale},
+                "inputs": "conv"
+            },
+        },
+        "outputs": {"y": "up"},
+    }
+
+    return spec
+
+
+def test_array_form_uses_dataset_size() -> None:
+    """
+    定義に書いた入力の大きさがデータセットと違っても, 学習で流れる大きさで
+    出力の形を比べることを確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    outline = DatasetOutline(
+        {}, target_kind="array", outputs=1, target_shape=(1, 32, 32),
+        input_shape=(1, 32, 32)
+    )
+    form_findings = project_module.form_findings
+
+    # 大きさを保つモデルは, 定義の入力が 64 × 64 でも 32 × 32 を出すので合う
+    spec = conv_spec(64, 1, 1)
+    before = copy.deepcopy(spec)
+    assert form_findings(outline, ASSEMBLY, spec) == ([], [])
+    assert spec == before
+
+    # 2 倍に広げるモデルは, 定義の入力が 16 × 16 なら 32 × 32 に見えるが,
+    # 学習では 64 × 64 を出すので合わない
+    found, _ = form_findings(outline, ASSEMBLY, conv_spec(16, 1, 2))
+    assert ["(今は 64)" in item["message"] for item in found] == [True]
+
+    # データセットの形で推定できない定義 (チャンネル数が違う) は, 定義に
+    # 書いた形で比べ, 今まで通り止める
+    found, _ = form_findings(outline, ASSEMBLY, conv_spec(32, 2, 1))
+    assert ["2 番目の次元" in item["message"] for item in found] == [True]
+
+
+@pytest.mark.parametrize("inputs,expected", [
+    ([{"name": "x", "shape": [None, 1, 32]}], (1, 32)),
+    ([{"name": "x", "shape": [None, 1, None]}], None),
+    ([{"name": "x"}], None),
+    ([{"name": "a", "shape": [None, 1]}, {"name": "b", "shape": [None, 1]}],
+     None),
+    (None, None),
+])
+def test_only_input_shape(
+    inputs: Any, expected: Optional[tuple[int, ...]]
+) -> None:
+    """
+    入力が 1 つで大きさが決まるときだけ, 1 件の入力の形を返すことを確かめる
+    関数
+
+    Parameters
+    ----------
+    inputs: Any
+        model_inputs の inputs
+    expected: Optional[tuple[int, ...]]
+        返す形
+
+    Returns
+    ----------
+    None
+    """
+    assert project_module.only_input_shape(inputs) == expected
 
 
 @pytest.mark.parametrize(
@@ -431,7 +537,7 @@ def test_array_without_example(client: TestClient, tmp_path: Path) -> None:
     path, place = array_problem(tmp_path, (1, 32), (1, 16, 16))
     note = (
         "入力の空間は 1 次元、正解の空間は 2 次元で、次元の数が違うので、"
-        "選べる雛形がありません。正解と同じ形の配列を出すモデルを自分で"
+        "形に合う雛形がありません。正解と同じ形の配列を出すモデルを自分で"
         "組み立てれば、学習と推論に使えます。"
     )
     response = client.post("/api/project/target", json={"path": str(path)})
@@ -479,6 +585,6 @@ def test_array_without_example(client: TestClient, tmp_path: Path) -> None:
     ]
     assert messages == [
         "出力 y の 4 番目の次元を 16 にしてください (今は 8)。正解の配列は "
-        "1 チャンネルで、空間の大きさは 16 × 16 です。縮めたり広げたりする部品 "
+        "1 チャンネルで、空間の大きさは 16 × 16 です。大きさを縮めたり広げたりする部品 "
         "(stride のある畳み込み, Upsample など) を見直してください。"
     ]
