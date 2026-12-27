@@ -574,7 +574,7 @@
     "/api/project/target": {
       "post": {
         "summary": "Project Target",
-        "description": "プロジェクトのモデルの定義の保存先を返す関数\n\nParameters\n----------\nbody: TargetBody\n    プロジェクトのディレクトリか問題の設定のファイルと, models/ の下の\n    名前\n\nReturns\n----------\ntarget: ProjectTarget\n    保存先, プロジェクトとデータセットの場所, 既にあるか",
+        "description": "プロジェクトのモデルの定義の保存先を返す関数\n\nParameters\n----------\nbody: TargetBody\n    プロジェクトのディレクトリか問題の設定のファイルと, models/ の下の\n    名前か選んだモデル\n\nReturns\n----------\ntarget: ProjectTarget\n    保存先, プロジェクトとデータセットの場所, 既にあるか, モデルの一覧",
         "operationId": "project_target",
         "requestBody": {
           "content": {
@@ -613,7 +613,7 @@
     "/api/project/model": {
       "put": {
         "summary": "Save Project Model",
-        "description": "定義をプロジェクトの保存先に書く関数\n\nParameters\n----------\nbody: ProjectSaveBody\n    保存先を決める場所, models/ の下の名前, 定義, 上書きするか\n\nReturns\n----------\nsaved: ProjectSaved\n    書いたファイル, 更新時刻, 骨組みの約束の確認の通知と, 既製のモデル\n    のリビジョンの警告\n\n問題の記録から決めた保存先では, 定義の隣の models/<名前>.dataset.json\nにデータセットの目印 (dataset.yaml か, ファイル 1 つのデータセットの\nファイルの sha256 と, 書いた定義の sha256) を残す\n\nRaises\n----------\nHTTPException\n    確かめた保存先 (target) と違う場合と, 既にあり上書きしない場合は\n    409, 定義を読めない場合は 422, 骨組みの約束に合わない所か, 列の\n    予測でデータセットと形が合わない所か, 正解が文か部品の組の問題で\n    最初の出力の形が合わない所か, 既製のモデルの名前と\n    リビジョンがデータセットの前処理と違う所があり, それぞれを飛ばす旗\n    (前の 3 つは accept_contract, 最後は accept_pretrained) が無い場合は\n    409 (detail に画面の文 message, 種類 kind (contract,\n    dataset か pretrained), 直す\n    場所 findings, 通知 notes と比べた数 widths), 書けない場合は 500\n    (他は保存先を決めるときと同じ)",
+        "description": "定義をプロジェクトの保存先に書く関数\n\nParameters\n----------\nbody: ProjectSaveBody\n    保存先を決める場所, models/ の下の名前か選んだモデル, 定義, 上書き\n    するか\n\nReturns\n----------\nsaved: ProjectSaved\n    書いたファイル, 更新時刻, 骨組みの約束の確認の通知と, 既製のモデル\n    のリビジョンの警告\n\n問題の記録から決めた保存先では, 定義の隣の models/<名前>.dataset.json\nにデータセットの目印 (dataset.yaml か, ファイル 1 つのデータセットの\nファイルの sha256 と, 書いた定義の sha256) を残す\n\nRaises\n----------\nHTTPException\n    確かめた保存先 (target) と違う場合と, 既にあり上書きしない場合は\n    409, 定義を読めない場合は 422, 骨組みの約束に合わない所か, 列の\n    予測でデータセットと形が合わない所か, 正解が文か部品の組の問題で\n    最初の出力の形が合わない所か, 既製のモデルの名前と\n    リビジョンがデータセットの前処理と違う所があり, それぞれを飛ばす旗\n    (前の 3 つは accept_contract, 最後は accept_pretrained) が無い場合は\n    409 (detail に画面の文 message, 種類 kind (contract,\n    dataset か pretrained), 直す\n    場所 findings, 通知 notes と比べた数 widths), 書けない場合は 500\n    (他は保存先を決めるときと同じ)",
         "operationId": "save_project_model",
         "requestBody": {
           "content": {
@@ -691,13 +691,13 @@
     "/api/project/model/read": {
       "post": {
         "summary": "Read Project Model",
-        "description": "プロジェクトの保存先の定義を読む関数 (ML-Studio で選んだ問題の定義を\n開くため)\n\nParameters\n----------\nbody: PathBody\n    プロジェクトのディレクトリか問題の設定のファイル\n\nReturns\n----------\nfound: ProjectModel\n    既定の保存先と, あればその定義 (バージョンを今のバージョンに直したもの)\n\nRaises\n----------\nHTTPException\n    保存先を決められない場合は保存先を決めるときと同じ, 保存先を\n    開けないか定義として読めない場合は 422",
+        "description": "プロジェクトの保存先の定義を読む関数 (ML-Studio で選んだ問題の定義を\n開くため)\n\nParameters\n----------\nbody: ModelBody\n    プロジェクトのディレクトリか問題の設定のファイルと, 選んだモデル\n\nReturns\n----------\nfound: ProjectModel\n    保存先と, あればその定義 (バージョンを今のバージョンに直したもの)\n\nRaises\n----------\nHTTPException\n    保存先を決められない場合は保存先を決めるときと同じ, 保存先を\n    開けないか定義として読めない場合は 422",
         "operationId": "read_project_model",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PathBody"
+                "$ref": "#/components/schemas/ModelBody"
               }
             }
           },
@@ -2182,6 +2182,32 @@
         ],
         "title": "MatchBody"
       },
+      "ModelBody": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "絶対のパス (~ から書ける)"
+          },
+          "network": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network",
+            "description": "2 つ以上のモデルを学ぶ課題で選ぶモデルの名前 (config の networks にある名前. 無いか空なら既定のモデル)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "title": "ModelBody"
+      },
       "ModelCarried": {
         "properties": {
           "name": {
@@ -2978,6 +3004,50 @@
         ],
         "title": "ProjectModel"
       },
+      "ProjectNetwork": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "config の networks にある名前"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "モデルの定義の場所"
+          },
+          "mark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mark",
+            "description": "名前に添える短い語 (固定, G を追う. 普通に学習するモデルは無し)"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "定義を直すときに守ること (無ければ無し)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "path"
+        ],
+        "title": "ProjectNetwork"
+      },
       "ProjectSaveBody": {
         "properties": {
           "path": {
@@ -2995,6 +3065,18 @@
             ],
             "title": "Name",
             "description": "models/ の下の名前 (拡張子無し. 無いか空なら既定)"
+          },
+          "network": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network",
+            "description": "2 つ以上のモデルを学ぶ課題で選ぶモデルの名前 (config の networks にある名前. 無いか空なら既定のモデル)"
           },
           "spec": {
             "additionalProperties": true,
@@ -3081,7 +3163,7 @@
           "source": {
             "type": "string",
             "title": "Source",
-            "description": "problem (問題の設定の記録), project (config の model.spec) か name (models/ の下の名前)"
+            "description": "problem (問題の設定の記録), project (config の model.spec か networks の初めのモデル), network (config の networks から選んだモデル) か name (models/ の下の名前)"
           },
           "exists": {
             "type": "boolean",
@@ -3179,6 +3261,26 @@
             "title": "Composed",
             "description": "式で組み立てる課題のプロジェクトか (モデルが受け取るものと出すものを式が決めるので, データセットの入力と比べない)",
             "default": false
+          },
+          "network": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network",
+            "description": "保存先の定義を読むモデルの名前 (networks のどれでもない保存先は無し)"
+          },
+          "networks": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectNetwork"
+            },
+            "type": "array",
+            "title": "Networks",
+            "description": "式で組み立てる課題の, 定義のファイルを持つモデル (config の networks の順. ほかの課題は空)"
           }
         },
         "type": "object",
@@ -3349,6 +3451,18 @@
             ],
             "title": "Name",
             "description": "models/ の下の名前 (拡張子無し. 無いか空なら既定)"
+          },
+          "network": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network",
+            "description": "2 つ以上のモデルを学ぶ課題で選ぶモデルの名前 (config の networks にある名前. 無いか空なら既定のモデル)"
           }
         },
         "type": "object",

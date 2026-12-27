@@ -22,6 +22,8 @@ export interface Draft {
   project?: string
   /** 段に分けた問題で選んだ段の名前 (段に分けていない問題と, 問題の無い下書きは無し) */
   part?: string
+  /** 2 つ以上のモデルを学ぶ課題で, 選んで開いたモデルの名前 (選んでいなければ無し) */
+  network?: string
   time: string
   /** 下書きを置く場所の目印 (画面と問題ごと) */
   tab: string
@@ -90,6 +92,7 @@ function readDrafts(): Record<string, Draft> {
         (item.saveName === undefined || typeof item.saveName === 'string') &&
         (item.project === undefined || typeof item.project === 'string') &&
         (item.part === undefined || typeof item.part === 'string') &&
+        (item.network === undefined || typeof item.network === 'string') &&
         Number.isFinite(time) &&
         time > limit
       ) {
@@ -199,7 +202,7 @@ export function useDraftWriter(
   // まだ書いていない下書きと, 聞いている下書き (書くものが無ければ null)
   const pending = useRef<Omit<Draft, 'tab' | 'time'> | null>(null)
   const askingRef = useRef<Draft | null>(asking)
-  const { spec, fileName, saveName, ownFile } = next
+  const { spec, fileName, saveName, ownFile, network } = next
   const project = next.project ?? null
   const part = next.part ?? null
   // 聞いている下書きがこの画面のものの間に書く, 別の下書きの目印 (書いていなければ null)
@@ -261,6 +264,7 @@ export function useDraftWriter(
       fileName,
       ...(saveName ? { saveName } : {}),
       ownFile,
+      ...(network !== undefined ? { network } : {}),
       ...scopeFields(scope),
     }
     pending.current = item
@@ -273,7 +277,7 @@ export function useDraftWriter(
       pending.current = null
     }, delay)
     return () => window.clearTimeout(timer)
-  }, [dirty, spec, fileName, saveName, ownFile, project, part, asking, delay])
+  }, [dirty, spec, fileName, saveName, ownFile, network, project, part, asking, delay])
   // flushKey が替わったときは, まだ書いていない変更を待たずに書く (最初は書かない)
   const lastKey = useRef(flushKey)
   useEffect(() => {

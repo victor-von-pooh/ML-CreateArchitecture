@@ -26,6 +26,7 @@ from pydantic import BaseModel, Field
 from ml_createarchitecture.project import (
     PROBLEM_FILE,
     PROJECT_CONFIG,
+    ModelBody,
     PathBody,
     absolute_path,
     from_problem,
@@ -814,20 +815,20 @@ def list_experiments(body: PathBody) -> ExperimentList:
 
 
 @router.post("/project/model/read")
-def read_project_model(body: PathBody) -> ProjectModel:
+def read_project_model(body: ModelBody) -> ProjectModel:
     """
     プロジェクトの保存先の定義を読む関数 (ML-Studio で選んだ問題の定義を
     開くため)
 
     Parameters
     ----------
-    body: PathBody
-        プロジェクトのディレクトリか問題の設定のファイル
+    body: ModelBody
+        プロジェクトのディレクトリか問題の設定のファイルと, 選んだモデル
 
     Returns
     ----------
     found: ProjectModel
-        既定の保存先と, あればその定義 (バージョンを今のバージョンに直したもの)
+        保存先と, あればその定義 (バージョンを今のバージョンに直したもの)
 
     Raises
     ----------
@@ -835,7 +836,7 @@ def read_project_model(body: PathBody) -> ProjectModel:
         保存先を決められない場合は保存先を決めるときと同じ, 保存先を
         開けないか定義として読めない場合は 422
     """
-    target = resolve_target(body.path)
+    target = resolve_target(body.path, network=body.network)
     if not target.exists:
         return ProjectModel(path=target.path, exists=False)
     path = Path(target.path)

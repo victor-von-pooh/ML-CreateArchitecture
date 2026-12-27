@@ -230,6 +230,7 @@ export function Toolbar({
   onSavingChange,
   onDataset,
   onProjectSaved,
+  network,
   foreign,
   onForeignAccept,
   onTemplate,
@@ -303,6 +304,8 @@ export function Toolbar({
   onProjectSaved: (path: string, spec: Spec) => void
   /** 画面の定義が ML-Studio で選んだ問題と別の問題で作った物のときの, 両方の名前 (そうでなければ null) */
   foreign: { from: string; to: string } | null
+  /** 2 つ以上のモデルを学ぶ課題で, 画面に開いているモデルの名前 (ほかの課題は null) */
+  network: string | null
   /** 別の問題の物と知って保存すると決めた (画面の定義を選んだ問題の物にする) */
   onForeignAccept: () => void
   /** 問題の設定の役割に合う雛形の定義を開く */
@@ -782,6 +785,7 @@ export function Toolbar({
           dirty={dirty}
           onApply={onDataset}
           onSaved={onProjectSaved}
+          network={network}
           foreign={foreign}
           onForeignAccept={onForeignAccept}
           onTemplate={onTemplate}

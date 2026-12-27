@@ -6,6 +6,7 @@ import type {
   DatasetInputs,
   ProblemEntry,
   ProblemList,
+  ProjectNetwork,
   ProjectTarget,
   StageProgress,
 } from './api/client'
@@ -111,6 +112,10 @@ function targetOf(text: string): ProjectTarget {
 /** 問題に記録した定義 (問題の識別子から. 試しごとに空に戻す) */
 let recordedModels: Record<string, object> = {}
 
+/** 式で組み立てる課題のモデルと, その定義 (試しごとに空に戻す. 初めのモデルの定義は recordedModels) */
+let networkItems: ProjectNetwork[] = []
+let networkModels: Record<string, object> = {}
+
 /** 記録した定義の読みを止める門 (あれば開くまで答えない) */
 let readGate: Promise<void> | null = null
 /** 記録した定義の models/ の下の名前 (null なら問題の既定の保存先 model) */
@@ -176,15 +181,36 @@ function stubApi(
       return response
     }
     if (path === '/project/target' && method === 'POST') {
-      const { path: text } = JSON.parse(String(init?.body)) as { path: string }
-      return Response.json({ ...targetOf(text), example })
+      const { path: text, network } = JSON.parse(String(init?.body)) as {
+        path: string
+        network: string | null
+      }
+      const target = { ...targetOf(text), example }
+      if (!target.composed || networkItems.length === 0) return Response.json(target)
+      const item = networkItems.find(({ name }) => name === network) ?? networkItems[0]!
+      return Response.json({
+        ...target,
+        path: item.path,
+        source: network === null ? 'problem' : 'network',
+        network: item.name,
+        networks: networkItems,
+      })
     }
     if (example !== null && path === `/examples/${example}`) {
       return Response.json({ name: example, spec: TEMPLATE })
     }
     if (path === '/project/model/read' && method === 'POST') {
-      const { path: text } = JSON.parse(String(init?.body)) as { path: string }
+      const { path: text, network } = JSON.parse(String(init?.body)) as {
+        path: string
+        network: string | null
+      }
       await readGate
+      if (network !== null) {
+        const item = networkItems.find(({ name }) => name === network)
+        if (!item) return Response.json({ detail: 'モデルがありません。' }, { status: 422 })
+        const spec = networkModels[network]
+        return Response.json({ path: item.path, exists: spec !== undefined, spec })
+      }
       const entry = PROBLEMS.problems.find((item) => item.path === text)
       const spec = entry ? recordedModels[entry.path.split('/').at(-2)!] : undefined
       const place =
@@ -262,6 +288,8 @@ beforeEach(() => {
   window.localStorage.clear()
   recordedModels = {}
   composedIds = []
+  networkItems = []
+  networkModels = {}
   readGate = null
   recordedName = null
   document.documentElement.classList.remove('dark')
@@ -734,7 +762,7 @@ describe('素早い切り替えと編集', () => {
     fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
     await within(dialog).findByText('/work/bbbbbbbbbbbb/models/model.yaml に保存しました。')
     expect(puts()).toHaveLength(1)
-    expect(confirm).toHaveBeenCalledTimes(1 + 1)
+    expect(confirm).toHaveBeenCalledTimes(2)
   })
 
   it('問題を選ぶ前の書きかけは, 選んだ問題に確認なしで保存できる', async () => {
@@ -759,6 +787,173 @@ describe('素早い切り替えと編集', () => {
     expect(
       fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === 'PUT'),
     ).toBe(true)
+  })
+})
+
+describe('2 つ以上のモデルを学ぶ課題', () => {
+  const FOLDER = '/work/aaaaaaaaaaaa/models'
+  /** 1 つ目のモデル E の部品は head, 2 つ目のモデル G の部品は tail */
+  const G_SPEC = {
+    format_version: 1,
+    name: 'default',
+    inputs: { in1: { shape: [2, 8] } },
+    nodes: {
+      tail: { unit: 'nn.Linear', args: { in_features: 8, out_features: 4 }, inputs: 'in1' },
+    },
+    outputs: { out: 'tail' },
+  }
+
+  /** 直すモデルを選ぶ欄 (開くモデルが替わると作り直されるので, そのたびに探す) */
+  const picker = () => screen.getByRole('combobox', { name: '直すモデル' })
+
+  /** 問題 A を, E と G と G を追う T を学ぶ課題にして開く (T の定義はまだ無い) */
+  async function openFormula() {
+    composedIds = ['aaaaaaaaaaaa']
+    recordedModels = { aaaaaaaaaaaa: { ...RECORDED, name: 'default' } }
+    networkItems = [
+      { name: 'E', path: `${FOLDER}/E.yaml`, mark: null, note: null },
+      { name: 'G', path: `${FOLDER}/G.yaml`, mark: null, note: null },
+      { name: 'T', path: `${FOLDER}/T.yaml`, mark: 'G を追う', note: 'G と同じにしてください。' },
+    ]
+    networkModels = { E: { ...RECORDED, name: 'default' }, G: G_SPEC }
+    const fetchMock = stubApi('/api/model')
+    const view = renderStage({ project: 'aaaaaaaaaaaa' })
+    await openAdjust()
+    expect(await screen.findByText(/この問題に記録した定義を開きました/)).toBeInTheDocument()
+    await screen.findByRole('combobox', { name: '直すモデル' })
+    return { fetchMock, view }
+  }
+
+  it('初めのモデルから始め, 選んだモデルの定義を開いて, その定義の場所に保存する', async () => {
+    const { fetchMock } = await openFormula()
+    expect(picker()).toHaveDisplayValue('E')
+    expect(
+      within(picker())
+        .getAllByRole('option')
+        .map((item) => item.textContent),
+    ).toEqual(['E', 'G', 'T（G を追う）'])
+    expect(screen.getByText('head')).toBeInTheDocument()
+    picker().focus()
+    fireEvent.change(picker(), { target: { value: 'G' } })
+    expect(await screen.findByText(/モデル G の定義を開きました/)).toBeInTheDocument()
+    expect(picker()).toHaveFocus()
+    expect(picker()).toHaveDisplayValue('G')
+    expect(screen.getByText('tail')).toBeInTheDocument()
+    expect(screen.queryByText('head')).toBeNull()
+
+    // 別の定義に付けて覚えた「models/ の下の名前」は使わない (書き出した定義は名前が全て default)
+    window.localStorage.setItem(
+      'ml-createarchitecture:project-model-names',
+      JSON.stringify([['default', 'wide']]),
+    )
+    const dialog = await openProjectDialog()
+    const saving = await within(dialog).findByRole('group', { name: '保存先' })
+    expect(
+      within(saving).getByText('保存先: 学習のプロジェクトの models/G.yaml'),
+    ).toBeInTheDocument()
+    expect(within(dialog).queryByRole('textbox', { name: 'models/ の下の名前' })).toBeNull()
+    fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
+    expect(await within(dialog).findByText(`${FOLDER}/G.yaml に保存しました。`)).toBeInTheDocument()
+    const put = fetchMock.mock.calls.find(
+      ([, init]) => (init as RequestInit | undefined)?.method === 'PUT',
+    )
+    const body = JSON.parse(String((put![1] as RequestInit).body)) as Record<string, unknown>
+    expect(body).toMatchObject({ network: 'G', name: '', target: `${FOLDER}/G.yaml` })
+    expect(Object.keys((body.spec as { nodes: object }).nodes)).toEqual(['tail'])
+    expect(window.localStorage.getItem('ml-createarchitecture:project-model-names')).toContain(
+      'wide',
+    )
+  })
+
+  it('保存していない変更があれば, 消してよいかを聞いてから切り替える', async () => {
+    await openFormula()
+    fireEvent.click(screen.getByRole('button', { name: '入力' }))
+    expect(screen.getByText('input1')).toBeInTheDocument()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    fireEvent.change(picker(), { target: { value: 'G' } })
+    expect(confirm).toHaveBeenCalledWith(
+      '今の定義に、保存していない変更があります。モデル G を開くと、その変更は消えます。開きますか。',
+    )
+    expect(picker()).toHaveDisplayValue('E')
+    expect(screen.getByText('input1')).toBeInTheDocument()
+    confirm.mockReturnValue(true)
+    fireEvent.change(picker(), { target: { value: 'G' } })
+    expect(await screen.findByText('tail')).toBeInTheDocument()
+    expect(screen.queryByText('input1')).toBeNull()
+    // 変更が無ければ聞かない
+    fireEvent.change(picker(), { target: { value: 'E' } })
+    expect(await screen.findByText('head')).toBeInTheDocument()
+    expect(confirm).toHaveBeenCalledTimes(2)
+  })
+
+  it('読む間に定義を変えたら開かず, 変えた定義を残す', async () => {
+    await openFormula()
+    let open = () => {}
+    readGate = new Promise<void>((done) => (open = done))
+    fireEvent.change(picker(), { target: { value: 'G' } })
+    fireEvent.click(screen.getByRole('button', { name: '入力' }))
+    open()
+    expect(await screen.findByText(/モデル G は開いていません/)).toBeInTheDocument()
+    expect(picker()).toHaveDisplayValue('E')
+    expect(screen.getByText('input1')).toBeInTheDocument()
+  })
+
+  it('定義がまだ無いモデルは白紙で開き, 守ることを添える. 読めないモデルは開かない', async () => {
+    await openFormula()
+    fireEvent.change(picker(), { target: { value: 'T' } })
+    expect(await screen.findByText(/モデル T の定義は、まだありません/)).toBeInTheDocument()
+    expect(picker()).toHaveDisplayValue('T（G を追う）')
+    expect(picker()).toHaveAccessibleDescription('G と同じにしてください。')
+    expect(screen.queryByText('head')).toBeNull()
+    networkItems = networkItems.slice(0, 1)
+    fireEvent.change(picker(), { target: { value: 'G' } })
+    expect(
+      await screen.findByText('モデル G の定義を開けませんでした。モデルがありません。'),
+    ).toBeInTheDocument()
+    expect(picker()).toHaveDisplayValue('T（G を追う）')
+  })
+
+  it('下書きを開くと, 下書きのモデルに戻る', async () => {
+    const { view } = await openFormula()
+    fireEvent.change(picker(), { target: { value: 'G' } })
+    expect(await screen.findByText('tail')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '入力' }))
+    view.unmount()
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    const band = await screen.findByRole('region', { name: '保存していない定義の下書き' })
+    await screen.findByRole('combobox', { name: '直すモデル' })
+    expect(picker()).toHaveDisplayValue('E')
+    fireEvent.click(within(band).getByRole('button', { name: '下書きを開く' }))
+    expect(picker()).toHaveDisplayValue('G')
+    const dialog = await openProjectDialog()
+    expect(
+      await within(dialog).findByText('保存先: 学習のプロジェクトの models/G.yaml'),
+    ).toBeInTheDocument()
+  })
+
+  it('問題を替えて戻ると, 初めのモデルを開く', async () => {
+    const { view } = await openFormula()
+    fireEvent.change(picker(), { target: { value: 'G' } })
+    expect(await screen.findByText('tail')).toBeInTheDocument()
+    switchProject(view, 'bbbbbbbbbbbb')
+    await waitFor(() => expect(screen.queryByText('tail')).toBeNull())
+    expect(screen.queryByRole('combobox', { name: '直すモデル' })).toBeNull()
+    switchProject(view, 'aaaaaaaaaaaa')
+    expect(await screen.findByText('head')).toBeInTheDocument()
+    expect(await screen.findByRole('combobox', { name: '直すモデル' })).toHaveDisplayValue('E')
+  })
+
+  it('モデルが 1 つの課題では, 選ぶ欄を出さず, 今までの保存の欄を出す', async () => {
+    composedIds = ['aaaaaaaaaaaa']
+    recordedModels = { aaaaaaaaaaaa: RECORDED }
+    networkItems = [{ name: 'u', path: `${FOLDER}/u.yaml`, mark: null, note: null }]
+    stubApi('/api/model')
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    expect(await screen.findByText(/この問題に記録した定義を開きました/)).toBeInTheDocument()
+    const dialog = await openProjectDialog()
+    await within(dialog).findByText('保存先: 学習のプロジェクトの models/u.yaml')
+    expect(within(dialog).getByRole('textbox', { name: 'models/ の下の名前' })).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: '直すモデル', hidden: true })).toBeNull()
   })
 })
 

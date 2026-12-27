@@ -5295,6 +5295,171 @@ def test_formula_model_takes_data(
     assert "入力の形は確認していません" in response.json()["notes"][0]
 
 
+# 生成するモデルと見分けるモデルを一緒に学ぶ課題の config. F は固定, 平均は
+# 自分の定義を持って生成を追い, 控えは生成と同じ定義を使う
+PAIR_CONFIG = """
+compose:
+  models:
+    生成: {}
+    C: {}
+    F: {frozen: true}
+    平均: {follows: 生成, rate: 0.01}
+    控え: {follows: 生成, rate: 0.5}
+networks:
+  生成:
+    spec: models/生成.yaml
+    inputs: {in1: {shape: [3]}}
+    outputs: {out: {shape: [2]}}
+  C:
+    spec: models/C.yaml
+    inputs: {in1: {shape: [2]}}
+    outputs: {out: {shape: [1]}}
+  F:
+    spec: models/F.yaml
+    weights: outputs/before/final_model.pt
+    inputs: {in1: {shape: [2]}}
+    outputs: {out: {shape: [1]}}
+  平均:
+    spec: models/平均.yaml
+    inputs: {in1: {shape: [3]}}
+    outputs: {out: {shape: [2]}}
+  控え: {copies: 生成}
+  外: {spec: ../outside.yaml}
+"""
+
+
+def pair_project(path: Path) -> Path:
+    """
+    2 つ以上のモデルを学ぶ, 式で組み立てる課題のプロジェクトを作る関数
+
+    Parameters
+    ----------
+    path: Path
+        プロジェクトのディレクトリ
+
+    Returns
+    ----------
+    path: Path
+        プロジェクトのディレクトリ (リンクをたどった場所)
+    """
+    config = path / "configs" / "default" / "train.yaml"
+    config.parent.mkdir(parents=True)
+    config.write_text(PAIR_CONFIG, encoding="utf-8")
+
+    return path.resolve()
+
+
+def test_networks_are_listed(client: TestClient, tmp_path: Path) -> None:
+    """
+    定義のファイルを持つモデルだけを config の順に並べ, 直すときに守ることを
+    添えることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 選ばなければ, 初めのモデル. 同じ定義を使うモデルとプロジェクトの外の
+    # 場所は並べない
+    project = pair_project(tmp_path / "pair")
+    response = client.post(
+        "/api/project/target", json={"path": str(project)}
+    )
+    assert response.status_code == 200, response.text
+    target = response.json()
+    assert target["path"] == str(project / "models" / "生成.yaml")
+    assert target["source"] == "project" and target["network"] == "生成"
+    stop = "違うと、学習を始める前に止まります。"
+    assert [(item["name"], item["mark"], item["note"])
+            for item in target["networks"]] == [
+        ("生成", None,
+         "控え も、この定義を使います。層の数か幅を変えたら、このモデルを追う "
+         "平均 も同じにしてください。"),
+        ("C", None, None),
+        ("F", "固定",
+         "このモデルの重みは、学習で変わりません。始めの重みを "
+         "outputs/before/final_model.pt から読みます。層の数と幅は、その"
+         f"ファイルに合わせてください。{stop}"),
+        ("平均", "生成 を追う",
+         "このモデルの重みは、学習の間 生成 の重みを追います。層の数と幅は "
+         f"生成 と同じにしてください。{stop}"),
+    ]
+
+    # ほかの課題には無い
+    other = make_project_dir(tmp_path / "proj")
+    target = client.post(
+        "/api/project/target", json={"path": str(other)}
+    ).json()
+    assert target["networks"] == [] and target["network"] is None
+
+
+def test_network_is_saved_to_its_own_file(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    選んだモデルの定義だけを読み書きし, 無い名前を断ることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 初めのモデルの定義がある所で, 2 つ目のモデルを選ぶ
+    project = pair_project(tmp_path / "pair")
+    first = client.put(
+        "/api/project/model", json={"path": str(project), "spec": SPEC}
+    )
+    assert first.status_code == 200, first.text
+    before = (project / "models" / "生成.yaml").read_bytes()
+    chosen = {"path": str(project), "network": "C"}
+    target = client.post("/api/project/target", json=chosen).json()
+    place = project / "models" / "C.yaml"
+    assert target["path"] == str(place) and target["exists"] is False
+    assert target["source"] == "network" and target["network"] == "C"
+    found = client.post("/api/project/model/read", json=chosen).json()
+    assert found["path"] == str(place) and found["exists"] is False
+
+    # 選んだモデルが受け取るものと比べる (初めのモデルのものではなく)
+    response = client.put("/api/project/model", json={**chosen, "spec": SPEC})
+    assert response.status_code == 409, response.text
+    assert [item["id"] for item
+            in response.json()["detail"]["findings"]] == ["inputs.x"]
+    spec = {
+        **SPEC, "inputs": {"x": {"shape": [4, 2]}},
+        "nodes": {"fc": {"unit": "nn.Linear", "inputs": "x",
+                         "params": {"in_features": 2, "out_features": 1}}}
+    }
+    response = client.put("/api/project/model", json={**chosen, "spec": spec})
+    assert response.status_code == 200, response.text
+    assert (project / "models" / "生成.yaml").read_bytes() == before
+    found = client.post("/api/project/model/read", json=chosen).json()
+    assert found["spec"]["nodes"]["fc"]["params"]["out_features"] == 1
+
+    # networks に無いモデル, 同じ定義を使うモデル, プロジェクトの外の場所
+    for name in ("D", "控え", "外"):
+        for method, path in (("POST", "/api/project/target"),
+                             ("POST", "/api/project/model/read"),
+                             ("PUT", "/api/project/model")):
+            response = client.request(method, path, json={
+                "path": str(project), "network": name, "spec": SPEC
+            })
+            assert response.status_code == 422, (name, path)
+            assert "networks にありません" in response.json()["detail"]
+    assert not (tmp_path / "outside.yaml").exists()
+
+
 def test_progress_column_shape(
     client: TestClient, tmp_path: Path, pathfinder_home: Path,
     monkeypatch: pytest.MonkeyPatch

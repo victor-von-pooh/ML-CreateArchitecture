@@ -581,12 +581,12 @@ export interface paths {
          *     ----------
          *     body: TargetBody
          *         プロジェクトのディレクトリか問題の設定のファイルと, models/ の下の
-         *         名前
+         *         名前か選んだモデル
          *
          *     Returns
          *     ----------
          *     target: ProjectTarget
-         *         保存先, プロジェクトとデータセットの場所, 既にあるか
+         *         保存先, プロジェクトとデータセットの場所, 既にあるか, モデルの一覧
          */
         post: operations["project_target"];
         delete?: never;
@@ -610,7 +610,8 @@ export interface paths {
          *     Parameters
          *     ----------
          *     body: ProjectSaveBody
-         *         保存先を決める場所, models/ の下の名前, 定義, 上書きするか
+         *         保存先を決める場所, models/ の下の名前か選んだモデル, 定義, 上書き
+         *         するか
          *
          *     Returns
          *     ----------
@@ -690,13 +691,13 @@ export interface paths {
          *
          *     Parameters
          *     ----------
-         *     body: PathBody
-         *         プロジェクトのディレクトリか問題の設定のファイル
+         *     body: ModelBody
+         *         プロジェクトのディレクトリか問題の設定のファイルと, 選んだモデル
          *
          *     Returns
          *     ----------
          *     found: ProjectModel
-         *         既定の保存先と, あればその定義 (バージョンを今のバージョンに直したもの)
+         *         保存先と, あればその定義 (バージョンを今のバージョンに直したもの)
          *
          *     Raises
          *     ----------
@@ -1423,6 +1424,19 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** ModelBody */
+        ModelBody: {
+            /**
+             * Path
+             * @description 絶対のパス (~ から書ける)
+             */
+            path: string;
+            /**
+             * Network
+             * @description 2 つ以上のモデルを学ぶ課題で選ぶモデルの名前 (config の networks にある名前. 無いか空なら既定のモデル)
+             */
+            network?: string | null;
+        };
         /** ModelCarried */
         ModelCarried: {
             /**
@@ -1762,6 +1776,29 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /** ProjectNetwork */
+        ProjectNetwork: {
+            /**
+             * Name
+             * @description config の networks にある名前
+             */
+            name: string;
+            /**
+             * Path
+             * @description モデルの定義の場所
+             */
+            path: string;
+            /**
+             * Mark
+             * @description 名前に添える短い語 (固定, G を追う. 普通に学習するモデルは無し)
+             */
+            mark?: string | null;
+            /**
+             * Note
+             * @description 定義を直すときに守ること (無ければ無し)
+             */
+            note?: string | null;
+        };
         /** ProjectSaveBody */
         ProjectSaveBody: {
             /** Path */
@@ -1771,6 +1808,11 @@ export interface components {
              * @description models/ の下の名前 (拡張子無し. 無いか空なら既定)
              */
             name?: string | null;
+            /**
+             * Network
+             * @description 2 つ以上のモデルを学ぶ課題で選ぶモデルの名前 (config の networks にある名前. 無いか空なら既定のモデル)
+             */
+            network?: string | null;
             /** Spec */
             spec: {
                 [key: string]: unknown;
@@ -1821,7 +1863,7 @@ export interface components {
             path: string;
             /**
              * Source
-             * @description problem (問題の設定の記録), project (config の model.spec) か name (models/ の下の名前)
+             * @description problem (問題の設定の記録), project (config の model.spec か networks の初めのモデル), network (config の networks から選んだモデル) か name (models/ の下の名前)
              */
             source: string;
             /** Exists */
@@ -1864,6 +1906,16 @@ export interface components {
              * @default false
              */
             composed: boolean;
+            /**
+             * Network
+             * @description 保存先の定義を読むモデルの名前 (networks のどれでもない保存先は無し)
+             */
+            network?: string | null;
+            /**
+             * Networks
+             * @description 式で組み立てる課題の, 定義のファイルを持つモデル (config の networks の順. ほかの課題は空)
+             */
+            networks?: components["schemas"]["ProjectNetwork"][];
         };
         /** RankSize */
         RankSize: {
@@ -1962,6 +2014,11 @@ export interface components {
              * @description models/ の下の名前 (拡張子無し. 無いか空なら既定)
              */
             name?: string | null;
+            /**
+             * Network
+             * @description 2 つ以上のモデルを学ぶ課題で選ぶモデルの名前 (config の networks にある名前. 無いか空なら既定のモデル)
+             */
+            network?: string | null;
         };
         /** TemplateAdapted */
         TemplateAdapted: {
@@ -2759,7 +2816,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PathBody"];
+                "application/json": components["schemas"]["ModelBody"];
             };
         };
         responses: {

@@ -138,6 +138,14 @@ class PathBody(BaseModel):
     path: str = Field(description="絶対のパス (~ から書ける)")
 
 
+class ModelBody(PathBody):
+    network: Optional[str] = Field(
+        default=None,
+        description="2 つ以上のモデルを学ぶ課題で選ぶモデルの名前 (config の "
+        "networks にある名前. 無いか空なら既定のモデル)"
+    )
+
+
 class DatasetBody(BaseModel):
     path: str = Field(description="データセットの絶対のパス (~ から書ける)")
     problem: Optional[str] = Field(
@@ -166,6 +174,11 @@ class TargetBody(BaseModel):
     name: Optional[str] = Field(
         default=None,
         description="models/ の下の名前 (拡張子無し. 無いか空なら既定)"
+    )
+    network: Optional[str] = Field(
+        default=None,
+        description="2 つ以上のモデルを学ぶ課題で選ぶモデルの名前 (config の "
+        "networks にある名前. 無いか空なら既定のモデル)"
     )
 
 
@@ -537,12 +550,28 @@ class AssemblyParts(BaseModel):
     )
 
 
+class ProjectNetwork(BaseModel):
+    # 式で組み立てる課題の, 学習のスクリプトが定義を読むモデル
+    name: str = Field(description="config の networks にある名前")
+    path: str = Field(description="モデルの定義の場所")
+    mark: Optional[str] = Field(
+        default=None,
+        description="名前に添える短い語 (固定, G を追う. 普通に学習する"
+        "モデルは無し)"
+    )
+    note: Optional[str] = Field(
+        default=None,
+        description="定義を直すときに守ること (無ければ無し)"
+    )
+
+
 class ProjectTarget(BaseModel):
     # モデルの定義の保存先と, どこから決めたか
     path: str
     source: str = Field(
         description="problem (問題の設定の記録), project (config の "
-        "model.spec) か name (models/ の下の名前)"
+        "model.spec か networks の初めのモデル), network (config の networks "
+        "から選んだモデル) か name (models/ の下の名前)"
     )
     exists: bool
     project: Optional[str] = None
@@ -580,6 +609,16 @@ class ProjectTarget(BaseModel):
         default=False,
         description="式で組み立てる課題のプロジェクトか (モデルが受け取る"
         "ものと出すものを式が決めるので, データセットの入力と比べない)"
+    )
+    network: Optional[str] = Field(
+        default=None,
+        description="保存先の定義を読むモデルの名前 (networks のどれでもない"
+        "保存先は無し)"
+    )
+    networks: list[ProjectNetwork] = Field(
+        default_factory=list,
+        description="式で組み立てる課題の, 定義のファイルを持つモデル (config "
+        "の networks の順. ほかの課題は空)"
     )
 
 
@@ -623,6 +662,11 @@ class ProjectSaveBody(BaseModel):
     name: Optional[str] = Field(
         default=None,
         description="models/ の下の名前 (拡張子無し. 無いか空なら既定)"
+    )
+    network: Optional[str] = Field(
+        default=None,
+        description="2 つ以上のモデルを学ぶ課題で選ぶモデルの名前 (config の "
+        "networks にある名前. 無いか空なら既定のモデル)"
     )
     spec: dict[str, Any]
     overwrite: bool = False
@@ -2904,7 +2948,8 @@ def named_target(target: ProjectTarget, name: str) -> ProjectTarget:
             )
     named = target.model_copy(update={
         "path": str(path), "source": "name", "exists": path.exists(),
-        "default": same_file(path, Path(target.path))
+        "default": same_file(path, Path(target.path)),
+        "network": network_at(target.networks, path)
     })
 
     return named
@@ -3021,7 +3066,9 @@ def ignores_case(path: Path) -> bool:
     return ignores
 
 
-def resolve_target(text: str, name: Optional[str] = None) -> ProjectTarget:
+def resolve_target(
+    text: str, name: Optional[str] = None, network: Optional[str] = None
+) -> ProjectTarget:
     """
     プロジェクトのディレクトリか問題の設定のファイルから, モデルの定義の
     保存先を決める関数
@@ -3032,6 +3079,8 @@ def resolve_target(text: str, name: Optional[str] = None) -> ProjectTarget:
         プロジェクトのディレクトリか問題の設定のファイル
     name: Optional[str]
         models/ の下の名前 (無いか空なら既定の保存先)
+    network: Optional[str]
+        2 つ以上のモデルを学ぶ課題で選ぶモデルの名前 (無いか空なら既定)
 
     Returns
     ----------
@@ -3052,6 +3101,7 @@ def resolve_target(text: str, name: Optional[str] = None) -> ProjectTarget:
             raise HTTPException(
                 422, f"{path.name} を選べません: {missing_record(path)}"
             )
+        found = with_network(found, network)
         target = check_target(with_name(found, name))
         return target
     if not path.is_dir():
@@ -3084,9 +3134,82 @@ def resolve_target(text: str, name: Optional[str] = None) -> ProjectTarget:
             project=str(path), dataset=config_dataset(path),
             composed=bool(config_networks(path))
         )
+    found = with_network(found, network)
     target = check_target(with_name(found, name))
 
     return target
+
+
+def network_at(networks: list[ProjectNetwork], path: Path) -> Optional[str]:
+    """
+    その場所の定義を読むモデルの名前を返す関数
+
+    Parameters
+    ----------
+    networks: list[ProjectNetwork]
+        定義のファイルを持つモデル (project_networks)
+    path: Path
+        定義の場所
+
+    Returns
+    ----------
+    name: Optional[str]
+        モデルの名前 (どのモデルも読まない場所なら None)
+    """
+    name = next((item.name for item in networks
+                 if same_file(Path(item.path), path)), None)
+
+    return name
+
+
+def with_network(
+    target: ProjectTarget, network: Optional[str]
+) -> ProjectTarget:
+    """
+    保存先に, 学習のスクリプトが定義を読むモデルの一覧を添え, 名前があればその
+    モデルの定義の場所に替える関数
+
+    Parameters
+    ----------
+    target: ProjectTarget
+        既定の保存先
+    network: Optional[str]
+        config の networks にある名前 (無いか空なら既定)
+
+    Returns
+    ----------
+    chosen: ProjectTarget
+        使う保存先
+
+    Raises
+    ----------
+    HTTPException
+        その名前のモデルが無い場合は 422
+    """
+    # 名前が無ければ, 保存先はそのまま
+    networks = project_networks(Path(target.project)) if target.project else []
+    text = (network or "").strip()
+    if not text:
+        chosen = target.model_copy(update={
+            "network": network_at(networks, Path(target.path)),
+            "networks": networks
+        })
+        return chosen
+    found = next((item for item in networks if item.name == text), None)
+    if found is None:
+        raise HTTPException(
+            422,
+            f"モデル {text} が、学習の設定 ({PROJECT_CONFIG}) の networks に"
+            "ありません。学習のプロジェクトを書き出し直した場合は、問題を"
+            "選び直してください。"
+        )
+    chosen = target.model_copy(update={
+        "path": found.path, "source": "network",
+        "exists": Path(found.path).exists(), "network": found.name,
+        "networks": networks
+    })
+
+    return chosen
 
 
 def with_name(target: ProjectTarget, name: Optional[str]) -> ProjectTarget:
@@ -3161,6 +3284,101 @@ def config_networks(project: Path) -> dict[str, dict[str, Any]]:
     return networks
 
 
+def project_networks(project: Path) -> list[ProjectNetwork]:
+    """
+    式で組み立てる課題の, 定義のファイルを持つモデルを並べる関数
+
+    2 つ以上のモデルを一緒に学ぶ課題で, 直すモデルを選べるようにするため. 相手
+    と同じ定義を使うモデル (copies) は, 直すファイルを持たないので並べない.
+    プロジェクトの外の場所も, 書き込まないので並べない
+
+    Parameters
+    ----------
+    project: Path
+        プロジェクトのディレクトリ
+
+    Returns
+    ----------
+    networks: list[ProjectNetwork]
+        config に書いた順のモデル (ほかの課題は空)
+    """
+    rows = config_networks(project)
+    models = section(section(read_config(project), "compose"), "models")
+    root = project.resolve()
+    networks = []
+    for name, row in rows.items():
+        spec = row.get("spec")
+        if not isinstance(spec, str) or not spec.strip():
+            continue
+        path = (root / spec).resolve()
+        if not path.is_relative_to(root):
+            continue
+        mark, note = network_note(name, rows, models)
+        networks.append(ProjectNetwork(
+            name=name, path=str(path), mark=mark, note=note
+        ))
+
+    return networks
+
+
+def network_note(
+    name: str, rows: dict[str, dict[str, Any]], models: dict[str, Any]
+) -> tuple[Optional[str], Optional[str]]:
+    """
+    式で組み立てる課題のモデルの, 名前に添える語と, 定義を直すときに守ることの
+    文を作る関数
+
+    Parameters
+    ----------
+    name: str
+        モデルの名前
+    rows: dict[str, dict[str, Any]]
+        config の networks
+    models: dict[str, Any]
+        config の compose.models (frozen は固定, follows は追う相手)
+
+    Returns
+    ----------
+    mark: Optional[str]
+        短い語 (普通に学習するモデルなら None)
+    note: Optional[str]
+        文 (守ることが無ければ None)
+    """
+    # 学習の間に重みがどう変わるか
+    model = section(models, name)
+    leader, weights = model.get("follows"), rows[name].get("weights")
+    mark, texts = None, []
+    if leader:
+        mark = f"{leader} を追う"
+        texts.append(
+            f"このモデルの重みは、学習の間 {leader} の重みを追います。層の数と"
+            f"幅は {leader} と同じにしてください。違うと、学習を始める前に"
+            "止まります。"
+        )
+    elif model.get("frozen"):
+        mark = "固定"
+        texts.append("このモデルの重みは、学習で変わりません。")
+    if weights:
+        texts.append(
+            f"始めの重みを {weights} から読みます。層の数と幅は、そのファイルに"
+            "合わせてください。違うと、学習を始める前に止まります。"
+        )
+
+    # このモデルを追うモデル. 自分の定義を持つものは, 形をそろえる必要がある
+    same = [other for other, row in rows.items() if row.get("copies") == name]
+    apart = [other for other in rows if other not in same
+             and section(models, other).get("follows") == name]
+    if same:
+        texts.append(f"{'、'.join(same)} も、この定義を使います。")
+    if apart:
+        texts.append(
+            f"層の数か幅を変えたら、このモデルを追う {'、'.join(apart)} も同じに"
+            "してください。"
+        )
+
+    return mark, "".join(texts) or None
+
+
 def config_dataset(project: Path) -> Optional[str]:
     """
     骨組みの config の data.dataset を, プロジェクトのディレクトリからの
@@ -3193,8 +3411,8 @@ def config_spec(project: Path) -> Path:
     """
     骨組みの config の model.spec を返す関数
 
-    学習のスクリプトが読むモデルの定義の場所に保存するため. 書いていない
-    か読めない場合は骨組みの既定
+    学習のスクリプトが読むモデルの定義の場所に保存するため. 書いていない場合は
+    networks の初めのモデルの定義, それも無いか読めない場合は骨組みの既定
 
     Parameters
     ----------
@@ -3206,10 +3424,13 @@ def config_spec(project: Path) -> Path:
     spec: Path
         プロジェクトからのモデルの定義の場所
     """
-    # 読めない config と書いていない場合は既定の models/model.yaml
+    # 式で組み立てる課題の config には model.spec が無い
     value = section(read_config(project), "model").get("spec")
-    spec = (Path(value) if isinstance(value, str) and value.strip()
-            else DEFAULT_SPEC)
+    if isinstance(value, str) and value.strip():
+        spec = Path(value)
+        return spec
+    networks = project_networks(project)
+    spec = Path(networks[0].path) if networks else DEFAULT_SPEC
 
     return spec
 
@@ -4449,14 +4670,14 @@ def project_target(body: TargetBody) -> ProjectTarget:
     ----------
     body: TargetBody
         プロジェクトのディレクトリか問題の設定のファイルと, models/ の下の
-        名前
+        名前か選んだモデル
 
     Returns
     ----------
     target: ProjectTarget
-        保存先, プロジェクトとデータセットの場所, 既にあるか
+        保存先, プロジェクトとデータセットの場所, 既にあるか, モデルの一覧
     """
-    target = resolve_target(body.path, body.name)
+    target = resolve_target(body.path, body.name, body.network)
 
     return target
 
@@ -4687,15 +4908,10 @@ def formula_findings(
         形を確かめなかった理由
     """
     # 保存先の定義を読むモデル (学習に使わない名前の保存先は確認無し)
-    if target.project is None:
+    if target.project is None or target.network is None:
         return [], []
-    root = Path(target.project)
-    config = read_config(root)
-    row = next((
-        item for item in config_networks(root).values()
-        if isinstance(item.get("spec"), str)
-        and same_file((root / item["spec"]).resolve(), Path(target.path))
-    ), None)
+    config = read_config(Path(target.project))
+    row = config_networks(Path(target.project)).get(target.network)
     if row is None:
         return [], []
 
@@ -6536,7 +6752,8 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
     Parameters
     ----------
     body: ProjectSaveBody
-        保存先を決める場所, models/ の下の名前, 定義, 上書きするか
+        保存先を決める場所, models/ の下の名前か選んだモデル, 定義, 上書き
+        するか
 
     Returns
     ----------
@@ -6564,7 +6781,7 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
     """
     # 押した時点の保存先を決め直し, 確かめた保存先と違うか, 既にあれば
     # 確認を求める (上書きの旗を確かめた保存先にだけ効かせるため)
-    target = resolve_target(body.path, body.name)
+    target = resolve_target(body.path, body.name, body.network)
     path = Path(target.path)
     if body.target is not None and body.target != target.path:
         raise HTTPException(
