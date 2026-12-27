@@ -195,6 +195,20 @@ export interface DemandWidth {
   problem?: string | null
 }
 
+/** 数値の配列のデータセットの形と, 形に合う雛形 (ML-Quest の array_model_example と ML-ModelControl の array_values が決める) */
+export interface ArrayFit {
+  /** 1 件の入力の形 (チャンネル, 空間...) */
+  input_shape: number[]
+  /** 1 件の正解の形 (チャンネル, 空間...) */
+  target_shape: number[]
+  /** 形に合う雛形 (合うものが無ければ無い) */
+  example?: string | null
+  /** 雛形の引数の名前ごとの, 形から求めた値 (雛形が無いか, 値を求められなければ無い) */
+  values?: Record<string, number> | null
+  /** 形に合う雛形が無い理由と, 値を求められなかった理由の案内 */
+  note?: string | null
+}
+
 /** バックエンドが ML-EDA の model_inputs から返す値 */
 export interface DatasetInfo {
   path: string
@@ -208,6 +222,8 @@ export interface DatasetInfo {
   target_tokenizer?: PretrainedSource | null
   /** 出す値の数 (正解が文なら, 1 つの位置に出す値の数の語彙の数) */
   outputs?: number | null
+  /** 正解が数値の配列のデータセットの, 入力と正解の形と, 形に合う雛形の引数の値 (他は無い) */
+  array?: ArrayFit | null
   /** 表の生成の問題の設定で, 入力と出力の幅にした符号化した行の幅 (他は無い) */
   table?: TableWidth | null
   /** ランキングの問題の設定で, 入力 user と item の大きさにした学習用のユーザーとアイテムの数 (他は無い) */
@@ -371,6 +387,21 @@ export function templateValues(
     info.inputs.length === 1 && Object.keys(spec.inputs).length === 1 ? info.inputs[0]! : null
   const positive = (size: unknown): size is number =>
     typeof size === 'number' && Number.isInteger(size) && size > 0
+  // 数値の配列のデータセットは, 形に合う雛形の引数を ML-ModelControl の array_values が求めた値にする
+  // (計算はここに写さない). 形に合わない雛形は, 引数を今の値のままにする
+  if (info.array) {
+    const { example, values: sized, note } = info.array
+    if (example === match.name && sized) {
+      for (const arg of match.args) if (arg.name in sized) values[arg.name] = sized[arg.name]!
+      return { values, notes }
+    }
+    notes.push(
+      example && example !== match.name
+        ? `データセットの配列の形に合う雛形は ${example} なので、雛形 ${match.name} の引数は今の値のままです。`
+        : `${note ?? ''}雛形 ${match.name} の引数は今の値のままです。`,
+    )
+    return { values, notes }
+  }
   for (const arg of match.args) {
     const place = arg.places.find((found) => found.kind === 'input')
     if (NOT_DATA_ARGS[match.name]?.includes(arg.name)) {
@@ -1173,6 +1204,11 @@ export function applyDatasetInputs(
     const fitted = fitDemandOutputs(next, units, info.demand)
     return { spec: fitted.spec, notes: [...notes, ...fitted.notes] }
   }
+  // 数値の配列の出力は, 正解の配列の形にそろえる (出す値の数では表せないので, 形を知らせるだけ)
+  if (info.array) {
+    notes.push(...arrayNotes(info.array))
+    return { spec: next, notes }
+  }
   // 出す値の数
   const outputs = info.outputs ?? null
   if (outputs === null) {
@@ -1308,6 +1344,17 @@ export function applyDatasetInputs(
   return { spec: next, notes }
 }
 
+/** 数値の配列の出力の形の通知 (雛形を使わない定義に. 形に合う雛形か, 無い理由も添える) */
+function arrayNotes(array: ArrayFit): string[] {
+  const notes = [
+    `正解の配列は 1 件が ${shapeText(array.target_shape)} (チャンネル数 ${array.target_shape[0]}) の形です。` +
+      '出力は、件数の次元に続けて、この形にしてください。',
+  ]
+  if (array.note) notes.push(array.note)
+  else if (array.example) notes.push(`この形に合う雛形は ${array.example} です。`)
+  return notes
+}
+
 /** 通知に出す入力の形 (データセットで決まらない次元は ?. バッチの次元は例の大きさ) */
 function summaryShape(item: DatasetInput): string {
   const dims = item.dataset_shape
@@ -1341,7 +1388,8 @@ export function datasetSummary(
     parts.push(`正解 ${info.target ?? ''} (${labelOf(entries, info.target_kind)})`)
   else if (info.target) parts.push(`目的変数 ${info.target}`)
   if (info.classes) parts.push(`クラス ${info.classes.length}`)
-  if (info.outputs != null)
+  if (info.array) parts.push(`正解の形 ${shapeText(info.array.target_shape)}`)
+  else if (info.outputs != null)
     parts.push(
       info.target_kind === 'text' ? `語彙の数 ${info.outputs}` : `出力の値の数 ${info.outputs}`,
     )

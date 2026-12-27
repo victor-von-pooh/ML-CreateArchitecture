@@ -129,6 +129,59 @@ def make_clouds(path: Path) -> None:
     )
 
 
+def make_arrays(path: Path) -> None:
+    """
+    8 × 8 の 1 チャンネルの場から, 12 × 16 の 2 チャンネルの場を当てる, 数値の
+    配列のデータセット (バージョン 1) の説明と, 形を読む配列のファイルを
+    書く関数 (model_inputs は説明と配列の頭だけを読むので, 値は 0)
+
+    Parameters
+    ----------
+    path: Path
+        書き出すディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 学習用の 24 件の入力と正解の配列と, 説明が指すレシピ
+    path.mkdir(parents=True)
+    np.save(path / "train_items.npy", np.zeros((24, 1, 8, 8), "float32"))
+    np.save(
+        path / "train_target_items.npy", np.zeros((24, 2, 12, 16), "float32")
+    )
+    info = {
+        "format_version": 1, "kind": "array", "task": "regression",
+        "target": "target", "features": [], "classes": [],
+        "splits": {"train": {
+            "file": "train.parquet", "rows": 24, "items": "train_items.npy",
+            "shape": [24, 1, 8, 8], "target_items": "train_target_items.npy",
+            "target_shape": [24, 2, 12, 16],
+        }},
+        "arrays": {
+            "input": {"name": "x", "shape": [1, 8, 8], "channel_axis": None,
+                      "channels": ["x"]},
+            "target": {"name": "y", "shape": [2, 12, 16],
+                       "channel_axis": None, "channels": ["u", "v"]},
+        },
+    }
+    info["recipe"] = "recipe.yaml"
+    recipe = {
+        "format_version": 1, "target": "target", "task": "regression",
+        "steps": [],
+        "split": {"method": "random", "valid": 0.2, "test": 0.2, "seed": 0},
+        "item_steps": [{"op": "standardize_array",
+                        "state": {"center": [0.0], "scale": [1.0]}}],
+        "target_steps": [{"op": "align_array", "state": {}}],
+    }
+    (path / "dataset.yaml").write_text(
+        yaml.safe_dump(info, allow_unicode=True), encoding="utf-8"
+    )
+    (path / "recipe.yaml").write_text(
+        yaml.safe_dump(recipe, allow_unicode=True), encoding="utf-8"
+    )
+
+
 def make_project(path: Path) -> None:
     """
     ML-Quest の例の問題の設定から, 学習のプロジェクトの骨組みを書き出す
@@ -690,6 +743,7 @@ if __name__ == "__main__":
     make_dataset(work / "dataset")
     make_masks(work / "masks")
     make_clouds(work / "clouds")
+    make_arrays(work / "arrays")
     make_project(work / "project")
     make_experiment(work / "project")
     make_store(

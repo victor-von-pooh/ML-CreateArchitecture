@@ -119,6 +119,8 @@ const units = new Map([
   ],
 ])
 
+units.set('nn.Upsample', unit('nn.Upsample', ['size']))
+
 /** 既製の音声のモデルの本体 (hf.AutoAudioModel. revision の既定は main) */
 units.set('hf.AutoAudioModel', {
   ...unit('hf.AutoAudioModel', ['model_name', 'pretrained', 'revision', 'local_files_only']),
@@ -2343,7 +2345,7 @@ describe('applyDatasetInputs (文を出す既製のモデル)', () => {
 })
 
 describe('applyDatasetInputs (数値の配列)', () => {
-  /** 同梱の例 field_to_field_2d の入力と, 出す大きさを書く Upsample (16 × 16 の 1 チャンネルを出す) */
+  /** 同梱の例 field_to_field_2d の入力と, 出す形を決めるノード (16 × 16 の 1 チャンネルを出す) */
   const field: Spec = {
     ...emptySpec(),
     inputs: { x: { shape: [4, 1, 16, 16] } },
@@ -2353,36 +2355,111 @@ describe('applyDatasetInputs (数値の配列)', () => {
         params: { in_channels: 1, out_channels: 8, kernel_size: 3 },
         inputs: 'x',
       },
-      up: { unit: 'nn.Upsample', params: { size: [16, 16] }, inputs: 'enc' },
+      head: {
+        unit: 'nn.Conv2d',
+        params: { in_channels: 8, out_channels: 1, kernel_size: 1 },
+        inputs: 'enc',
+      },
+      up: { unit: 'nn.Upsample', params: { size: [16, 16] }, inputs: 'head' },
     },
     outputs: { y: 'up' },
   }
+  const itemAt = (owner: string, param: string, index: number): TemplatePlace => ({
+    kind: 'item',
+    owner,
+    key: [param, index],
+    scale: 1,
+  })
+  const places: Places = {
+    channels_in: [inputAt('x', 1), paramAt('enc', 'in_channels')],
+    channels_out: [paramAt('head', 'out_channels')],
+    height: [itemAt('up', 'size', 0)],
+    width: [itemAt('up', 'size', 1)],
+  }
+
+  /** 8 × 8 の 1 チャンネルから, 12 × 16 の 2 チャンネルを出すデータセット (形に合う雛形は field_to_field_2d) */
+  const finer: DatasetInfo = {
+    path: '/data/heat',
+    inputs: [{ name: 'x', shape: [4, 1, 8, 8], dtype: 'float32', dataset_shape: [null, 1, 8, 8] }],
+    task: 'regression',
+    target: 'target',
+    target_kind: 'array',
+    outputs: 2,
+    array: {
+      input_shape: [1, 8, 8],
+      target_shape: [2, 12, 16],
+      example: 'field_to_field_2d',
+      values: { channels_in: 1, channels_out: 2, height: 12, width: 16 },
+    },
+  }
 
   it('並びの 1 つの要素を書き換えた場所は, 引数の名前と何番目かで知らせる', () => {
-    const fieldUnits = new Map([...units, ['nn.Upsample', unit('nn.Upsample', ['size'])]])
-    const info: DatasetInfo = {
-      path: '/data/heat',
-      inputs: [{ name: 'x', shape: [4, 1, 16, 16], dtype: 'float32' }],
-      task: 'regression',
-      target_kind: 'array',
-      outputs: 1,
-    }
     const adapted = {
       name: 'field_to_field_2d',
       spec: {
         ...field,
         nodes: { ...field.nodes, up: { ...field.nodes.up!, params: { size: [32, 24] } } },
       },
-      args: [
-        {
-          name: 'height',
-          before: 16,
-          after: 32,
-          places: [{ kind: 'item', owner: 'up', key: ['size', 0] as [string, number], scale: 1 }],
-        },
-      ],
+      args: [{ name: 'height', before: 16, after: 32, places: [itemAt('up', 'size', 0)] }],
     }
-    const { notes } = applyDatasetInputs(field, info, fieldUnits, adapted)
+    const { notes } = applyDatasetInputs(field, finer, units, adapted)
     expect(notes).toContain('雛形の引数 height を 16 から 32 にしました (up の size の 1 番目)。')
+  })
+
+  it('形に合う雛形のままなら, ML-ModelControl が求めた値でチャンネル数と出す大きさを書き換える', () => {
+    const { spec, notes, values } = viaTemplate('field_to_field_2d', field, places, finer)
+    expect(values).toEqual({ channels_in: 1, channels_out: 2, height: 12, width: 16 })
+    expect(spec.inputs.x!.shape).toEqual([4, 1, 8, 8])
+    expect(spec.nodes.head!.params).toMatchObject({ out_channels: 2 })
+    expect(spec.nodes.up!.params).toMatchObject({ size: [12, 16] })
+    expect(notes).toContain(
+      '雛形の引数 channels_out を 1 から 2 にしました (head の out_channels)。',
+    )
+    expect(notes).toContain('雛形の引数 height を 16 から 12 にしました (up の size の 1 番目)。')
+    expect(notes).toContain('雛形の引数 width は 16 のままです (up の size の 2 番目)。')
+  })
+
+  it('形に合う雛形でない雛形と, 形に合う雛形が無いときは, 引数を今の値のままにして理由を伝える', () => {
+    const other = viaTemplate('unet_segmentation', field, places, finer)
+    expect(other.values).toEqual({})
+    expect(other.notes).toContain(
+      'データセットの配列の形に合う雛形は field_to_field_2d なので、雛形 unet_segmentation の引数は今の値のままです。',
+    )
+    const none: DatasetInfo = {
+      ...finer,
+      array: {
+        input_shape: [1, 8, 8],
+        target_shape: [1, 32],
+        example: null,
+        values: null,
+        note: '入力の空間は 2 次元、正解の空間は 1 次元で、次元の数が違うので、選べる雛形がありません。',
+      },
+    }
+    const gap = viaTemplate('field_to_field_2d', field, places, none)
+    expect(gap.values).toEqual({})
+    expect(gap.notes).toContain(
+      '入力の空間は 2 次元、正解の空間は 1 次元で、次元の数が違うので、選べる雛形がありません。雛形 field_to_field_2d の引数は今の値のままです。',
+    )
+  })
+
+  it('雛形を使わない定義には, 正解の配列の形を出力の形として知らせ, 形に合う雛形か無い理由を添える', () => {
+    const own: Spec = { ...emptySpec(), nodes: { ...field.nodes } }
+    const { notes } = applyDatasetInputs(own, finer, units)
+    expect(notes).toContain(
+      '正解の配列は 1 件が [2, 12, 16] (チャンネル数 2) の形です。出力は、件数の次元に続けて、この形にしてください。',
+    )
+    expect(notes).toContain('この形に合う雛形は field_to_field_2d です。')
+    expect(notes.join('')).not.toContain('最後の部品の引数に手で入れてください')
+    const none: DatasetInfo = {
+      ...finer,
+      array: { ...finer.array!, example: null, values: null, note: '選べる雛形がありません。' },
+    }
+    expect(applyDatasetInputs(own, none, units).notes).toContain('選べる雛形がありません。')
+  })
+
+  it('入れた結果の頭には, 出力の値の数の代わりに正解の形を出す', () => {
+    expect(datasetSummary(finer)).toBe(
+      'データセットから入れました: 入力 x [4, 1, 8, 8]、タスク regression、正解 target (array)、正解の形 [2, 12, 16]。',
+    )
   })
 })
