@@ -228,6 +228,14 @@ def test_array_form_findings() -> None:
         "24 × 16 です。"
     ]
 
+    # 大きさが決まらない次元は比べず, 決まる次元だけを比べる
+    array_findings = project_module.array_findings
+    assert array_findings("y", [None, None, None, 16], (2, 24, 16)) == []
+    found = array_findings("y", [None, None, 24, 8], (2, 24, 16))
+    assert [item["message"].split("。")[0] for item in found] == [
+        "出力 y の 4 番目の次元を 16 にしてください (今は 8)"
+    ]
+
     # 正解の形を読めなければ, 確かめなかったと通知する
     unread = DatasetOutline({}, target_kind="array", outputs=None)
     found, notes = form_findings(unread, None, spec)

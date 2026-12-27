@@ -6098,20 +6098,20 @@ def array_findings(
     else:
         wanted += "です。"
 
-    # 次元の数を先に (違えば, 何の次元が違うのか分からないため)
+    # 次元の数を先に (違えば, 何の次元が違うのか分からないため).
+    # 大きさが決まらない次元 (None) は比べない
     message = None
     if len(shape) != len(target_shape) + 1:
         message = (
             f"出力 {name} を件数の次元を含めて {len(target_shape) + 1} 次元の"
             f"形にしてください (今は {shape_text(shape)})。{wanted}"
         )
-    elif shape[1] != target_shape[0]:
+    elif shape[1] not in (None, target_shape[0]):
         message = (
             f"出力 {name} の 2 番目の次元 ({word}) を {target_shape[0]} に"
             f"してください (今は {shape[1]})。{wanted}"
         )
     else:
-        # 空間の大きさが決まらない次元 (None) は比べない
         for axis, (made, want) in enumerate(
             zip(shape[2:], target_shape[1:], strict=True), start=3
         ):
