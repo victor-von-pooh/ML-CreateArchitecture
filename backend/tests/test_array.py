@@ -214,7 +214,7 @@ def test_array_form_findings() -> None:
     assert [item["message"] for item in found] == [
         "出力 y の 4 番目の次元を 16 にしてください (今は 8)。正解の配列は "
         "2 チャンネルで、空間の大きさは 24 × 16 です。大きさを縮めたり広げたりする部品 "
-        "(stride のある畳み込み, Upsample など) を見直してください。"
+        "(stride のある畳み込み、Upsample など) を見直してください。"
     ]
 
     # 空間が 1 次元の雛形は, 次元の数が違うと伝える
@@ -313,14 +313,140 @@ def test_array_form_uses_dataset_size() -> None:
     assert spec == before
 
     # 2 倍に広げるモデルは, 定義の入力が 16 × 16 なら 32 × 32 に見えるが,
-    # 学習では 64 × 64 を出すので合わない
+    # 学習では 64 × 64 を出すので合わない. 画面のノードに出る 32 と違う数に
+    # なる理由も伝える
+    basis = "今の形は、データセットの入力 [4, 1, 32, 32] で計算したものです。"
     found, _ = form_findings(outline, ASSEMBLY, conv_spec(16, 1, 2))
-    assert ["(今は 64)" in item["message"] for item in found] == [True]
+    assert [item["message"].split("正解の")[0] for item in found] == [
+        f"出力 y の 3 番目の次元を 32 にしてください (今は 64)。{basis}"
+    ]
 
-    # データセットの形で推定できない定義 (チャンネル数が違う) は, 定義に
-    # 書いた形で比べ, 今まで通り止める
-    found, _ = form_findings(outline, ASSEMBLY, conv_spec(32, 2, 1))
-    assert ["2 番目の次元" in item["message"] for item in found] == [True]
+    # 定義の入力がデータセットと同じ大きさなら, 画面と同じ数なので伝えない
+    found, _ = form_findings(outline, ASSEMBLY, conv_spec(32, 1, 2))
+    assert [item["message"].split("正解の")[0] for item in found] == [
+        "出力 y の 3 番目の次元を 32 にしてください (今は 64)。"
+    ]
+
+    # データセットの形で計算できない定義 (チャンネル数が違う) は, 定義に
+    # 書いた形で比べて止める. 比べたのは定義の形なので, 理由は添えない
+    found, notes = form_findings(outline, ASSEMBLY, conv_spec(16, 2, 2))
+    assert [item["message"].split("正解の")[0] for item in found] == [
+        "出力 y の 2 番目の次元 (出すチャンネル数) を 1 にしてください "
+        "(今は 2)。"
+    ]
+    assert notes == []
+
+
+def test_array_form_over_limit() -> None:
+    """
+    データセットの入力の形で推定しない定義は, 定義に書いた例の大きさで
+    正解と比べて止めずに, 確かめなかったと通知することを確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    # 大きさを保つ正しいモデル. データセットの大きさでは推定の上限を超える
+    form_findings = project_module.form_findings
+    large = DatasetOutline(
+        {}, target_kind="array", outputs=1, target_shape=(1, 2048, 2048),
+        input_shape=(1, 2048, 2048)
+    )
+    found, notes = form_findings(large, ASSEMBLY, conv_spec(64, 1, 1))
+    assert found == []
+    assert notes == [
+        "出力 y の形を推定できないので、出すチャンネル数は確認していません: "
+        "入力 x の例の要素数 (16777216) が上限 (10000000) を超えるので、形を"
+        "推定しません。"
+    ]
+
+    # 件数が決まらない定義も推定しないだけなので, 学習すると失敗するとは
+    # 言わない
+    outline = large._replace(
+        target_shape=(1, 32, 32), input_shape=(1, 32, 32)
+    )
+    spec = conv_spec(64, 1, 1)
+    spec["inputs"]["x"]["shape"][0] = None
+    found, notes = form_findings(outline, ASSEMBLY, spec)
+    assert found == []
+    assert ["確認していません" in note for note in notes] == [True]
+
+
+def test_array_form_notes_failure() -> None:
+    """
+    定義に書いた形では正解と合い, データセットの入力の形では計算できない
+    定義は, 止めずに計算できない理由を通知することを確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    # 32 × 32 の入力に合わせた全結合に, 16 × 16 の入力が流れる. 出力の
+    # 出どころ (field) ではなく, 計算が止まるノード (fc) を伝える
+    outline = DatasetOutline(
+        {}, target_kind="array", outputs=1, target_shape=(1, 16, 16),
+        input_shape=(1, 16, 16)
+    )
+    spec: dict[str, Any] = {
+        "format_version": 1, "name": "fixed_size",
+        "inputs": {"x": {"shape": [4, 1, 32, 32]}},
+        "nodes": {
+            "flat": {"unit": "nn.Flatten", "inputs": "x"},
+            "fc": {
+                "unit": "nn.Linear",
+                "params": {"in_features": 1024, "out_features": 256},
+                "inputs": "flat"
+            },
+            "field": {
+                "unit": "op.Reshape", "params": {"shape": [1, 16, 16]},
+                "inputs": "fc"
+            },
+        },
+        "outputs": {"y": "field"},
+    }
+    found, notes = project_module.form_findings(outline, ASSEMBLY, spec)
+    assert found == []
+    assert len(notes) == 1
+    assert notes[0].startswith(
+        "データセットの入力 [4, 1, 16, 16] ではノード fc を計算できないので、"
+        "このまま学習すると失敗します: "
+    )
+    assert "in_features" in notes[0]
+
+
+def test_array_save_uses_dataset_size(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    定義の入力の大きさがデータセットと違っても, 学習で流れる大きさで正解と
+    合うモデルは保存できることを確かめる関数 (形は本物の ML-EDA から読む)
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 大きさを保つモデルの定義は 64 × 64, データセットは 16 × 16
+    path, _ = array_problem(tmp_path, (1, 16, 16), (1, 16, 16))
+    response = client.put("/api/project/model", json={
+        "path": str(path), "spec": conv_spec(64, 1, 1)
+    })
+    assert response.status_code == 200, response.text
+    assert response.json()["notes"] == []
 
 
 @pytest.mark.parametrize("inputs,expected", [
@@ -586,5 +712,5 @@ def test_array_without_example(client: TestClient, tmp_path: Path) -> None:
     assert messages == [
         "出力 y の 4 番目の次元を 16 にしてください (今は 8)。正解の配列は "
         "1 チャンネルで、空間の大きさは 16 × 16 です。大きさを縮めたり広げたりする部品 "
-        "(stride のある畳み込み, Upsample など) を見直してください。"
+        "(stride のある畳み込み、Upsample など) を見直してください。"
     ]

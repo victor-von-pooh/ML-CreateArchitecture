@@ -5517,8 +5517,9 @@ def dataset_outline(dataset: Optional[str]) -> DatasetOutline:
         target (正解の文を番号にした tokenizer), target_kind (正解の種類),
         outputs (出す値の数. 正解が文なら語彙の数, 時間の区間ならクラスの
         数, 数値の配列ならチャンネルの数), target_shape (正解が数値の配列
-        なら 1 件の形), input_shape (入力が 1 つなら 1 件の形). 読めない場合と, ファイル 1 つのデータセット
-        (ランキングとクラスタリング) は NO_OUTLINE
+        なら 1 件の形), input_shape (入力が 1 つなら 1 件の形). 読めない
+        場合と, ファイル 1 つのデータセット (ランキングとクラスタリング) は
+        NO_OUTLINE
     """
     # 説明だけを読む ML-EDA の入力の求め方 (幅を求めるほどの手間は不要.
     # 読めなければ前処理があるかも分からないので比べない)
@@ -5943,7 +5944,9 @@ def form_findings(
     次元を最初の入力の最後の次元 (標本の数) と同じにする (ML-Quest の
     雑音の除去の部品は, 正解の波形と同じ (件数, チャンネル, 標本の数) で
     読むため). 正解が数値の配列なら, 出力を正解の配列の形 (チャンネルと
-    空間の大きさ) にそろえる (ML-Quest の部品が正解と同じ形で読むため)
+    空間の大きさ) にそろえる (ML-Quest の部品が正解と同じ形で読むため).
+    数値の配列の出力の形は, 定義に書いた例の大きさではなく, 学習で流れる
+    データセットの入力の形で推定する
 
     Parameters
     ----------
@@ -5959,7 +5962,8 @@ def form_findings(
     found: list[dict[str, Any]]
         合わない所 (level, id, message. id は outputs.<名前>)
     notes: list[str]
-        形を推定できず確かめなかった通知
+        形を推定できず確かめなかった通知と, データセットの入力の形では
+        計算できない通知
     """
     # 比べるものが無ければ形を推定しない (推定は重いため). 1 つの次元の
     # 大きさは, 正解が文, 時間の区間, 音声のどれかのときだけ比べる
@@ -5987,24 +5991,43 @@ def form_findings(
 
     # 推定できなければ止めない (既製のモデルの設定を読めないなど, 学習で
     # 止まるとは限らないため). 数値の配列は, 学習で流すデータセットの入力の
-    # 形で推定し, その形で推定できなければ定義に書いた形で推定する
-    result = inferred_shapes(
+    # 形で推定し, その形で計算がエラーになれば定義に書いた形で推定する.
+    # 入力が推定の上限を超えるなど, 計算のエラーでなければ定義の形に戻さない
+    # (例の大きさの出力を正解と比べると, 正しいモデルも止めるため)
+    sized = (
         sized_spec(spec, outline.input_shape)
         if outline.target_kind == "array" else spec
     )
+    given = None if sized is spec else shape_text(
+        next(iter(sized["inputs"].values()))["shape"]
+    )
+    result = inferred_shapes(sized)
     value = result["outputs"].get(name)
-    if outline.target_kind == "array" and (
+    failure: list[str] = []
+    if given is not None and (
         value is None or (isinstance(value, dict) and "error" in value)
-    ):
-        result = inferred_shapes(spec)
-        value = result["outputs"].get(name)
+    ) and computed_error(result, outputs[name], name):
+        written = inferred_shapes(spec)["outputs"].get(name)
+        if isinstance(written, dict) and "error" not in written:
+            # 計算が止まった最初のノード (無ければ出力の取り出しのエラー)
+            place, why = next((
+                (f"ノード {node}", str(item["error"]))
+                for node, item in result["nodes"].items()
+                if item["status"] == "error"
+            ), (f"出力 {name}", unsized_reason(result, outputs[name], name)))
+            failure = [
+                f"データセットの入力 {given} では{place} を計算できないので、"
+                f"このまま学習すると失敗します: {why}"
+            ]
+            value = written
+            given = None
     if value is None or (isinstance(value, dict) and "error" in value):
         why = unsized_reason(result, outputs[name], name)
         return [], [*unknown, f"出力 {name} の形を推定できないので、{words}"
                     f"は確認していません: {why}"]
     why_not = shape_reason(value)
     if why_not is not None:
-        return [], [*unknown,
+        return [], [*unknown, *failure,
                     f"出力 {name} の{words}は確認していません: {why_not}"]
     shape = value["shape"]
 
@@ -6021,7 +6044,9 @@ def form_findings(
     if outline.target_kind == "audio" and width is not None:
         return audio_findings(spec, name, shape, width), unknown
     if outline.target_kind == "array" and outline.target_shape is not None:
-        return array_findings(name, shape, outline.target_shape), unknown
+        found = array_findings(name, shape, outline.target_shape, given)
+        # 定義の形でも合わない所があれば, 直す所を 1 つに絞るため理由は省略
+        return found, unknown if found else [*unknown, *failure]
     if width is None or len(shape) < 2 or shape[-1] == width:
         return [], unknown
 
@@ -6061,8 +6086,8 @@ def sized_spec(
     Returns
     ----------
     sized: dict[str, Any]
-        形を替えた定義のコピー (入力が 1 つでないか, 次元の数が違えば
-        元の定義)
+        形を替えた定義のコピー (入力が 1 つでないか, 次元の数が違うか,
+        形が同じなら元の定義)
     """
     # 次元の数が違う入力は, 替えると何の次元か分からなくなるのでそのまま
     inputs = spec.get("inputs")
@@ -6073,6 +6098,8 @@ def sized_spec(
     name, entry = next(iter(inputs.items()))
     shape = entry.get("shape") if isinstance(entry, dict) else None
     if not isinstance(shape, list) or len(shape) != len(input_shape) + 1:
+        return spec
+    if shape[1:] == list(input_shape):
         return spec
     sized = {
         **spec, "inputs": {name: {**entry, "shape": [shape[0], *input_shape]}}
@@ -6144,7 +6171,8 @@ def audio_findings(
 
 
 def array_findings(
-    name: str, shape: list[Optional[int]], target_shape: tuple[int, ...]
+    name: str, shape: list[Optional[int]], target_shape: tuple[int, ...],
+    given: Optional[str] = None
 ) -> list[dict[str, Any]]:
     """
     正解が数値の配列のデータセットで, 定義の最初の出力の形が正解の配列に
@@ -6162,15 +6190,24 @@ def array_findings(
         推定した最初の出力の形 (件数の次元を含む)
     target_shape: tuple[int, ...]
         正解の配列の 1 件の形 (チャンネル, 空間...)
+    given: Optional[str] = None
+        定義の入力の形をデータセットの形に替えて推定したときの, 替えた形の
+        文字 (定義の形のまま推定したなら None)
 
     Returns
     ----------
     found: list[dict[str, Any]]
         合わない所 (level, id, message. id は outputs.<名前>)
     """
-    # 正解の配列の形の呼び方 (空間が無い軸は書かない)
+    # 替えた形で推定したなら, 画面のノードに出る形 (定義の形で推定) と違う
+    # 理由も伝える
     word = WIDTH_AXES["array"][1]
-    wanted = f"正解の配列は {target_shape[0]} チャンネル"
+    wanted = "" if given is None else (
+        f"今の形は、データセットの入力 {given} で計算したものです。"
+    )
+
+    # 正解の配列の形の呼び方 (空間が無い軸は書かない)
+    wanted += f"正解の配列は {target_shape[0]} チャンネル"
     if len(target_shape) > 1:
         wanted += f"で、空間の大きさは {size_text(target_shape[1:])} です。"
     else:
@@ -6198,7 +6235,7 @@ def array_findings(
             message = (
                 f"出力 {name} の {axis} 番目の次元を {want} にしてください "
                 f"(今は {made})。{wanted}大きさを縮めたり広げたりする部品 "
-                "(stride のある畳み込み, Upsample など) を見直してください。"
+                "(stride のある畳み込み、Upsample など) を見直してください。"
             )
             break
     found = [] if message is None else [{
