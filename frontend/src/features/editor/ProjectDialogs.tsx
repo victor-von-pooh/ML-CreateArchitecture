@@ -1026,6 +1026,9 @@ function targetSource(target: ProjectTarget): string {
   if (target.source === 'name') {
     return `models/ の下の名前で決めた保存先です。config の model.spec は変えません。${STAGE_NAMES.train}の段階で、学習を起動するときに「モデルの定義の候補」から選べます。`
   }
+  if (target.source === 'network') {
+    return `モデル ${target.network} の定義の場所です。学習のスクリプトは、ここから読みます。`
+  }
   if (target.source === 'problem') {
     return `問題${target.problem ? ` ${target.problem}` : ''} の記録の保存先です。`
   }
@@ -1039,6 +1042,8 @@ function targetSource(target: ProjectTarget): string {
 type SaveRequest = {
   text: string
   named: string
+  /** 選んだモデル (2 つ以上のモデルを学ぶ課題だけ) */
+  network: string | null
   checkedPath: string
   overwrite: boolean
   saved: Spec
@@ -1151,7 +1156,13 @@ function ProjectSaveSection({
   foreign,
   onForeignAccept,
   blocked,
+  opened,
 }: {
+  /**
+   * 2 つ以上のモデルを学ぶ課題で, 画面に開いているモデルの名前と問題の設定のファイル. この問題に
+   * 保存する間は, models/ の下の名前の代わりに, このモデルの定義の場所に書く (ほかの課題は null)
+   */
+  opened: { problem: string; name: string } | null
   /** 保存させない理由 (データセットと形が合わず学習が失敗する定義など. 保存できる場合は null) */
   blocked: string | null
   /** 手順の番号 */
@@ -1194,8 +1205,13 @@ function ProjectSaveSection({
   const [target, setTarget] = useState<{
     path: string
     name: string
+    network: string | null
     value: ProjectTarget
   } | null>(null)
+  // 保存する場所が, モデルを選んで開いた問題なら, そのモデルの名前. models/ の下の名前は使わない
+  const networkFor = (text: string) => (opened?.problem === text ? opened.name : null)
+  const network = networkFor(path.trim())
+  const named = network === null ? name.trim() : ''
   // 書いたファイルと確認の通知 (確かめ直すか保存し直すまで出す)
   // (warnings は既製のモデルのリビジョンを確かめられなかった警告)
   const [written, setWritten] = useState<{
@@ -1219,7 +1235,10 @@ function ProjectSaveSection({
         : current,
     )
   const checked =
-    target !== null && target.path === path.trim() && target.name === name.trim()
+    target !== null &&
+    target.path === path.trim() &&
+    target.name === named &&
+    target.network === network
       ? target.value
       : null
   // 最後に送った確認の番号 (確認が重なった場合に, 遅れて返った前の
@@ -1229,21 +1248,23 @@ function ProjectSaveSection({
     mutationFn: async ({
       text,
       named,
+      network,
     }: {
       text: string
       named: string
+      network: string | null
       chosen: boolean
       id: number
       /** 保存の 409 で確かめ直す場合の理由 */
       reason?: string
     }) => {
-      const value = await api.projectTarget(text, named)
+      const value = await api.projectTarget(text, named, network)
       return { value, read: await readInherited(value) }
     },
-    onSuccess: ({ value, read }, { text, named, chosen, id, reason }) => {
+    onSuccess: ({ value, read }, { text, named, network, chosen, id, reason }) => {
       if (id !== latest.current) return
       remember(PROJECT_KEY, text)
-      setTarget({ path: text, name: named, value })
+      setTarget({ path: text, name: named, network, value })
       setWritten(null)
       setContract(null)
       setConflict(reason ?? null)
@@ -1264,12 +1285,25 @@ function ProjectSaveSection({
   // (欄は描画の中で, 確かめる要求は描画の後)
   // (最初から渡された選びも扱う. 一覧を読み込み済みで, 開いた最初の描画で選んだ場合)
   const [seenChoice, setSeenChoice] = useState<{ path: string } | null>(null)
-  const [pending, setPending] = useState<{ text: string; named: string } | null>(null)
-  if (choice !== seenChoice) {
+  const [pending, setPending] = useState<{
+    text: string
+    named: string
+    network: string | null
+  } | null>(null)
+  // (モデルの一覧を読み終えて, 開いているモデルが後から分かった場合も, そのモデルで確かめ直す)
+  const [seenOpened, setSeenOpened] = useState(opened?.name ?? null)
+  const renamed = (opened?.name ?? null) !== seenOpened
+  if (choice !== seenChoice || renamed) {
     setSeenChoice(choice)
-    if (choice) {
+    setSeenOpened(opened?.name ?? null)
+    if (choice && (choice !== seenChoice || path === choice.path)) {
       setPath(choice.path)
-      setPending({ text: choice.path, named: name.trim() })
+      const picked = networkFor(choice.path)
+      setPending({
+        text: choice.path,
+        named: picked === null ? name.trim() : '',
+        network: picked,
+      })
     }
   }
   const { mutate: resolveMutate } = resolve
@@ -1277,7 +1311,13 @@ function ProjectSaveSection({
     onResolvingChange(resolve.isPending)
   }, [resolve.isPending, onResolvingChange])
   const resolveTarget = useCallback(
-    (request: { text: string; named: string; chosen: boolean; reason?: string }) => {
+    (request: {
+      text: string
+      named: string
+      network: string | null
+      chosen: boolean
+      reason?: string
+    }) => {
       latest.current += 1
       resolveMutate({ ...request, id: latest.current })
     },
@@ -1295,12 +1335,23 @@ function ProjectSaveSection({
       saved,
       accept,
       acceptPretrained,
+      network,
     }: SaveRequest) =>
-      api.saveProjectModel(text, named, saved, checkedPath, overwrite, accept, acceptPretrained),
-    onSuccess: (saved, { text, named, saved: spec, checkedPath }) => {
+      api.saveProjectModel(
+        text,
+        named,
+        saved,
+        checkedPath,
+        overwrite,
+        accept,
+        acceptPretrained,
+        network,
+      ),
+    onSuccess: (saved, { text, named, network, saved: spec, checkedPath }) => {
       onSaved(saved.path, spec, checkedPath)
-      // 次に同じ定義でダイアログを開いたときに, 書いた名前を欄に戻す
-      rememberModelName(spec.name ?? '', named)
+      // 次に同じ定義でダイアログを開いたときに, 書いた名前を欄に戻す. モデルを選んで書いた場合は
+      // 名前を使っていないので, 覚えた名前も変えない
+      if (network === null) rememberModelName(spec.name ?? '', named)
       // 学習のプロジェクトに書いたので, ML-Studio に進みを読み直させる
       onProgressChange()
       // 書いた後は既にある扱い (続けて保存すると上書きを確かめる). 保存の
@@ -1321,8 +1372,8 @@ function ProjectSaveSection({
       // 場合は, 保存先を確かめ直して理由を出す (確かめていない保存先と,
       // 既にあると知らせていないファイルに書かないため)
       if (!(error instanceof ApiError) || error.status !== 409) return
-      const { text, named } = request
-      resolveTarget({ text, named, chosen: false, reason: error.message })
+      const { text, named, network } = request
+      resolveTarget({ text, named, network, chosen: false, reason: error.message })
     },
   })
   useEffect(() => {
@@ -1376,7 +1427,8 @@ function ProjectSaveSection({
     setConflict(null)
     save.mutate({
       text: path.trim(),
-      named: name.trim(),
+      named,
+      network,
       checkedPath: checked.path,
       overwrite: checked.exists,
       saved: spec,
@@ -1413,7 +1465,7 @@ function ProjectSaveSection({
         onSubmit={(event) => {
           event.preventDefault()
           if (path.trim() && !resolve.isPending) {
-            resolveTarget({ text: path.trim(), named: name.trim(), chosen: false })
+            resolveTarget({ text: path.trim(), named, network, chosen: false })
           }
         }}
       >
@@ -1424,13 +1476,19 @@ function ProjectSaveSection({
           onChange={setPath}
           placeholder="/path/to/project"
         />
-        <PathField
-          label="models/ の下の名前"
-          hintId={nameHintId}
-          value={name}
-          onChange={setName}
-          placeholder="空なら既定の保存先（例: mlp）"
-        />
+        {network === null ? (
+          <PathField
+            label="models/ の下の名前"
+            hintId={nameHintId}
+            value={name}
+            onChange={setName}
+            placeholder="空なら既定の保存先（例: mlp）"
+          />
+        ) : (
+          <p className="text-[13px]">
+            モデル: <span className="font-semibold">{network}</span>
+          </p>
+        )}
         <Button
           type="submit"
           variant={primary && !checked ? 'primary' : 'secondary'}
@@ -1565,6 +1623,7 @@ export function ProjectDialog({
   onApply,
   onSaved,
   foreign,
+  network,
   onForeignAccept,
   onTemplate,
   onFix,
@@ -1572,6 +1631,8 @@ export function ProjectDialog({
 }: {
   /** 画面の定義が ML-Studio で選んだ問題と別の問題で作った物のときの, 両方の名前 */
   foreign: { from: string; to: string } | null
+  /** 2 つ以上のモデルを学ぶ課題で, 画面に開いているモデルの名前 (ほかの課題は null) */
+  network: string | null
   /** 別の問題の物と知って保存すると決めた */
   onForeignAccept: () => void
   /** 保存する定義全体 */
@@ -1840,6 +1901,9 @@ export function ProjectDialog({
             onSaved(path, saved)
           }}
           foreign={foreign}
+          opened={
+            network !== null && stagePath !== null ? { problem: stagePath, name: network } : null
+          }
           onForeignAccept={onForeignAccept}
           readInherited={readInherited}
           onTarget={(target, text, chosen, read) => {

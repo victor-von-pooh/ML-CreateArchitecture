@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react'
 import { PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from 'lucide-react'
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react'
 
 import { ApiError, useApi, type ProblemList } from './api/client'
 import { Badge, Button, ErrorBox, Fold, PageHeader, Spinner } from './components/ui'
@@ -56,6 +56,7 @@ import {
 } from './lib/draft'
 import { useHistory } from './lib/history'
 import { useDatasetMismatch } from './lib/datasetMismatch'
+import { networkLabel, useNetworks } from './lib/networks'
 import { isUnstarted, withoutUnstarted } from './lib/issues'
 import { adjustSummary } from './lib/changes'
 import { backStage, useProgress } from './lib/progress'
@@ -427,6 +428,28 @@ function Editor() {
     part,
   })
   const screenScope = ownerScope(screenOwner)
+  // 2 つ以上のモデルを学ぶ課題で, 選んで開いたモデル (選んでいなければ null. 初めのモデルを開く)
+  const networks = useNetworks(project)
+  const [chosenNetwork, setChosenNetwork] = useState<{ project: string; name: string } | null>(null)
+  const chosenFor = (owner: string | null) =>
+    chosenNetwork !== null && chosenNetwork.project === owner ? chosenNetwork.name : null
+  const network = chosenFor(project) ?? networks?.first ?? null
+  const [openingNetwork, setOpeningNetwork] = useState(false)
+  const networkNoteId = useId()
+  // 読む間は選ぶ欄を使えなくし, 開いた後は欄ごと作り直すので, 選んだ欄からフォーカスが外れる.
+  // 続けて選べるよう, ほかの所に移っていなければ欄に戻す
+  const networkSelect = useRef<HTMLSelectElement>(null)
+  const networkRead = useRef(false)
+  useEffect(() => {
+    if (networkRead.current && !openingNetwork && document.activeElement === document.body)
+      networkSelect.current?.focus({ preventScroll: true })
+    networkRead.current = openingNetwork
+  }, [openingNetwork])
+  // 下書きに書く, 選んで開いたモデル
+  const networkFields = (owner: string | null) => {
+    const name = chosenFor(owner)
+    return name === null ? {} : { network: name }
+  }
   // 最後にプロジェクトに書いた定義と, 書いたときの画面の定義が属する問題 (書いていなければ null).
   // 書いたものと同じ定義 (保存する名前は除いて比べる) は, どこかに保存してある定義として扱う.
   // 保存の目印 (*) と捨ててよいかの確認を出さず, 下書きにも残さない (ML-Studio の中では
@@ -456,6 +479,7 @@ function Editor() {
       fileName,
       ...(typedName && typedName !== fileName ? { saveName: typedName } : {}),
       ownFile,
+      ...networkFields(screenScope.project),
       ...scopeFields(screenScope),
     },
     draft,
@@ -473,6 +497,35 @@ function Editor() {
     queryClient
       .getQueryData<ProblemList>(['problems'])
       ?.problems.find((item) => problemIdOf(item.path) === id)?.name ?? id
+  // 読んだ定義 (無ければ白紙) を, どこも直していない定義として画面に開く. path は定義の場所
+  // (null なら場所の無い白紙), notice は開いたことの通知
+  const showRecorded = (
+    path: string | null,
+    found: Spec | null,
+    notice: { text: string; title?: string } | null,
+  ) => {
+    const loaded = found ?? emptySpec()
+    const placed = withStateVersion(placeMissing(loaded, unitsFor(loaded)))
+    setProjectSaved(null)
+    setTypedName(null)
+    // 保存する名前の欄は, 名前を打っているときだけ作り直す (開く定義の名前が替わるときは
+    // key の fileName で作り直すので, 開いている「データセットと学習のプロジェクト」のダイアログは
+    // 閉じる. 名前が同じなら閉じない)
+    if (typedName !== null) setNameEpoch((count) => count + 1)
+    setOwnFile(null)
+    setStartNotice(notice)
+    resetTo(placed)
+    setEditing(null)
+    setSaved(JSON.stringify(placed))
+    setFileName(
+      path
+        ?.split('/')
+        .pop()
+        ?.replace(/\.ya?ml$/, '') ?? 'model',
+    )
+    setSelected(null)
+    showReadable()
+  }
   const switchProject = useEffectEvent(async (before: string | null | undefined, after: string) => {
     const seq = ++switchSeq.current
     const mounting = before === undefined
@@ -500,6 +553,7 @@ function Editor() {
           fileName,
           ...(typedName && typedName !== fileName ? { saveName: typedName } : {}),
           ownFile,
+          ...networkFields(owner as string),
           ...scopeFields({ project: owner as string, part }),
           time: new Date().toISOString(),
         },
@@ -538,18 +592,12 @@ function Editor() {
     }
     if (mounting && recorded === null && failure === null) return
     setOwner(after)
-    const loaded = recorded?.spec ?? emptySpec()
-    const placed = withStateVersion(placeMissing(loaded, unitsFor(loaded)))
+    setChosenNetwork(null)
     // 聞く対象は替えた先の問題の下書きだけ (最初に開いたときは, 開いた問題の下書きを聞き済み)
     if (!mounting) setDraft(readDraft({ project: after, part }))
-    setProjectSaved(null)
-    setTypedName(null)
-    // 保存する名前の欄は, 名前を打っているときだけ作り直す (開く定義の名前が替わるときは
-    // key の fileName で作り直すので, 開いている「データセットと学習のプロジェクト」のダイアログは
-    // 閉じる. 名前が同じなら閉じない)
-    if (typedName !== null) setNameEpoch((count) => count + 1)
-    setOwnFile(null)
-    setStartNotice(
+    showRecorded(
+      recorded?.path ?? null,
+      recorded?.spec ?? null,
       recorded
         ? {
             text: `この問題に記録した定義を開きました (${short(recorded.path)})。`,
@@ -561,19 +609,6 @@ function Editor() {
             }
           : null,
     )
-    resetTo(placed)
-    setEditing(null)
-    setSaved(JSON.stringify(placed))
-    setFileName(
-      recorded
-        ? (recorded.path
-            .split('/')
-            .pop()
-            ?.replace(/\.ya?ml$/, '') ?? 'model')
-        : 'model',
-    )
-    setSelected(null)
-    showReadable()
   })
   useEffect(() => {
     const before = lastProject.current
@@ -581,6 +616,49 @@ function Editor() {
     if (before === project || project === null) return
     void switchProject(before, project)
   }, [project])
+
+  // 2 つ以上のモデルを学ぶ課題で, 選んだモデルの定義を開く. 今の定義に戻れるのは保存した所までなので,
+  // 保存していない変更があれば, 消してよいかを先に聞く
+  const openNetwork = async (name: string) => {
+    if (networks === null || project === null || name === network) return
+    if (
+      unwritten &&
+      !window.confirm(
+        `今の定義に、保存していない変更があります。モデル ${name} を開くと、その変更は消えます。開きますか。`,
+      )
+    ) {
+      return
+    }
+    const seq = ++switchSeq.current
+    const base = JSON.stringify(latest.current)
+    setOpeningNetwork(true)
+    try {
+      const found = await api.readProjectModel(networks.problem, name)
+      if (seq !== switchSeq.current) return
+      if (JSON.stringify(latest.current) !== base) {
+        setStartNotice({
+          text: `モデル ${name} は開いていません（読み込む間に、今の定義が変わったため）。もう一度選んでください。`,
+        })
+        return
+      }
+      setOwner(project)
+      setChosenNetwork({ project, name })
+      const spec = found.exists && found.spec ? (found.spec as unknown as Spec) : null
+      showRecorded(found.path, spec, {
+        text: spec
+          ? `モデル ${name} の定義を開きました (${short(found.path)})。`
+          : `モデル ${name} の定義は、まだありません。学習を始めると、式に合う定義を自動で書きます。その前に直す場合は、ここで組み立てて保存してください。`,
+        title: found.path,
+      })
+    } catch (error) {
+      if (seq !== switchSeq.current) return
+      setStartNotice({
+        text: `モデル ${name} の定義を開けませんでした。${withoutEnd(error instanceof Error ? error.message : String(error))}。`,
+      })
+    } finally {
+      setOpeningNetwork(false)
+    }
+  }
 
   // 保存の後に, 画面の定義が属する問題の下書きを全ての画面の分まで消し, 聞いている
   // その問題の下書きの帯も閉じる処理 (保存した定義より古い下書きを次に聞かないため)
@@ -1049,8 +1127,36 @@ function Editor() {
   const carriedNote =
     carriedRead?.failure ??
     (carriedRead?.carried && carriedText(carriedRead.carried, whole, unitsFor(whole)))
+  const networkNote = networks?.items.find((item) => item.name === network)?.note
   const lead = (
     <>
+      {/* 2 つ以上のモデルを学ぶ課題だけ, 直すモデルを選ぶ欄を出す */}
+      {networks && !blocked && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+          <label className="flex items-center gap-2">
+            <span className="font-semibold">直すモデル</span>
+            <select
+              ref={networkSelect}
+              value={network ?? ''}
+              disabled={openingNetwork || saving}
+              aria-describedby={networkNote ? networkNoteId : undefined}
+              onChange={(event) => void openNetwork(event.target.value)}
+              className="h-7 rounded-md border border-line bg-bg px-1 text-[13px]"
+            >
+              {networks.items.map((item) => (
+                <option key={item.name} value={item.name}>
+                  {networkLabel(item)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {networkNote && (
+            <span id={networkNoteId} className="text-ink-2">
+              {networkNote}
+            </span>
+          )}
+        </div>
+      )}
       {/* 前提が不足の間は, 前提が不足の文と戻るボタンだけを出す */}
       {startNotice && !blocked && (
         <p role="status" title={startNotice.title} className="text-[13px] text-ink-2">
@@ -1136,6 +1242,11 @@ function Editor() {
               setTypedName(draft.saveName ?? null)
               setNameEpoch((count) => count + 1)
               setOwnFile(draft.ownFile)
+              setChosenNetwork(
+                draft.project !== undefined && draft.network !== undefined
+                  ? { project: draft.project, name: draft.network }
+                  : null,
+              )
               // 保存していない変更として戻す
               setSaved('')
               setProjectSaved(null)
@@ -1326,6 +1437,7 @@ function Editor() {
             notify(lines.join('. '))
             return { lines, applied: true, backTo: applied.backTo }
           }}
+          network={network}
           foreign={
             typeof screenOwner === 'string' && project !== null && screenOwner !== project
               ? { from: problemName(screenOwner), to: problemName(project) }

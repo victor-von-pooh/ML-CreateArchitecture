@@ -21,6 +21,7 @@ export type WeightsReport = Schemas['WeightsReport']
 export type ModulesInfo = Schemas['ModulesInfo']
 export type DatasetInputs = Schemas['DatasetInputs']
 export type ProjectTarget = Schemas['ProjectTarget']
+export type ProjectNetwork = Schemas['ProjectNetwork']
 export type ProjectSaved = Schemas['ProjectSaved']
 export type ProblemEntry = Schemas['ProblemEntry']
 export type ProblemList = Schemas['ProblemList']
@@ -237,10 +238,10 @@ export function createApi(base: string, part: string | null = null) {
     carriedModel: (problem: string) =>
       call<CarriedModel | null>(`${base}/problems/carried?problem=${encodeURIComponent(problem)}`),
     /** プロジェクトのディレクトリか問題の設定から, 定義の保存先を求める (name は models/ の下の名前. 空なら既定) */
-    projectTarget: (path: string, name: string) =>
+    projectTarget: (path: string, name: string, network: string | null = null) =>
       call<ProjectTarget>(`${base}/project/target`, {
         method: 'POST',
-        body: JSON.stringify({ path, name }),
+        body: JSON.stringify({ path, name, network }),
       }),
     /**
      * 定義をプロジェクトの保存先に書く (target は確かめた保存先. 決め直した保存先と違うか,
@@ -255,6 +256,7 @@ export function createApi(base: string, part: string | null = null) {
       overwrite: boolean,
       acceptContract = false,
       acceptPretrained = false,
+      network: string | null = null,
     ) =>
       call<ProjectSaved>(`${base}/project/model`, {
         method: 'PUT',
@@ -266,13 +268,14 @@ export function createApi(base: string, part: string | null = null) {
           overwrite,
           accept_contract: acceptContract,
           accept_pretrained: acceptPretrained,
+          network,
         }),
       }),
     /** プロジェクトか問題の保存先の定義を読む (ML-Studio で選んだ問題の定義を開くため. 無ければ exists が偽) */
-    readProjectModel: (path: string) =>
+    readProjectModel: (path: string, network: string | null = null) =>
       call<ProjectModel>(`${base}/project/model/read`, {
         method: 'POST',
-        body: JSON.stringify({ path }),
+        body: JSON.stringify({ path, network }),
       }),
     /** プロジェクトの実験と, 学習に使った定義のコピーを開けるかの一覧 */
     listExperiments: (path: string) =>
