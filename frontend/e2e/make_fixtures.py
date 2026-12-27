@@ -7,6 +7,7 @@ ML-Pathfinder の保存場所の問題の設定を作るスクリプト (ML-EDA 
 import hashlib
 import sys
 from pathlib import Path
+from typing import Optional
 
 import ml_eda
 import ml_quest
@@ -691,7 +692,7 @@ def make_store(
     ml_quest.save_problem(recorded, path / "problems" / "demand")
 
 
-def make_experiment(project: Path) -> None:
+def make_experiment(project: Path, spec: Optional[dict] = None) -> None:
     """
     プロジェクトの実験の保存場所に, 定義のコピーを持つ ML-Found の形の実験を
     作る関数
@@ -700,6 +701,8 @@ def make_experiment(project: Path) -> None:
     ----------
     project: Path
         プロジェクトのディレクトリ
+    spec: Optional[dict]
+        学習に使った定義 (None なら全結合 1 層)
 
     Returns
     ----------
@@ -712,7 +715,7 @@ def make_experiment(project: Path) -> None:
     root = (config.get("experiment") or {}).get("output_dir") or "outputs"
     run_dir = project / root / "e2e_run" / "2026-11-20" / "10-00-00"
     run_dir.mkdir(parents=True)
-    spec = {
+    spec = spec or {
         "format_version": 1,
         "name": "e2e_run",
         "inputs": {"x": {"shape": [4, 3]}},
@@ -738,6 +741,77 @@ def make_experiment(project: Path) -> None:
     (run_dir / "run.json").write_text('{"status": "completed"}')
 
 
+def make_carried(path: Path, work: Path) -> None:
+    """
+    前の問題と, 列が 1 つ増えた次の問題を作る関数. 前の問題のプロジェクトには,
+    入力の直後に正規化がある (列の数が変わると中が合わなくなる) モデルの実験を
+    置く
+
+    Parameters
+    ----------
+    path: Path
+        ML-Pathfinder の保存場所
+    work: Path
+        プロジェクトを作るディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    rows = 60
+    columns = {
+        "months": [float(number % 24) for number in range(rows)],
+        "inquiries": [float(number % 5) for number in range(rows)],
+        "age": [20.0 + number % 40 for number in range(rows)]
+    }
+    for ident, name, used in (
+        ("c0c0c0c0c0c0", "e2e の前の月の解約", ["months", "inquiries"]),
+        ("c1c1c1c1c1c1", "e2e の次の月の解約", list(columns))
+    ):
+        problem = ml_quest.example_problem("解約の引き止め")
+        problem["name"] = name
+        problem["information"] = {
+            "columns": [*used, "churned"], "known": used, "unknown": [],
+            "forbidden": []
+        }
+        project = work / f"carried_{ident}"
+        ml_quest.make_project(problem, project)
+        recorded = ml_quest.record_project(problem, project)
+        frame = pd.DataFrame({key: columns[key] for key in used})
+        frame["churned"] = ["yes", "no"] * (rows // 2)
+        dataset = Path(recorded["project"]["dataset"])
+        dataset.parent.mkdir(parents=True, exist_ok=True)
+        source = project / "members.csv"
+        frame.to_csv(source, index=False)
+        recipe = {
+            "task": "classification", "target": "churned", "steps": [],
+            "split": {"method": "random", "valid": 0.2, "test": 0.2}
+        }
+        ml_eda.export_dataset(ml_eda.load_data(source), recipe, dataset)
+        ml_quest.save_problem(
+            recorded, path / "problems" / ident / "problem.yaml"
+        )
+    nodes = {
+        "norm": {
+            "unit": "nn.LayerNorm", "params": {"normalized_shape": 2},
+            "inputs": "x"
+        },
+        "fc1": {
+            "unit": "nn.Linear",
+            "params": {"in_features": 2, "out_features": 8}, "inputs": "norm"
+        },
+        "head": {
+            "unit": "nn.Linear",
+            "params": {"in_features": 8, "out_features": 2}, "inputs": "fc1"
+        }
+    }
+    make_experiment(work / "carried_c0c0c0c0c0c0", {
+        "format_version": 1, "name": "e2e_carried",
+        "inputs": {"x": {"shape": [4, 2]}}, "nodes": nodes,
+        "outputs": {"y": "head"}
+    })
+
+
 if __name__ == "__main__":
     work = Path(sys.argv[1])
     make_dataset(work / "dataset")
@@ -752,3 +826,4 @@ if __name__ == "__main__":
         work / "distance_project", work / "uplift_project",
         work / "price_project", work / "demand_project"
     )
+    make_carried(work / "pathfinder", work)

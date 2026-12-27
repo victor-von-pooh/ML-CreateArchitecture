@@ -3469,6 +3469,9 @@ def list_problems(request: Request) -> ProblemList:
     try:
         root = root.resolve()
         if root.is_dir():
+            # 消した問題のために預かった定義の片付け (問題の設定の段階だけで
+            # 消した問題は, このアプリに知らされないため)
+            request.app.state.carried.sweep(root)
             files = [
                 child / PROBLEM_FILE for child in sorted(root.iterdir())
                 if (child / PROBLEM_FILE).is_file()
@@ -3769,6 +3772,51 @@ class InputsCache:
 PROGRESS_INPUTS = InputsCache()
 
 
+def stored_place(request: Request, problem_id: str) -> Path:
+    """
+    問題の保存場所の直下の識別子から, 問題の設定のファイルを探す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        識別子 (ML-Pathfinder と同じ 12 桁の 16 進)
+
+    Returns
+    ----------
+    path: Path
+        problem.yaml の場所
+
+    Raises
+    ----------
+    HTTPException
+        無いか形の違う識別子, 保存場所の外を指すものと普通のファイルでない
+        problem.yaml は 404, 調べられない場所は固定の文の 422
+    """
+    # 形の違う識別子と, ファイルでないか保存場所の外を指すものは無い物と同じ
+    missing = HTTPException(404, f"問題 {problem_id} が見つかりません。")
+    if not ID_PATTERN.fullmatch(problem_id):
+        raise missing
+    root: Path = request.app.state.problems_dir
+    try:
+        place = root / problem_id
+        path = place / PROBLEM_FILE
+        if place.resolve().parent != root.resolve() or path.is_symlink() or (
+            not path.is_file()
+        ):
+            raise missing
+    except OSError as error:
+        LOGGER.warning("問題の場所を調べられません", exc_info=error)
+        raise HTTPException(
+            422, "問題の場所を調べられません (権限を確認してください)。"
+        ) from error
+    except (ValueError, RuntimeError) as error:
+        raise missing from error
+
+    return path
+
+
 def progress_problem(
     request: Request, problem_id: str
 ) -> tuple[Any, Path]:
@@ -3790,29 +3838,9 @@ def progress_problem(
     Raises
     ----------
     HTTPException
-        無いか形の違う識別子, 保存場所の外を指すものと普通のファイルでない
-        problem.yaml は 404, 壊れたファイルと調べられない場所は固定の文の
-        422
+        場所の決まりは stored_place と同じ. 壊れたファイルは固定の文の 422
     """
-    # 形の違う識別子と, ファイルでないか保存場所の外を指すものは無い物と同じ
-    missing = HTTPException(404, f"問題 {problem_id} が見つかりません。")
-    if not ID_PATTERN.fullmatch(problem_id):
-        raise missing
-    root: Path = request.app.state.problems_dir
-    try:
-        place = root / problem_id
-        path = place / PROBLEM_FILE
-        if place.resolve().parent != root.resolve() or path.is_symlink() or (
-            not path.is_file()
-        ):
-            raise missing
-    except OSError as error:
-        LOGGER.warning("問題の場所を調べられません", exc_info=error)
-        raise HTTPException(
-            422, "問題の場所を調べられません (権限を確認してください)。"
-        ) from error
-    except (ValueError, RuntimeError) as error:
-        raise missing from error
+    path = stored_place(request, problem_id)
 
     # 例外の文は画面に出さず, ログに残す
     try:

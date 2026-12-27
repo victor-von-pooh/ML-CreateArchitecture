@@ -1761,6 +1761,44 @@ describe('StageApp', () => {
       expect(onStageChange).toHaveBeenCalledWith('data')
     })
 
+    it('前の問題のモデルの定義を引き継いだかと理由は, 前提が不足の間も出す', async () => {
+      const api = stubApi('/api/model', null, DATA)
+      const answers = [
+        [{ name: '前の月', spec: null, reason: '目的変数が前と違うためです。' }, 200],
+        [{ name: '前の月', spec: TEMPLATE, reason: null }, 200],
+        [{ detail: '読めません。' }, 422],
+        [null, 200],
+      ] as const
+      const shown = [
+        '前の問題「前の月」のモデルの定義は引き継いでいません。目的変数が前と違うためです。',
+        '前の問題「前の月」で選んだモデルの定義を引き継ぎます。入力と出力を作るときに開きます。',
+        '前の問題のモデルの定義を引き継いだかを確認できません。読めません。',
+        null,
+      ]
+      for (const [index, [body, status]] of answers.entries()) {
+        const asked = vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+          String(input) === '/api/model/problems/carried?problem=aaaaaaaaaaaa'
+            ? Promise.resolve(new Response(JSON.stringify(body), { status }))
+            : api(input, init),
+        )
+        vi.stubGlobal('fetch', asked)
+        const view = renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn() })
+        await screen.findByRole('region', { name: '前提が不足' })
+        const text = shown[index]!
+        if (text !== null) {
+          expect(await screen.findByLabelText('前の問題からの引き継ぎ')).toHaveTextContent(text)
+        } else {
+          await waitFor(() =>
+            expect(asked.mock.calls.map(([input]) => String(input))).toContain(
+              '/api/model/problems/carried?problem=aaaaaaaaaaaa',
+            ),
+          )
+          expect(screen.queryByLabelText('前の問題からの引き継ぎ')).toBeNull()
+        }
+        view.unmount()
+      }
+    })
+
     it('問題の設定へ戻る場合は問題の設定の鍵で移る', async () => {
       stubApi('/api/model', null, {
         state: 'blocked',

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { ClipboardList, FlaskConical, LayoutTemplate } from 'lucide-react'
+import { ClipboardList, FlaskConical, History, LayoutTemplate } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import {
@@ -18,6 +18,7 @@ import {
 } from '../../api/client'
 import { PlaceDetails } from '../../components/PlaceDetails'
 import { Badge, Button, Dialog, ErrorBox, Spinner, type BadgeTone } from '../../components/ui'
+import { notCarriedText, readCarried, type CarriedRead } from '../../lib/carried'
 import { useDatasetMatch } from '../../lib/datasetMismatch'
 import { useProgressChange } from '../../lib/progress'
 import {
@@ -27,6 +28,7 @@ import {
   type ArgNames,
   type TemplateApplied,
 } from '../../lib/dataset'
+import { misfitsOf, type Misfit } from '../../lib/misfits'
 import type { Spec, UnitSpec } from '../../lib/graph'
 import { withoutEnd } from '../../lib/format'
 import { nextStepText, problemIdOf, STAGE_NAMES, useStage } from '../../lib/stage'
@@ -178,8 +180,8 @@ function PathField({
   )
 }
 
-/** 手順の状態 (済み, 次に押す, まだ, 選べる, 選べない) */
-type StepState = 'done' | 'next' | 'todo' | 'optional' | 'blocked'
+/** 手順の状態 (済み, 次に押す, まだ, 選べる, 選べない, 前の問題から引き継いでいない) */
+type StepState = 'done' | 'next' | 'todo' | 'optional' | 'blocked' | 'none'
 
 // 手順の状態のラベルの色と語 (状態の名前は名詞の形)
 // 「次」は動いている状態でなく次の手順の目印なので, 状態の印を出さない (mark: false)
@@ -189,6 +191,7 @@ const STEP_LABELS: Record<StepState, { tone: BadgeTone; text: string; mark?: boo
   todo: { tone: 'todo', text: '未着手' },
   optional: { tone: 'todo', text: '任意' },
   blocked: { tone: 'warn', text: '選べません' },
+  none: { tone: 'warn', text: '引き継ぎなし' },
 }
 
 /**
@@ -858,6 +861,135 @@ export function NoTemplateNote({ note }: { note: string }) {
   )
 }
 
+/** 引き継いだ定義を読んだ結果 (opened は画面に開いたか. target と exists は FoundTemplate と同じ) */
+type Inherited = CarriedRead & { opened: boolean; target: string; exists: boolean }
+
+/** 引き継いだ定義が無い結果 (頼まれていない問題か, 保存場所に無い問題) */
+const NOT_ASKED: CarriedRead = { carried: null, failure: null }
+
+/**
+ * 前の問題で選んだモデルの定義の通知. 引き継いだ定義は雛形の代わりに開き, 引き継がなかったときは
+ * 理由を出す. 頼まれていない問題では何も出さない
+ */
+export function CarriedNote({
+  read,
+  opened,
+  reason,
+  number,
+  primary = false,
+  disabled = false,
+  onOpen,
+}: {
+  read: CarriedRead
+  /** 引き継いだ定義を画面に開いたか */
+  opened: boolean
+  /** 開かなかった理由 (無ければ null) */
+  reason: string | null
+  /** 手順の番号 (無ければ出さない) */
+  number?: number
+  /** 次に押す手順か (ボタンを緑にする) */
+  primary?: boolean
+  /** 雛形を読んでいる間 (押させない) */
+  disabled?: boolean
+  onOpen: () => void
+}) {
+  const titleId = useId()
+  const { carried, failure } = read
+  if (!carried && failure === null) return null
+  const usable = Boolean(carried?.spec)
+  return (
+    <section aria-labelledby={titleId} className="space-y-2">
+      <StepHeading
+        id={titleId}
+        number={number}
+        title={
+          <>
+            <History size={14} className="text-accent" aria-hidden />
+            前の問題で選んだモデル
+          </>
+        }
+        state={!usable ? 'none' : opened ? 'done' : primary ? 'next' : 'optional'}
+      />
+      <p role="status" className="text-[13px]">
+        {!carried
+          ? failure
+          : !usable
+            ? notCarriedText(carried)
+            : opened
+              ? `前の問題「${carried.name}」で選んだモデルの定義を開きました。入力と出力の大きさは、「入力と出力を作る」で今の問題のデータセットに合わせます。`
+              : `前の問題「${carried.name}」で選んだモデルの定義があります。${reason ? `${withoutEnd(reason)}。` : ''}`}
+      </p>
+      {usable && !opened && (
+        <Button variant={primary ? 'primary' : 'secondary'} disabled={disabled} onClick={onOpen}>
+          前の問題のモデルの定義を開く
+        </Button>
+      )}
+    </section>
+  )
+}
+
+/**
+ * データセットに合わせた後に残った, モデルの中で合わない所と, 次の選び方 (その部品を直すか,
+ * 雛形から始めるか)
+ */
+export function MisfitNote({
+  misfits,
+  example,
+  opening,
+  onFix,
+  onTemplate,
+}: {
+  misfits: Misfit[]
+  /** 役割に合う雛形の名前 (無ければ null) */
+  example: string | null
+  /** 雛形を読んでいる間 (押し直しを止める) */
+  opening: boolean
+  /** 合わない部品を「調整する」で開く (部品の決まらない所は null) */
+  onFix: (id: string | null) => void
+  onTemplate: () => void
+}) {
+  const titleId = useId()
+  // 「入力と出力を作る」の下に出るので, 出たときに見える所まで送る
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => {
+    // 送る処理が値 (Promise) を返すブラウザーがあり, 返すと片付けの関数とみなされて画面が落ちる
+    ref.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [])
+  return (
+    <section
+      ref={ref}
+      aria-labelledby={titleId}
+      className="space-y-2 rounded-lg border border-line bg-surface-2 px-3 py-2 text-[13px]"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 id={titleId} className="font-semibold">
+          モデルの中で合わない所
+        </h3>
+        <Badge tone="fail">学習は失敗</Badge>
+      </div>
+      <p role="alert">
+        入力と出力の大きさは今の問題のデータセットに合わせましたが、モデルの中に合わない所が残っています。直すか、雛形から始めるかを選んでください。
+      </p>
+      <ul className="list-disc space-y-1 pl-5">
+        {misfits.map((item) => (
+          <li key={`${item.id}:${item.text}`} className="[overflow-wrap:anywhere]">
+            {item.label && <span className="font-mono font-semibold">{item.label}: </span>}
+            {item.text}
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={() => onFix(misfits[0]?.id ?? null)}>「調整する」で直す</Button>
+        {example !== null && (
+          <Button disabled={opening} onClick={onTemplate}>
+            {opening ? '開いています…' : `雛形 ${example} から始める`}
+          </Button>
+        )}
+      </div>
+    </section>
+  )
+}
+
 /** 保存先の決め方の説明 */
 /**
  * 保存先を画面の文に出す短い形. 学習のプロジェクトの下なら「学習のプロジェクトの models/model.yaml」,
@@ -992,6 +1124,7 @@ function ProjectSaveSection({
   spec,
   choice,
   onSaved,
+  readInherited,
   onTarget,
   onFailed,
   onSavingChange,
@@ -1018,8 +1151,10 @@ function ProjectSaveSection({
   choice: { path: string } | null
   /** 書いた (書いたファイルの場所, 書いた定義, 書く前に確かめた保存先のパス) */
   onSaved: (path: string, spec: Spec, checkedPath: string) => void
-  /** 保存先を確かめた (記録のデータセットの場所をデータセットの欄に入れるため. chosen は一覧から選んだ場合) */
-  onTarget: (target: ProjectTarget, text: string, chosen: boolean) => void
+  /** 確かめた保存先の問題が, 前の問題から引き継いだ定義を読む (確認の一部として待つ) */
+  readInherited: (target: ProjectTarget) => Promise<CarriedRead>
+  /** 保存先を確かめた (記録のデータセットの場所をデータセットの欄に入れるため. chosen は一覧から選んだ場合. read は引き継いだ定義) */
+  onTarget: (target: ProjectTarget, text: string, chosen: boolean, read: CarriedRead) => void
   /** 保存先の確認に失敗した (確かめた場所とデータセットの欄の候補を消すため) */
   onFailed: () => void
   /** 保存の途中かが変わった (途中はダイアログを閉じないため) */
@@ -1072,7 +1207,7 @@ function ProjectSaveSection({
   // 要求の結果で後の結果を上書きしないため. 送るのは resolveTarget だけ)
   const latest = useRef(0)
   const resolve = useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       text,
       named,
     }: {
@@ -1082,15 +1217,18 @@ function ProjectSaveSection({
       id: number
       /** 保存の 409 で確かめ直す場合の理由 */
       reason?: string
-    }) => api.projectTarget(text, named),
-    onSuccess: (value, { text, named, chosen, id, reason }) => {
+    }) => {
+      const value = await api.projectTarget(text, named)
+      return { value, read: await readInherited(value) }
+    },
+    onSuccess: ({ value, read }, { text, named, chosen, id, reason }) => {
       if (id !== latest.current) return
       remember(PROJECT_KEY, text)
       setTarget({ path: text, name: named, value })
       setWritten(null)
       setContract(null)
       setConflict(reason ?? null)
-      onTarget(value, text, chosen)
+      onTarget(value, text, chosen, read)
     },
     // 確認に失敗した場合は, 前に確かめた保存先 (と書いた通知) を消して
     // エラーだけを出す (再確認の通知を重ねず, 前の保存先のまま書かない)
@@ -1410,6 +1548,7 @@ export function ProjectDialog({
   foreign,
   onForeignAccept,
   onTemplate,
+  onFix,
   onClose,
 }: {
   /** 画面の定義が ML-Studio で選んだ問題と別の問題で作った物のときの, 両方の名前 */
@@ -1432,6 +1571,8 @@ export function ProjectDialog({
   onSaved: (path: string, spec: Spec) => void
   /** 問題の設定の雛形の定義を開き, 開いたかを返す (今の定義が, 読み込みを始めたときの定義 base から変わっていれば開かない. 開いた通知はこのダイアログに出す) */
   onTemplate: (spec: Spec, base: Spec) => boolean
+  /** ダイアログを閉じて, 直す部品 (決まらなければ null) を「調整する」で開く */
+  onFix: (id: string | null) => void
   onClose: () => void
 }) {
   const api = useApi()
@@ -1459,13 +1600,24 @@ export function ProjectDialog({
   const [found, setFound] = useState<FoundTemplate | null>(null)
   // 最後に確かめた問題の設定の, 役割に合う雛形が無い理由 (雛形があるか, 理由が無ければ null)
   const [noTemplate, setNoTemplate] = useState<string | null>(null)
+  // 最後に確かめた問題の設定の, 前の問題から引き継いだ定義 (確かめていなければ null)
+  const [inherited, setInherited] = useState<Inherited | null>(null)
+  const carriedSpec = (inherited?.carried?.spec ?? null) as unknown as Spec | null
+  const carriedReason =
+    inherited && !inherited.opened
+      ? templateReason({ fresh, dirty, exists: inherited.exists })
+      : null
   // 開かなかった理由は, 描くたびに今の定義と保存先から決める (確かめた時点の理由を残すと,
   // 保存した後も「保存していない変更がある」と出るため)
   const template: Template | null = found && {
     example: found.example,
     problem: found.problem,
     opened: found.opened,
-    reason: found.opened ? null : templateReason({ fresh, dirty, exists: found.exists }),
+    reason: found.opened
+      ? null
+      : inherited?.opened
+        ? '前の問題で選んだモデルの定義を開いたので開いていません'
+        : templateReason({ fresh, dirty, exists: found.exists }),
   }
   // 最後に送った雛形の読み込みの番号 (読み込みの間に別の問題の設定を確かめた
   // 場合に, 前の雛形を開かないため)
@@ -1478,11 +1630,25 @@ export function ProjectDialog({
   const match = useDatasetMatch(suggested?.path ?? null, problemPath, spec)
   const datasetMade =
     editing === null && (match.status === 'match' || (datasetDone && match.status !== 'mismatch'))
+  // 引き継いだ定義のある問題では, 入力と出力を合わせた後に, モデルの中に合わない所が残っていないかを
+  // 確かめる (「入力と出力を作る」が変えるのは, 入力に直につながる部品と最後の部品だけのため)
+  const fitting = carriedSpec !== null && datasetMade
+  const fit = useQuery({
+    queryKey: ['check', spec],
+    queryFn: () => api.check(spec),
+    enabled: fitting,
+    staleTime: Infinity,
+  })
+  const misfits = fitting && fit.data ? misfitsOf(fit.data, spec) : []
   // 形の合わない定義は, 学習が必ず失敗するので保存させない (保存先の確認は止めない)
   const blocked =
     match.status === 'mismatch'
       ? 'データセットと入力の形が合わないので、このまま保存すると学習が失敗します。先に「入力と出力を作る」を押してください。'
-      : null
+      : fitting && fit.isPending
+        ? 'モデルの中で合わない所が無いかを確認しています。'
+        : misfits.length > 0
+          ? 'モデルの中に合わない所があるので、このまま保存すると学習が失敗します。上で、直すか、雛形から始めるかを選んでください。'
+          : null
   const load = useMutation({
     mutationFn: ({
       example,
@@ -1503,6 +1669,7 @@ export function ProjectDialog({
           ? { ...current, opened: true }
           : { example, problem, opened: true, target: '', exists: false },
       )
+      setInherited((current) => current && { ...current, opened: false })
       // 雛形で定義を置き換えたので, 入力と出力は作り直す
       setDatasetDone(false)
     },
@@ -1512,6 +1679,34 @@ export function ProjectDialog({
   const openTemplate = (example: string, problem: string | null) => {
     latestTemplate.current += 1
     load.mutate({ example, problem, id: latestTemplate.current, base: spec })
+  }
+  // 今の定義を捨ててよいかを確かめてから雛形を開く
+  const chooseTemplate = () => {
+    if (!template) return
+    const question = templateConfirm({ fresh, dirty })
+    if (question && !window.confirm(question)) return
+    openTemplate(template.example, template.problem)
+  }
+  // 引き継いだ定義は読み終わっているので, 待たずに開く
+  const chooseCarried = () => {
+    const question = templateConfirm({ fresh, dirty, what: '前の問題のモデルの定義' })
+    if (!carriedSpec || (question && !window.confirm(question))) return
+    if (!onTemplate(carriedSpec, spec)) return
+    latestTemplate.current += 1
+    load.reset()
+    setInherited((current) => current && { ...current, opened: true })
+    setFound((current) => current && { ...current, opened: false })
+    setDatasetDone(false)
+  }
+  const readInherited = async (target: ProjectTarget): Promise<CarriedRead> => {
+    const stored = queryClient.getQueryData<ProblemList>(['problems'])
+    const known = stored?.problems.find((item) => item.path === target.problem_path)
+    const id = known ? problemIdOf(known.path) : null
+    if (id === null) return NOT_ASKED
+    return queryClient.fetchQuery({
+      queryKey: ['carried', id],
+      queryFn: () => readCarried(api, id),
+    })
   }
   // 保存先を確認している途中か
   const [resolving, setResolving] = useState(false)
@@ -1525,14 +1720,20 @@ export function ProjectDialog({
         : null
   // 次に押す手順 (緑のボタンは 1 つ). 書いた後は次の段階へのボタン. 雛形は開かなかった
   // 理由の無いもの (読めずに開けなかったもの) だけを次にする (理由があれば開くかを選ぶ手順)
-  const next: 'template' | 'dataset' | 'save' | 'stage' = written
+  // 引き継いだ定義があれば, 雛形より先に出す
+  const openedAny = Boolean(template?.opened || inherited?.opened)
+  const next: 'carried' | 'template' | 'dataset' | 'save' | 'stage' = written
     ? 'stage'
-    : template && !template.opened && template.reason === null
-      ? 'template'
-      : !datasetMade && editing === null
-        ? 'dataset'
-        : 'save'
-  const numbers = template ? { dataset: 2, save: 3 } : { dataset: 1, save: 2 }
+    : carriedSpec && !openedAny && carriedReason === null
+      ? 'carried'
+      : template && !openedAny && template.reason === null
+        ? 'template'
+        : !datasetMade && editing === null
+          ? 'dataset'
+          : 'save'
+  const numbers = template || carriedSpec ? { dataset: 2, save: 3 } : { dataset: 1, save: 2 }
+  // 手順の 1 番は, 引き継いだ定義と雛形のうち開いた方 (どちらも開いていなければ引き継いだ定義)
+  const carriedFirst = carriedSpec !== null && !template?.opened
   return (
     // 保存の途中は閉じない (書いた結果を見せるため)
     <Dialog title="データセットと学習のプロジェクト" onClose={onClose} busy={saving}>
@@ -1544,19 +1745,26 @@ export function ProjectDialog({
           open={stage === null || stage.reason !== null}
           onPick={(path) => setChoice({ path })}
         />
+        {inherited && (
+          <CarriedNote
+            read={inherited}
+            opened={inherited.opened}
+            reason={carriedReason}
+            number={carriedFirst ? 1 : undefined}
+            primary={next === 'carried'}
+            disabled={load.isPending}
+            onOpen={chooseCarried}
+          />
+        )}
         {template && (
           <TemplateNote
             template={template}
-            number={1}
+            number={carriedFirst ? undefined : 1}
             primary={next === 'template'}
             folded={project !== null}
             opening={load.isPending}
             error={load.error}
-            onOpen={() => {
-              const question = templateConfirm({ fresh, dirty })
-              if (question && !window.confirm(question)) return
-              openTemplate(template.example, template.problem)
-            }}
+            onOpen={chooseTemplate}
           />
         )}
         {!template && noTemplate && <NoTemplateNote note={noTemplate} />}
@@ -1579,6 +1787,16 @@ export function ProjectDialog({
           problem={problemPath}
           onApply={onApply}
         />
+        {misfits.length > 0 && (
+          <MisfitNote
+            misfits={misfits}
+            example={template?.example ?? null}
+            opening={load.isPending}
+            onFix={onFix}
+            onTemplate={chooseTemplate}
+          />
+        )}
+        {fitting && fit.error && <ErrorBox error={fit.error} />}
         <hr className="border-line" />
         <ProjectSaveSection
           number={numbers.save}
@@ -1593,11 +1811,15 @@ export function ProjectDialog({
             setFound((current) =>
               current && current.target === checkedPath ? { ...current, exists: true } : current,
             )
+            setInherited((current) =>
+              current && current.target === checkedPath ? { ...current, exists: true } : current,
+            )
             onSaved(path, saved)
           }}
           foreign={foreign}
           onForeignAccept={onForeignAccept}
-          onTarget={(target, text, chosen) => {
+          readInherited={readInherited}
+          onTarget={(target, text, chosen, read) => {
             // 保存場所の別の問題の設定から決めた保存先なら, ML-Studio にその識別子を知らせる (保存場所に
             // あるかは, 記録を読んだ場所と一覧の場所 (どちらも実際のパス) で比べる. ML-Studio での選択と
             // 同じか, 前に確かめた保存先と同じ問題の設定なら知らせない)
@@ -1615,9 +1837,22 @@ export function ProjectDialog({
             // 雛形は, 新しく始める場合だけ開く (今の定義も保存先の定義も上書きしない)
             const example = target.example ?? null
             setNoTemplate(example ? null : (target.example_note ?? null))
-            const action = templateAction({ example, chosen, fresh, exists: target.exists })
+            // 前の問題から引き継いだ定義があれば, 雛形の代わりに開く
+            const carried = (read.carried?.spec ?? null) as unknown as Spec | null
+            const action = templateAction({
+              example: carried ? 'carried' : example,
+              chosen,
+              fresh,
+              exists: target.exists,
+            })
             latestTemplate.current += 1
             load.reset()
+            setInherited({
+              ...read,
+              opened: carried !== null && action === 'open' && onTemplate(carried, spec),
+              target: target.path,
+              exists: target.exists,
+            })
             if (!example || action === null) {
               setFound(null)
               return
@@ -1630,7 +1865,7 @@ export function ProjectDialog({
               target: target.path,
               exists: target.exists,
             })
-            if (action === 'open') openTemplate(example, problem)
+            if (action === 'open' && carried === null) openTemplate(example, problem)
           }}
           onFailed={() => {
             setChecked(null)
@@ -1638,6 +1873,7 @@ export function ProjectDialog({
             setSuggested(null)
             latestTemplate.current += 1
             load.reset()
+            setInherited(null)
             setFound(null)
             setNoTemplate(null)
           }}

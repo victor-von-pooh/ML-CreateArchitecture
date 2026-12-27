@@ -69,11 +69,14 @@ export function templateReason({
 export function templateConfirm({
   fresh,
   dirty,
+  what = '雛形',
 }: {
   fresh: boolean
   dirty: boolean
+  /** 開くもの (雛形か, 前の問題から引き継いだ定義) */
+  what?: string
 }): string | null {
-  if (dirty) return '保存していない変更を捨てて、雛形を開きますか。'
-  if (!fresh) return '今の定義を雛形で置き換えますか。'
+  if (dirty) return `保存していない変更を捨てて、${what}を開きますか。`
+  if (!fresh) return `今の定義を${what}で置き換えますか。`
   return null
 }

@@ -25,6 +25,7 @@ export type ProjectSaved = Schemas['ProjectSaved']
 export type ProblemEntry = Schemas['ProblemEntry']
 export type ProblemList = Schemas['ProblemList']
 export type ProjectModel = Schemas['ProjectModel']
+export type CarriedModel = Schemas['ModelCarried']
 export type ExperimentList = Schemas['ExperimentList']
 export type ExperimentEntry = Schemas['ExperimentEntry']
 export type ExperimentSpec = Schemas['ExperimentSpec']
@@ -232,6 +233,9 @@ export function createApi(base: string, part: string | null = null) {
     /** ML-Studio で選んだ問題の, この段階の進み (識別子は問題の保存場所のディレクトリの名前) */
     getProgress: (problem: string) =>
       call<StageProgress>(`${base}/progress?problem=${encodeURIComponent(problem)}`),
+    /** 問題の始まりの定義として預かった, 前の問題で選んだモデルの定義 (頼まれていない問題は null) */
+    carriedModel: (problem: string) =>
+      call<CarriedModel | null>(`${base}/problems/carried?problem=${encodeURIComponent(problem)}`),
     /** プロジェクトのディレクトリか問題の設定から, 定義の保存先を求める (name は models/ の下の名前. 空なら既定) */
     projectTarget: (path: string, name: string) =>
       call<ProjectTarget>(`${base}/project/target`, {
