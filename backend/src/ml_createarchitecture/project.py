@@ -794,6 +794,30 @@ def absolute_path(text: str) -> Path:
     return path
 
 
+def positive_ints(value: Any) -> Optional[tuple[int, ...]]:
+    """
+    正の整数の並びならタプルにし, 他は None を返す関数
+
+    Parameters
+    ----------
+    value: Any
+        model_inputs の値 (正解の配列の形など)
+
+    Returns
+    ----------
+    numbers: Optional[tuple[int, ...]]
+        正の整数だけの空でない並び (他は None)
+    """
+    # 並びでない値と, 正の整数でない要素を含む並びは読まない
+    numbers = None
+    if isinstance(value, (list, tuple)) and value and all(
+        positive_int(item) is not None for item in value
+    ):
+        numbers = tuple(int(item) for item in value)
+
+    return numbers
+
+
 def positive_int(value: Any) -> Optional[int]:
     """
     正の整数ならそのまま, 他は None を返す関数
@@ -5467,6 +5491,7 @@ class DatasetOutline(NamedTuple):
     target: Optional[PretrainedRef] = None
     target_kind: Optional[str] = None
     outputs: Optional[int] = None
+    target_shape: Optional[tuple[int, ...]] = None
 
 
 # データセットの説明を読めなかったときの空の値 (何とも比べない)
@@ -5490,8 +5515,9 @@ def dataset_outline(dataset: Optional[str]) -> DatasetOutline:
         image_processor のどれか)),
         target (正解の文を番号にした tokenizer), target_kind (正解の種類),
         outputs (出す値の数. 正解が文なら語彙の数, 時間の区間ならクラスの
-        数). 読めない場合と, ファイル 1 つのデータセット (ランキングと
-        クラスタリング) は NO_OUTLINE
+        数, 数値の配列ならチャンネルの数), target_shape (正解が数値の配列
+        なら 1 件の形). 読めない場合と, ファイル 1 つのデータセット
+        (ランキングとクラスタリング) は NO_OUTLINE
     """
     # 説明だけを読む ML-EDA の入力の求め方 (幅を求めるほどの手間は不要.
     # 読めなければ前処理があるかも分からないので比べない)
@@ -5524,7 +5550,8 @@ def dataset_outline(dataset: Optional[str]) -> DatasetOutline:
     outline = DatasetOutline(
         sources=sources, target=pretrained_ref(info.get("target_tokenizer")),
         target_kind=optional_text(info, "target_kind"),
-        outputs=positive_int(info.get("outputs"))
+        outputs=positive_int(info.get("outputs")),
+        target_shape=positive_ints(info.get("target_shape"))
     )
 
     return outline
@@ -5857,11 +5884,14 @@ ITEM_NAMES: Mapping[str, str] = MappingProxyType({
 # の数と, 時間の区間は最後の次元を区間のラベルの数と比べる (ML-Quest の
 # 部品は (件数, 並びの長さか刻み, この数) で読む). 音声は 2 番目の次元を
 # 正解の音声のチャンネル数と比べる (ML-Quest の雑音の除去の部品は, 入力と
-# 同じ (件数, チャンネル, 標本の数) で読む). チャンネル数の呼び方は, 雛形の
-# 引数 channels の名前 (ML-ModelControl の ARG_NAMES) から受け取る
+# 同じ (件数, チャンネル, 標本の数) で読む). 数値の配列は 2 番目の次元を
+# 正解の配列のチャンネル数と比べる (ML-Quest の部品は正解と同じ (件数,
+# チャンネル, 空間...) で読む). チャンネル数の呼び方は, 雛形の引数の名前
+# (ML-ModelControl の ARG_NAMES) から受け取る
 WIDTH_AXES: Mapping[str, tuple[int, str]] = MappingProxyType({
     "text": (-1, "語彙の数"), "segments": (-1, "クラスの数"),
     "audio": (1, ARG_NAMES["channels"]),
+    "array": (1, ARG_NAMES["channels_out"]),
 })
 
 
@@ -5883,7 +5913,8 @@ def form_findings(
     ので, 2 番目の次元をデータセットの outputs (チャンネル数) と, 最後の
     次元を最初の入力の最後の次元 (標本の数) と同じにする (ML-Quest の
     雑音の除去の部品は, 正解の波形と同じ (件数, チャンネル, 標本の数) で
-    読むため)
+    読むため). 正解が数値の配列なら, 出力を正解の配列の形 (チャンネルと
+    空間の大きさ) にそろえる (ML-Quest の部品が正解と同じ形で読むため)
 
     Parameters
     ----------
@@ -5951,6 +5982,8 @@ def form_findings(
         }], unknown
     if outline.target_kind == "audio" and width is not None:
         return audio_findings(spec, name, shape, width), unknown
+    if outline.target_kind == "array" and outline.target_shape is not None:
+        return array_findings(name, shape, outline.target_shape), unknown
     if width is None or len(shape) < 2 or shape[-1] == width:
         return [], unknown
 
@@ -6030,6 +6063,90 @@ def audio_findings(
     }]
 
     return found
+
+
+def array_findings(
+    name: str, shape: list[Optional[int]], target_shape: tuple[int, ...]
+) -> list[dict[str, Any]]:
+    """
+    正解が数値の配列のデータセットで, 定義の最初の出力の形が正解の配列に
+    そろうかを比べる関数
+
+    出力は (件数, チャンネル, 空間...) で, チャンネルと空間の大きさは正解の
+    配列の 1 件の形 (target_shape) と同じにする. 次元の数, チャンネル,
+    空間の軸の順に比べ, 最初に違う所を伝える
+
+    Parameters
+    ----------
+    name: str
+        最初の出力の名前
+    shape: list[Optional[int]]
+        推定した最初の出力の形 (件数の次元を含む)
+    target_shape: tuple[int, ...]
+        正解の配列の 1 件の形 (チャンネル, 空間...)
+
+    Returns
+    ----------
+    found: list[dict[str, Any]]
+        合わない所 (level, id, message. id は outputs.<名前>)
+    """
+    # 正解の配列の形の呼び方 (空間が無い軸は書かない)
+    word = WIDTH_AXES["array"][1]
+    wanted = f"正解の配列は {target_shape[0]} チャンネル"
+    if len(target_shape) > 1:
+        wanted += f"で、空間の大きさは {size_text(target_shape[1:])} です。"
+    else:
+        wanted += "です。"
+
+    # 次元の数を先に (違えば, 何の次元が違うのか分からないため)
+    message = None
+    if len(shape) != len(target_shape) + 1:
+        message = (
+            f"出力 {name} を件数の次元を含めて {len(target_shape) + 1} 次元の"
+            f"形にしてください (今は {shape_text(shape)})。{wanted}"
+        )
+    elif shape[1] != target_shape[0]:
+        message = (
+            f"出力 {name} の 2 番目の次元 ({word}) を {target_shape[0]} に"
+            f"してください (今は {shape[1]})。{wanted}"
+        )
+    else:
+        # 空間の大きさが決まらない次元 (None) は比べない
+        for axis, (made, want) in enumerate(
+            zip(shape[2:], target_shape[1:], strict=True), start=3
+        ):
+            if made in (None, want):
+                continue
+            message = (
+                f"出力 {name} の {axis} 番目の次元を {want} にしてください "
+                f"(今は {made})。{wanted}縮めたり広げたりする部品 "
+                "(stride のある畳み込み, Upsample など) を見直してください。"
+            )
+            break
+    found = [] if message is None else [{
+        "level": "error", "id": f"outputs.{name}", "message": message
+    }]
+
+    return found
+
+
+def size_text(sizes: tuple[int, ...]) -> str:
+    """
+    空間の軸ごとの大きさを, 画面の文に入れる文字にする関数
+
+    Parameters
+    ----------
+    sizes: tuple[int, ...]
+        軸ごとの大きさ
+
+    Returns
+    ----------
+    text: str
+        大きさを × でつないだ文字 (例: 32 × 32)
+    """
+    text = " × ".join(str(size) for size in sizes)
+
+    return text
 
 
 def saved_output_shape(

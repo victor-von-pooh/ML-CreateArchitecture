@@ -3,18 +3,28 @@
 形に合う雛形を開き, 出力の形を正解の配列と比べるテスト
 """
 
+import copy
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
-from ml_modelcontrol import load_example
+from ml_modelcontrol import adapt_example, array_values, load_example
 
+from ml_createarchitecture import project as project_module
 from ml_createarchitecture.app import create_app
+from ml_createarchitecture.project import AssemblyParts, DatasetOutline
 
 # 役割の場所 (ML-Quest の問題の設定の部品)
 PART = "ml.parts.0"
+
+# 数値の配列の部品の組 (チャンネル数を幅にする)
+ASSEMBLY = AssemblyParts(
+    output_part="array", method_part="scratch", shape="array",
+    width="channels"
+)
+
 
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
@@ -161,28 +171,100 @@ def fit_from(client: TestClient, path: Path, place: Path) -> dict[str, Any]:
     return fit
 
 
+def test_array_form_findings() -> None:
+    """
+    正解が数値の配列のデータセットでは, 最初の出力の次元の数, チャンネル数,
+    空間の大きさを正解の形と比べ, 最初に違う所の直し方を出すことを確かめる
+    関数 (形の推定は本物の ML-ModelControl)
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    # 2 チャンネルの 24 × 16 を出す正解. 例を形に合わせた定義は合う
+    outline = DatasetOutline(
+        {}, target_kind="array", outputs=2, target_shape=(2, 24, 16)
+    )
+    name = "field_to_field_2d"
+    values = array_values(name, [1, 32, 32], [2, 24, 16])
+    spec = adapt_example(name, values)
+    form_findings = project_module.form_findings
+    assert form_findings(outline, ASSEMBLY, spec) == ([], [])
+
+    # 頭を 1 チャンネルのままにすると, チャンネル数を直すよう伝える
+    one = copy.deepcopy(spec)
+    for node in ("head", "skip"):
+        one["nodes"][node]["params"]["out_channels"] = 1
+    found, notes = form_findings(outline, ASSEMBLY, one)
+    assert notes == []
+    assert [item["message"] for item in found] == [
+        "出力 y の 2 番目の次元 (出すチャンネル数) を 2 にしてください "
+        "(今は 1)。正解の配列は 2 チャンネルで、空間の大きさは 24 × 16 です。"
+    ]
+
+    # 幅を 8 にすると, 4 番目の次元を直すよう伝える (高さは合う)
+    narrow = copy.deepcopy(spec)
+    for node in ("up1", "up2", "up3", "up_x"):
+        narrow["nodes"][node]["params"]["size"] = [24, 8]
+    found, _ = form_findings(outline, ASSEMBLY, narrow)
+    assert [item["message"] for item in found] == [
+        "出力 y の 4 番目の次元を 16 にしてください (今は 8)。正解の配列は "
+        "2 チャンネルで、空間の大きさは 24 × 16 です。縮めたり広げたりする部品 "
+        "(stride のある畳み込み, Upsample など) を見直してください。"
+    ]
+
+    # 空間が 1 次元の雛形は, 次元の数が違うと伝える
+    line = adapt_example(
+        "field_to_field_1d", array_values("field_to_field_1d", [1, 32], [2, 32])
+    )
+    found, _ = form_findings(outline, ASSEMBLY, line)
+    assert [item["message"] for item in found] == [
+        "出力 y を件数の次元を含めて 4 次元の形にしてください "
+        "(今は [4, 2, 32])。正解の配列は 2 チャンネルで、空間の大きさは "
+        "24 × 16 です。"
+    ]
+
+    # 正解の形を読めなければ, 確かめなかったと通知する
+    unread = DatasetOutline({}, target_kind="array", outputs=None)
+    found, notes = form_findings(unread, None, spec)
+    assert found == []
+    assert notes == [
+        "データセットから出すチャンネル数を読めないため、出力 y の 2 番目の"
+        "次元の大きさは確認していません。"
+    ]
+
+
 @pytest.mark.parametrize(
-    ("given", "target", "example", "values"),
+    ("given", "target", "example", "values", "stale"),
     [
         pytest.param(
             (1, 16, 16), (1, 16, 16), "field_to_field_2d",
             {"channels_in": 1, "channels_out": 1, "height": 16, "width": 16},
+            "出力 y の 3 番目の次元を 16 にしてください (今は 32)。",
             id="same"
         ),
         pytest.param(
             (1, 8, 8), (2, 16, 12), "field_to_field_2d",
             {"channels_in": 1, "channels_out": 2, "height": 16, "width": 12},
+            "出力 y の 2 番目の次元 (出すチャンネル数) を 2 にしてください "
+            "(今は 1)。",
             id="finer"
         ),
         pytest.param(
             (1, 32), (1, 32), "field_to_field_1d",
-            {"channels_in": 1, "channels_out": 1, "length": 32}, id="line"
+            {"channels_in": 1, "channels_out": 1, "length": 32}, None,
+            id="line"
         ),
     ]
 )
 def test_array_example_and_values(
     client: TestClient, tmp_path: Path, given: tuple[int, ...],
-    target: tuple[int, ...], example: str, values: dict[str, int]
+    target: tuple[int, ...], example: str, values: dict[str, int],
+    stale: Optional[str]
 ) -> None:
     """
     書き出した数値の配列のデータセットの形に合う雛形が, 保存先の API と
@@ -203,6 +285,9 @@ def test_array_example_and_values(
         形に合う雛形
     values: dict[str, int]
         形から求めた引数の値
+    stale: Optional[str]
+        例のままの大きさで保存しようとしたときの, 最初の指摘の頭 (例の
+        大きさが正解の形と同じなら None)
 
     Returns
     ----------
@@ -239,6 +324,18 @@ def test_array_example_and_values(
     )
     assert response.status_code == 200, response.text
     assert response.json()["notes"] == []
+
+    # 例のままの大きさ (32 × 32 の 1 チャンネル) は, 正解の形と違えば止まる
+    if stale is not None:
+        original = load_example(example)
+        original["inputs"]["x"]["shape"] = info["inputs"][0]["shape"]
+        response = client.put("/api/project/model", json={
+            "path": str(path), "spec": original, "overwrite": True
+        })
+        assert response.status_code == 409, response.text
+        detail = response.json()["detail"]
+        assert detail["kind"] == "dataset"
+        assert detail["findings"][0]["message"].startswith(stale)
 
 
 def test_array_example_follows_exported_dataset(
@@ -309,8 +406,8 @@ def test_array_example_before_export(
 def test_array_without_example(client: TestClient, tmp_path: Path) -> None:
     """
     形に合う雛形が無い数値の配列 (1 次元の入力から 2 次元の場を出す) では,
-    雛形を勧めず, 自分で組めば使えることを案内し, 組んだ定義を保存できる
-    ことを確かめる関数
+    雛形を勧めず, 自分で組めば使えることを案内し, 組んだ定義は正解の形と
+    比べて保存できることを確かめる関数
 
     Parameters
     ----------
@@ -338,7 +435,8 @@ def test_array_without_example(client: TestClient, tmp_path: Path) -> None:
     assert fit["values"] is None
     assert fit["note"] == note
 
-    # 1 次元の入力を全結合で 16 × 16 に並べ直した定義は, 保存できる
+    # 1 次元の入力を全結合で 16 × 16 に並べ直した定義は, 正解と同じ形で保存
+    # できる. 形が違う定義 (1 × 16 × 8) は正解の形で止まる
     def fitted(width: int) -> dict[str, Any]:
         spec = {
             "format_version": 1, "name": "line_to_field",
@@ -364,3 +462,15 @@ def test_array_without_example(client: TestClient, tmp_path: Path) -> None:
     })
     assert response.status_code == 200, response.text
     assert response.json()["notes"] == []
+    response = client.put("/api/project/model", json={
+        "path": str(path), "spec": fitted(8), "overwrite": True
+    })
+    assert response.status_code == 409, response.text
+    messages = [
+        item["message"] for item in response.json()["detail"]["findings"]
+    ]
+    assert messages == [
+        "出力 y の 4 番目の次元を 16 にしてください (今は 8)。正解の配列は "
+        "1 チャンネルで、空間の大きさは 16 × 16 です。縮めたり広げたりする部品 "
+        "(stride のある畳み込み, Upsample など) を見直してください。"
+    ]
