@@ -1684,7 +1684,7 @@ parquet = [
 [[package]]
 name = "ml-found"
 version = "0.1.0"
-source = { git = "https://github.com/victor-von-pooh/ML-Found.git#391df143034dcaaca512259c91b725f52e8bd3ba" }
+source = { git = "https://github.com/victor-von-pooh/ML-Found.git#f21d6dd101c153b8e007d8b63e9eb6d943badb07" }
 dependencies = [
     { name = "matplotlib" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -1777,8 +1777,8 @@ provides-extras = ["geometric", "huggingface", "torchvision", "timm", "torchaudi
 
 [[package]]
 name = "ml-quest"
-version = "0.1.0"
-source = { git = "https://github.com/victor-von-pooh/ML-Quest.git#c89f74b71032515fc3d89b38b9efd4681c178b51" }
+version = "0.1.1"
+source = { git = "https://github.com/victor-von-pooh/ML-Quest.git#de8b24f4205b266b95d7e3d15e8229dadb903770" }
 dependencies = [
     { name = "pandas" },
     { name = "pyyaml" },
