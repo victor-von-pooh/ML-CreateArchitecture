@@ -1777,8 +1777,8 @@ provides-extras = ["geometric", "huggingface", "torchvision", "timm", "torchaudi
 
 [[package]]
 name = "ml-quest"
-version = "0.1.4"
-source = { git = "https://github.com/victor-von-pooh/ML-Quest.git#f11030b0851e0b5cd9c941479127de05e5905c3e" }
+version = "0.1.5"
+source = { git = "https://github.com/victor-von-pooh/ML-Quest.git#deddf291ff21db6fcb68de0a0091c66aa53d815d" }
 dependencies = [
     { name = "pandas" },
     { name = "pyyaml" },
