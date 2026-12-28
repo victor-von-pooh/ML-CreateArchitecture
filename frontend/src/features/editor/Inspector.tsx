@@ -31,8 +31,8 @@ import {
   SubgraphContents,
   UnitParamField,
 } from './fields'
+import { INPUT_DTYPES } from '../../lib/dtypes'
 import { friendlyMessage, isUnstarted, shownIssues } from '../../lib/issues'
-const DTYPES = ['float32', 'float64', 'float16', 'bfloat16', 'int64', 'int32', 'bool']
 const FILLS = ['zeros', 'ones', 'arange']
 
 /** 選んだノード, 入力, 出力の詳細と編集 */
@@ -319,10 +319,10 @@ export function Inspector({
             kind: 'str',
             default: 'float32',
             required: false,
-            description: '単語の番号や edge_index は int64',
+            description: '単語の番号や edge_index は int64、複素数の波や画像は complex64',
             minimum: null,
             maximum: null,
-            choices: DTYPES,
+            choices: INPUT_DTYPES,
           }}
           value={input.dtype}
           onChange={(value) => update({ dtype: String(value) })}

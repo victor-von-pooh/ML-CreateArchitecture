@@ -1,5 +1,6 @@
 // 部分モデル (定義の subgraphs) と, 定義の形の推定の結果を扱う関数
 
+import { INPUT_DTYPES } from './dtypes'
 import {
   SUBGRAPH_PREFIX,
   nodeInputs,
@@ -339,9 +340,6 @@ export function subgraphCheckTarget(view: Spec, editing: string): Spec {
   return Object.keys(subgraphs).length > 0 ? { ...rest, subgraphs } : rest
 }
 
-// 入力の例に使える型 (ML-ModelControl と同じ)
-const DTYPES = new Set(['float32', 'float64', 'float16', 'bfloat16', 'int64', 'int32', 'bool'])
-
 /** 形の推定の結果のうち, ここで使う部分 (ノードごとの出力ポートの形) */
 export interface InferredShapes {
   nodes: Record<string, { status: string; outputs?: Record<string, unknown> }>
@@ -416,7 +414,7 @@ export function withInputShapes(target: Spec, shapes: Record<string, UsageShape>
         const used = shapes[port]
         if (!used) return [port, input]
         // 入力の例に使える型だけを使い, それ以外は書いた型のまま
-        const dtype = DTYPES.has(used.dtype) ? used.dtype : input?.dtype
+        const dtype = INPUT_DTYPES.includes(used.dtype) ? used.dtype : input?.dtype
         return [port, { ...input, shape: used.shape, fill: used.fill, ...(dtype ? { dtype } : {}) }]
       }),
     ),
