@@ -1,7 +1,8 @@
 import importlib
+import re
 import threading
 from pathlib import Path
-from typing import Any, Optional
+from typing import Annotated, Any, Optional
 
 from fastapi import APIRouter, HTTPException, Request
 from ml_found.experiment import RUN_STATUS_NAMES, UNKNOWN_RUN_STATUS_NAME
@@ -22,7 +23,7 @@ from ml_modelcontrol import (
     validate,
 )
 from ml_modelcontrol.pretrained import gated_error, loads_weights
-from pydantic import BaseModel
+from pydantic import AfterValidator, BaseModel
 
 from ml_createarchitecture.settings import MODULES_ENV
 from ml_createarchitecture.store import (
@@ -33,12 +34,43 @@ from ml_createarchitecture.store import (
 
 router = APIRouter()
 
+# ML-ModelControl が部品を使えない理由に書く, ライブラリの入れ方
+LIBRARY_INSTALL = re.compile(r'pip install -e "\.\[(\w+)\]"')
+
+
+def setup_words(text: str) -> str:
+    """
+    ML-ModelControl の文にあるライブラリの入れ方を, このアプリの入れ方に
+    直す関数
+
+    ML-ModelControl の文は, ML-ModelControl だけを使う場合の入れ方を案内する.
+    このアプリは make setup で入れるので, 画面に出す前に直す
+
+    Parameters
+    ----------
+    text: str
+        ML-ModelControl の理由かエラーの文
+
+    Returns
+    ----------
+    words: str
+        入れ方を直した文. 既定の project も書く (EXTRAS を付けると既定が
+        置き換わるため)
+    """
+    words = LIBRARY_INSTALL.sub(r'make setup EXTRAS="project \1"', text)
+
+    return words
+
+
+# 画面に出す ML-ModelControl の文
+LibraryText = Annotated[str, AfterValidator(setup_words)]
+
 
 class Issue(BaseModel):
     # エラーか注意か, 識別子, 説明, ノードの名前, 場所, 部分モデルの名前
     severity: str
     code: str
-    message: str
+    message: LibraryText
     node: Optional[str] = None
     location: Optional[str] = None
     # 部分モデルの中のエラーの場合の部分モデルの名前
@@ -51,7 +83,7 @@ class NodeResult(BaseModel):
     outputs: dict[str, Any] = {}
     params: int = 0
     trainable: int = 0
-    error: Optional[str] = None
+    error: Optional[LibraryText] = None
 
 
 class CheckResult(BaseModel):
@@ -170,7 +202,11 @@ def list_units() -> list[dict[str, Any]]:
     units: list[dict[str, Any]]
         ML-ModelControl の部品ごとの名前, 説明, 引数, ポート
     """
-    units: list[dict[str, Any]] = describe_units()
+    # 使えない部品の理由の入れ方は, このアプリの入れ方に直す
+    units: list[dict[str, Any]] = [
+        {**unit, "reason": setup_words(unit["reason"])}
+        for unit in describe_units()
+    ]
 
     return units
 

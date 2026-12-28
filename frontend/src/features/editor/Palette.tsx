@@ -161,7 +161,7 @@ export function Palette({
                             event.dataTransfer.setData(UNIT_DRAG_TYPE, unit.name)
                             event.dataTransfer.effectAllowed = 'copy'
                           }}
-                          title={unit.available ? unitTitle(unit) : appReason(unit.reason)}
+                          title={unit.available ? unitTitle(unit) : unit.reason}
                           className={clsx(
                             'group flex min-w-0 flex-1 items-start gap-1.5 rounded px-2 py-1 text-left',
                             unit.available ? 'hover:bg-surface-2' : 'cursor-not-allowed opacity-50',
@@ -179,7 +179,7 @@ export function Palette({
                               </span>
                             ) : (
                               <span className="block text-[10px] break-words text-ink-3">
-                                {appReason(unit.reason)}
+                                {unit.reason}
                               </span>
                             )}
                           </span>
@@ -251,16 +251,11 @@ export function Palette({
   )
 }
 
-/** 使えない理由の入れ方を, このアプリの入れ方 (make setup EXTRAS=... に既定の project を添える) にする */
-function appReason(reason: string): string {
-  return reason.replace(/pip install -e "\.\[(\w+)\]"/g, 'make setup EXTRAS="project $1"')
-}
-
 /** まとまりの全ての部品が同じ理由で使えない場合の, その理由 (そうでなければ空) */
 function sharedReason(units: UnitSpec[]): string {
   const [first] = units
   const shared = units.every((unit) => !unit.available && unit.reason === first?.reason)
-  return first && shared ? appReason(first.reason) : ''
+  return first && shared ? first.reason : ''
 }
 
 /** 部品の説明 (学習済みの重みを読める部品は, 置く前に横の天秤のボタンで確認できる案内を次の行に足す) */

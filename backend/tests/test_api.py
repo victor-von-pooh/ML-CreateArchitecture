@@ -6,7 +6,7 @@ import pytest
 import torch
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from ml_modelcontrol import clear_pretrained_cache, pretrained
+from ml_modelcontrol import clear_pretrained_cache, get_unit, pretrained
 from ml_modelcontrol import model as model_module
 
 from ml_createarchitecture import api as api_module
@@ -53,6 +53,48 @@ def client(tmp_path: Path) -> TestClient:
     client.get("/api/auth?token=secret", follow_redirects=False)
 
     return client
+
+
+def test_missing_library_shows_how_this_app_installs_it(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    入れていないライブラリの部品の理由に, 部品の一覧でも定義のエラーでも,
+    このアプリの入れ方を出すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    monkeypatch: pytest.MonkeyPatch
+        pytest の変更を元に戻す仕組み
+
+    Returns
+    ----------
+    None
+    """
+    # ML-ModelControl の理由は, ML-ModelControl だけを使う場合の入れ方
+    unit = get_unit("nn.ReLU")
+    monkeypatch.setattr(unit, "available", False)
+    monkeypatch.setattr(
+        unit, "reason",
+        "timm がインストールされていません (pip install -e \".[timm]\")。"
+    )
+    shown = (
+        "timm がインストールされていません "
+        "(make setup EXTRAS=\"project timm\")。"
+    )
+
+    # 部品の一覧
+    units = {item["name"]: item for item in client.get("/api/units").json()}
+    assert units["nn.ReLU"]["reason"] == shown
+    assert units["nn.Linear"]["reason"] == ""
+
+    # 定義のエラーと, 図のノードのエラー
+    result = client.post("/api/check", json={"spec": SPEC}).json()
+    messages = [issue["message"] for issue in result["issues"]]
+    assert messages == [f"部品 nn.ReLU は使えません: {shown}"]
+    assert result["nodes"]["act"]["error"] == messages[0]
 
 
 def test_info_home_is_the_real_server_home(
