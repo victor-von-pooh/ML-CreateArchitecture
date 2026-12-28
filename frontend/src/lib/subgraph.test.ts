@@ -194,6 +194,18 @@ describe('subgraphs', () => {
     expect(usageShapes(spec, check, 'block', units)).toBeNull()
   })
 
+  it('使う所に入る値の型が複素数なら, 部分モデルの入力も複素数にする', () => {
+    const target = subgraphView(embedSubgraph(emptySpec(), 'block', block()).spec, 'block')
+    const shape = { shape: [2, 6], fill: 'zeros' }
+    const used = withInputShapes(target, {
+      x: { ...shape, dtype: 'complex64' },
+      mask: { ...shape, dtype: 'uint8' },
+    })
+    expect(used.inputs.x?.dtype).toBe('complex64')
+    // 入力の例に使えない型は, 書いた型のまま
+    expect(used.inputs.mask?.dtype).toBe(target.inputs.mask?.dtype)
+  })
+
   it('写した元を記録し, 同じ名前のまま写し直せる', () => {
     const origin = { kind: 'model' as const, name: 'block' }
     const first = embedSubgraph(emptySpec(), 'block', block(), { origin })
