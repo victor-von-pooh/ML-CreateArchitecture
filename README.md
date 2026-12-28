@@ -75,7 +75,7 @@ make setup EXTRAS="project all"                       # 全て
 make setup EXTRAS="project torchvision timm"          # 一部だけ
 ```
 
-`EXTRAS` に書ける名前は次の通り: `project` (ML-EDA, ML-Quest, pyarrow. 既定), `geometric` (PyTorch Geometric), `huggingface`, `torchvision`, `timm`, `torchaudio`, `einops`, `kornia`, `monai`, `smp` (segmentation_models_pytorch), `all` (外部のライブラリの全て).
+`EXTRAS` に書ける名前は次の通り: `project` (ML-EDA, ML-Quest, pyarrow. 既定), `geometric` (PyTorch Geometric), `huggingface`, `diffusers` (Hugging Face の diffusers), `torchvision`, `timm`, `torchaudio`, `einops`, `kornia`, `monai`, `smp` (segmentation_models_pytorch), `all` (外部のライブラリの全て).
 
 Hugging Face で利用の申請が必要な重み (申請制の重み) を読むときは, 申請が承認されたアカウントのトークンを環境変数 `HF_TOKEN` に設定してから起動する.
 
