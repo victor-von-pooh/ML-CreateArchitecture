@@ -88,22 +88,21 @@ describe('Palette の学習済みの重みの確認', () => {
 })
 
 describe('Palette の使えない部品', () => {
-  const missing = 'timm がインストールされていません (pip install -e ".[timm]")。'
-  const command = 'timm がインストールされていません (make setup EXTRAS="project timm")。'
+  const missing = 'timm がインストールされていません (make setup EXTRAS="project timm")。'
 
   it('ライブラリが入っていないまとまりは, 入れ方を見出しの下に 1 回だけ出し, 部品の行には説明を出す', () => {
     const off = { source: 'timm', available: false, reason: missing }
     renderPalette([unit('timm.Model', off), unit('timm.Features', off)])
     // まとまりを開くまでは出さない
-    expect(screen.queryByText(command)).toBeNull()
+    expect(screen.queryByText(missing)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /^timm/ }))
-    expect(screen.getAllByText(command)).toHaveLength(1)
+    expect(screen.getAllByText(missing)).toHaveLength(1)
     // 切らずに折り返して, 入れ方を最後まで読めるようにする
-    expect(screen.getByText(command)).not.toHaveClass('truncate')
+    expect(screen.getByText(missing)).not.toHaveClass('truncate')
     const row = screen.getByRole('button', { name: /timm\.Model/ })
     expect(row).toBeDisabled()
     expect(row).toHaveTextContent('timm.Model の説明')
-    expect(row).toHaveAttribute('title', command)
+    expect(row).toHaveAttribute('title', missing)
   })
 
   it('一部の部品だけが使えないまとまりは, 理由をその部品の行に出す', () => {
@@ -116,7 +115,7 @@ describe('Palette の使えない部品', () => {
       'timm.Model の説明',
     )
     const row = screen.getByRole('button', { name: /timm\.Features/ })
-    expect(row).toHaveTextContent(command)
-    expect(screen.getByText(command)).not.toHaveClass('truncate')
+    expect(row).toHaveTextContent(missing)
+    expect(screen.getByText(missing)).not.toHaveClass('truncate')
   })
 })
