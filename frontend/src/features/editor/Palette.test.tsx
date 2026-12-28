@@ -86,3 +86,37 @@ describe('Palette の学習済みの重みの確認', () => {
     expect(screen.queryByRole('region', { name: 'tv.Model の学習済みの重み' })).toBeNull()
   })
 })
+
+describe('Palette の使えない部品', () => {
+  const missing = 'timm がインストールされていません (pip install -e ".[timm]")。'
+  const command = 'timm がインストールされていません (make setup EXTRAS="project timm")。'
+
+  it('ライブラリが入っていないまとまりは, 入れ方を見出しの下に 1 回だけ出し, 部品の行には説明を出す', () => {
+    const off = { source: 'timm', available: false, reason: missing }
+    renderPalette([unit('timm.Model', off), unit('timm.Features', off)])
+    // まとまりを開くまでは出さない
+    expect(screen.queryByText(command)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^timm/ }))
+    expect(screen.getAllByText(command)).toHaveLength(1)
+    // 切らずに折り返して, 入れ方を最後まで読めるようにする
+    expect(screen.getByText(command)).not.toHaveClass('truncate')
+    const row = screen.getByRole('button', { name: /timm\.Model/ })
+    expect(row).toBeDisabled()
+    expect(row).toHaveTextContent('timm.Model の説明')
+    expect(row).toHaveAttribute('title', command)
+  })
+
+  it('一部の部品だけが使えないまとまりは, 理由をその部品の行に出す', () => {
+    renderPalette([
+      unit('timm.Model', { source: 'timm', weights_params: [] }),
+      unit('timm.Features', { source: 'timm', available: false, reason: missing }),
+    ])
+    fireEvent.click(screen.getByRole('button', { name: /^timm/ }))
+    expect(screen.getByRole('button', { name: /timm\.Model/ })).toHaveTextContent(
+      'timm.Model の説明',
+    )
+    const row = screen.getByRole('button', { name: /timm\.Features/ })
+    expect(row).toHaveTextContent(command)
+    expect(screen.getByText(command)).not.toHaveClass('truncate')
+  })
+})

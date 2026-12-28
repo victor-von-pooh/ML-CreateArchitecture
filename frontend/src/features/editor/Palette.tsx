@@ -123,6 +123,8 @@ export function Palette({
         {groups.map(([source, items]) => {
           // 起動の設定に書いたモジュールのまとまりは, 閉じるまで開いておく
           const expanded = (open[source] ?? isModuleGroup(source)) || query.trim() !== ''
+          // ライブラリが入っていないまとまりは, 理由と入れ方を見出しの下に 1 回だけ出す
+          const reason = sharedReason(items)
           return (
             <section key={source} className="mb-1">
               <button
@@ -141,6 +143,9 @@ export function Palette({
                 </span>
                 <span className="ml-auto shrink-0 font-normal text-ink-3">{items.length}</span>
               </button>
+              {expanded && reason && (
+                <p className="pr-2 pb-1 pl-6.5 text-[10px] break-words text-ink-2">{reason}</p>
+              )}
               {expanded && (
                 <ul>
                   {items.map((unit) => (
@@ -168,11 +173,15 @@ export function Palette({
                           />
                           <span className="min-w-0">
                             <span className="block truncate font-mono text-xs">{unit.name}</span>
-                            <span className="block truncate text-[10px] text-ink-3">
-                              {unit.available
-                                ? unit.description || unit.category
-                                : appReason(unit.reason)}
-                            </span>
+                            {unit.available || reason ? (
+                              <span className="block truncate text-[10px] text-ink-3">
+                                {unit.description || unit.category}
+                              </span>
+                            ) : (
+                              <span className="block text-[10px] break-words text-ink-3">
+                                {appReason(unit.reason)}
+                              </span>
+                            )}
                           </span>
                         </button>
                         {onAddWith &&
@@ -245,6 +254,13 @@ export function Palette({
 /** 使えない理由の入れ方を, このアプリの入れ方 (make setup EXTRAS=... に既定の project を添える) にする */
 function appReason(reason: string): string {
   return reason.replace(/pip install -e "\.\[(\w+)\]"/g, 'make setup EXTRAS="project $1"')
+}
+
+/** まとまりの全ての部品が同じ理由で使えない場合の, その理由 (そうでなければ空) */
+function sharedReason(units: UnitSpec[]): string {
+  const [first] = units
+  const shared = units.every((unit) => !unit.available && unit.reason === first?.reason)
+  return first && shared ? appReason(first.reason) : ''
 }
 
 /** 部品の説明 (学習済みの重みを読める部品は, 置く前に横の天秤のボタンで確認できる案内を次の行に足す) */
