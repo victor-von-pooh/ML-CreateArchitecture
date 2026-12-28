@@ -28,6 +28,7 @@ dependencies = [
 # all で全て)
 geometric = ["ml-modelcontrol[geometric]"]
 huggingface = ["ml-modelcontrol[huggingface]"]
+diffusers = ["ml-modelcontrol[diffusers]"]
 torchvision = ["ml-modelcontrol[torchvision]"]
 timm = ["ml-modelcontrol[timm]"]
 torchaudio = ["ml-modelcontrol[torchaudio]"]

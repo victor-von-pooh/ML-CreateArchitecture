@@ -5472,7 +5472,7 @@ def input_findings(
 # 持つもの). 入っているかどうかと版を推定の土台に入れる
 UNIT_LIBRARIES = (
     "torch", "torchvision", "timm", "torchaudio", "torch-geometric",
-    "transformers", "einops", "kornia", "monai",
+    "transformers", "diffusers", "einops", "kornia", "monai",
     "segmentation-models-pytorch",
 )
 

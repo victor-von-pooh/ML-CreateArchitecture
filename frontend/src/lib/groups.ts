@@ -9,6 +9,7 @@ export const SOURCES: Record<string, string> = {
   'torch.nn': 'PyTorch',
   torch_geometric: 'PyTorch Geometric',
   transformers: 'Hugging Face',
+  diffusers: 'Hugging Face (diffusers)',
   torchvision: 'torchvision',
   timm: 'timm',
   torchaudio: 'torchaudio',
