@@ -19,7 +19,7 @@ import {
 import { PlaceDetails } from '../../components/PlaceDetails'
 import { Badge, Button, Dialog, ErrorBox, Spinner, type BadgeTone } from '../../components/ui'
 import { notCarriedText, readCarried, type CarriedRead } from '../../lib/carried'
-import { useDatasetMatch } from '../../lib/datasetMismatch'
+import { useBaseNotice, useDatasetMatch } from '../../lib/datasetMismatch'
 import { useProgressChange } from '../../lib/progress'
 import {
   applyDatasetInputs,
@@ -123,16 +123,17 @@ async function adaptToDataset(
 }
 
 /**
- * 既製のモデルの名前を前処理にそろえた定義の形を推定する (後ろの部品の幅を, 既製のモデルの出力に
- * 合わせるため). 前処理をかけた入力を読む既製のモデルが無いか, 確認に失敗したら null
+ * 既製のモデルの名前と層を, 前処理と問題の設定で選んだものにそろえた定義の形を推定する (後ろの
+ * 部品の幅を, 既製のモデルの出力に合わせるため). そろえる既製のモデルが無いか, 確認に失敗したら null
  */
 async function inferBodies(
   api: Api,
   spec: Spec,
   info: DatasetInputs,
   units: Map<string, UnitSpec>,
+  opened: Spec | null,
 ): Promise<InferredShapes | null> {
-  const trial = applyDatasetInputs(spec, info, units).spec
+  const trial = applyDatasetInputs(spec, info, units, null, {}, null, opened).spec
   if (pretrainedBodies(trial, info, units).length === 0) return null
   return api.check(trial).catch(() => null)
 }
@@ -563,6 +564,8 @@ function DatasetSection({
   problem,
   onApply,
   mismatch,
+  baseWaiting,
+  opened,
   composed,
 }: {
   /** 式で組み立てる課題か (入力と出力を式が決めるので, 作る欄の代わりに理由を出す) */
@@ -577,6 +580,10 @@ function DatasetSection({
   done: boolean
   /** 今の定義の入力が, 記録のデータセットと形が合わないか (合わなければ true) */
   mismatch: boolean
+  /** 問題の設定で選んだモデルと層が, 開いた雛形にまだ入っていないか */
+  baseWaiting: boolean
+  /** 開いてから保存していない同梱の例の定義 (選んだモデルと層を入れる先. 無ければ null) */
+  opened: Spec | null
   /** 入れる先の本体の定義 (雛形のままかを照らす) */
   spec: Spec
   /** 部品の一覧 (既製のモデルのノードと, 後ろの部品を見分けるため) */
@@ -631,7 +638,7 @@ function DatasetSection({
         .fetchQuery({ queryKey: ['names'], queryFn: api.names, staleTime: Infinity })
         .catch(() => null)
       const template = await adaptToDataset(api, spec, info, names?.args ?? {})
-      const inferred = template.applied ? null : await inferBodies(api, spec, info, units)
+      const inferred = template.applied ? null : await inferBodies(api, spec, info, units, opened)
       return { info, template: { ...template, inferred } }
     },
   })
@@ -712,6 +719,11 @@ function DatasetSection({
         {mismatch && !disabled && !read.isPending && (
           <p className="text-xs text-warning-text">
             今の定義の入力の形が、データセットと合いません。「入力と出力を作る」で作り直してください。
+          </p>
+        )}
+        {baseWaiting && !disabled && !read.isPending && (
+          <p className="text-xs text-warning-text">
+            問題の設定で選んだモデルと層が、まだ定義に入っていません。「入力と出力を作る」を押すと入ります。
           </p>
         )}
       </form>
@@ -1084,6 +1096,21 @@ const REFUSALS: Record<
   },
 }
 
+/** 音声の周波数がデータセットと違う所の id の終わり (バックエンドの rate_findings) */
+const RATE_FINDING = '.sampling_rate'
+
+/**
+ * 断られた所の頭の 1 文. 音声の周波数の違いは「入力と出力を作る」ではそろわないので,
+ * データセットを書き出し直す案内にする (他の違いもあれば, 両方の案内を出す)
+ */
+function refusalLead({ kind, findings }: ContractRefusal): string | null {
+  const { lead } = REFUSALS[kind]
+  const rates = findings.filter((item) => item.id.endsWith(RATE_FINDING))
+  if (kind !== 'pretrained' || rates.length === 0) return lead
+  const again = `データセットの音声の周波数がモデルに合いません。${STAGE_NAMES.data}の段階で、音声の周波数をモデルに合わせて書き出し直してください。`
+  return rates.length === findings.length ? `保存しませんでした。${again}` : `${lead}${again}`
+}
+
 /**
  * 保存を断られた所 (直す場所と文) と, 直さずに保存するボタン. 骨組みの約束に合わない所は
  * バックエンドの文をそのまま出す. 列の予測でデータセットと形が合わない所 (学習が失敗する) と,
@@ -1101,6 +1128,7 @@ function ContractFindings({
 }) {
   const titleId = useId()
   const refusal = REFUSALS[contract.kind]
+  const lead = refusalLead(contract)
   return (
     <section
       aria-labelledby={titleId}
@@ -1113,7 +1141,7 @@ function ContractFindings({
         <Badge tone={refusal.tone}>{refusal.badge}</Badge>
       </div>
       {/* 要点はラベルと 1 文 */}
-      <p role="alert">{refusal.lead ?? `保存しませんでした。${contract.message}`}</p>
+      <p role="alert">{lead ?? `保存しませんでした。${contract.message}`}</p>
       <ul className="list-disc space-y-1 pl-5">
         {contract.findings.map((item) => (
           <li key={`${item.id}:${item.message}`}>
@@ -1124,9 +1152,9 @@ function ContractFindings({
       <Button disabled={pending} onClick={onAccept}>
         {refusal.accept}
       </Button>
-      {(refusal.lead !== null || contract.notes.length > 0) && (
+      {(lead !== null || contract.notes.length > 0) && (
         <More>
-          {refusal.lead !== null && <p>{contract.message}</p>}
+          {lead !== null && <p>{contract.message}</p>}
           {contract.notes.map((note, index) => (
             <p key={index}>{note}</p>
           ))}
@@ -1625,6 +1653,7 @@ export function ProjectDialog({
   foreign,
   network,
   onForeignAccept,
+  opened,
   onTemplate,
   onFix,
   onClose,
@@ -1649,8 +1678,10 @@ export function ProjectDialog({
   onApply: (info: DatasetInputs, template: DatasetTemplate) => DatasetApplied
   /** プロジェクトに書いた (書いたファイルの場所と, 書いた定義) */
   onSaved: (path: string, spec: Spec) => void
-  /** 問題の設定の雛形の定義を開き, 開いたかを返す (今の定義が, 読み込みを始めたときの定義 base から変わっていれば開かない. 開いた通知はこのダイアログに出す) */
-  onTemplate: (spec: Spec, base: Spec) => boolean
+  /** 開いてから保存していない同梱の例の定義 (問題の設定で選んだモデルと層を入れる先. 無ければ null) */
+  opened: Spec | null
+  /** 問題の設定の雛形 (同梱の例か, 前の問題から引き継いだ定義) を開き, 開いたかを返す (今の定義が, 読み込みを始めたときの定義 base から変わっていれば開かない. 開いた通知はこのダイアログに出す) */
+  onTemplate: (spec: Spec, base: Spec, source: 'example' | 'carried') => boolean
   /** ダイアログを閉じて, 直す部品 (決まらなければ null) を「調整する」で開く */
   onFix: (id: string | null) => void
   onClose: () => void
@@ -1710,9 +1741,15 @@ export function ProjectDialog({
   // 最後に保存先を確かめた課題が, 式で組み立てる課題か. データセットの入力をそのままモデルに
   // 渡さないので, 入力の形は比べず, 入力と出力も作らせない (作ると, 式に合う定義が崩れるため)
   const [composed, setComposed] = useState(false)
-  const match = useDatasetMatch(composed ? null : (suggested?.path ?? null), problemPath, spec)
+  const datasetPath = composed ? null : (suggested?.path ?? null)
+  const match = useDatasetMatch(datasetPath, problemPath, spec)
+  // 選んだモデルと層を入れる前は, 形が合っていても作った扱いにしない (例の入力の形はレシピの既定の形と
+  // 同じなので, 例のモデルと層のまま保存へ進めてしまうため)
+  const baseWaiting = useBaseNotice(datasetPath, problemPath, spec, units, opened)?.waiting ?? false
   const datasetMade =
-    editing === null && (match.status === 'match' || (datasetDone && match.status !== 'mismatch'))
+    editing === null &&
+    !baseWaiting &&
+    (match.status === 'match' || (datasetDone && match.status !== 'mismatch'))
   // 引き継いだ定義のある問題では, 入力と出力を合わせた後に, モデルの中に合わない所が残っていないかを
   // 確かめる (「入力と出力を作る」が変えるのは, 入力に直につながる部品と最後の部品だけのため)
   const fitting = carriedSpec !== null && datasetMade
@@ -1746,7 +1783,7 @@ export function ProjectDialog({
       if (id !== latestTemplate.current) return
       // 読み込みの間に入力と出力を作るなどして定義が変わっていれば, 開かない (開かなかった
       // 理由は, 今の定義をもとに決まり, 雛形の欄に出る)
-      if (!onTemplate(model.spec as unknown as Spec, base)) return
+      if (!onTemplate(model.spec as unknown as Spec, base, 'example')) return
       setFound((current) =>
         current
           ? { ...current, opened: true }
@@ -1774,7 +1811,7 @@ export function ProjectDialog({
   const chooseCarried = () => {
     const question = templateConfirm({ fresh, dirty, what: '前の問題のモデルの定義' })
     if (!carriedSpec || (question && !window.confirm(question))) return
-    if (!onTemplate(carriedSpec, spec)) return
+    if (!onTemplate(carriedSpec, spec, 'carried')) return
     latestTemplate.current += 1
     load.reset()
     setInherited((current) => current && { ...current, opened: true })
@@ -1858,6 +1895,8 @@ export function ProjectDialog({
           onDone={() => setDatasetDone(true)}
           done={datasetMade}
           mismatch={match.status === 'mismatch'}
+          baseWaiting={baseWaiting}
+          opened={opened}
           composed={composed}
           spec={spec}
           units={units}
@@ -1937,7 +1976,7 @@ export function ProjectDialog({
             load.reset()
             setInherited({
               ...read,
-              opened: carried !== null && action === 'open' && onTemplate(carried, spec),
+              opened: carried !== null && action === 'open' && onTemplate(carried, spec, 'carried'),
               target: target.path,
               exists: target.exists,
             })

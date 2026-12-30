@@ -9,6 +9,7 @@ import {
   disconnect,
   emptySpec,
   downstream,
+  inputReaders,
   pasteNode,
   removeItem,
   refOptions,
@@ -251,5 +252,59 @@ describe('使えない部品の仮のポート', () => {
     expect(found.get('pyg.GCNConv')?.outputs.map((port) => port.name)).toEqual(['out'])
     expect(found.get('hf.AutoModel')?.outputs.map((port) => port.name)).toEqual(['pooler_output'])
     expect(found.has('nn.Linear')).toBe(false)
+  })
+})
+
+describe('inputReaders', () => {
+  const wide = new Map([
+    ...units,
+    ['op.Stack', unit('op.Stack', ['xs'], ['out'], true)],
+    ['op.Reshape', unit('op.Reshape', ['input'])],
+    ['op.Scale', unit('op.Scale', ['input'])],
+  ])
+  /** 入力 ids と mask を持つ定義 */
+  const specOf = (nodes: Spec['nodes']): Spec => ({
+    ...emptySpec(),
+    inputs: { ids: { shape: [2, 8] }, mask: { shape: [2, 8] } },
+    nodes,
+  })
+
+  it('値を変えない部品を何段通っても, 書いた順によらず, つないだ順に入力を見つける', () => {
+    const spec = specOf({
+      body: { unit: 'nn.Linear', inputs: 'flat' },
+      flat: { unit: 'op.Reshape', inputs: 'text' },
+      text: { unit: 'op.Stack', inputs: { xs: ['mask', 'ids'] } },
+    })
+    expect(inputReaders(spec, wide)).toEqual([
+      { input: 'mask', node: 'body' },
+      { input: 'ids', node: 'body' },
+      { input: 'mask', node: 'flat' },
+      { input: 'ids', node: 'flat' },
+      { input: 'mask', node: 'text' },
+      { input: 'ids', node: 'text' },
+    ])
+  })
+
+  it('値を変える部品の先はたどらず, 同じ入力は 1 度だけ数える', () => {
+    const spec = specOf({
+      scaled: { unit: 'op.Scale', inputs: 'ids' },
+      body: { unit: 'nn.Linear', inputs: 'scaled' },
+      text: { unit: 'op.Stack', inputs: { xs: ['ids', 'ids'] } },
+    })
+    expect(inputReaders(spec, wide)).toEqual([
+      { input: 'ids', node: 'scaled' },
+      { input: 'ids', node: 'text' },
+    ])
+  })
+
+  it('輪になったつながりでも止まる', () => {
+    const spec = specOf({
+      first: { unit: 'op.Stack', inputs: { xs: ['second', 'ids'] } },
+      second: { unit: 'op.Reshape', inputs: 'first' },
+    })
+    expect(inputReaders(spec, wide)).toEqual([
+      { input: 'ids', node: 'first' },
+      { input: 'ids', node: 'second' },
+    ])
   })
 })

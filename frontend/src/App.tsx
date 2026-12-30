@@ -39,7 +39,13 @@ import {
   writeSubgraph,
 } from './lib/subgraph'
 import { carriedText, useCarried } from './lib/carried'
-import { applyDatasetInputs, datasetSummary, sameDefinition } from './lib/dataset'
+import {
+  applyDatasetInputs,
+  datasetSummary,
+  fillableExample,
+  sameDefinition,
+  type OpenedExample,
+} from './lib/dataset'
 import { useDebounced } from './lib/debounce'
 import { failedNodes, formatTime, withoutEnd } from './lib/format'
 import {
@@ -55,7 +61,7 @@ import {
   type DraftScope,
 } from './lib/draft'
 import { useHistory } from './lib/history'
-import { useDatasetMismatch } from './lib/datasetMismatch'
+import { useBaseNotice, useDatasetMismatch, useRecordedDataset } from './lib/datasetMismatch'
 import { networkLabel, useNetworks } from './lib/networks'
 import { isUnstarted, withoutUnstarted } from './lib/issues'
 import { adjustSummary } from './lib/changes'
@@ -114,6 +120,10 @@ function Editor() {
     history.reset(placed)
     setBaseline(placed)
   }
+  // 開いてからどこにも保存していない同梱の例の定義 (他の定義を開いたか, 保存したら null). 問題の
+  // 設定で選んだモデルと層は, この定義のままのノードにだけ入れる (保存した値を戻さないため)
+  const [example, setExample] = useState<OpenedExample | null>(null)
+  const opened = fillableExample(example, whole)
   // 最新の定義 (読み込みを待つ操作が, 待った後の定義を使うため)
   const latest = useRef(whole)
   useEffect(() => {
@@ -412,6 +422,17 @@ function Editor() {
   }
   // 問題に記録したデータセットの入力の形と今の定義の入力が違うときの通知
   const mismatch = useDatasetMismatch(project, whole)
+  // 問題の設定で選んだ公開のモデルと層が, 今の定義に入っていないときの通知 (形の食い違いも
+  // 「入力と出力を作る」で直すので, 同じ操作の案内は重ねない)
+  const recorded = useRecordedDataset(project)
+  const baseNotice = useBaseNotice(
+    recorded.dataset,
+    recorded.problem,
+    whole,
+    unitsFor(whole),
+    opened,
+  )
+  const baseText = baseNotice && !(baseNotice.waiting && mismatch) ? baseNotice.text : null
   // 前の問題で選んだモデルの定義を, 引き継いだかと引き継がなかった理由 (頼まれていない問題は無し)
   const carriedRead = useCarried(project)
   // 画面の定義がどの問題のものか (最後に画面へ開いた問題. 問題を選んでいない間の定義は null).
@@ -515,6 +536,7 @@ function Editor() {
     setOwnFile(null)
     setStartNotice(notice)
     resetTo(placed)
+    setExample(null)
     setEditing(null)
     setSaved(JSON.stringify(placed))
     setFileName(
@@ -1207,6 +1229,16 @@ function Editor() {
           <span>{mismatch}</span>
         </p>
       )}
+      {baseText && !blocked && (
+        <p
+          role="status"
+          aria-label="問題の設定で選んだモデルと層"
+          className="flex flex-wrap items-center gap-2 text-[13px]"
+        >
+          <Badge tone="warn">選んだ層と違う</Badge>
+          <span>{baseText}</span>
+        </p>
+      )}
       {draft && !blocked && (
         <section
           aria-label="保存していない定義の下書き"
@@ -1237,6 +1269,7 @@ function Editor() {
               // 戻した下書きは, この画面のものとして書き直す
               if (draft.tab !== draftKey(screenScope)) clearDraft(draft.tab)
               resetTo(placed)
+              setExample(null)
               showReadable()
               setFileName(draft.fileName)
               setTypedName(draft.saveName ?? null)
@@ -1356,6 +1389,7 @@ function Editor() {
             // 段に分けた位置を書く (後の編集で動かないように)
             const placed = withStateVersion(placeMissing(loaded, unitsFor(loaded)))
             resetTo(placed)
+            setExample(source === 'example' ? { spec: placed, filled: false } : null)
             setEditing(null)
             setSaved(JSON.stringify(placed))
             // 開いた定義を, 層の名前が読める倍率で見せる
@@ -1389,6 +1423,7 @@ function Editor() {
             history.replace((current) => ({ ...current, name: savedSpec.name }))
             setFileName(name)
             setSaved(JSON.stringify(savedSpec))
+            setExample(null)
           }}
           center={center}
           onSelect={setSelected}
@@ -1424,7 +1459,9 @@ function Editor() {
               adapted,
               template.argNames,
               template.inferred,
+              opened,
             )
+            if (info.base) setExample((value) => value && { ...value, filled: true })
             setHistory(applied.spec)
             setBaseline(withStateVersion(applied.spec))
             // 入れ直した定義も, 層の名前が読める倍率で入力の側から見せる
@@ -1449,11 +1486,13 @@ function Editor() {
           onProjectSaved={(path, savedSpec) => {
             // 書いた定義と同じ間は下書きに残さない. 画面の定義が属する問題の下書きは削除
             setProjectSaved({ spec: savedSpec, project: ownerScope(onScreen.current).project })
+            setExample(null)
             dropSavedDrafts()
             setSavedNotice({ text: `${short(path)} に保存しました。`, title: path })
             window.setTimeout(() => setSavedNotice(null), 3000)
           }}
-          onTemplate={(loaded, base) => {
+          opened={opened}
+          onTemplate={(loaded, base, source) => {
             // 読み込みの間に定義が変わっていれば開かない (作った入力と出力や, 変えた定義を
             // 雛形で消さないため)
             if (!sameDefinition(base, latest.current)) return false
@@ -1469,6 +1508,8 @@ function Editor() {
             if (project !== null) setPanels((current) => ({ ...current, left: false }))
             const placed = withStateVersion(placeMissing(loaded, unitsFor(loaded)))
             resetTo(placed)
+            // 前の問題から引き継いだ定義は, 使う人が選んだモデルなので値を入れない
+            setExample(source === 'example' ? { spec: placed, filled: false } : null)
             setEditing(null)
             // まだどこにも保存していないので, 保存していない変更にする (閉じる
             // ときに確かめ, 下書きにも残す)

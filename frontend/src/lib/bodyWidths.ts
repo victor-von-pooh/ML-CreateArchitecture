@@ -26,6 +26,13 @@ function featureWidth(shape: readonly number[]): number | undefined {
   return shape.length === 4 ? shape[1] : shape.at(-1)
 }
 
+/** 形の推定の結果から, 既製のモデルのノードの出力の形が分かるか */
+export function bodyShapeKnown(inferred: InferredShapes | null, name: string): boolean {
+  return Object.values(inferred?.nodes[name]?.outputs ?? {}).some(
+    (value) => tensorShape(value) !== null,
+  )
+}
+
 /**
  * 既製のモデルの後ろの幅の引数 (nn.BatchNorm1d の num_features と, 最初の nn.Linear の
  * in_features) を, 形の推定で分かった既製のモデルの特徴の幅に合わせる. 前処理に合わせて

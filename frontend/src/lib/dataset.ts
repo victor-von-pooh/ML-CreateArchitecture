@@ -1,7 +1,17 @@
 // データセット (ML-EDA の model_inputs) の入力と出す値の数を, 定義に入れる
 
-import { fitBodyWidths } from './bodyWidths'
-import { parseRef, renameItem, specWires, type InputDef, type Spec, type UnitSpec } from './graph'
+import { baseBodies, baseNotice, fillBase, type BaseLayer, type BaseNotice } from './baseModel'
+import { bodyShapeKnown, fitBodyWidths } from './bodyWidths'
+import {
+  hasParam,
+  inputReaders,
+  parseRef,
+  renameItem,
+  specWires,
+  type InputDef,
+  type Spec,
+  type UnitSpec,
+} from './graph'
 import { STAGE_NAMES } from './stage'
 import type { InferredShapes } from './subgraph'
 
@@ -240,6 +250,8 @@ export interface DatasetInfo {
   demand?: DemandWidth | null
   /** 問題の設定の作り方が既製の重みを元に学ぶ (頭だけ, 一部, 全体の微調整) なら, 作り方の値と名前 (他は無い) */
   based?: { value: string; label: string; text_example?: string | null } | null
+  /** 問題の設定で選んだ, 元にする公開のモデルと層 (記録が無いか, 使わない問題は無い) */
+  base?: BaseLayer | null
   /**
    * 入力の名前から, 骨組みがデータセットの入力の最後の次元に足す数 (ML-Quest の約束の入力の offset.
    * 効果の見積もりの S-learner の処置の列の 1. 足さない入力は無い)
@@ -448,6 +460,22 @@ export function sameDefinition(first: Spec, second: Spec): boolean {
   return JSON.stringify({ ...first, name: '' }) === JSON.stringify({ ...second, name: '' })
 }
 
+/** 開いてからどこにも保存していない同梱の例の定義と, 問題の設定で選んだモデルと層を入れたか */
+export interface OpenedExample {
+  spec: Spec
+  filled: boolean
+}
+
+/**
+ * 選んだモデルと層を入れてよい, 開いたときの定義 (無ければ null). 1 度入れた後は, 元に戻して
+ * 開いたときの定義に戻った場合だけ入れ直す (使う人が例の値に書き直したノードを, 選んだ値に
+ * 戻さないため)
+ */
+export function fillableExample(example: OpenedExample | null, current: Spec): Spec | null {
+  if (!example || (example.filled && !sameDefinition(example.spec, current))) return null
+  return example.spec
+}
+
 /** 雛形の書き換えた場所を読み上げやすい文字にする */
 function placeText(place: TemplatePlace): string {
   const times = place.scale > 1 ? ` (× ${place.scale})` : ''
@@ -544,11 +572,6 @@ const HEAD_UNIT = 'nn.Linear'
 
 /** 形を変える部品 (最初の次元を出す値の数にする. 点群の点の数など) */
 const RESHAPE_UNIT = 'op.Reshape'
-
-/** 部品が引数を持つか (登録簿の引数の一覧で見る) */
-function hasParam(units: Map<string, UnitSpec>, unit: string, name: string): boolean {
-  return units.get(unit)?.params.some((param) => param.name === name) ?? false
-}
 
 /** 部品の引数の既定値 (部品か引数が無ければ undefined) */
 function paramDefault(units: Map<string, UnitSpec>, unit: string, name: string): unknown {
@@ -921,7 +944,45 @@ function fillNode(
 }
 
 /**
- * 前処理をかけた入力を直に読む既製のモデルのノードの名前 (model_name を持つ部品)
+ * 前処理をかけた入力の値をそのまま読む既製のモデルのノード (model_name を持つ部品) と, その前処理.
+ * 文の番号とマスクを重ねる部品などを通ったつながりもたどる (inputReaders)
+ *
+ * @param spec - 入力を入れた後の定義
+ * @param info - データセットの入力
+ * @param units - 部品の一覧
+ */
+function pretrainedReaders(
+  spec: Spec,
+  info: DatasetInfo,
+  units: Map<string, UnitSpec>,
+): { name: string; source: PretrainedSource }[] {
+  const sources = new Map(
+    info.inputs.flatMap((item) => {
+      const source = pretrainedSource(item)
+      return source ? [[item.name, source] as const] : []
+    }),
+  )
+  if (sources.size === 0) return []
+  return inputReaders(spec, units).flatMap(({ input, node }) => {
+    const source = sources.get(input)
+    return source && hasParam(units, spec.nodes[node]!.unit, 'model_name')
+      ? [{ name: node, source }]
+      : []
+  })
+}
+
+/** ノードの名前から, そのノードが読む入力にかけた前処理への表 (2 つ以上あれば後のもの) */
+function nodeSources(
+  spec: Spec,
+  info: DatasetInfo,
+  units: Map<string, UnitSpec>,
+): Map<string, PretrainedSource> {
+  return new Map(pretrainedReaders(spec, info, units).map(({ name, source }) => [name, source]))
+}
+
+/**
+ * 後ろの部品の幅を合わせる元の, 既製のモデルのノードの名前 (前処理をかけた入力を読むものと,
+ * 問題の設定で選んだモデルと層を入れるもの)
  *
  * @param spec - 入力を入れた後の定義
  * @param info - データセットの入力
@@ -932,21 +993,39 @@ export function pretrainedBodies(
   info: DatasetInfo,
   units: Map<string, UnitSpec>,
 ): string[] {
-  const names = new Set(info.inputs.flatMap((item) => (pretrainedSource(item) ? [item.name] : [])))
-  const found = specWires(spec, units).flatMap((wire) => {
-    const node = spec.nodes[wire.target]
-    return names.has(wire.source) && node && hasParam(units, node.unit, 'model_name')
-      ? [wire.target]
-      : []
-  })
-  return [...new Set(found)]
+  const found = pretrainedReaders(spec, info, units).map(({ name }) => name)
+  return [...new Set([...found, ...baseBodies(spec, info.base, units)])]
+}
+
+/**
+ * 問題の設定で選んだモデルと層が, 今の定義に入っていないときの通知 (選んでいないか, 入っていれば null)
+ *
+ * @param opened - 開いてから保存していない雛形の定義 (雛形から始めていなければ null)
+ */
+export function baseDifference(
+  spec: Spec,
+  info: DatasetInfo,
+  units: Map<string, UnitSpec>,
+  opened: Spec | null,
+): BaseNotice | null {
+  if (!info.base) return null
+  return baseNotice(spec, info.base, nodeSources(spec, info, units), units, opened)
+}
+
+/** 既製のモデルの出力の形が分からず, 後ろの部品の幅を合わせられなかったときの通知 */
+export function unknownWidthNote(node: string): string {
+  return (
+    `${node} の出力の形が分からないので、後ろの部品の幅 (num_features と in_features) が、` +
+    `選んだ層の特徴の数に合っているかを確認していません。合っていなければ、学習は失敗します。` +
+    `${node} のエラー (モデルの設定を取得できないなど) を直してから、もう一度「入力と出力を作る」を押してください。`
+  )
 }
 
 /**
  * 既製の重みを読むノードの model_name と revision を, データセットの前処理のモデルの名前と
  * リビジョンにそろえる. 前処理は同じモデルの同じリビジョンの重みとしか合わず, 違うとエラーに
  * ならずに予測だけが悪くなるため. 入力にかけた前処理 (tokenizer, feature extractor,
- * 画像の前処理器) はその入力に直につながるノードに, 正解の文を番号にした tokenizer は定義の lengths でない最初の
+ * 画像の前処理器) はその入力の値をそのまま読むノードに, 正解の文を番号にした tokenizer は定義の lengths でない最初の
  * 出力を出すノード (文を出すノード) にそろえる. 同じノードを入力の前処理で別のモデルか別の
  * リビジョンにそろえたときは, 正解の tokenizer では書き換えず, 2 つの前処理が食い違うことを知らせる
  *
@@ -961,24 +1040,14 @@ function fillPretrained(
   units: Map<string, UnitSpec>,
   notes: string[],
 ): Spec {
-  const sources = new Map(
-    info.inputs.flatMap((item) => {
-      const source = pretrainedSource(item)
-      return source ? [[item.name, source] as const] : []
-    }),
-  )
   const target = info.target_tokenizer ?? null
-  if (sources.size === 0 && !target) return spec
   const nodes = { ...spec.nodes }
   // 入力の前処理でそろえたノードと, その前処理
   const filled = new Map<string, PretrainedSource>()
-  for (const wire of specWires(spec, units)) {
-    const source = sources.get(wire.source)
-    const current = nodes[wire.target]
-    if (!source || !current || !hasParam(units, current.unit, 'model_name')) continue
-    filled.set(wire.target, source)
-    const next = fillNode(wire.target, current, source, 'データセットの前処理', units, notes)
-    if (next) nodes[wire.target] = next
+  for (const { name, source } of pretrainedReaders(spec, info, units)) {
+    filled.set(name, source)
+    const next = fillNode(name, nodes[name]!, source, 'データセットの前処理', units, notes)
+    if (next) nodes[name] = next
   }
   // 件ごとの長さ (lengths) は文の出力でないので除く (学習のスクリプトと同じ読み方)
   const first = Object.entries(spec.outputs).find(([key]) => key !== 'lengths')?.[1]
@@ -1015,9 +1084,11 @@ function fillPretrained(
  * 決まらない次元は定義の値のまま). 入力に直につながる in_features の引数は
  * 入力の最後の次元, in_channels の引数は 3 次元以上の入力の 2 番目の次元
  * (チャンネル), num_embeddings の引数は文の語の番号の入力の語彙の大きさにする.
- * 既製のモデルの前処理 (tokenizer, feature extractor, 画像の前処理器) をかけた入力に
- * 直につながる model_name と revision の引数は, 前処理のモデルの名前とリビジョンにする.
- * その後ろの幅の引数は, 形の推定の結果 (inferred) があれば既製のモデルの出力に合わせる.
+ * 問題の設定で選んだ公開のモデルと層 (info.base) は, 開いた雛形 (opened) のままのノードに入れ,
+ * 入れずに違うままなら知らせる. 既製のモデルの前処理 (tokenizer, feature extractor,
+ * 画像の前処理器) をかけた入力の値をそのまま読む model_name と revision の引数は, 前処理のモデルの
+ * 名前とリビジョンにする. その後ろの幅の引数は, 形の推定の結果 (inferred) があれば既製のモデルの
+ * 出力に合わせる. 選んだ層を入れるノードの出力の形が分からなければ, 幅を確かめていないことを知らせる.
  * 3 チャンネルでない画像の入力に直につながる tv.Model には, RGB への変換を足す案内を出す.
  * 出す値の数: 部品の無い定義で入力が 2 次元なら全結合の head を置いて出力に
  * つなぎ, 出力が 1 つでつなぎ元が out_features か out_channels を持てばそれ
@@ -1054,6 +1125,7 @@ export function applyDatasetInputs(
   template: TemplateApplied | null = null,
   argNames: ArgNames = {},
   inferred: InferredShapes | null = null,
+  opened: Spec | null = null,
 ): DatasetApplied {
   // 入力の形は骨組みが読む形 (約束の入力の offset を最後の次元に足す)
   const given = contractInputs(raw)
@@ -1193,10 +1265,19 @@ export function applyDatasetInputs(
       notes.push(tvChannelsNote(wire.target, wire.source, shape[1]!))
     }
   }
-  next = fillPretrained({ ...next, nodes }, info, units, notes)
+  next = { ...next, nodes }
+  if (info.base) {
+    next = fillBase(next, info.base, nodeSources(next, info, units), units, opened, notes)
+  }
+  next = fillPretrained(next, info, units, notes)
   if (inferred) {
     next = fitBodyWidths(next, pretrainedBodies(next, info, units), inferred, units, notes)
   }
+  for (const name of baseBodies(next, info.base, units)) {
+    if (!bodyShapeKnown(inferred, name)) notes.push(unknownWidthNote(name))
+  }
+  const difference = baseDifference(next, info, units, opened)
+  if (difference) notes.push(difference.text)
 
   // 需要の予測と発注の出力の値の数 (学ぶ分位点の水準の数. ML-EDA の outputs の 1 は水準
   // 1 つあたりなので使わない. 部品の無い定義は, 水準が分かれば下の全結合の head の値の数にする)

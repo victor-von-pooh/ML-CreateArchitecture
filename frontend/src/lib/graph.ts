@@ -130,6 +130,11 @@ export interface Wire {
   targetPort: string
 }
 
+/** 部品が引数を持つか (登録簿の引数の一覧で見る) */
+export function hasParam(units: Map<string, UnitSpec>, unit: string, name: string): boolean {
+  return units.get(unit)?.params.some((param) => param.name === name) ?? false
+}
+
 /** 空のモデルの定義 */
 export function emptySpec(name = 'model'): Spec {
   return {
@@ -205,6 +210,58 @@ export function specWires(spec: Spec, units: Map<string, UnitSpec>): Wire[] {
     })
   }
   return wires
+}
+
+/**
+ * 入力の値を変えずに, 重ねる, 並べ替える, 取り出すだけの部品. 後ろの部品は入力の値をそのまま
+ * 読むので, 前処理をかけた入力を読む既製のモデルを探すときは, これらを通ったつながりもたどる.
+ * 値を変える部品 (op.Scale など) は, 前処理と違うモデルに合わせて直すために置くことがあるので,
+ * たどらない. バックエンドの project.py の CARRYING_UNITS と同じにする
+ */
+export const CARRYING_UNITS: ReadonlySet<string> = new Set([
+  'op.Stack',
+  'op.Concat',
+  'op.Reshape',
+  'op.Permute',
+  'op.Transpose',
+  'op.Index',
+  'op.Select',
+  'op.Chunk',
+  'op.CheckSize',
+  'op.Detach',
+  'nn.Flatten',
+  'nn.Unflatten',
+  'nn.Identity',
+])
+
+/**
+ * 定義の入力と, その値をそのまま読むノードの組 (直接つながるものと, 値を変えない部品だけを通って
+ * つながるもの). 文の番号とマスクを 1 つに重ねて渡すモデルでも, かけた前処理が分かる. ノードを
+ * 書いた順に頼らず, つないだ先からさかのぼる
+ */
+export function inputReaders(
+  spec: Spec,
+  units: Map<string, UnitSpec>,
+): { input: string; node: string }[] {
+  const into = new Map<string, string[]>()
+  for (const { source, target } of specWires(spec, units)) {
+    into.set(target, [...(into.get(target) ?? []), source])
+  }
+  return Object.keys(spec.nodes).flatMap((node) => {
+    // 輪になったつながりでも止まるように, 見た名前は 2 度たどらない
+    const seen = new Set<string>()
+    const found: { input: string; node: string }[] = []
+    const waiting = [...(into.get(node) ?? [])].reverse()
+    while (waiting.length > 0) {
+      const name = waiting.pop()!
+      if (seen.has(name)) continue
+      seen.add(name)
+      const unit = spec.nodes[name]?.unit
+      if (unit === undefined) found.push({ input: name, node })
+      else if (CARRYING_UNITS.has(unit)) waiting.push(...[...(into.get(name) ?? [])].reverse())
+    }
+    return found
+  })
 }
 
 /** 出力ポートの参照の文字 (出力が 1 つの部品と入力は名前だけ) */
