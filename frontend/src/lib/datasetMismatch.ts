@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 
 import { useApi, type DatasetInputs } from '../api/client'
-import { contractInputs } from './dataset'
-import type { Spec } from './graph'
+import type { BaseNotice } from './baseModel'
+import { baseDifference, contractInputs, repeatedStepNotes } from './dataset'
+import type { Spec, UnitSpec } from './graph'
 import { problemIdOf } from './stage'
+import { useStepNames } from './useNames'
 
 /** 形の文 (決まらない次元は, 先頭ならバッチ, 他は「不定」と書く) */
 function shapeLabel(dims: (number | null)[]): string {
@@ -54,6 +56,29 @@ export type DatasetMatch =
   | { status: 'mismatch'; text: string }
 
 /**
+ * データセットの入力を読む. dataset はデータセットの場所 (無ければ読まない), problem は問題の設定の
+ * ファイル (読み方を問題から決めるため. 無ければ null)
+ */
+function useDatasetInputs(dataset: string | null, problem: string | null) {
+  const api = useApi()
+  return useQuery({
+    queryKey: ['dataset-inputs', dataset, problem],
+    queryFn: () => api.datasetInputs(dataset ?? '', problem),
+    enabled: dataset !== null,
+    retry: false,
+  })
+}
+
+/**
+ * 読み終えたデータセットの入力 (データセットが無いか, 読めなければ null). 読み直している間も null に
+ * する (useDatasetMatch と同じ)
+ */
+function useSettledInputs(dataset: string | null, problem: string | null): DatasetInputs | null {
+  const { data, isError, isFetching } = useDatasetInputs(dataset, problem)
+  return isError || isFetching ? null : (data ?? null)
+}
+
+/**
  * データセットの入力の形を読み, 定義の入力と比べる. dataset はデータセットの場所,
  * problem は問題の設定のファイル (読み方を問題から決めるため. 無ければ null)
  */
@@ -62,13 +87,7 @@ export function useDatasetMatch(
   problem: string | null,
   spec: Spec,
 ): DatasetMatch {
-  const api = useApi()
-  const inputs = useQuery({
-    queryKey: ['dataset-inputs', dataset, problem],
-    queryFn: () => api.datasetInputs(dataset ?? '', problem),
-    enabled: dataset !== null,
-    retry: false,
-  })
+  const inputs = useDatasetInputs(dataset, problem)
   if (dataset === null || inputs.isError) return { status: 'none' }
   // 読み直している間も比べない (データセットを作り直した後に, 前の形で食い違いを出さないため)
   if (!inputs.data || inputs.isFetching) return { status: 'loading' }
@@ -78,11 +97,45 @@ export function useDatasetMatch(
 }
 
 /**
- * ML-Studio で選んだ問題に記録したデータセットの入力の形を読み, 開いている定義の入力と違うときの
- * 通知の文を返す. 問題を選んでいない間, 読み込み中, 読めなかった間は null. 式で組み立てる課題も
- * null (データセットの入力をそのままモデルに渡さないので, 違っていても正しいため)
+ * 問題の設定で選んだ公開のモデルと層が, 今の定義に入っていないときの通知 (選んでいないか, 入って
+ * いるか, 読めなければ null). dataset と problem は useDatasetMatch と同じ. opened は開いた雛形の定義
+ * (雛形から始めていなければ null)
  */
-export function useDatasetMismatch(project: string | null, spec: Spec): string | null {
+export function useBaseNotice(
+  dataset: string | null,
+  problem: string | null,
+  spec: Spec,
+  units: Map<string, UnitSpec>,
+  opened: Spec | null,
+): BaseNotice | null {
+  const inputs = useSettledInputs(dataset, problem)
+  return inputs && baseDifference(spec, inputs, units, opened)
+}
+
+/**
+ * データセットの前処理が, 部品の中の前処理と重なって 2 度かかるときの通知 (無いか, 読めなければ空).
+ * dataset と problem は useDatasetMatch と同じ
+ */
+export function useRepeatedSteps(
+  dataset: string | null,
+  problem: string | null,
+  spec: Spec,
+  units: Map<string, UnitSpec>,
+): string[] {
+  const inputs = useSettledInputs(dataset, problem)
+  const steps = useStepNames()
+  return inputs ? repeatedStepNotes(spec, inputs, units, steps) : []
+}
+
+/**
+ * ML-Studio で選んだ問題に記録したデータセットの場所と, 問題の設定のファイル. 問題を選んでいない間と
+ * 読めなかった間の場所は null. 式で組み立てる課題も null (データセットの入力をそのままモデルに
+ * 渡さないので, 違っていても正しいため)
+ */
+export function useRecordedDataset(project: string | null): {
+  dataset: string | null
+  problem: string | null
+} {
   const api = useApi()
   const problems = useQuery({
     queryKey: ['problems'],
@@ -91,7 +144,18 @@ export function useDatasetMismatch(project: string | null, spec: Spec): string |
     retry: false,
   })
   const entry = problems.data?.problems.find((item) => problemIdOf(item.path) === project)
-  const dataset = entry?.usable && !entry.composed ? (entry.dataset ?? null) : null
-  const match = useDatasetMatch(dataset, entry?.path ?? null, spec)
+  return {
+    dataset: entry?.usable && !entry.composed ? (entry.dataset ?? null) : null,
+    problem: entry?.path ?? null,
+  }
+}
+
+/**
+ * ML-Studio で選んだ問題に記録したデータセットの入力の形を読み, 開いている定義の入力と違うときの
+ * 通知の文を返す. 問題を選んでいない間, 読み込み中, 読めなかった間と, 式で組み立てる課題は null
+ */
+export function useDatasetMismatch(project: string | null, spec: Spec): string | null {
+  const { dataset, problem } = useRecordedDataset(project)
+  const match = useDatasetMatch(dataset, problem, spec)
   return match.status === 'mismatch' ? match.text : null
 }

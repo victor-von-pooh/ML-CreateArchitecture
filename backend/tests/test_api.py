@@ -1,3 +1,4 @@
+import importlib
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -127,7 +128,7 @@ def test_info_home_is_the_real_server_home(
 def test_names_are_read_from_libraries(client: TestClient) -> None:
     """
     /api/names が, ML-Quest のタスクの名前, ML-EDA の項目の種類とデータの
-    種類の名前, ML-ModelControl のライセンスの分類と雛形の引数の名前, ML-Found の実験の
+    種類とレシピの手順の名前, ML-ModelControl のライセンスの分類と雛形の引数の名前, ML-Found の実験の
     状態の名前をそのまま返すことを確かめる関数
 
     Parameters
@@ -139,7 +140,7 @@ def test_names_are_read_from_libraries(client: TestClient) -> None:
     ----------
     None
     """
-    from ml_eda import ENTRY_KIND_NAMES, KIND_NAMES
+    from ml_eda import ENTRY_KIND_NAMES, KIND_NAMES, STEP_NAMES
     from ml_found.experiment import RUN_STATUS_NAMES, UNKNOWN_RUN_STATUS_NAME
     from ml_modelcontrol import ARG_NAMES, LICENSE_STATUS_NAMES
     from ml_quest import TASK_NAMES
@@ -147,7 +148,8 @@ def test_names_are_read_from_libraries(client: TestClient) -> None:
     names = client.get("/api/names").json()
     assert names == {
         "tasks": TASK_NAMES, "entries": ENTRY_KIND_NAMES,
-        "kinds": KIND_NAMES, "licenses": LICENSE_STATUS_NAMES,
+        "kinds": KIND_NAMES, "steps": STEP_NAMES,
+        "licenses": LICENSE_STATUS_NAMES,
         "states": {**RUN_STATUS_NAMES, "unknown": UNKNOWN_RUN_STATUS_NAME},
         "args": ARG_NAMES,
     }
@@ -158,6 +160,7 @@ def test_names_are_read_from_libraries(client: TestClient) -> None:
     assert names["tasks"]["forecasting"] == "時系列の予測"
     assert names["entries"]["capture"] == "多視点の撮影"
     assert names["kinds"]["reactions"] == "反応の表"
+    assert names["steps"]["fix_length"] == "長さの統一"
 
 
 def test_names_without_libraries(
@@ -182,11 +185,12 @@ def test_names_without_libraries(
     def missing(name: str) -> Any:
         raise ImportError(name)
 
-    monkeypatch.setattr(api_module.importlib, "import_module", missing)
+    monkeypatch.setattr(importlib, "import_module", missing)
     names = client.get("/api/names").json()
     assert names["tasks"] == {}
     assert names["entries"] == {}
     assert names["kinds"] == {}
+    assert names["steps"] == {}
     assert names["licenses"]["commercial"] == "商用で使える"
     assert names["states"]["completed"] == "完了"
 

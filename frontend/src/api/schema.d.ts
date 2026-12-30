@@ -83,10 +83,10 @@ export interface paths {
          *     ----------
          *     names: Names
          *         tasks (ML-Quest の TASK_NAMES), entries (ML-EDA の
-         *         ENTRY_KIND_NAMES), kinds (ML-EDA の KIND_NAMES), licenses
-         *         (ML-ModelControl の LICENSE_STATUS_NAMES), states (ML-Found の
-         *         RUN_STATUS_NAMES と, unknown に UNKNOWN_RUN_STATUS_NAME), args
-         *         (ML-ModelControl の ARG_NAMES)
+         *         ENTRY_KIND_NAMES), kinds (ML-EDA の KIND_NAMES), steps (ML-EDA の
+         *         STEP_NAMES), licenses (ML-ModelControl の LICENSE_STATUS_NAMES),
+         *         states (ML-Found の RUN_STATUS_NAMES と, unknown に
+         *         UNKNOWN_RUN_STATUS_NAME), args (ML-ModelControl の ARG_NAMES)
          */
         get: operations["get_names"];
         put?: never;
@@ -439,7 +439,8 @@ export interface paths {
          *     (データセットの説明を先, 説明に無ければ問題の設定の答え) と, 需要の予測と
          *     発注の問題の設定なら学ぶ分位点の水準 (記録のプロジェクトの学習の設定を先,
          *     無ければ問題の設定の受け渡し) も返し, 出す値の数を水準の数にする (水準が
-         *     分からなければ無し)
+         *     分からなければ無し). 元にする公開のモデルと層の記録があれば, 雛形の部品に
+         *     入れる値 (ML-Quest の example_params) も返す
          *
          *     Parameters
          *     ----------
@@ -630,7 +631,8 @@ export interface paths {
          *         409, 定義を読めない場合は 422, 骨組みの約束に合わない所か, 列の
          *         予測でデータセットと形が合わない所か, 正解が文か部品の組の問題で
          *         最初の出力の形が合わない所か, 既製のモデルの名前と
-         *         リビジョンがデータセットの前処理と違う所があり, それぞれを飛ばす旗
+         *         リビジョンか, 音声の周波数がデータセットの前処理と違う所か, 前処理
+         *         が 2 度かかる所があり, それぞれを飛ばす旗
          *         (前の 3 つは accept_contract, 最後は accept_pretrained) が無い場合は
          *         409 (detail に画面の文 message, 種類 kind (contract,
          *         dataset か pretrained), 直す
@@ -1028,6 +1030,23 @@ export interface components {
              */
             width?: string | null;
         };
+        /** BaseLayer */
+        BaseLayer: {
+            /**
+             * Text
+             * @description モデルの名前と層の言い方 (ML-Quest の base_text)
+             */
+            text: string;
+            /**
+             * Params
+             * @description ノードの名前から, 部品の引数の名前と入れる値への表 (ML-Quest の example_params)
+             */
+            params: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
+        };
         /** BasedMethod */
         BasedMethod: {
             /**
@@ -1102,7 +1121,7 @@ export interface components {
             path: string;
             /**
              * Problem
-             * @description 問題の設定のファイルの絶対のパス. 渡すと, 問題の種類ごとに次のように入力と出力の大きさを決める. 表の生成は, 入力と出力の幅をエンコード後の列数にする. ランキングは, path を反応の表のファイルにし, 入力 user と item の大きさを学習用のユーザーの数とアイテムの数にする. クラスタリングは, path を群を作る表のファイルにし, 入力 x の幅をエンコード後の列数にする. 異常の検知は, 度合いの決め方を問題の設定で答えた内容から読む. 効果の見積もりは, データセットの説明に無い処置の列と行の id の列を, 問題の設定で答えた内容から読む. 価格の最適化は, データセットの説明に無い値段, 原価, 商品の id, 行の id の列を, 問題の設定で答えた内容から読む. 需要の予測と発注は, 出す値の数を学ぶ分位点の水準の数にする. 水準は, 記録したプロジェクトの学習の設定の demand.levels から読み, 無ければ問題の設定の demand.levels から読む. 作り方が既製の重みを元に学ぶ場合は, その作り方を応答の based に入れる
+             * @description 問題の設定のファイルの絶対のパス. 渡すと, 問題の種類ごとに次のように入力と出力の大きさを決める. 表の生成は, 入力と出力の幅をエンコード後の列数にする. ランキングは, path を反応の表のファイルにし, 入力 user と item の大きさを学習用のユーザーの数とアイテムの数にする. クラスタリングは, path を群を作る表のファイルにし, 入力 x の幅をエンコード後の列数にする. 異常の検知は, 度合いの決め方を問題の設定で答えた内容から読む. 効果の見積もりは, データセットの説明に無い処置の列と行の id の列を, 問題の設定で答えた内容から読む. 価格の最適化は, データセットの説明に無い値段, 原価, 商品の id, 行の id の列を, 問題の設定で答えた内容から読む. 需要の予測と発注は, 出す値の数を学ぶ分位点の水準の数にする. 水準は, 記録したプロジェクトの学習の設定の demand.levels から読み, 無ければ問題の設定の demand.levels から読む. 作り方が既製の重みを元に学ぶ場合は, その作り方を応答の based に入れる. 元にする公開のモデルと層の記録があれば, 部品に入れる値を応答の base に入れる
              */
             problem?: string | null;
         };
@@ -1170,6 +1189,8 @@ export interface components {
             demand?: components["schemas"]["DemandWidth"] | null;
             /** @description 問題の設定の作り方が既製の重みを元に学ぶ (頭だけ, 一部, 全体の微調整) なら, その作り方 (他と, 問題の設定を渡していなければ無し) */
             based?: components["schemas"]["BasedMethod"] | null;
+            /** @description 問題の設定に, 元にする公開のモデルと層の記録があり, このデータセットで使うなら, 雛形の部品に入れる値 (記録が無いか使わない問題と, 問題の設定を渡していなければ無し) */
+            base?: components["schemas"]["BaseLayer"] | null;
             /**
              * Offsets
              * @description 入力の名前から, 骨組みがデータセットの入力の最後の次元に足す数 (ML-Quest の model_contract の入力の offset. 効果の見積もりの s_learner の処置の列の 1. 足さない入力は無し)
@@ -1512,6 +1533,10 @@ export interface components {
             kinds: {
                 [key: string]: string;
             };
+            /** Steps */
+            steps: {
+                [key: string]: string;
+            };
             /** Licenses */
             licenses: {
                 [key: string]: string;
@@ -1835,7 +1860,7 @@ export interface components {
             accept_contract: boolean;
             /**
              * Accept Pretrained
-             * @description 既製のモデルの名前かリビジョンがデータセットの前処理と違っても書くか (偽なら, 違う所を detail の findings に付けて 409. 約束と形の確認は飛ばさない)
+             * @description 既製のモデルの名前かリビジョンか, 音声の周波数がデータセットの前処理と違うか, 前処理が 2 度かかっても書くか (偽なら, 合わない所を detail の findings に付けて 409. 約束と形の確認は飛ばさない)
              * @default false
              */
             accept_pretrained: boolean;

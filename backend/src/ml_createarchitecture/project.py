@@ -31,15 +31,17 @@ from ml_modelcontrol import (
     infer,
     list_examples,
 )
-from ml_modelcontrol.spec import parse_ref
+from ml_modelcontrol.spec import SUBGRAPH_PREFIX, parse_ref
 from pydantic import BaseModel, Field, ValidationError
 
 from ml_createarchitecture.dataset_mark import (
+    DATASET_FILE,
     Sha256Cache,
     read_mark,
     remove_mark,
     write_mark,
 )
+from ml_createarchitecture.names import library_names
 from ml_createarchitecture.parts import CURRENT_PART, part_names, scoped
 from ml_createarchitecture.store import (
     NAME_PATTERN,
@@ -108,8 +110,10 @@ COLUMN_TASKS = MappingProxyType({
 # 書けるモデルの定義の拡張子
 SPEC_SUFFIXES = (".yaml", ".yml")
 
-# ML-EDA がデータセットに書き出す, 当てはめたレシピのファイルの名前
+# ML-EDA がデータセットに書き出す, 当てはめたレシピのファイルの名前と,
+# 音声の周波数をそろえる手順の名前
 RECIPE_FILE = "recipe.yaml"
+RESAMPLE_STEP = "resample"
 
 # 他の段階のファイルを読めないときの例外 (ライブラリの中の形の崩れも
 # 含む. 表を読む部品が無い場合は, 表を読む所で missing_reader が 501 に
@@ -125,6 +129,35 @@ BASED_METHODS = ("head", "partial", "finetune")
 # データセットの文の入力の種類 (input_kind. 自前の語彙の番号と, 既製の
 # モデルの tokenizer の番号)
 TEXT_KINDS = ("text", "pretrained_text")
+
+# 特徴を取り出していない音声の入力の種類 (input_kind)
+WAVEFORM_KIND = "waveform"
+
+# 既製のモデルの前処理を中で行う部品から, 同じ前処理をかけるレシピの手順
+# (ML-EDA の model_inputs の項目) への表. 画面の
+# frontend/src/lib/dataset.ts の INNER_STEPS と同じにする
+INNER_STEPS: Mapping[str, str] = MappingProxyType({
+    "hf.AudioFeatures": "feature_extractor",
+    "hf.ImageFeatures": "image_processor",
+})
+
+# その手順と, 部品の中で行うときに代わりに使う手順 (レシピの op. ML-Quest の
+# recipe_fault と同じ組で, 画面の REPLACED_STEPS と同じにする)
+REPLACED_STEPS: Mapping[str, tuple[str, str]] = MappingProxyType({
+    "feature_extractor": ("pretrained_feature_extractor", "fix_length"),
+    "image_processor": ("pretrained_image_processor", "resize"),
+})
+
+# 入力の値を変えずに, 重ねる, 並べ替える, 取り出すだけの部品. 後ろの部品は
+# 入力の値をそのまま読むので, 既製のモデルを前処理と比べるときは, これらを
+# 通ったつながりもたどる. 値を変える部品 (op.Scale など) は, 前処理と違う
+# モデルに合わせて直すために置くことがあるので, たどらない. 画面の
+# frontend/src/lib/graph.ts の CARRYING_UNITS と同じにする
+CARRYING_UNITS = frozenset({
+    "op.Stack", "op.Concat", "op.Reshape", "op.Permute", "op.Transpose",
+    "op.Index", "op.Select", "op.Chunk", "op.CheckSize", "op.Detach",
+    "nn.Flatten", "nn.Unflatten", "nn.Identity",
+})
 
 # parquet の表を読む部品 (pandas が使う. 追加の依存 project で pyarrow を
 # 入れる)
@@ -162,7 +195,9 @@ class DatasetBody(BaseModel):
         "設定で答えた内容から読む. 需要の予測と発注は, 出す値の数を学ぶ分位点の"
         "水準の数にする. 水準は, 記録したプロジェクトの学習の設定の "
         "demand.levels から読み, 無ければ問題の設定の demand.levels から読む. "
-        "作り方が既製の重みを元に学ぶ場合は, その作り方を応答の based に入れる"
+        "作り方が既製の重みを元に学ぶ場合は, その作り方を応答の based に入れる. "
+        "元にする公開のモデルと層の記録があれば, 部品に入れる値を応答の base に"
+        "入れる"
     )
 
 
@@ -291,6 +326,18 @@ class BasedMethod(BaseModel):
         description="入力が既製のモデルの tokenizer で番号にした文のときに, "
         "この作り方で勧める同梱の例の名前 (ML-Quest の "
         "column_model_example. 無ければ無し)"
+    )
+
+
+class BaseLayer(BaseModel):
+    # 問題の設定に記録した, 元にする公開のモデルと層 (ML-Quest の base) を,
+    # 雛形の部品に入れる値にしたもの
+    text: str = Field(
+        description="モデルの名前と層の言い方 (ML-Quest の base_text)"
+    )
+    params: dict[str, dict[str, Any]] = Field(
+        description="ノードの名前から, 部品の引数の名前と入れる値への表 "
+        "(ML-Quest の example_params)"
     )
 
 
@@ -525,6 +572,12 @@ class DatasetInputs(BaseModel):
         "全体の微調整) なら, その作り方 (他と, 問題の設定を渡していなければ"
         "無し)"
     )
+    base: Optional[BaseLayer] = Field(
+        default=None,
+        description="問題の設定に, 元にする公開のモデルと層の記録があり, この"
+        "データセットで使うなら, 雛形の部品に入れる値 (記録が無いか使わない"
+        "問題と, 問題の設定を渡していなければ無し)"
+    )
     offsets: dict[str, int] = Field(
         default_factory=dict,
         description="入力の名前から, 骨組みがデータセットの入力の最後の"
@@ -683,8 +736,9 @@ class ProjectSaveBody(BaseModel):
     )
     accept_pretrained: bool = Field(
         default=False,
-        description="既製のモデルの名前かリビジョンがデータセットの前処理と"
-        "違っても書くか (偽なら, 違う所を detail の findings に付けて 409. "
+        description="既製のモデルの名前かリビジョンか, 音声の周波数がデータ"
+        "セットの前処理と違うか, 前処理が 2 度かかっても書くか (偽なら, "
+        "合わない所を detail の findings に付けて 409. "
         "約束と形の確認は飛ばさない)"
     )
 
@@ -1439,6 +1493,46 @@ def based_method(problem: Any) -> Optional[BasedMethod]:
     return method
 
 
+def base_layer(problem: Any, dataset: Path) -> Optional[BaseLayer]:
+    """
+    問題の設定に記録した, 元にする公開のモデルと層を, 雛形の部品に入れる値に
+    する関数
+
+    記録を使うかと, どのノードのどの引数に何を入れるかは ML-Quest が決める
+
+    Parameters
+    ----------
+    problem: Any
+        問題の設定 (read_problem)
+    dataset: Path
+        書き出したデータセットのディレクトリ
+
+    Returns
+    ----------
+    base: Optional[BaseLayer]
+        モデルと層の言い方と, 入れる値 (記録が無いか, 使わない問題か, 記録を
+        知らない古い ML-Quest なら None)
+    """
+    # 記録の無い問題では, 入力の種類も調べない. 記録を知らない古い ML-Quest は
+    # 関数を持たないので, 読めないときと同じく None にする
+    quest = load_library("ml_quest", "active_value")
+    try:
+        chosen = quest.base_of(problem)
+        if chosen is None:
+            return None
+        params = quest.example_params(
+            problem, quest_kind(problem, input_kind(dataset))
+        )
+        base = (
+            BaseLayer(text=quest.base_text(chosen), params=params)
+            if params else None
+        )
+    except READ_ERRORS:
+        return None
+
+    return base
+
+
 def logged_answers(
     problem: Any, keys: tuple[str, ...]
 ) -> Optional[dict[str, Any]]:
@@ -1960,7 +2054,8 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
     (データセットの説明を先, 説明に無ければ問題の設定の答え) と, 需要の予測と
     発注の問題の設定なら学ぶ分位点の水準 (記録のプロジェクトの学習の設定を先,
     無ければ問題の設定の受け渡し) も返し, 出す値の数を水準の数にする (水準が
-    分からなければ無し)
+    分からなければ無し). 元にする公開のモデルと層の記録があれば, 雛形の部品に
+    入れる値 (ML-Quest の example_params) も返す
 
     Parameters
     ----------
@@ -2183,6 +2278,7 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
             uplift=uplift,
             price=price, demand=demand,
             based=None if problem is None else based_method(problem),
+            base=None if problem is None else base_layer(problem, path),
             offsets={} if problem is None else contract_offsets(problem)
         )
     except ValidationError as error:
@@ -2454,13 +2550,41 @@ def known_example(value: Any) -> Optional[str]:
     return example
 
 
+def dataset_kind(dataset: Path) -> Optional[str]:
+    """
+    データセットの説明から, 元のデータの種類を読む関数
+
+    Parameters
+    ----------
+    dataset: Path
+        書き出したデータセットのディレクトリ
+
+    Returns
+    ----------
+    kind: Optional[str]
+        ML-EDA が書いた種類 (audio, image など. 無いか読めなければ None)
+    """
+    kind = None
+    try:
+        loaded = yaml.safe_load(
+            (dataset / DATASET_FILE).read_text(encoding="utf-8")
+        )
+    except READ_ERRORS:
+        return kind
+    kind = optional_text(loaded, "kind") if isinstance(loaded, dict) else None
+
+    return kind
+
+
 def input_kind(dataset: Path) -> Optional[str]:
     """
     データセットの入力が画像, 文, 点群, 音声, 表のどれかを返す関数
 
     文は, 自前の語彙で番号にしたもの (text) と, 既製のモデルの tokenizer で
     番号にしたもの (pretrained_text) を分ける. 既製のモデルは自前の語彙の
-    番号を読めず, 一から学習の雛形は 2 つの入力を読まないため
+    番号を読めず, 一から学習の雛形は 2 つの入力を読まないため. 音声も, 既製の
+    モデルの特徴の抽出をかけたもの (audio) と, 波形のままのもの (waveform) を
+    分ける. 読む雛形が違うため
 
     Parameters
     ----------
@@ -2474,7 +2598,8 @@ def input_kind(dataset: Path) -> Optional[str]:
         1 つ), pretrained_text (tokenizer を持つ input_ids と
         attention_mask の 2 つ), pointcloud ((バッチ, 点の数, 3) の
         float32 の入力 1 つ), audio (既製のモデルの feature_extractor を
-        持つ入力 1 つ) か table (他の 2 次元の入力 1 つ). 既製のモデルの
+        持つ入力 1 つ), waveform (元のデータが音声の, 他の 3 次元の入力
+        1 つ) か table (他の 2 次元の入力 1 つ). 既製のモデルの
         image_processor を持つ入力 1 つは, 4 次元なら image. 読めない,
         入力が 1 つでない (pretrained_text を除く), 他の形の場合は None
     """
@@ -2527,9 +2652,47 @@ def input_kind(dataset: Path) -> Optional[str]:
         # 点ごとの座標の並び (バッチ, 点の数, 3) は点群
         kind = "pointcloud"
         return kind
+    if size == 3:
+        # (バッチ, チャンネル, 標本の数) の波形. 形だけでは数値の配列と見分け
+        # られないので, 元のデータの種類も見る
+        kind = WAVEFORM_KIND if dataset_kind(dataset) == "audio" else None
+        return kind
     kind = "image" if size == 4 else "table" if size == 2 else None
 
     return kind
+
+
+def quest_kind(problem: Any, kind: Optional[str]) -> Optional[str]:
+    """
+    データセットの入力の種類を, ML-Quest に渡す入力の種類にする関数
+
+    Parameters
+    ----------
+    problem: Any
+        問題の設定 (read_problem)
+    kind: Optional[str]
+        入力の種類 (input_kind)
+
+    Returns
+    ----------
+    given: Optional[str]
+        文は, 番号の付け方が作り方に合うときだけ text (既製の重みは
+        tokenizer の番号, 一から学習は自前の語彙の番号). 波形のままの音声は,
+        波形を読む雛形になるとき (元にする公開のモデルと層の記録を使う
+        とき) だけ audio. 他はそのまま. 合わなければ None
+    """
+    given = kind
+    if kind in TEXT_KINDS:
+        based = based_method(problem) is not None
+        given = "text" if (kind == "pretrained_text") == based else None
+    elif kind == WAVEFORM_KIND:
+        # 記録が無ければ, 音声の雛形は特徴の抽出をかけた入力を読む
+        quest = load_library("ml_quest", "active_value")
+        values = getattr(quest, "example_params", None)
+        used = values is not None and bool(values(problem, "audio"))
+        given = "audio" if used else None
+
+    return given
 
 
 def assembly_parts(stages: Any) -> Optional[AssemblyParts]:
@@ -2615,8 +2778,7 @@ def recommended_example(problem: Any, stages: Any) -> Optional[str]:
         (当たるかは column_model_applies で先に判定し, 当たらなければ
         データセットを読まない). どちらも, 記録のデータセットのレシピ (文の
         戻し方, 画像の前処理器) に合う例に recipe_model_example で決め直す.
-        文は, 既製の重みを元に学ぶなら tokenizer で番号にしたもの, 一から
-        学習なら自前の語彙で番号にしたものだけを文として渡す
+        文と波形のままの音声は, 雛形が読めるものだけを渡す (quest_kind)
 
     Raises
     ----------
@@ -2652,11 +2814,7 @@ def recommended_example(problem: Any, stages: Any) -> Optional[str]:
         kind = input_kind(absolute_path(dataset))
     except HTTPException:
         return example
-    # 文は, 番号の付け方が作り方に合うときだけ ML-Quest に文として渡す
-    # (既製の重みは tokenizer の番号, 一から学習は自前の語彙の番号)
-    if kind in TEXT_KINDS:
-        based = based_method(problem) is not None
-        kind = "text" if (kind == "pretrained_text") == based else None
+    kind = quest_kind(problem, kind)
     # 既製のモデルの画像の前処理器をかけたデータセットでは, 同じモデルを
     # 読む雛形に替える (規則は同じく ML-Quest の recipe_model_example)
     example = known_example(
@@ -5889,29 +6047,52 @@ def pretrained_params(unit: Any) -> Optional[Any]:
         revision の引数の既定 (model_name と revision の引数を持たない部品
         と, 登録されていない部品は None)
     """
-    # 登録されていない部品は定義の確認で別にエラーになるので比べない
     fallback = None
-    if not isinstance(unit, str):
-        return fallback
-    try:
-        params = {param.name: param for param in get_unit(unit).params}
-    except KeyError:
-        return fallback
+    params = param_defaults(unit)
     if "model_name" in params and "revision" in params:
-        fallback = params["revision"].default or "main"
+        fallback = params["revision"] or "main"
 
     return fallback
 
 
+def param_defaults(unit: Any) -> dict[str, Any]:
+    """
+    部品の引数の名前と既定の値を返す関数
+
+    Parameters
+    ----------
+    unit: Any
+        定義のノードの部品の名前
+
+    Returns
+    ----------
+    defaults: dict[str, Any]
+        引数の名前から既定の値への表 (登録されていない部品は, 定義の確認で
+        別にエラーになるので空)
+    """
+    defaults: dict[str, Any] = {}
+    if not isinstance(unit, str):
+        return defaults
+    try:
+        params = get_unit(unit).params
+    except KeyError:
+        return defaults
+    defaults = {param.name: param.default for param in params}
+
+    return defaults
+
+
 class DatasetOutline(NamedTuple):
     # 記録のデータセットの説明から読む, 保存の前の比べに使う値 (ML-EDA の
-    # model_inputs)
+    # model_inputs と, 音声の周波数だけはレシピ)
     sources: dict[str, PretrainedRef]
     target: Optional[PretrainedRef] = None
     target_kind: Optional[str] = None
     outputs: Optional[int] = None
     target_shape: Optional[tuple[int, ...]] = None
     input_shape: Optional[tuple[int, ...]] = None
+    rates: Mapping[str, Optional[int]] = MappingProxyType({})
+    applied: Mapping[str, str] = MappingProxyType({})
 
 
 # データセットの説明を読めなかったときの空の値 (何とも比べない)
@@ -5936,8 +6117,11 @@ def dataset_outline(dataset: Optional[str]) -> DatasetOutline:
         target (正解の文を番号にした tokenizer), target_kind (正解の種類),
         outputs (出す値の数. 正解が文なら語彙の数, 時間の区間ならクラスの
         数, 数値の配列ならチャンネルの数), target_shape (正解が数値の配列
-        なら 1 件の形), input_shape (入力が 1 つなら 1 件の形). 読めない
-        場合と, ファイル 1 つのデータセット (ランキングとクラスタリング) は
+        なら 1 件の形), input_shape (入力が 1 つなら 1 件の形), rates
+        (特徴を取り出していない入力の名前から, 書き出すときにそろえた
+        音声の周波数), applied (入力の名前から, 部品の中でも行うことのある
+        前処理の項目 (feature_extractor か image_processor)). 読めない場合
+        と, ファイル 1 つのデータセット (ランキングとクラスタリング) は
         NO_OUTLINE
     """
     # 説明だけを読む ML-EDA の入力の求め方 (幅を求めるほどの手間は不要.
@@ -5955,6 +6139,7 @@ def dataset_outline(dataset: Optional[str]) -> DatasetOutline:
     if not isinstance(info, dict):
         return NO_OUTLINE
     sources: dict[str, PretrainedRef] = {}
+    applied: dict[str, str] = {}
     inputs = info.get("inputs")
     for item in inputs if isinstance(inputs, list) else []:
         if not isinstance(item, dict) or not isinstance(
@@ -5968,15 +6153,64 @@ def dataset_outline(dataset: Optional[str]) -> DatasetOutline:
         )
         if source is not None:
             sources[item["name"]] = source
+        for step in REPLACED_STEPS:
+            if item.get(step):
+                applied[item["name"]] = step
     outline = DatasetOutline(
         sources=sources, target=pretrained_ref(info.get("target_tokenizer")),
         target_kind=optional_text(info, "target_kind"),
         outputs=positive_int(info.get("outputs")),
         target_shape=positive_ints(info.get("target_shape")),
-        input_shape=only_input_shape(inputs)
+        input_shape=only_input_shape(inputs),
+        rates=wave_rates(inputs, sources, dataset_recipe(dataset)),
+        applied=applied
     )
 
     return outline
+
+
+def wave_rates(
+    inputs: Any, sources: Mapping[str, PretrainedRef],
+    recipe: Optional[dict[str, Any]]
+) -> dict[str, Optional[int]]:
+    """
+    特徴を取り出していない入力の, 書き出した音声の周波数を返す関数
+
+    入力が音声かは見分けない (周波数を受け取る部品が読む入力だけを比べる)
+
+    Parameters
+    ----------
+    inputs: Any
+        ML-EDA の model_inputs の inputs
+    sources: Mapping[str, PretrainedRef]
+        入力の名前から, かけた既製のモデルの前処理
+    recipe: Optional[dict[str, Any]]
+        当てはめたレシピ (dataset_recipe)
+
+    Returns
+    ----------
+    rates: dict[str, Optional[int]]
+        入力の名前から, レシピのリサンプリングの手順の周波数 (手順が無くて
+        分からなければ None. 入力が 1 つでないか, 特徴を取り出した入力なら
+        空の表)
+    """
+    rates: dict[str, Optional[int]] = {}
+    if not isinstance(inputs, list) or len(inputs) != 1:
+        return rates
+    name = inputs[0].get("name") if isinstance(inputs[0], dict) else None
+    if not isinstance(name, str) or name in sources:
+        return rates
+
+    # 2 つ以上あれば, 最後にそろえた周波数で書き出してある
+    steps = (recipe or {}).get("item_steps")
+    found = [
+        positive_int(step.get("rate"))
+        for step in (steps if isinstance(steps, list) else [])
+        if isinstance(step, dict) and step.get("op") == RESAMPLE_STEP
+    ]
+    rates[name] = found[-1] if found else None
+
+    return rates
 
 
 def only_input_shape(inputs: Any) -> Optional[tuple[int, ...]]:
@@ -6160,6 +6394,298 @@ def pretrained_node(
     return params, fallback
 
 
+def node_refs(node: Any) -> list[str]:
+    """
+    ノードの入力につないだものの名前を, 書いた順に返す関数
+
+    Parameters
+    ----------
+    node: Any
+        定義のノード
+
+    Returns
+    ----------
+    refs: list[str]
+        つないだノードか定義の入力の名前 (出力のポートの名前は除く)
+    """
+    inputs = node.get("inputs") if isinstance(node, dict) else None
+    values = [inputs] if isinstance(inputs, str) else (
+        list(inputs.values()) if isinstance(inputs, dict) else []
+    )
+    refs = [
+        parse_ref(item)[0] for value in values
+        for item in (value if isinstance(value, list) else [value])
+        if isinstance(item, str)
+    ]
+
+    return refs
+
+
+def spec_graphs(
+    spec: dict[str, Any]
+) -> dict[Optional[str], dict[str, Any]]:
+    """
+    定義の本体と部分モデルを, 名前から引ける表にする関数
+
+    Parameters
+    ----------
+    spec: dict[str, Any]
+        定義
+
+    Returns
+    ----------
+    graphs: dict[Optional[str], dict[str, Any]]
+        部分モデルの名前 (本体は None) から, nodes が辞書の定義への表
+    """
+    subgraphs = spec.get("subgraphs")
+    listed = {None: spec, **(subgraphs if isinstance(subgraphs, dict) else {})}
+    graphs = {
+        name: graph for name, graph in listed.items()
+        if isinstance(graph, dict) and isinstance(graph.get("nodes"), dict)
+    }
+
+    return graphs
+
+
+def outer_refs(
+    graphs: Mapping[Optional[str], dict[str, Any]], name: str, port: str
+) -> list[tuple[Optional[str], str]]:
+    """
+    部分モデルの入力 1 つに, 部分モデルを使うノードがつないだものを返す関数
+
+    Parameters
+    ----------
+    graphs: Mapping[Optional[str], dict[str, Any]]
+        本体と部分モデル (spec_graphs)
+    name: str
+        部分モデルの名前
+    port: str
+        部分モデルの入力の名前
+
+    Returns
+    ----------
+    refs: list[tuple[Optional[str], str]]
+        使うノードのある所 (本体は None) と, つないだものの名前
+    """
+    # 入力の名前を書かない省略形は, 入力が 1 つの部分モデルだけで使える
+    refs: list[tuple[Optional[str], str]] = []
+    ports = graphs[name].get("inputs")
+    alone = isinstance(ports, dict) and list(ports) == [port]
+    for place, graph in graphs.items():
+        for node in graph["nodes"].values():
+            if not isinstance(node, dict) or (
+                node.get("unit") != f"{SUBGRAPH_PREFIX}{name}"
+            ):
+                continue
+            wired = node.get("inputs")
+            if isinstance(wired, dict):
+                wired = {port: wired.get(port)}
+            elif not alone:
+                continue
+            refs += [(place, ref) for ref in node_refs({"inputs": wired})]
+
+    return refs
+
+
+def carried_inputs(
+    graphs: Mapping[Optional[str], dict[str, Any]], place: Optional[str],
+    name: str
+) -> list[str]:
+    """
+    ノードが値をそのまま読む, 本体の入力の名前を返す関数
+
+    直接つながる入力と, 入力の値を変えない部品 (CARRYING_UNITS) だけを通って
+    つながる入力. 文の番号とマスクを 1 つに重ねて渡すモデルでも, かけた前処理
+    が分かる. ノードを書いた順に頼らず, つないだ先からさかのぼる. 部分モデル
+    の入力からは, 部分モデルを使うノードにつないだものへさかのぼる
+
+    Parameters
+    ----------
+    graphs: Mapping[Optional[str], dict[str, Any]]
+        本体と部分モデル (spec_graphs)
+    place: Optional[str]
+        ノードのある部分モデルの名前 (本体は None)
+    name: str
+        ノードの名前
+
+    Returns
+    ----------
+    found: list[str]
+        本体の入力の名前 (つないだ順. ノードに無い名前はどれも入力とみなす)
+    """
+    # 輪になったつながりでも止まるように, 見た名前は 2 度たどらない
+    found: list[str] = []
+    seen: set[tuple[Optional[str], str]] = set()
+    waiting = [
+        (place, ref) for ref in node_refs(graphs[place]["nodes"][name])[::-1]
+    ]
+    while waiting:
+        here, ref = waiting.pop()
+        if (here, ref) in seen:
+            continue
+        seen.add((here, ref))
+        node = graphs[here]["nodes"].get(ref)
+        if node is None and here is None:
+            found.append(ref)
+        elif node is None:
+            waiting += outer_refs(graphs, str(here), ref)[::-1]
+        elif isinstance(node, dict) and node.get("unit") in CARRYING_UNITS:
+            waiting += [(here, item) for item in node_refs(node)[::-1]]
+
+    return found
+
+
+class NodePlace(NamedTuple):
+    # 所見の id の頭と, 文の中でノードを呼ぶ言葉
+    path: str
+    label: str
+
+
+def node_place(place: Optional[str], name: str) -> NodePlace:
+    """
+    ノードの場所の, id の頭と画面の文での呼び方を作る関数
+
+    Parameters
+    ----------
+    place: Optional[str]
+        ノードのある部分モデルの名前 (本体は None)
+    name: str
+        ノードの名前
+
+    Returns
+    ----------
+    found: NodePlace
+        path (nodes.<名前> か subgraphs.<部分モデル>.nodes.<名前>) と label
+        (名前か, 「部分モデル <部分モデル> の <名前>」)
+    """
+    if place is None:
+        found = NodePlace(f"nodes.{name}", name)
+    else:
+        found = NodePlace(
+            f"subgraphs.{place}.nodes.{name}", f"部分モデル {place} の {name}"
+        )
+
+    return found
+
+
+def rate_findings(
+    where: NodePlace, node: dict[str, Any], wired: list[str],
+    rates: Mapping[str, Optional[int]]
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """
+    音声の周波数を引数 sampling_rate で受け取る部品 1 つを, 書き出した波形の
+    周波数と比べる関数
+
+    部品は渡された波形の周波数を知れないので, 違っても止まらずに予測だけが
+    悪くなるため. 言うことは ML-Quest の rate_problem とそろえる
+
+    Parameters
+    ----------
+    where: NodePlace
+        ノードの場所
+    node: dict[str, Any]
+        ノード
+    wired: list[str]
+        ノードが値をそのまま読む入力 (carried_inputs)
+    rates: Mapping[str, Optional[int]]
+        波形のままの入力の名前から, 書き出した周波数 (DatasetOutline)
+
+    Returns
+    ----------
+    found: list[dict[str, Any]]
+        合わない所 (level, id, message)
+    warnings: list[str]
+        書き出した周波数が分からないので, 比べられなかった警告
+    """
+    found: list[dict[str, Any]] = []
+    warnings: list[str] = []
+    defaults = param_defaults(node.get("unit"))
+    params = node.get("params")
+    params = params if isinstance(params, dict) else {}
+    wanted = params.get("sampling_rate", defaults.get("sampling_rate"))
+    # 重みを読まないノード (pretrained が偽) は前処理と合わなくてよい
+    if "sampling_rate" not in defaults or positive_int(wanted) is None or (
+        params.get("pretrained") is False
+    ):
+        return found, warnings
+
+    # 書き出し直すときの, リサンプリングの手順の直し方
+    label = where.label
+    again = f"「リサンプリング」の「標本化の周波数」を {wanted} にして"
+    for source in wired:
+        rate = rates.get(source, wanted)
+        if rate is None:
+            warnings.append(
+                f"{label} は {wanted} Hz の音声を受け取りますが "
+                "(sampling_rate)、データセットのレシピに周波数をそろえる手順"
+                "「リサンプリング」が無いので、合っているかを確かめられま"
+                "せん。違う周波数の音声は、高さと速さの違う音として読みます。"
+                f"データの分析の段階で、{again}書き出し直すことを勧めます。"
+            )
+        elif rate != wanted:
+            found.append({
+                "level": "error", "id": f"{where.path}.sampling_rate",
+                "message": f"入力 {source} は {rate} Hz の音声で書き出して"
+                f"ありますが、{label} は {wanted} Hz の音声を受け取ります "
+                "(sampling_rate)。違う周波数の音声は、高さと速さの違う音と"
+                f"して読みます。データの分析の段階で、{again}、データセット"
+                f"を書き出し直してください。モデルが {rate} Hz の音声で学習"
+                f"したものなら、{label} の sampling_rate を {rate} にして"
+                "ください。"
+            })
+
+    return found, warnings
+
+
+def inner_findings(
+    where: NodePlace, node: dict[str, Any], wired: list[str],
+    outline: DatasetOutline
+) -> list[dict[str, Any]]:
+    """
+    既製のモデルの前処理を中で行う部品 1 つに, 同じ前処理をかけて書き出した
+    入力をつないだ所を返す関数
+
+    前処理が 2 度かかり, 部品が値の範囲の確認で学習を止めるか, 止まらなければ
+    違う特徴を返すため. 重みを読まないノード (pretrained が偽) でも同じ.
+    言葉は ML-Quest の recipe_fault とそろえる
+
+    Parameters
+    ----------
+    where: NodePlace
+        ノードの場所
+    node: dict[str, Any]
+        ノード
+    wired: list[str]
+        ノードが値をそのまま読む入力 (carried_inputs)
+    outline: DatasetOutline
+        記録のデータセットの説明 (dataset_outline)
+
+    Returns
+    ----------
+    found: list[dict[str, Any]]
+        前処理が 2 度かかる所 (level, id, message)
+    """
+    unit = node.get("unit")
+    step = INNER_STEPS.get(unit) if isinstance(unit, str) else None
+    if step is None:
+        return []
+    names = library_names("ml_eda", "STEP_NAMES")
+    done, instead = (names.get(op, op) for op in REPLACED_STEPS[step])
+    found = [
+        {
+            "level": "error", "id": f"{where.path}.inputs",
+            "message": f"入力 {source} は「{done}」をかけて書き出してあり"
+            f"ますが、{where.label} ({unit}) は同じ前処理を中で行います。"
+            "前処理が 2 度かかります。学習が途中で止まるか、違う特徴を読むことがあり"
+            f"ます。データの分析の段階で、「{done}」を「{instead}」に替え、"
+            "データセットを書き出し直してください。"
+        }
+        for source in wired if outline.applied.get(source) == step
+    ]
+
+    return found
+
+
 # 部品の組の約束で, 無くてもよい件ごとの有効な出力の長さの出力の名前
 LENGTHS_OUTPUT = "lengths"
 
@@ -6221,14 +6747,15 @@ def pretrained_findings(
     outline: DatasetOutline, spec: dict[str, Any]
 ) -> tuple[list[dict[str, Any]], list[str]]:
     """
-    既製の重みのノードの名前とリビジョンを, データセットの前処理と比べる
-    関数
+    既製の重みのノードの名前とリビジョンと, 部品が受け取る音声の周波数と,
+    部品が中で行う前処理を, データセットの前処理と比べる関数
 
-    入力にかけた前処理 (tokenizer, feature_extractor, image_processor) は
-    入力に直接つながるノードと, 正解の文を番号にした tokenizer は定義の
-    最初の出力を出すノード (文を出すノード) と比べる. 既製のモデルの
-    前処理と重みが別のモデルか別のリビジョンだと, エラーにならずに予測
-    だけが悪くなるため
+    入力にかけた前処理 (tokenizer, feature_extractor, image_processor) と
+    波形の周波数は, 入力の値をそのまま読むノード (carried_inputs) と, 正解の
+    文を番号にした tokenizer は定義の最初の出力を出すノード (文を出すノード)
+    と比べる. 既製のモデルの前処理と重みが別のモデルか別のリビジョンだと,
+    エラーにならずに予測だけが悪くなるため. 周波数と, 前処理が 2 度かかる所
+    は, 部分モデルの中のノードも比べる
 
     Parameters
     ----------
@@ -6240,34 +6767,46 @@ def pretrained_findings(
     Returns
     ----------
     found: list[dict[str, Any]]
-        合わない所 (名前が違うか, どちらもハッシュのリビジョンが違う. level,
-        id, message)
+        合わない所 (名前か音声の周波数が違うか, どちらもハッシュのリビジョンが
+        違うか, 前処理が 2 度かかる. level, id, message)
     warnings: list[str]
-        リビジョンのどちらかがハッシュでないので確かめられなかった警告
+        リビジョンのどちらかがハッシュでないか, 書き出した周波数が分からない
+        ので, 確かめられなかった警告
     """
     found: list[dict[str, Any]] = []
     warnings: list[str] = []
-    nodes = spec.get("nodes")
-    if not isinstance(nodes, dict):
+    graphs = spec_graphs(spec)
+    if None not in graphs:
         return found, warnings
 
-    # 入力の前処理は, 入力に直接つながるノードと比べる (つながる入力の
-    # うち最初のものだけ)
+    # 波形の周波数と, 部品の中で行う前処理は, 入力を読むノードと比べる
+    twice: set[str] = set()
+    for place, graph in graphs.items():
+        for name, node in graph["nodes"].items():
+            if not isinstance(node, dict):
+                continue
+            where = node_place(place, name)
+            wired = carried_inputs(graphs, place, name)
+            inner = inner_findings(where, node, wired, outline)
+            more, extra = rate_findings(where, node, wired, outline.rates)
+            found += [*inner, *more]
+            warnings += extra
+            if inner and place is None:
+                twice.add(name)
+
+    # 入力の前処理は, 入力の値をそのまま読むノードと比べる (つながる入力の
+    # うち最初のものだけ). 前処理が 2 度かかるノードは, 名前をそろえても直ら
+    # ないので比べない
+    nodes = graphs[None]["nodes"]
     compared: dict[str, list[tuple[str, PretrainedRef]]] = {}
-    for name, node in nodes.items():
-        read = None if not outline.sources else pretrained_node(nodes, name)
-        if read is None:
+    for name in nodes:
+        read = pretrained_node(nodes, name)
+        if read is None or name in twice:
             continue
-        inputs = node.get("inputs")
-        values = [inputs] if isinstance(inputs, str) else (
-            list(inputs.values()) if isinstance(inputs, dict) else []
-        )
-        refs = [
-            parse_ref(item)[0] for value in values
-            for item in (value if isinstance(value, list) else [value])
-            if isinstance(item, str)
+        wired = [
+            ref for ref in carried_inputs(graphs, None, name)
+            if ref in outline.sources
         ]
-        wired = [ref for ref in dict.fromkeys(refs) if ref in outline.sources]
         for source_name in wired[:1]:
             source = outline.sources[source_name]
             more, extra = compare_pretrained(
@@ -6316,6 +6855,46 @@ def pretrained_findings(
     warnings += [item for item in extra if item not in warnings]
 
     return found, warnings
+
+
+def pretrained_message(found: list[dict[str, Any]]) -> str:
+    """
+    データセットの前処理と合わない所の, 種類ごとの件数と, 学習するとどうなる
+    かの文を作る関数
+
+    Parameters
+    ----------
+    found: list[dict[str, Any]]
+        合わない所 (pretrained_findings)
+
+    Returns
+    ----------
+    text: str
+        文 (1 件も無ければ空)
+    """
+    # 前処理が 2 度かかる所だけは, 学習が止まることがあるので分けて書く
+    ends = [str(item["id"]).rsplit(".", 1)[-1] for item in found]
+    twice = ends.count("inputs")
+    rates = ends.count("sampling_rate")
+    names = len(ends) - twice - rates
+    what = "、または".join([
+        *(["既製のモデルの名前かリビジョン"] if names else []),
+        *(["音声の周波数"] if rates else []),
+    ])
+    text = ""
+    if what:
+        text += (
+            f"{what}が、データセットの前処理と違う所が {names + rates} 件"
+            "あります。このまま学習すると、エラーにはならずに予測だけが悪く"
+            "なります。"
+        )
+    if twice:
+        text += (
+            f"既製のモデルの前処理が 2 度かかる所が {twice} 件あります。"
+            "このまま学習すると、途中で止まるか、違う特徴を読むことがあります。"
+        )
+
+    return text
 
 
 # 1 件あたりの出力の形 (ML-Quest の ITEM_SHAPES) から, 件数の次元を含めた
@@ -6772,7 +7351,8 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
         409, 定義を読めない場合は 422, 骨組みの約束に合わない所か, 列の
         予測でデータセットと形が合わない所か, 正解が文か部品の組の問題で
         最初の出力の形が合わない所か, 既製のモデルの名前と
-        リビジョンがデータセットの前処理と違う所があり, それぞれを飛ばす旗
+        リビジョンか, 音声の周波数がデータセットの前処理と違う所か, 前処理
+        が 2 度かかる所があり, それぞれを飛ばす旗
         (前の 3 つは accept_contract, 最後は accept_pretrained) が無い場合は
         409 (detail に画面の文 message, 種類 kind (contract,
         dataset か pretrained), 直す
@@ -6814,11 +7394,7 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
     )
     if not body.accept_pretrained and target.problem_path is not None:
         found, warnings = pretrained_findings(outline, body.spec)
-        message = (
-            "既製のモデルの名前かリビジョンが、データセットの前処理と違う所"
-            f"が {len(found)} 件あります。このまま学習すると、エラーには"
-            "ならずに予測だけが悪くなります。"
-        )
+        message = pretrained_message(found)
 
     # 問題の設定の骨組みの約束に合わない所があれば, 書くかはユーザーの選択
     # (学習を始めてから食い違いに気付かないため. 直さずに書く指定では確認

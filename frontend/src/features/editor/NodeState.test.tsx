@@ -28,6 +28,7 @@ const NAMES: Names = {
   tasks: {},
   entries: {},
   kinds: {},
+  steps: {},
   licenses: {
     commercial: '商用で使える',
     noncommercial: '商用で使えない',

@@ -233,6 +233,7 @@ export function Toolbar({
   network,
   foreign,
   onForeignAccept,
+  opened,
   onTemplate,
   onFix,
   requestedDialog,
@@ -308,8 +309,10 @@ export function Toolbar({
   network: string | null
   /** 別の問題の物と知って保存すると決めた (画面の定義を選んだ問題の物にする) */
   onForeignAccept: () => void
-  /** 問題の設定の役割に合う雛形の定義を開く */
-  onTemplate: (spec: Spec, base: Spec) => boolean
+  /** 開いた同梱の例の定義 (問題の設定で選んだモデルと層を入れる先. 無ければ null) */
+  opened: Spec | null
+  /** 問題の設定の役割に合う雛形 (同梱の例か, 前の問題から引き継いだ定義) を開く */
+  onTemplate: (spec: Spec, base: Spec, source: 'example' | 'carried') => boolean
   /** 大きさの合わない部品 (決まらなければ null) を「調整する」で開く */
   onFix: (id: string | null) => void
   /** URL で頼まれた枠 (無ければ null). 作り直されても, 閉じるまでこの枠を開いておく */
@@ -788,6 +791,7 @@ export function Toolbar({
           network={network}
           foreign={foreign}
           onForeignAccept={onForeignAccept}
+          opened={opened}
           onTemplate={onTemplate}
           onFix={(id) => {
             setDialog(null)

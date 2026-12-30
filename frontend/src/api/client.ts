@@ -81,7 +81,8 @@ export type ContractFinding = { level: string; id: string; message: string }
 
 /**
  * 保存の 409 で断られた所の種類. contract は骨組みの約束, dataset は列の予測でデータセットと形が
- * 合わない所, pretrained は既製のモデルの名前とリビジョンがデータセットの前処理と違う所
+ * 合わない所, pretrained は既製のモデルの名前, リビジョン, 音声の周波数がデータセットの前処理と
+ * 違う所
  */
 export type ContractKind = 'contract' | 'dataset' | 'pretrained'
 

@@ -1,4 +1,3 @@
-import importlib
 import re
 import threading
 from pathlib import Path
@@ -25,6 +24,7 @@ from ml_modelcontrol import (
 from ml_modelcontrol.pretrained import gated_error, loads_weights
 from pydantic import AfterValidator, BaseModel
 
+from ml_createarchitecture.names import library_names
 from ml_createarchitecture.settings import MODULES_ENV
 from ml_createarchitecture.store import (
     ModelError,
@@ -244,6 +244,8 @@ class Names(BaseModel):
     entries: dict[str, str]
     # 画面に出すデータの種類の名前 (キーはデータの kind. reactions など)
     kinds: dict[str, str]
+    # 画面に出すレシピの手順の名前 (キーは手順の op. fix_length など)
+    steps: dict[str, str]
     # 画面に出す学習済みの重みのライセンスの分類の名前 (キーは
     # pretrained_info の status)
     licenses: dict[str, str]
@@ -252,36 +254,6 @@ class Names(BaseModel):
     states: dict[str, str]
     # 画面に出す雛形の書き換える引数の名前 (キーは雛形の引数の名前)
     args: dict[str, str]
-
-
-def library_names(module_name: str, table: str) -> dict[str, str]:
-    """
-    ライブラリの名前の表を読む関数
-
-    Parameters
-    ----------
-    module_name: str
-        表を持つライブラリ (ml_quest か ml_eda)
-    table: str
-        表の名前 (TASK_NAMES など)
-
-    Returns
-    ----------
-    names: dict[str, str]
-        キーから画面の名前. ライブラリが入っていない場合や, 表の無い
-        古いバージョンの場合は空 (画面はキーをそのまま出す)
-    """
-    # 追加の依存 project で入れるので, 無くても他の画面は動くようにする
-    try:
-        module = importlib.import_module(module_name)
-    except ImportError:
-        return {}
-    names = {
-        str(key): str(value)
-        for key, value in getattr(module, table, {}).items()
-    }
-
-    return names
 
 
 def task_names() -> dict[str, str]:
@@ -316,15 +288,16 @@ def get_names() -> Names:
     ----------
     names: Names
         tasks (ML-Quest の TASK_NAMES), entries (ML-EDA の
-        ENTRY_KIND_NAMES), kinds (ML-EDA の KIND_NAMES), licenses
-        (ML-ModelControl の LICENSE_STATUS_NAMES), states (ML-Found の
-        RUN_STATUS_NAMES と, unknown に UNKNOWN_RUN_STATUS_NAME), args
-        (ML-ModelControl の ARG_NAMES)
+        ENTRY_KIND_NAMES), kinds (ML-EDA の KIND_NAMES), steps (ML-EDA の
+        STEP_NAMES), licenses (ML-ModelControl の LICENSE_STATUS_NAMES),
+        states (ML-Found の RUN_STATUS_NAMES と, unknown に
+        UNKNOWN_RUN_STATUS_NAME), args (ML-ModelControl の ARG_NAMES)
     """
     names = Names(
         tasks=task_names(),
         entries=library_names("ml_eda", "ENTRY_KIND_NAMES"),
         kinds=library_names("ml_eda", "KIND_NAMES"),
+        steps=library_names("ml_eda", "STEP_NAMES"),
         licenses=dict(LICENSE_STATUS_NAMES),
         states={**RUN_STATUS_NAMES, "unknown": UNKNOWN_RUN_STATUS_NAME},
         args=dict(ARG_NAMES),
