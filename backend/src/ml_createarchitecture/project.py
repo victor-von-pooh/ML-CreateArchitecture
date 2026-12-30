@@ -41,6 +41,7 @@ from ml_createarchitecture.dataset_mark import (
     remove_mark,
     write_mark,
 )
+from ml_createarchitecture.names import library_names
 from ml_createarchitecture.parts import CURRENT_PART, part_names, scoped
 from ml_createarchitecture.store import (
     NAME_PATTERN,
@@ -140,11 +141,11 @@ INNER_STEPS: Mapping[str, str] = MappingProxyType({
     "hf.ImageFeatures": "image_processor",
 })
 
-# その手順の名前と, 部品の中で行うときに代わりに使う手順の名前 (ML-Quest の
-# recipe_fault と同じ組)
+# その手順と, 部品の中で行うときに代わりに使う手順 (レシピの op. ML-Quest の
+# recipe_fault と同じ組で, 画面の REPLACED_STEPS と同じにする)
 REPLACED_STEPS: Mapping[str, tuple[str, str]] = MappingProxyType({
-    "feature_extractor": ("既製のモデルの特徴の抽出", "長さの統一"),
-    "image_processor": ("既製のモデルの画像の前処理", "画像のリサイズ"),
+    "feature_extractor": ("pretrained_feature_extractor", "fix_length"),
+    "image_processor": ("pretrained_image_processor", "resize"),
 })
 
 # 入力の値を変えずに, 重ねる, 並べ替える, 取り出すだけの部品. 後ろの部品は
@@ -6668,7 +6669,8 @@ def inner_findings(
     step = INNER_STEPS.get(unit) if isinstance(unit, str) else None
     if step is None:
         return []
-    done, instead = REPLACED_STEPS[step]
+    names = library_names("ml_eda", "STEP_NAMES")
+    done, instead = (names.get(op, op) for op in REPLACED_STEPS[step])
     found = [
         {
             "level": "error", "id": f"{where.path}.inputs",

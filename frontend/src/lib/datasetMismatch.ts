@@ -5,6 +5,7 @@ import type { BaseNotice } from './baseModel'
 import { baseDifference, contractInputs, repeatedStepNotes } from './dataset'
 import type { Spec, UnitSpec } from './graph'
 import { problemIdOf } from './stage'
+import { useStepNames } from './useNames'
 
 /** 形の文 (決まらない次元は, 先頭ならバッチ, 他は「不定」と書く) */
 function shapeLabel(dims: (number | null)[]): string {
@@ -122,7 +123,8 @@ export function useRepeatedSteps(
   units: Map<string, UnitSpec>,
 ): string[] {
   const inputs = useSettledInputs(dataset, problem)
-  return inputs ? repeatedStepNotes(spec, inputs, units) : []
+  const steps = useStepNames()
+  return inputs ? repeatedStepNotes(spec, inputs, units, steps) : []
 }
 
 /**

@@ -909,10 +909,10 @@ const INNER_STEPS: ReadonlyMap<string, InnerStep> = new Map([
   ['hf.ImageFeatures', 'image_processor'],
 ])
 
-/** その手順の名前と, 部品の中で行うときに代わりに使う手順の名前 (ML-Quest の recipe_fault と同じ組) */
+/** その手順と, 部品の中で行うときに代わりに使う手順 (レシピの op. project.py の REPLACED_STEPS と同じにする) */
 const REPLACED_STEPS: Record<InnerStep, [string, string]> = {
-  feature_extractor: ['既製のモデルの特徴の抽出', '長さの統一'],
-  image_processor: ['既製のモデルの画像の前処理', '画像のリサイズ'],
+  feature_extractor: ['pretrained_feature_extractor', 'fix_length'],
+  image_processor: ['pretrained_image_processor', 'resize'],
 }
 
 /** 入力にかけた前処理のうち, その入力を読む部品が中でも行うもの (無ければ null) */
@@ -928,11 +928,13 @@ function repeatedStep(item: DatasetInput, unit: string): InnerStep | null {
  * @param spec - 定義
  * @param info - データセットの入力
  * @param units - 部品の一覧
+ * @param steps - レシピの手順の名前の表 (useStepNames)
  */
 export function repeatedStepNotes(
   spec: Spec,
   info: DatasetInfo,
   units: Map<string, UnitSpec>,
+  steps: Readonly<Record<string, string>>,
 ): string[] {
   const items = new Map(info.inputs.map((item) => [item.name, item]))
   return inputReaders(spec, units).flatMap(({ input, node }) => {
@@ -940,7 +942,9 @@ export function repeatedStepNotes(
     const { unit } = spec.nodes[node]!
     const step = item ? repeatedStep(item, unit) : null
     if (step === null) return []
-    const [done, instead] = REPLACED_STEPS[step]
+    const [done, instead] = REPLACED_STEPS[step].map((op) =>
+      Object.hasOwn(steps, op) ? steps[op]! : op,
+    )
     return [
       `入力 ${input} は「${done}」をかけて書き出してありますが、${node} (${unit}) は同じ前処理を中で行います。` +
         `前処理が 2 度かかります。学習が途中で止まるか、違う特徴を読むことがあります。${STAGE_NAMES.data}の段階で、` +

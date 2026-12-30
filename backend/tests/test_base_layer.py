@@ -21,6 +21,7 @@ from ml_createarchitecture.app import create_app
 from ml_createarchitecture.project import (
     CARRYING_UNITS,
     INNER_STEPS,
+    REPLACED_STEPS,
     DatasetBody,
     DatasetOutline,
     PretrainedRef,
@@ -445,8 +446,8 @@ def test_layer_units() -> None:
 
 def test_inner_steps() -> None:
     """
-    前処理を中で行う部品の表が画面と同じで, どれも登録された部品であることを
-    確かめる関数
+    前処理を中で行う部品の表と, 替える手順の表が画面と同じで, 部品はどれも登録され
+    ていて, 手順はどれも ML-EDA に名前があることを確かめる関数
 
     Parameters
     ----------
@@ -466,6 +467,18 @@ def test_inner_steps() -> None:
     ) == INNER_STEPS
     for name in INNER_STEPS:
         assert get_unit(name).name == name
+    found = re.search(
+        r"REPLACED_STEPS: [^=]+ = \{(.*?)\n\}",
+        (SCREEN / "dataset.ts").read_text("utf-8"), re.DOTALL
+    )
+    assert found is not None
+    assert {
+        step: (done, instead) for step, done, instead in re.findall(
+            r"(\w+): \['(\w+)', '(\w+)'\]", found.group(1)
+        )
+    } == REPLACED_STEPS
+    names = pytest.importorskip("ml_eda").STEP_NAMES
+    assert {op for pair in REPLACED_STEPS.values() for op in pair} <= {*names}
 
 
 def test_carried_inputs() -> None:

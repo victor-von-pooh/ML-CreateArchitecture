@@ -420,14 +420,22 @@ describe('前処理を中で行う部品と, 前処理をかけた入力', () =>
     inputs: [{ ...AUDIO.inputs[0]!, feature_extractor: { model: 'openai/whisper-base' } }],
   }
 
+  // 名前は ML-EDA の表 (/api/names の steps) から届く. ここでは値がそのまま文に入ることだけを確かめる
+  const STEPS = {
+    pretrained_feature_extractor: '特徴の手順',
+    fix_length: '長さの手順',
+    pretrained_image_processor: '画像の手順',
+    resize: '大きさの手順',
+  }
+
   it('選んだモデルと層は入れ, 前処理のモデルにはそろえず, 書き出し直す案内を出す', () => {
     const { spec } = apply(audioSpec(), EXTRACTED)
     expect(spec.nodes.backbone!.params).toEqual(AUDIO.base!.params.backbone)
     expect(baseDifference(spec, EXTRACTED, units, null)).toBeNull()
-    expect(repeatedStepNotes(spec, EXTRACTED, units)).toEqual([
-      '入力 x は「既製のモデルの特徴の抽出」をかけて書き出してありますが、backbone (hf.AudioFeatures) は同じ前処理を中で行います。' +
+    expect(repeatedStepNotes(spec, EXTRACTED, units, STEPS)).toEqual([
+      '入力 x は「特徴の手順」をかけて書き出してありますが、backbone (hf.AudioFeatures) は同じ前処理を中で行います。' +
         '前処理が 2 度かかります。学習が途中で止まるか、違う特徴を読むことがあります。' +
-        'データの分析の段階で、「既製のモデルの特徴の抽出」を「長さの統一」に替え、データセットを書き出し直してください。',
+        'データの分析の段階で、「特徴の手順」を「長さの手順」に替え、データセットを書き出し直してください。',
     ])
   })
 
@@ -435,25 +443,31 @@ describe('前処理を中で行う部品と, 前処理をかけた入力', () =>
     const spec = audioSpec()
     spec.nodes.backbone = { unit: 'hf.ImageFeatures', params: {}, inputs: 'same' }
     spec.nodes.same = { unit: 'nn.Identity', inputs: 'x' }
-    expect(repeatedStepNotes(spec, EXTRACTED, units)).toEqual([])
+    expect(repeatedStepNotes(spec, EXTRACTED, units, STEPS)).toEqual([])
     const [item] = AUDIO.inputs
     const image = { ...AUDIO, inputs: [{ ...item!, image_processor: { model: 'some/vit' } }] }
-    expect(repeatedStepNotes(spec, image, units)).toEqual([
-      expect.stringContaining('「既製のモデルの画像の前処理」を「画像のリサイズ」に替え'),
+    expect(repeatedStepNotes(spec, image, units, STEPS)).toEqual([
+      expect.stringContaining('「画像の手順」を「大きさの手順」に替え'),
+    ])
+  })
+
+  it('名前の表に無い手順は, 手順の値をそのまま出す', () => {
+    expect(repeatedStepNotes(audioSpec(), EXTRACTED, units, {})).toEqual([
+      expect.stringContaining('「pretrained_feature_extractor」を「fix_length」に替え'),
     ])
   })
 
   it('前処理をかけていない入力, 前処理を中で行わない部品, 値を変えた入力では知らせない', () => {
-    expect(repeatedStepNotes(audioSpec(), AUDIO, units)).toEqual([])
+    expect(repeatedStepNotes(audioSpec(), AUDIO, units, STEPS)).toEqual([])
     const spec = audioSpec()
     spec.nodes.backbone!.unit = 'hf.AutoAudioModel'
-    expect(repeatedStepNotes(spec, EXTRACTED, units)).toEqual([])
+    expect(repeatedStepNotes(spec, EXTRACTED, units, STEPS)).toEqual([])
     // この部品は, 今までどおり前処理のモデルにそろえる
     expect(pretrainedBodies(spec, EXTRACTED, units)).toEqual(['backbone'])
     const scaled = audioSpec()
     scaled.nodes.backbone!.inputs = 'scale'
     scaled.nodes.scale = { unit: 'op.Scale', params: { factor: 2 }, inputs: 'x' }
-    expect(repeatedStepNotes(scaled, EXTRACTED, units)).toEqual([])
+    expect(repeatedStepNotes(scaled, EXTRACTED, units, STEPS)).toEqual([])
   })
 })
 

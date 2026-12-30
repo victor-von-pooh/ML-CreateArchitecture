@@ -39,6 +39,7 @@ const NAMES: Names = {
   tasks: {},
   entries: {},
   kinds: {},
+  steps: {},
   licenses: { unknown: '商用で使えるか分からない' },
   states: {},
   args: {},

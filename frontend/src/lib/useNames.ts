@@ -42,6 +42,18 @@ export function useKindNames(): Readonly<Record<string, string>> {
 }
 
 /**
+ * レシピの手順の名前の表を返す
+ *
+ * タスクの名前と同じく `/api/names` から 1 回だけ読む (ML-EDA の表). 読むまでと読めないときは
+ * 空の表で, 画面は手順の値 (fix_length など) をそのまま出す
+ */
+export function useStepNames(): Readonly<Record<string, string>> {
+  const api = useApi()
+  const names = useQuery({ queryKey: ['names'], queryFn: api.names, staleTime: Infinity })
+  return names.data?.steps ?? NO_NAMES
+}
+
+/**
  * 学習済みの重みのライセンスの分類の名前の表を返す
  *
  * タスクの名前と同じく `/api/names` から 1 回だけ読む (ML-ModelControl の表). 読むまでと読めない

@@ -765,6 +765,19 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
           unit('nn.Linear', ['in_features', 'out_features']),
         ])
       }
+      if (url.endsWith('/names')) {
+        // 手順の名前は ML-EDA の表から届く
+        const steps = { pretrained_feature_extractor: '特徴の手順', fix_length: '長さの手順' }
+        return Response.json({
+          tasks: {},
+          entries: {},
+          kinds: {},
+          steps,
+          licenses: {},
+          states: {},
+          args: {},
+        })
+      }
       if (url.endsWith('/templates/match')) return Response.json(null)
       if (url.endsWith('/examples')) {
         return Response.json([{ name: EXAMPLE, description: '音声の雛形', weights: [] }])
@@ -1224,8 +1237,10 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
       name: 'データセットの前処理と重なる部品',
     })
     expect(note).toHaveTextContent('前処理が 2 度')
-    expect(note).toHaveTextContent(
-      '「既製のモデルの特徴の抽出」を「長さの統一」に替え、データセットを書き出し直してください。',
+    await waitFor(() =>
+      expect(note).toHaveTextContent(
+        '「特徴の手順」を「長さの手順」に替え、データセットを書き出し直してください。',
+      ),
     )
     cleanup()
     const plain = await openTemplate()
