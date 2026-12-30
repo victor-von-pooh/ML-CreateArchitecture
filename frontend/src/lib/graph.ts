@@ -344,8 +344,8 @@ export function connectFrom(
   return next
 }
 
-/** どこにもつながっていないノード (他のノードの入力にも出力にも使われていないもの) */
-export function danglingNodes(spec: Spec): string[] {
+/** ノードの入力か出力につないである, 入力とノードの名前 */
+export function connectedNames(spec: Pick<Spec, 'nodes' | 'outputs'>): Set<string> {
   const used = new Set<string>()
   const mark = (value: unknown) => {
     if (typeof value === 'string') used.add(parseRef(value).name)
@@ -354,6 +354,12 @@ export function danglingNodes(spec: Spec): string[] {
   }
   Object.values(spec.nodes).forEach((node) => mark(node.inputs))
   Object.values(spec.outputs).forEach(mark)
+  return used
+}
+
+/** どこにもつながっていないノード (他のノードの入力にも出力にも使われていないもの) */
+export function danglingNodes(spec: Spec): string[] {
+  const used = connectedNames(spec)
   return Object.keys(spec.nodes).filter((name) => !used.has(name))
 }
 

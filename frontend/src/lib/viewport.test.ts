@@ -53,6 +53,16 @@ describe('startNodes', () => {
     // 見積もりの幅 260 では, 300 + 260 = 560 の n1 は見える幅 550 に入らない
     expect(startNodes(nodes, frame(550), frame(500))).toEqual(['n0'])
   })
+
+  it('見せたいノードがあれば, 入力の代わりにそのノードから右を見せる', () => {
+    expect(startNodes(row(6), frame(700), frame(500), 'n3')).toEqual(['n3', 'n4'])
+    // 縦は, 見せたいノードの高さを中心にする
+    const nodes = [...row(2), ...row(2, 1000).map((node) => ({ ...node, id: `low${node.id}` }))]
+    expect(startNodes(nodes, frame(1000), frame(400), 'lown0')).toEqual(['lown0', 'lown1'])
+    // 全体が入るなら全体を見せ, 無い名前なら入力を基準にする
+    expect(startNodes(row(3), frame(900), frame(200), 'n2')).toBeUndefined()
+    expect(startNodes(row(6), frame(700), frame(500), 'gone')).toEqual(['n0', 'n1'])
+  })
 })
 
 describe('readyToFit', () => {

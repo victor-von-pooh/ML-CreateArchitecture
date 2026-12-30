@@ -64,7 +64,14 @@ import {
 import { useHistory } from './lib/history'
 import { useBaseNotice, useDatasetMismatch, useRecordedDataset } from './lib/datasetMismatch'
 import { networkLabel, useNetworks } from './lib/networks'
-import { isUnstarted, withoutUnstarted } from './lib/issues'
+import {
+  isUnstarted,
+  stillUnused,
+  unusedInputs,
+  withoutUnstarted,
+  withoutUnused,
+  type UnusedInput,
+} from './lib/issues'
 import { adjustSummary } from './lib/changes'
 import { backStage, useProgress } from './lib/progress'
 import {
@@ -198,7 +205,12 @@ function Editor() {
   // 定義を開いたときは, 層の名前が読める倍率で入力の側から見せる (頼んだ回数. キャンバスが
   // 新しいノードを描いて測ってから合わせる)
   const [fitRequest, setFitRequest] = useState(0)
-  const showReadable = () => setFitRequest((count) => count + 1)
+  // 入力の側の代わりに見せるノード (使っていない入力を選んだとき)
+  const [fitAround, setFitAround] = useState<string | null>(null)
+  const showReadable = (around: string | null = null) => {
+    setFitAround(around)
+    setFitRequest((count) => count + 1)
+  }
   // 部品を置いた回数 (キャンバスは, 増えたら読める倍率に合わせる頼みを取り下げる)
   const [placeRequest, setPlaceRequest] = useState(0)
 
@@ -270,6 +282,25 @@ function Editor() {
         ? { ...check.data, issues: withoutUnstarted(check.data.issues) }
         : check.data,
     [stale, check.data],
+  )
+
+  // 使っていない入力は「決めること」と保存するダイアログで知らせ, 下の欄には重ねて出さない. 部分モデルを
+  // 編集している間も本体で確かめ, 学習へ進む前に間に合うように, 時間のかかる形の推定はしない
+  const wiring = useQuery({
+    queryKey: ['unused-inputs', debouncedWhole],
+    queryFn: async () =>
+      unusedInputs(debouncedWhole, (await api.check(debouncedWhole, false)).issues),
+    placeholderData: (previous) => previous,
+    staleTime: Infinity,
+  })
+  const unused = useMemo(() => stillUnused(whole, wiring.data ?? []), [whole, wiring.data])
+  const paneCheck = useMemo(
+    () =>
+      checkData && {
+        ...checkData,
+        issues: withoutUnused(checkData.issues, unused, editingName),
+      },
+    [checkData, unused, editingName],
   )
 
   const wholeErrors = editingName
@@ -1342,6 +1373,23 @@ function Editor() {
     })
   }
 
+  // ① か保存するダイアログの使っていない入力を, 「調整する」のキャンバスで選ぶ. 次にするのは線をつなぐ
+  // ことなので, 詳細の欄は開かず, 重ねて出す幅ではキャンバスを隠さないように畳む
+  const pickInput = ({ name, sub }: UnusedInput) => {
+    openAdjust()
+    if (editingName !== sub) openPath(sub === null ? [] : [sub])
+    if (overlayRef.current) setPanels(() => ({ left: false, right: false }))
+    setSelected(name)
+    showReadable(name)
+    window.requestAnimationFrame(() =>
+      window.requestAnimationFrame(() => {
+        const canvas = document.getElementById('canvas')
+        canvas?.scrollIntoView?.({ block: 'nearest' })
+        canvas?.focus({ preventScroll: true })
+      }),
+    )
+  }
+
   return (
     <>
       <div className="h-full overflow-y-auto bg-bg pb-3 text-ink">
@@ -1367,7 +1415,7 @@ function Editor() {
           fileName={fileName}
           dirty={unwritten}
           inProject={dirty && !unwritten && projectSaved !== null}
-          check={checkData}
+          check={paneCheck}
           checking={check.isFetching || debounced !== target}
           onChange={setSpec}
           onLoad={(name, loaded, source) => {
@@ -1527,6 +1575,8 @@ function Editor() {
             if (id === null) openAdjust()
             else pick(id)
           }}
+          unused={unused}
+          onPickInput={pickInput}
         >
           <DecideIssues spec={spec} check={checkData} licenses={licenses} onPick={pick} />
         </Toolbar>
@@ -1721,6 +1771,7 @@ function Editor() {
                     onChange={setSpec}
                     onSelect={setSelected}
                     fitRequest={fitRequest}
+                    fitAround={fitAround}
                     placeRequest={placeRequest}
                   />
                 </main>
@@ -1742,7 +1793,7 @@ function Editor() {
                   <Inspector
                     spec={spec}
                     units={unitMap}
-                    check={checkData}
+                    check={paneCheck}
                     selected={current}
                     onChange={setSpec}
                     onSelect={setSelected}

@@ -35,6 +35,7 @@ import { subgraphCheckTarget } from '../../lib/subgraph'
 import { STAGE_NAME, STAGE_SUMMARY, useStage } from '../../lib/stage'
 import { useTheme } from '../../lib/themeContext'
 import { startsFresh } from '../../lib/template'
+import type { UnusedInput } from '../../lib/issues'
 import type { UrlDialog } from '../../lib/urlDialog'
 import {
   ExperimentCopies,
@@ -43,6 +44,7 @@ import {
   type DatasetTemplate,
 } from './ProjectDialogs'
 import { DetailPane } from './Panes'
+import { UnusedInputs } from './UnusedInputs'
 import type { NodeLicense } from '../../lib/useLicenses'
 import { ExampleWeights } from './WeightsPreview'
 
@@ -236,6 +238,8 @@ export function Toolbar({
   opened,
   onTemplate,
   onFix,
+  unused = [],
+  onPickInput,
   requestedDialog,
   autoRequested = false,
   onRequestedDialogDone,
@@ -315,6 +319,10 @@ export function Toolbar({
   onTemplate: (spec: Spec, base: Spec, source: 'example' | 'carried') => boolean
   /** 大きさの合わない部品 (決まらなければ null) を「調整する」で開く */
   onFix: (id: string | null) => void
+  /** 本体の定義の使っていない入力 (① か, 開いている間は保存するダイアログに出す) */
+  unused?: UnusedInput[]
+  /** 使っていない入力を「調整する」のキャンバスで選ぶ */
+  onPickInput: (input: UnusedInput) => void
   /** URL で頼まれた枠 (無ければ null). 作り直されても, 閉じるまでこの枠を開いておく */
   requestedDialog?: UrlDialog | null
   /** 頼まれた枠が, 進捗の次の操作から自動で頼んだものか (別の枠を開いている間は開かない) */
@@ -675,6 +683,10 @@ export function Toolbar({
                 </div>
               </div>
             )}
+            {/* 保存するダイアログを開いている間は, その中 (学習へ進むボタンの近く) にだけ出す */}
+            {!blocked && dialog !== 'project' && (
+              <UnusedInputs inputs={unused} onPick={onPickInput} />
+            )}
             {!blocked && children}
             {open.error && dialog !== 'open' && <ErrorBox error={open.error} />}
           </div>
@@ -704,6 +716,7 @@ export function Toolbar({
           <DetailPane
             spec={spec}
             check={check}
+            noticed={unused.length > 0}
             licenses={licenses}
             codeActions={
               <>
@@ -796,6 +809,11 @@ export function Toolbar({
           onFix={(id) => {
             setDialog(null)
             onFix(id)
+          }}
+          unused={unused}
+          onPickInput={(input) => {
+            setDialog(null)
+            onPickInput(input)
           }}
           onClose={() => setDialog(null)}
         />

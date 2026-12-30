@@ -12,7 +12,7 @@ import {
   type EdgeChange,
   type NodeChange,
 } from '@xyflow/react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 
 import type { CheckResult } from '../../api/client'
 import { flowEdges, flowNodes, moveItem, UNIT_DRAG_TYPE } from '../../lib/flow'
@@ -60,6 +60,7 @@ export function Canvas({
   onOpenSubgraph,
   onDropUnit,
   fitRequest,
+  fitAround = null,
   placeRequest = 0,
 }: {
   spec: Spec
@@ -82,6 +83,8 @@ export function Canvas({
    * ノードを描いて大きさを測ってから合わせる. ② がたたまれている間は合わせず, 開いたときに合わせる
    */
   fitRequest: number
+  /** 入力の側の代わりに, 周りを見せるノードの名前 (使っていない入力を選んだとき) */
+  fitAround?: string | null
   /**
    * 部品を置いた回数 (押して置くとき, ドラッグで置くとき, 貼り付けと複製で 1 増やす). 増えたら,
    * 読める倍率に合わせる頼みを取り下げる (置いた部品が見えたままになるように)
@@ -90,7 +93,8 @@ export function Canvas({
 }) {
   // 計測したノードの大きさ (線の位置の計算に使うので, 作り直しても保持)
   const flow = useReactFlow()
-  const showReadable = useReadableView()
+  const readableView = useReadableView()
+  const showReadable = useEffectEvent((animate: boolean) => readableView(animate, fitAround))
   const [sizes, setSizes] = useState<Record<string, { width: number; height: number }>>({})
   const nodes = useMemo(
     () =>
@@ -184,7 +188,7 @@ export function Canvas({
         },
       },
     )
-  }, [fitRequest, nodes, initialized, storeSize, frame, observable, store, showReadable])
+  }, [fitRequest, nodes, initialized, storeSize, frame, observable, store])
   // 合わせる前にユーザーが表示を動かすか, ノードをドラッグするか, 部品を置くか, 全体に合わせたら,
   // 頼みを取り下げる (後から急に表示が飛ばないように)
   const dropFitRequest = () => {
