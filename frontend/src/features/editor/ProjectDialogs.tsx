@@ -32,6 +32,7 @@ import {
 } from '../../lib/dataset'
 import { misfitsOf, type Misfit } from '../../lib/misfits'
 import type { Spec, UnitSpec } from '../../lib/graph'
+import type { UnusedInput } from '../../lib/issues'
 import { withoutEnd } from '../../lib/format'
 import { nextStepText, problemIdOf, STAGE_NAMES, useStage } from '../../lib/stage'
 import { rememberedModelName, rememberModelName } from '../../lib/projectModelNames'
@@ -39,6 +40,8 @@ import type { InferredShapes } from '../../lib/subgraph'
 import { templateAction, templateConfirm, templateReason } from '../../lib/template'
 import { stateName, useStateNames } from '../../lib/useNames'
 import { useShortPath } from '../../lib/useShortPath'
+import { StepWarning } from './StepWarning'
+import { UnusedInputs } from './UnusedInputs'
 
 // 最後に確かめたプロジェクトとデータセットの場所を, ブラウザに保存する鍵
 const PROJECT_KEY = 'ml-createarchitecture:project-path'
@@ -230,32 +233,6 @@ function StepHeading({
       <Badge tone={label.tone} mark={label.mark ?? true}>
         {label.text}
       </Badge>
-    </div>
-  )
-}
-
-/** 手順の中の注意 (ラベルと文と, あれば次の操作) */
-function StepWarning({
-  label,
-  badge,
-  text,
-  children,
-}: {
-  /** 読み上げる注意の名前 */
-  label: string
-  badge: string
-  text: string
-  children?: ReactNode
-}) {
-  return (
-    <div
-      role="note"
-      aria-label={label}
-      className="space-y-2 rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-[13px]"
-    >
-      <Badge tone="warn">{badge}</Badge>
-      <p className="[overflow-wrap:anywhere]">{text}</p>
-      {children}
     </div>
   )
 }
@@ -1247,6 +1224,7 @@ function ProjectSaveSection({
   primary,
   advance,
   warnings,
+  unusedNote,
   onWrittenChange,
   spec,
   choice,
@@ -1276,6 +1254,8 @@ function ProjectSaveSection({
   advance: boolean
   /** 選んだモデルと層と, 今の定義の違いの注意 (次の段階へのボタンの上に出す. 無ければ何も描かない) */
   warnings: ReactNode
+  /** 使っていない入力の注意 (保存のボタンと次の段階へのボタンの間に出す. 無ければ何も描かない) */
+  unusedNote: ReactNode
   /** 今の定義を書いた通知を出しているかが変わった (書いた後は次の段階へのボタンを緑にする) */
   onWrittenChange: (written: boolean) => void
   /** 画面の定義が ML-Studio で選んだ問題と別の問題で作った物のときの, 両方の名前 */
@@ -1659,6 +1639,7 @@ function ProjectSaveSection({
           )}
         </div>
       )}
+      {unusedNote}
       {shownContract && (
         <ContractFindings contract={shownContract} pending={save.isPending} onAccept={acceptSave} />
       )}
@@ -1752,6 +1733,8 @@ export function ProjectDialog({
   opened,
   onTemplate,
   onFix,
+  unused,
+  onPickInput,
   onClose,
 }: {
   /** 画面の定義が ML-Studio で選んだ問題と別の問題で作った物のときの, 両方の名前 */
@@ -1780,6 +1763,10 @@ export function ProjectDialog({
   onTemplate: (spec: Spec, base: Spec, source: 'example' | 'carried') => boolean
   /** ダイアログを閉じて, 直す部品 (決まらなければ null) を「調整する」で開く */
   onFix: (id: string | null) => void
+  /** 本体の定義の使っていない入力 */
+  unused: UnusedInput[]
+  /** ダイアログを閉じて, 使っていない入力を「調整する」のキャンバスで選ぶ */
+  onPickInput: (input: UnusedInput) => void
   onClose: () => void
 }) {
   const api = useApi()
@@ -2045,6 +2032,7 @@ export function ProjectDialog({
           primary={next === 'save'}
           advance={next === 'stage'}
           warnings={baseWarning}
+          unusedNote={<UnusedInputs inputs={unused} disabled={saving} onPick={onPickInput} />}
           blocked={blocked}
           onWrittenChange={setWritten}
           spec={spec}

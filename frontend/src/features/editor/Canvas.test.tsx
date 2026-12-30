@@ -46,6 +46,7 @@ const SPEC: Spec = {
 function canvasOf(
   onDropUnit: (unit: string, position: { x: number; y: number }) => void,
   placeRequest: number,
+  fitAround?: string,
 ) {
   return (
     <ThemeProvider>
@@ -60,6 +61,7 @@ function canvasOf(
             onSelect={vi.fn()}
             onDropUnit={onDropUnit}
             fitRequest={1}
+            fitAround={fitAround}
             placeRequest={placeRequest}
           />
         </div>
@@ -120,12 +122,21 @@ describe('Canvas の読める倍率への合わせ直し', () => {
     const late = fitAtLimit()
     // 最初に描いたときは動かさずに合わせる
     expect(showReadable).toHaveBeenCalledTimes(1)
-    expect(showReadable).toHaveBeenLastCalledWith(false)
+    expect(showReadable).toHaveBeenLastCalledWith(false, null)
     expect(late.check(true)).toBe('ready')
     late.options.refit?.()
     expect(showReadable).toHaveBeenCalledTimes(2)
     // 合わせ直した後は, もう合わせ直さない
     expect(late.check(true)).toBe('cancel')
+  })
+
+  it('見せたいノードがあれば, 合わせるときも合わせ直すときも, その周りを見せる', () => {
+    render(canvasOf(vi.fn(), 0, 'x'))
+    const late = fitAtLimit()
+    expect(showReadable).toHaveBeenLastCalledWith(false, 'x')
+    late.options.refit?.()
+    expect(showReadable).toHaveBeenCalledTimes(2)
+    expect(showReadable).toHaveBeenLastCalledWith(false, 'x')
   })
 
   it('上限で合わせた後にドラッグで部品を置いたら, 測り終えても合わせ直さない', () => {

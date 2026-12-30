@@ -3068,6 +3068,7 @@ describe('何も作っていないキャンバス', () => {
     expect(screen.queryByText('部品を 1 つ以上置いてください')).toBeNull()
     expect(screen.queryByText(/出力を 1 つ以上足してください/)).toBeNull()
     expect(screen.queryByText('入力 x は使われていません')).toBeNull()
+    expect(screen.queryByRole('note', { name: '使われていない入力' })).toBeNull()
   })
 })
 
@@ -3374,5 +3375,256 @@ describe('3 つの欄', () => {
     await openAdjust()
     fireEvent.click(screen.getByRole('button', { name: '入力' }))
     expect(screen.getByRole('button', { name: /^調整する/ })).toHaveTextContent('1 項目を変えた')
+  })
+})
+
+describe('使っていない入力', () => {
+  type Graph = { inputs: object; nodes: Record<string, { inputs?: unknown }>; outputs: object }
+  const NOTE = { name: '使われていない入力' }
+  const PICK = { name: 'pitch をキャンバスで選ぶ' }
+  const MESSAGE = /入力 pitch は使われていません。/
+
+  /** 入力 x と pitch があり, x だけを head につないだ定義 */
+  const HALF = {
+    ...RECORDED,
+    inputs: { ...RECORDED.inputs, pitch: { shape: [4, 1], ui: { x: 40, y: 300 } } },
+  }
+  /** 2 つの入力を並べて head につないだ定義 */
+  const JOINED = {
+    ...HALF,
+    nodes: {
+      join: { unit: 'op.Concat', inputs: { xs: ['x', 'pitch'] } },
+      head: { ...RECORDED.nodes.head, inputs: 'join' },
+    },
+  }
+  /** 使っている部分モデル blk の中に, 使っていない入力 mask がある定義 */
+  const NESTED = {
+    ...HALF,
+    nodes: { head: { unit: 'sub.blk', inputs: { h: 'x', mask: 'pitch' } } },
+    subgraphs: {
+      blk: {
+        inputs: { h: { shape: [4, 16] }, mask: { shape: [4, 1] } },
+        nodes: { fc: { unit: 'nn.Linear', inputs: 'h' } },
+        outputs: { o: 'fc' },
+      },
+    },
+  }
+
+  /** どこにもつないでいない入力の注意 (確認の API と同じ形) */
+  function unusedOf({ inputs, nodes, outputs }: Graph, sub: string | null = null) {
+    const used = JSON.stringify([Object.values(nodes).map((node) => node.inputs), outputs])
+    return Object.keys(inputs)
+      .filter((name) => !used.includes(`"${name}"`))
+      .map((name) => ({
+        severity: 'warning',
+        code: 'unused_input',
+        message: `${sub === null ? '' : `部分モデル ${sub}: `}入力 ${name} は使われていません。`,
+        node: null,
+        location: `${sub === null ? '' : `subgraphs.${sub}.`}inputs.${name}`,
+        subgraph: sub,
+      }))
+  }
+
+  /** 送った定義の使っていない入力を答える API を置き, 定義を記録した問題を開く */
+  async function openRecorded(spec: object, props: Partial<StageAppProps> = {}) {
+    recordedModels = { aaaaaaaaaaaa: spec }
+    const fetchMock = stubApi('/api/model')
+    const base = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation(async (input, init) => {
+      if (!String(input).endsWith('/check')) return base(input, init)
+      const { spec: sent } = JSON.parse(String(init?.body)) as {
+        spec: Graph & { subgraphs?: Record<string, Graph> }
+      }
+      const inner = Object.entries(sent.subgraphs ?? {})
+      return Response.json({
+        ...CHECKED,
+        issues: [...unusedOf(sent), ...inner.flatMap(([name, graph]) => unusedOf(graph, name))],
+      })
+    })
+    const view = renderStage({ project: 'aaaaaaaaaaaa', ...props })
+    await screen.findByText(/この問題に記録した定義を開きました/)
+    return { ...view, fetchMock }
+  }
+
+  /** 今の定義の確認の結果が画面に届くまで待つ (出ないことを確かめる前に) */
+  async function checked() {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 700))
+    })
+    // 部分モデルの編集中は, 本体の形を受け取ってからもう一度確かめる
+    await waitFor(() => expect(screen.queryByText('確認しています…')).toBeNull(), { timeout: 3000 })
+  }
+
+  it('1 つだけをつないだ定義では, たたまない ① に出し, ② と ③ には重ねない', async () => {
+    await openRecorded(HALF)
+    const decide = screen.getByRole('region', { name: '決めること' })
+    const note = await within(decide).findByRole('note', NOTE)
+    expect(note).toHaveTextContent('このまま学習すると、pitch の値は予測に使われません。')
+    // ② (何も選んでいないときの詳細) と ③ を開いても, 同じ文は 1 つだけ
+    await openAdjust()
+    fireEvent.click(screen.getByRole('button', { name: /^詳しく見る/ }))
+    await screen.findByRole('button', { name: 'YAML を見る' })
+    await checked()
+    expect(screen.getAllByText(MESSAGE)).toHaveLength(1)
+    // ① に出した注意があるので, ③ に「注意はありません」と書かない
+    expect(screen.queryByText('注意はありません。')).toBeNull()
+  })
+
+  it('両方をつないだ定義では出さない', async () => {
+    await openRecorded(JOINED)
+    fireEvent.click(screen.getByRole('button', { name: /^詳しく見る/ }))
+    expect(await screen.findByText('注意はありません。')).toBeInTheDocument()
+    await checked()
+    expect(screen.queryByRole('note', NOTE)).toBeNull()
+  })
+
+  it('別の定義を開いたら, 次の確認を待たずに前の定義の注意を消す', async () => {
+    const view = await openRecorded(HALF)
+    await screen.findByRole('note', NOTE)
+    recordedModels = { ...recordedModels, bbbbbbbbbbbb: { ...JOINED, name: 'joined' } }
+    // 開いた後の確認は答えない
+    const base = view.fetchMock.getMockImplementation()!
+    view.fetchMock.mockImplementation((input, init) =>
+      String(input).endsWith('/check') ? new Promise(() => undefined) : base(input, init),
+    )
+    await openAdjust()
+    switchProject(view, 'bbbbbbbbbbbb')
+    await waitFor(() =>
+      expect(document.querySelector('.react-flow__node[data-id="join"]')).not.toBeNull(),
+    )
+    expect(screen.queryByRole('note', NOTE)).toBeNull()
+  })
+
+  it('出力の無い定義では ① に出さず, ③ の注意は残す', async () => {
+    await openRecorded({ ...HALF, outputs: {} })
+    fireEvent.click(screen.getByRole('button', { name: /^詳しく見る/ }))
+    expect(await screen.findByText(MESSAGE)).toBeInTheDocument()
+    await checked()
+    expect(screen.queryByRole('note', NOTE)).toBeNull()
+  })
+
+  it('保存するダイアログを開いている間はその中にだけ出し, 保存と次の段階へは止めない', async () => {
+    const onStageChange = vi.fn()
+    await openRecorded(HALF, { onStageChange, nextStage: 'train' })
+    await screen.findByRole('note', NOTE)
+    const dialog = await openProjectDialog()
+    const saving = within(dialog).getByRole('region', { name: '学習のプロジェクトに保存' })
+    const note = within(saving).getByRole('note', NOTE)
+    expect(screen.getAllByRole('note', NOTE)).toEqual([note])
+    const save = within(saving).getByRole('button', { name: 'この場所に保存' })
+    expect(save).toBeEnabled()
+    fireEvent.click(save)
+    const onward = await within(saving).findByRole('button', { name: '学習・評価の段階へ' })
+    // 保存のボタンの後, 次の段階へのボタンの前に出す
+    expect(save.compareDocumentPosition(note)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(note.compareDocumentPosition(onward)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(within(note).getByRole('button', PICK)).toBeEnabled()
+    fireEvent.click(onward)
+    expect(onStageChange).toHaveBeenCalledWith('train')
+  })
+
+  it('保存している間は, ダイアログの入力を選ぶ操作を止める', async () => {
+    const { fetchMock } = await openRecorded(HALF)
+    const base = fetchMock.getMockImplementation()!
+    let finish = () => undefined as void
+    const gate = new Promise<void>((resolve) => (finish = resolve))
+    fetchMock.mockImplementation(async (input, init) => {
+      if (init?.method === 'PUT') await gate
+      return base(input, init)
+    })
+    await screen.findByRole('note', NOTE)
+    const dialog = await openProjectDialog()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'この場所に保存' }))
+    const pick = within(dialog).getByRole('button', PICK)
+    await waitFor(() => expect(pick).toBeDisabled())
+    finish()
+    await waitFor(() => expect(pick).toBeEnabled())
+  })
+
+  it('ダイアログの入力を選ぶ操作は, ダイアログを閉じて ② を開き, キャンバスでその入力を選ぶ', async () => {
+    await openRecorded(HALF)
+    await screen.findByRole('note', NOTE)
+    const dialog = await openProjectDialog()
+    fireEvent.click(within(dialog).getByRole('button', PICK))
+    await waitFor(() =>
+      expect(document.querySelector('.react-flow__node[data-id="pitch"]')?.classList).toContain(
+        'selected',
+      ),
+    )
+    expect(
+      screen.queryByRole('dialog', { name: 'データセットと学習のプロジェクト', hidden: true }),
+    ).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(document.getElementById('canvas')))
+    // ダイアログを閉じたので, ① に出す
+    const decide = screen.getByRole('region', { name: '決めること' })
+    expect(within(decide).getByRole('note', NOTE)).toBeInTheDocument()
+  })
+
+  it('左右の欄を重ねて出す幅では, 入力を選ぶときに欄を畳んでキャンバスを隠さない', async () => {
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(360)
+    try {
+      await openRecorded(HALF)
+      const note = await screen.findByRole('note', NOTE)
+      await openAdjust()
+      fireEvent.click(await screen.findByRole('button', { name: '詳細を開く' }))
+      expect(screen.getByRole('complementary', { name: '詳細' })).toBeInTheDocument()
+      fireEvent.click(within(note).getByRole('button', PICK))
+      await waitFor(() => expect(screen.queryByRole('complementary', { name: '詳細' })).toBeNull())
+      expect(document.querySelector('.react-flow__node[data-id="pitch"]')?.classList).toContain(
+        'selected',
+      )
+    } finally {
+      width.mockRestore()
+    }
+  })
+
+  it('部分モデルを編集している間も本体の入力を知らせ, 選ぶと本体に戻る', async () => {
+    await openRecorded({
+      ...HALF,
+      nodes: { head: { unit: 'sub.blk', inputs: { h: 'x' } } },
+      subgraphs: { blk: { ...NESTED.subgraphs.blk, inputs: { h: { shape: [4, 16] } } } },
+    })
+    const note = await screen.findByRole('note', NOTE)
+    await openAdjust()
+    fireEvent.doubleClick(
+      await waitFor(() => {
+        const node = document.querySelector('.react-flow__node[data-id="head"]')
+        expect(node).not.toBeNull()
+        return node!
+      }),
+    )
+    await waitFor(() =>
+      expect(document.querySelector('.react-flow__node[data-id="fc"]')).not.toBeNull(),
+    )
+    await checked()
+    expect(note).toBeInTheDocument()
+    // 部分モデルに入力を足した後も, 本体から確かめる
+    fireEvent.click(screen.getByRole('button', { name: '入力' }))
+    await within(note).findByRole('button', { name: 'sub.blk の input1 をキャンバスで選ぶ' })
+    fireEvent.click(within(note).getByRole('button', PICK))
+    await waitFor(() =>
+      expect(document.querySelector('.react-flow__node[data-id="pitch"]')?.classList).toContain(
+        'selected',
+      ),
+    )
+  })
+
+  it('使っている部分モデルの中の入力は, 部分モデルの名前を添えて知らせ, 選ぶとその中を開く', async () => {
+    await openRecorded(NESTED)
+    const note = await screen.findByRole('note', NOTE)
+    expect(note).toHaveTextContent('部分モデル blk: 入力 mask は使われていません。')
+    fireEvent.click(
+      within(note).getByRole('button', { name: 'sub.blk の mask をキャンバスで選ぶ' }),
+    )
+    await waitFor(() =>
+      expect(document.querySelector('.react-flow__node[data-id="mask"]')?.classList).toContain(
+        'selected',
+      ),
+    )
+    // 部分モデルだけを確かめた結果の同じ注意も, ③ に重ねない
+    fireEvent.click(screen.getByRole('button', { name: /^詳しく見る/ }))
+    await screen.findByRole('button', { name: 'YAML を見る' })
+    await checked()
+    expect(screen.getAllByText(/入力 mask は使われていません。/)).toHaveLength(1)
   })
 })

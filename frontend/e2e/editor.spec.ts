@@ -1141,6 +1141,57 @@ test('新規にすると, 打った保存する名前は下書きにも欄にも
   await page.getByRole('button', { name: '下書きを捨てる' }).click()
 })
 
+for (const width of [1280, 390]) {
+  test(`幅 ${width} で, 使っていない入力を ① に出し, 押すとキャンバスで選んで見せる`, async ({
+    page,
+  }) => {
+    await openEditor(page)
+    const note = decide(page).getByRole('note', { name: '使われていない入力' })
+    // 何も作っていない定義では出さない (x はまだどこにもつないでいない)
+    await expect(page.locator('[data-id="x"]')).toBeVisible()
+    await page.waitForTimeout(1500)
+    await expect(note).toBeHidden()
+
+    // x だけを出力までつなぎ, もう 1 つの入力をつながないでおく
+    await page.locator('[data-id="x"]').click()
+    await page.getByPlaceholder('部品を探す').fill('nn.ReLU')
+    await page.getByPlaceholder('部品を探す').press('Enter')
+    await page.getByRole('button', { name: '出力', exact: true }).click()
+    await expect(page.locator('.react-flow__edge')).toHaveCount(2)
+    await page.getByRole('button', { name: '入力', exact: true }).click()
+    await expect(note).toContainText('入力 input1 は使われていません。', { timeout: 20_000 })
+    // 全体を見せてから, 入力の側 (一番左の x) を見せても枠に入らない所まで, 右へ離す
+    const node = page.locator('.react-flow__node[data-id="input1"]')
+    await page.locator('.react-flow__controls-fitview').click()
+    await expect(node).toBeInViewport({ ratio: 0.99 })
+    await page.waitForTimeout(500)
+    const from = (await node.boundingBox())!
+    const x = (await page.locator('.react-flow__node[data-id="x"]').boundingBox())!
+    await page.mouse.move(from.x + 20, from.y + 20)
+    await page.mouse.down()
+    await page.mouse.move(x.x + 800, from.y + 20, { steps: 8 })
+    await page.mouse.up()
+    expect((await node.boundingBox())!.x).toBeGreaterThan(x.x + 600)
+
+    // ② をたたんだ所から選ぶ
+    await page.setViewportSize({ width, height: 844 })
+    await page.getByRole('button', { name: /^調整する/ }).click()
+
+    await note.getByRole('button', { name: 'input1 をキャンバスで選ぶ' }).click()
+    await expect(node).toHaveClass(/(^| )selected( |$)/)
+    // 左右の欄に覆われず, 画面の中で押せる所に出る
+    await expect(node).toBeInViewport({ ratio: 0.99 })
+    await node.click({ trial: true })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    )
+
+    // その入力を消すと, 注意も消える
+    await page.keyboard.press('Delete')
+    await expect(note).toBeHidden()
+  })
+}
+
 test('左右の欄を畳んでもキャンバスが広がる', async ({ page }) => {
   await openEditor(page)
   await expect(page.locator('[data-id="x"]')).toBeVisible()

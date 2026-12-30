@@ -135,11 +135,15 @@ export function DecideIssues({
 export function DetailPane({
   spec,
   check,
+  noticed = false,
   licenses,
   codeActions,
 }: {
   spec: Spec
+  /** 確認の結果 (① に出した使っていない入力の注意は除いてある) */
   check: CheckResult | undefined
+  /** ① に出した注意があるか (あれば「注意はありません」と書かない) */
+  noticed?: boolean
   licenses: NodeLicense[]
   /** YAML と Python のコードを見るボタン */
   codeActions: ReactNode
@@ -183,7 +187,7 @@ export function DetailPane({
             </ul>
           </>
         ) : (
-          !isUnstarted(spec) && <p className="text-ink-3">注意はありません。</p>
+          !isUnstarted(spec) && !noticed && <p className="text-ink-3">注意はありません。</p>
         )}
         <CustomModuleHint issues={issues} />
       </section>
