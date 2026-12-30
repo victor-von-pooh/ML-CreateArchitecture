@@ -1794,10 +1794,8 @@ parquet = [
 [[package]]
 name = "ml-found"
 version = "0.1.0"
-source = { git = "https://github.com/victor-von-pooh/ML-Found.git#e1f98b91e178ad1c7d9ac4c3bda600c9c228bdf8" }
+source = { git = "https://github.com/victor-von-pooh/ML-Found.git#432c31f8dd6ef53e133a84bb89c17778aa5145ad" }
 dependencies = [
-    { name = "contourpy", version = "1.3.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "contourpy", version = "1.4.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "matplotlib" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -1813,6 +1811,8 @@ name = "ml-modelcontrol"
 version = "0.1.0"
 source = { editable = "../ML-ModelControl" }
 dependencies = [
+    { name = "contourpy", version = "1.3.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "contourpy", version = "1.4.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "pyyaml" },
@@ -1874,6 +1874,7 @@ torchvision = [
 
 [package.metadata]
 requires-dist = [
+    { name = "contourpy" },
     { name = "diffusers", marker = "extra == 'diffusers'", specifier = ">=0.30" },
     { name = "einops", marker = "extra == 'einops'", specifier = ">=0.8" },
     { name = "kornia", marker = "extra == 'kornia'", specifier = ">=0.7" },
@@ -1898,7 +1899,7 @@ provides-extras = ["geometric", "huggingface", "diffusers", "torchvision", "timm
 [[package]]
 name = "ml-quest"
 version = "0.1.8"
-source = { git = "https://github.com/victor-von-pooh/ML-Quest.git#de3cac133e57de7fc9e720bce902cb7add7698b4" }
+source = { git = "https://github.com/victor-von-pooh/ML-Quest.git#bfcd151dcf1ff259e8721f5ab4f56e8baf10d5df" }
 dependencies = [
     { name = "pandas" },
     { name = "pyyaml" },
