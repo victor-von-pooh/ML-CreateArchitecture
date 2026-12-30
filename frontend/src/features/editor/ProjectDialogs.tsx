@@ -19,11 +19,13 @@ import {
 import { PlaceDetails } from '../../components/PlaceDetails'
 import { Badge, Button, Dialog, ErrorBox, Spinner, type BadgeTone } from '../../components/ui'
 import { notCarriedText, readCarried, type CarriedRead } from '../../lib/carried'
-import { useBaseNotice, useDatasetMatch } from '../../lib/datasetMismatch'
+import type { BaseNotice } from '../../lib/baseModel'
+import { useBaseNotice, useDatasetMatch, useRepeatedSteps } from '../../lib/datasetMismatch'
 import { useProgressChange } from '../../lib/progress'
 import {
   applyDatasetInputs,
   pretrainedBodies,
+  sameDefinition,
   templateValues,
   type ArgNames,
   type TemplateApplied,
@@ -229,6 +231,60 @@ function StepHeading({
         {label.text}
       </Badge>
     </div>
+  )
+}
+
+/** 手順の中の注意 (ラベルと文と, あれば次の操作) */
+function StepWarning({
+  label,
+  badge,
+  text,
+  children,
+}: {
+  /** 読み上げる注意の名前 */
+  label: string
+  badge: string
+  text: string
+  children?: ReactNode
+}) {
+  return (
+    <div
+      role="note"
+      aria-label={label}
+      className="space-y-2 rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-[13px]"
+    >
+      <Badge tone="warn">{badge}</Badge>
+      <p className="[overflow-wrap:anywhere]">{text}</p>
+      {children}
+    </div>
+  )
+}
+
+/**
+ * 問題の設定で選んだモデルと層が, 今の定義に入っていないことの通知. 画面の帯はダイアログの後ろに隠れ,
+ * 単独の起動では出ないので, ダイアログの中にも出す. 使う人が承知で変えることもあるので, 止めない
+ */
+function BaseWarning({
+  notice,
+  example,
+  opening,
+  onTemplate,
+}: {
+  notice: BaseNotice
+  /** 役割に合う雛形の名前 (無ければ null) */
+  example: string | null
+  /** 雛形を読んでいる間 (押し直しを止める) */
+  opening: boolean
+  onTemplate: () => void
+}) {
+  return (
+    <StepWarning label="問題の設定で選んだモデルと層" badge="選んだ層と違う" text={notice.text}>
+      {notice.restart && example !== null && (
+        <Button disabled={opening} onClick={onTemplate}>
+          {opening ? '開いています…' : `雛形 ${example} から始める`}
+        </Button>
+      )}
+    </StepWarning>
   )
 }
 
@@ -564,7 +620,7 @@ function DatasetSection({
   problem,
   onApply,
   mismatch,
-  baseWaiting,
+  warnings,
   opened,
   composed,
 }: {
@@ -580,9 +636,9 @@ function DatasetSection({
   done: boolean
   /** 今の定義の入力が, 記録のデータセットと形が合わないか (合わなければ true) */
   mismatch: boolean
-  /** 問題の設定で選んだモデルと層が, 開いた雛形にまだ入っていないか */
-  baseWaiting: boolean
-  /** 開いてから保存していない同梱の例の定義 (選んだモデルと層を入れる先. 無ければ null) */
+  /** 今の定義と, 選んだモデルと層やデータセットの前処理との違いの注意 (無ければ何も描かない) */
+  warnings: ReactNode
+  /** 開いた同梱の例の定義 (選んだモデルと層を入れる先. 無ければ null) */
   opened: Spec | null
   /** 入れる先の本体の定義 (雛形のままかを照らす) */
   spec: Spec
@@ -721,12 +777,8 @@ function DatasetSection({
             今の定義の入力の形が、データセットと合いません。「入力と出力を作る」で作り直してください。
           </p>
         )}
-        {baseWaiting && !disabled && !read.isPending && (
-          <p className="text-xs text-warning-text">
-            問題の設定で選んだモデルと層が、まだ定義に入っていません。「入力と出力を作る」を押すと入ります。
-          </p>
-        )}
       </form>
+      {warnings}
       {read.error && <ErrorBox error={read.error} />}
       {/* 読み上げの欄は先に置いておき, 結果を入れる */}
       <div role="status" className="text-[13px]">
@@ -1099,16 +1151,37 @@ const REFUSALS: Record<
 /** 音声の周波数がデータセットと違う所の id の終わり (バックエンドの rate_findings) */
 const RATE_FINDING = '.sampling_rate'
 
+/** 前処理が 2 度かかる所の id の終わり (バックエンドの inner_findings) */
+const REPEATED_FINDING = '.inputs'
+
 /**
- * 断られた所の頭の 1 文. 音声の周波数の違いは「入力と出力を作る」ではそろわないので,
- * データセットを書き出し直す案内にする (他の違いもあれば, 両方の案内を出す)
+ * 断られた所の種類の文. 音声の周波数の違いと, 前処理が 2 度かかる所は「入力と出力を作る」では
+ * 直らないので, データセットを書き出し直す案内にする (他の違いもあれば, 両方の案内を出す)
  */
-function refusalLead({ kind, findings }: ContractRefusal): string | null {
-  const { lead } = REFUSALS[kind]
-  const rates = findings.filter((item) => item.id.endsWith(RATE_FINDING))
-  if (kind !== 'pretrained' || rates.length === 0) return lead
-  const again = `データセットの音声の周波数がモデルに合いません。${STAGE_NAMES.data}の段階で、音声の周波数をモデルに合わせて書き出し直してください。`
-  return rates.length === findings.length ? `保存しませんでした。${again}` : `${lead}${again}`
+function refusalOf({ kind, findings }: ContractRefusal): (typeof REFUSALS)[ContractKind] {
+  const refusal = REFUSALS[kind]
+  if (kind !== 'pretrained') return refusal
+  const count = (end: string) => findings.filter((item) => item.id.endsWith(end)).length
+  const [rates, repeated] = [count(RATE_FINDING), count(REPEATED_FINDING)]
+  const lead = [
+    rates + repeated < findings.length ? refusal.lead : '保存しませんでした。',
+    rates > 0 &&
+      `データセットの音声の周波数がモデルに合いません。${STAGE_NAMES.data}の段階で、音声の周波数をモデルに合わせて書き出し直してください。`,
+    repeated > 0 &&
+      `既製のモデルの前処理が 2 度かかります。${STAGE_NAMES.data}の段階で、下のとおりに前処理を替えて書き出し直してください。`,
+  ]
+    .filter(Boolean)
+    .join('')
+  // 前処理が 2 度かかる所だけなら, 学習が止まることがある
+  return repeated > 0 && repeated === findings.length
+    ? {
+        title: 'データセットの前処理と重なる部品',
+        badge: '前処理が 2 度',
+        tone: 'fail',
+        lead,
+        accept: '直さずに保存',
+      }
+    : { ...refusal, lead }
 }
 
 /**
@@ -1127,8 +1200,8 @@ function ContractFindings({
   onAccept: () => void
 }) {
   const titleId = useId()
-  const refusal = REFUSALS[contract.kind]
-  const lead = refusalLead(contract)
+  const refusal = refusalOf(contract)
+  const { lead } = refusal
   return (
     <section
       aria-labelledby={titleId}
@@ -1172,6 +1245,8 @@ function ContractFindings({
 function ProjectSaveSection({
   number,
   primary,
+  advance,
+  warnings,
   onWrittenChange,
   spec,
   choice,
@@ -1197,7 +1272,11 @@ function ProjectSaveSection({
   number: number
   /** 次に押す手順か (保存先の確認か保存のボタンを緑にする) */
   primary: boolean
-  /** 書いた通知を出しているかが変わった (書いた後は次の段階へのボタンを緑にする) */
+  /** 次の段階へのボタンが次に押すものか (緑にする. 選んだモデルと層を入れる手順が残っていれば偽) */
+  advance: boolean
+  /** 選んだモデルと層と, 今の定義の違いの注意 (次の段階へのボタンの上に出す. 無ければ何も描かない) */
+  warnings: ReactNode
+  /** 今の定義を書いた通知を出しているかが変わった (書いた後は次の段階へのボタンを緑にする) */
   onWrittenChange: (written: boolean) => void
   /** 画面の定義が ML-Studio で選んだ問題と別の問題で作った物のときの, 両方の名前 */
   foreign: { from: string; to: string } | null
@@ -1246,6 +1325,7 @@ function ProjectSaveSection({
     path: string
     notes: string[]
     warnings: string[]
+    spec: Spec
   } | null>(null)
   // 骨組みの約束に合わない所で断られた保存 (定義と保存先が同じ間だけ出し, 直さずに保存できる)
   // (定義は中身で比べる. 親が描くたびに新しい値を渡すため)
@@ -1385,7 +1465,12 @@ function ProjectSaveSection({
       // 書いた後は既にある扱い (続けて保存すると上書きを確かめる). 保存の
       // 間に別の場所を確かめた場合は, その場所には付けない
       markExists(text, named)
-      setWritten({ path: saved.path, notes: saved.notes ?? [], warnings: saved.warnings ?? [] })
+      setWritten({
+        path: saved.path,
+        notes: saved.notes ?? [],
+        warnings: saved.warnings ?? [],
+        spec,
+      })
     },
     onError: (error, request) => {
       // 骨組みの約束に合わない所は, 直す場所を出して書くかを任せる
@@ -1407,7 +1492,9 @@ function ProjectSaveSection({
   useEffect(() => {
     onSavingChange(save.isPending)
   }, [save.isPending, onSavingChange])
-  const isWritten = written !== null
+  // 保存した後に「入力と出力を作る」などで定義を変えたら, 書いたファイルは今の定義でないので,
+  // 済みにせず, もう一度保存する案内を出す
+  const isWritten = written !== null && sameDefinition(written.spec, spec)
   useEffect(() => {
     onWrittenChange(isWritten)
   }, [isWritten, onWrittenChange])
@@ -1486,7 +1573,7 @@ function ProjectSaveSection({
         id={titleId}
         number={number}
         title="学習のプロジェクトに保存"
-        state={written ? 'done' : primary ? 'next' : 'todo'}
+        state={isWritten ? 'done' : primary ? 'next' : 'todo'}
       />
       <form
         className="space-y-3"
@@ -1605,11 +1692,20 @@ function ProjectSaveSection({
           ))}
         </ul>
       )}
-      {written && (
-        <div ref={writtenRef} className="text-[13px]">
+      {written && !isWritten && (
+        <p className="text-[13px] text-warning-text">
+          保存した後に定義が変わりました。今の定義を学習に使うには、もう一度保存してください。
+        </p>
+      )}
+      {isWritten && (
+        <div ref={writtenRef} className="space-y-2 text-[13px]">
+          {warnings}
           <p>{nextStepText(stageValue)}</p>
           {onStageChange && nextStage && (
-            <Button variant="primary" className="mt-2" onClick={() => onStageChange(nextStage)}>
+            <Button
+              variant={advance ? 'primary' : 'secondary'}
+              onClick={() => onStageChange(nextStage)}
+            >
               {STAGE_NAMES[nextStage]}の段階へ
             </Button>
           )}
@@ -1678,7 +1774,7 @@ export function ProjectDialog({
   onApply: (info: DatasetInputs, template: DatasetTemplate) => DatasetApplied
   /** プロジェクトに書いた (書いたファイルの場所と, 書いた定義) */
   onSaved: (path: string, spec: Spec) => void
-  /** 開いてから保存していない同梱の例の定義 (問題の設定で選んだモデルと層を入れる先. 無ければ null) */
+  /** 開いた同梱の例の定義 (問題の設定で選んだモデルと層を入れる先. 無ければ null) */
   opened: Spec | null
   /** 問題の設定の雛形 (同梱の例か, 前の問題から引き継いだ定義) を開き, 開いたかを返す (今の定義が, 読み込みを始めたときの定義 base から変わっていれば開かない. 開いた通知はこのダイアログに出す) */
   onTemplate: (spec: Spec, base: Spec, source: 'example' | 'carried') => boolean
@@ -1745,7 +1841,9 @@ export function ProjectDialog({
   const match = useDatasetMatch(datasetPath, problemPath, spec)
   // 選んだモデルと層を入れる前は, 形が合っていても作った扱いにしない (例の入力の形はレシピの既定の形と
   // 同じなので, 例のモデルと層のまま保存へ進めてしまうため)
-  const baseWaiting = useBaseNotice(datasetPath, problemPath, spec, units, opened)?.waiting ?? false
+  const baseNotice = useBaseNotice(datasetPath, problemPath, spec, units, opened)
+  const baseWaiting = baseNotice?.waiting ?? false
+  const repeatedSteps = useRepeatedSteps(datasetPath, problemPath, spec, units)
   const datasetMade =
     editing === null &&
     !baseWaiting &&
@@ -1838,22 +1936,31 @@ export function ProjectDialog({
       : load.isPending
         ? '雛形を開いています。終わると「入力と出力を作る」を押せます。'
         : null
-  // 次に押す手順 (緑のボタンは 1 つ). 書いた後は次の段階へのボタン. 雛形は開かなかった
-  // 理由の無いもの (読めずに開けなかったもの) だけを次にする (理由があれば開くかを選ぶ手順)
-  // 引き継いだ定義があれば, 雛形より先に出す
+  // 次に押す手順 (緑のボタンは 1 つ). 書いた後は次の段階へのボタン (選んだモデルと層を入れずに
+  // 書いたなら, 入れる手順). 雛形は開かなかった理由の無いもの (読めずに開けなかったもの) だけを
+  // 次にする (理由があれば開くかを選ぶ手順). 引き継いだ定義があれば, 雛形より先に出す
   const openedAny = Boolean(template?.opened || inherited?.opened)
-  const next: 'carried' | 'template' | 'dataset' | 'save' | 'stage' = written
-    ? 'stage'
-    : carriedSpec && !openedAny && carriedReason === null
-      ? 'carried'
-      : template && !openedAny && template.reason === null
-        ? 'template'
-        : !datasetMade && !composed && editing === null
-          ? 'dataset'
-          : 'save'
+  const next: 'carried' | 'template' | 'dataset' | 'save' | 'stage' =
+    written && !baseWaiting
+      ? 'stage'
+      : carriedSpec && !openedAny && carriedReason === null
+        ? 'carried'
+        : template && !openedAny && template.reason === null
+          ? 'template'
+          : !datasetMade && !composed && editing === null
+            ? 'dataset'
+            : 'save'
   const numbers = template || carriedSpec ? { dataset: 2, save: 3 } : { dataset: 1, save: 2 }
   // 手順の 1 番は, 引き継いだ定義と雛形のうち開いた方 (どちらも開いていなければ引き継いだ定義)
   const carriedFirst = carriedSpec !== null && !template?.opened
+  const baseWarning = baseNotice && (
+    <BaseWarning
+      notice={baseNotice}
+      example={template?.example ?? null}
+      opening={load.isPending}
+      onTemplate={chooseTemplate}
+    />
+  )
   return (
     // 保存の途中は閉じない (書いた結果を見せるため)
     <Dialog title="データセットと学習のプロジェクト" onClose={onClose} busy={saving}>
@@ -1895,7 +2002,19 @@ export function ProjectDialog({
           onDone={() => setDatasetDone(true)}
           done={datasetMade}
           mismatch={match.status === 'mismatch'}
-          baseWaiting={baseWaiting}
+          warnings={
+            <>
+              {baseWarning}
+              {repeatedSteps.map((text) => (
+                <StepWarning
+                  key={text}
+                  label="データセットの前処理と重なる部品"
+                  badge="前処理が 2 度"
+                  text={text}
+                />
+              ))}
+            </>
+          }
           opened={opened}
           composed={composed}
           spec={spec}
@@ -1924,6 +2043,8 @@ export function ProjectDialog({
         <ProjectSaveSection
           number={numbers.save}
           primary={next === 'save'}
+          advance={next === 'stage'}
+          warnings={baseWarning}
           blocked={blocked}
           onWrittenChange={setWritten}
           spec={spec}

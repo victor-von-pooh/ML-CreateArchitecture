@@ -460,7 +460,7 @@ export function sameDefinition(first: Spec, second: Spec): boolean {
   return JSON.stringify({ ...first, name: '' }) === JSON.stringify({ ...second, name: '' })
 }
 
-/** 開いてからどこにも保存していない同梱の例の定義と, 問題の設定で選んだモデルと層を入れたか */
+/** 開いた同梱の例の定義 (開いたときのまま) と, 問題の設定で選んだモデルと層を入れたか */
 export interface OpenedExample {
   spec: Spec
   filled: boolean
@@ -897,6 +897,58 @@ function pretrainedSource(item: DatasetInput): PretrainedSource | null {
   return item.tokenizer ?? item.feature_extractor ?? item.image_processor ?? null
 }
 
+/** 部品の中で行うことのある, 既製のモデルの前処理 (データセットの入力の項目) */
+type InnerStep = 'feature_extractor' | 'image_processor'
+
+/**
+ * 既製のモデルの前処理を中で行う部品から, 同じ前処理をかけるレシピの手順への表. バックエンドの
+ * project.py の INNER_STEPS と同じにする
+ */
+const INNER_STEPS: ReadonlyMap<string, InnerStep> = new Map([
+  ['hf.AudioFeatures', 'feature_extractor'],
+  ['hf.ImageFeatures', 'image_processor'],
+])
+
+/** その手順の名前と, 部品の中で行うときに代わりに使う手順の名前 (ML-Quest の recipe_fault と同じ組) */
+const REPLACED_STEPS: Record<InnerStep, [string, string]> = {
+  feature_extractor: ['既製のモデルの特徴の抽出', '長さの統一'],
+  image_processor: ['既製のモデルの画像の前処理', '画像のリサイズ'],
+}
+
+/** 入力にかけた前処理のうち, その入力を読む部品が中でも行うもの (無ければ null) */
+function repeatedStep(item: DatasetInput, unit: string): InnerStep | null {
+  const step = INNER_STEPS.get(unit)
+  return step && item[step] ? step : null
+}
+
+/**
+ * 前処理をかけた入力を, 同じ前処理を中で行う部品が読むときの通知 (前処理が 2 度かかる所ごとに 1 つ).
+ * 名前をそろえても直らず, 保存のときにバックエンドが同じことで断る (inner_findings)
+ *
+ * @param spec - 定義
+ * @param info - データセットの入力
+ * @param units - 部品の一覧
+ */
+export function repeatedStepNotes(
+  spec: Spec,
+  info: DatasetInfo,
+  units: Map<string, UnitSpec>,
+): string[] {
+  const items = new Map(info.inputs.map((item) => [item.name, item]))
+  return inputReaders(spec, units).flatMap(({ input, node }) => {
+    const item = items.get(input)
+    const { unit } = spec.nodes[node]!
+    const step = item ? repeatedStep(item, unit) : null
+    if (step === null) return []
+    const [done, instead] = REPLACED_STEPS[step]
+    return [
+      `入力 ${input} は「${done}」をかけて書き出してありますが、${node} (${unit}) は同じ前処理を中で行います。` +
+        `前処理が 2 度かかるので、学習が途中で止まるか、違う特徴を読みます。${STAGE_NAMES.data}の段階で、` +
+        `「${done}」を「${instead}」に替え、データセットを書き出し直してください。`,
+    ]
+  })
+}
+
 /**
  * 既製の重みを名前とリビジョンで読むノード 1 つの model_name と revision を, データセットの
  * 前処理 1 つのモデルの名前とリビジョンにそろえる. 前処理がリビジョンを持たない (既定の
@@ -945,7 +997,8 @@ function fillNode(
 
 /**
  * 前処理をかけた入力の値をそのまま読む既製のモデルのノード (model_name を持つ部品) と, その前処理.
- * 文の番号とマスクを重ねる部品などを通ったつながりもたどる (inputReaders)
+ * 文の番号とマスクを重ねる部品などを通ったつながりもたどる (inputReaders). 同じ前処理を中で行う
+ * 部品は, 名前をそろえても使えないので含めない (repeatedStepNotes で書き出し直す案内を出す)
  *
  * @param spec - 入力を入れた後の定義
  * @param info - データセットの入力
@@ -956,16 +1009,12 @@ function pretrainedReaders(
   info: DatasetInfo,
   units: Map<string, UnitSpec>,
 ): { name: string; source: PretrainedSource }[] {
-  const sources = new Map(
-    info.inputs.flatMap((item) => {
-      const source = pretrainedSource(item)
-      return source ? [[item.name, source] as const] : []
-    }),
-  )
-  if (sources.size === 0) return []
+  const items = new Map(info.inputs.map((item) => [item.name, item]))
   return inputReaders(spec, units).flatMap(({ input, node }) => {
-    const source = sources.get(input)
-    return source && hasParam(units, spec.nodes[node]!.unit, 'model_name')
+    const item = items.get(input)
+    const source = item ? pretrainedSource(item) : null
+    const { unit } = spec.nodes[node]!
+    return item && source && hasParam(units, unit, 'model_name') && !repeatedStep(item, unit)
       ? [{ name: node, source }]
       : []
   })
@@ -1000,7 +1049,7 @@ export function pretrainedBodies(
 /**
  * 問題の設定で選んだモデルと層が, 今の定義に入っていないときの通知 (選んでいないか, 入っていれば null)
  *
- * @param opened - 開いてから保存していない雛形の定義 (雛形から始めていなければ null)
+ * @param opened - 開いた雛形の定義 (雛形から始めていなければ null)
  */
 export function baseDifference(
   spec: Spec,
@@ -1084,8 +1133,8 @@ function fillPretrained(
  * 決まらない次元は定義の値のまま). 入力に直につながる in_features の引数は
  * 入力の最後の次元, in_channels の引数は 3 次元以上の入力の 2 番目の次元
  * (チャンネル), num_embeddings の引数は文の語の番号の入力の語彙の大きさにする.
- * 問題の設定で選んだ公開のモデルと層 (info.base) は, 開いた雛形 (opened) のままのノードに入れ,
- * 入れずに違うままなら知らせる. 既製のモデルの前処理 (tokenizer, feature extractor,
+ * 問題の設定で選んだ公開のモデルと層 (info.base) は, 開いた雛形 (opened) のままのノードに入れる
+ * (入れずに違うままのときの通知は baseDifference). 既製のモデルの前処理 (tokenizer, feature extractor,
  * 画像の前処理器) をかけた入力の値をそのまま読む model_name と revision の引数は, 前処理のモデルの
  * 名前とリビジョンにする. その後ろの幅の引数は, 形の推定の結果 (inferred) があれば既製のモデルの
  * 出力に合わせる. 選んだ層を入れるノードの出力の形が分からなければ, 幅を確かめていないことを知らせる.
@@ -1276,8 +1325,6 @@ export function applyDatasetInputs(
   for (const name of baseBodies(next, info.base, units)) {
     if (!bodyShapeKnown(inferred, name)) notes.push(unknownWidthNote(name))
   }
-  const difference = baseDifference(next, info, units, opened)
-  if (difference) notes.push(difference.text)
 
   // 需要の予測と発注の出力の値の数 (学ぶ分位点の水準の数. ML-EDA の outputs の 1 は水準
   // 1 つあたりなので使わない. 部品の無い定義は, 水準が分かれば下の全結合の head の値の数にする)

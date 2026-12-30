@@ -16,6 +16,8 @@ export interface BaseLayer {
 export interface BaseNotice {
   /** 「入力と出力を作る」を押すと入るか (偽なら, 使う人が決めた値なので自動では変えない) */
   waiting: boolean
+  /** 今, 勧める雛形を開き直せば入れられるか (先にデータセットを書き出し直すか, もう開いているなら偽) */
+  restart: boolean
   text: string
 }
 
@@ -26,19 +28,39 @@ type NodeSources = ReadonlyMap<string, PretrainedSource>
 const MODEL_PARAM = 'model_name'
 const LAYER_PARAM = 'layer'
 
+/** 層の特徴を 1 件に 1 つにまとめた値の出力 (ML-ModelControl の hf.AudioFeatures など) */
+const SUMMARY_PORT = 'summary'
+
 /** ノードの引数の値 (書いていなければ null) */
 function valueOf(node: NodeDef, param: string): unknown {
   return node.params?.[param] ?? null
 }
 
 /**
+ * 選んだモデルと層を入れられる部品か (入れる値 (モデルの名前や層など) の引数を全て持ち, まとめた特徴を
+ * 出す部品). 引数だけで見分けないのは, hf.AutoVisionModel なども層を選べるが, 層を測ったときと
+ * 前処理が違うため
+ */
+function takesBase(
+  units: Map<string, UnitSpec>,
+  unit: string,
+  values: Record<string, unknown>,
+): boolean {
+  return (
+    Object.keys(values).every((param) => hasParam(units, unit, param)) &&
+    (units.get(unit)?.outputs ?? []).some((port) => port.name === SUMMARY_PORT)
+  )
+}
+
+/**
  * 雛形のノードに入れる値 (入れるものが無ければ空の表)
  *
- * 入れるのは, 開いた雛形の値のままのノードだけ. 使う人が変えた値や, 保存した定義の値を, 記録した
- * 値に戻さないため. 層を選べない部品と, 別のモデルの前処理をかけた入力を読むノードには, モデルの
- * 名前も入れない (選んだ層でない特徴を使う定義になるか, 前処理と重みが合わなくなるため)
+ * 入れるのは, 開いた雛形の値のままのノードだけ. 使う人が変えた値や, 前に保存した定義の値を, 記録
+ * した値に戻さないため. 選んだモデルと層を入れられない部品 (takesBase) と, 別のモデルの前処理を
+ * かけた入力を読むノードには, モデルの名前も入れない (選んだ層でない特徴を使う定義になるか,
+ * 前処理と重みが合わなくなるため)
  *
- * @param opened - 開いてから保存していない雛形の定義 (雛形から始めていなければ null)
+ * @param opened - 開いた雛形の定義 (雛形から始めていなければ null)
  */
 function plannedValues(
   spec: Spec,
@@ -51,19 +73,17 @@ function plannedValues(
   for (const [name, values] of Object.entries(base.params)) {
     const node = spec.nodes[name]
     const first = opened?.nodes[name]
-    if (!node || !first || node.unit !== first.unit) continue
+    if (!node || !first || !takesBase(units, node.unit, values)) continue
     if (
       ![...Object.keys(values), LAYER_PARAM].every(
         (param) => valueOf(node, param) === valueOf(first, param),
       )
     )
       continue
-    if (LAYER_PARAM in values && !hasParam(units, node.unit, LAYER_PARAM)) continue
     const source = sources.get(name)
     if (source && source.model !== values[MODEL_PARAM]) continue
     const entries = Object.entries(values).filter(
       ([param, value]) =>
-        hasParam(units, node.unit, param) &&
         valueOf(node, param) !== value &&
         // 前処理のある入力を読むノードのリビジョンは, 前処理にそろえる (fillPretrained)
         !(source && param === 'revision'),
@@ -99,23 +119,28 @@ export function fillBase(
   return { ...spec, nodes }
 }
 
-/** 選んだモデルと層を入れる名前のノードのうち, 既製のモデルを読むもの (後ろの幅を合わせる元) */
+/** 選んだモデルと層を入れる名前のノードのうち, 入れられる部品のもの (後ろの幅を合わせる元) */
 export function baseBodies(
   spec: Spec,
   base: BaseLayer | null | undefined,
   units: Map<string, UnitSpec>,
 ): string[] {
-  return Object.keys(base?.params ?? {}).filter((name) => {
+  return Object.entries(base?.params ?? {}).flatMap(([name, values]) => {
     const node = spec.nodes[name]
-    return node !== undefined && hasParam(units, node.unit, MODEL_PARAM)
+    return node && takesBase(units, node.unit, values) ? [name] : []
   })
 }
 
-/** 学習済みの重みを読むノード (部分モデルの中も) */
-function weightNodes(
-  spec: Spec,
-  units: Map<string, UnitSpec>,
-): { name: string; node: NodeDef; inner: boolean }[] {
+/** ノードが, 引数の値で学習済みの重みを読むか (ML-ModelControl の loads_weights と同じ) */
+function loadsWeights(units: Map<string, UnitSpec>, node: NodeDef): boolean {
+  const unit = units.get(node.unit)
+  const defaults = Object.fromEntries((unit?.params ?? []).map((item) => [item.name, item.default]))
+  const values: Record<string, unknown> = { ...defaults, ...node.params }
+  return (unit?.weights_params ?? []).some((param) => Boolean(values[param]))
+}
+
+/** 学習済みの重みを読むノード (部分モデルの中のものは「部分モデル.ノード」の名前) */
+function weightNodes(spec: Spec, units: Map<string, UnitSpec>): { name: string; node: NodeDef }[] {
   const graphs = [
     { prefix: '', nodes: spec.nodes },
     ...Object.entries(spec.subgraphs ?? {}).map(([name, graph]) => ({
@@ -125,13 +150,8 @@ function weightNodes(
   ]
   return graphs.flatMap(({ prefix, nodes }) =>
     Object.entries(nodes)
-      .filter(
-        ([, node]) =>
-          (hasParam(units, node.unit, MODEL_PARAM) ||
-            (units.get(node.unit)?.weights_params?.length ?? 0) > 0) &&
-          node.params?.pretrained !== false,
-      )
-      .map(([name, node]) => ({ name: `${prefix}${name}`, node, inner: prefix !== '' })),
+      .filter(([, node]) => loadsWeights(units, node))
+      .map(([name, node]) => ({ name: `${prefix}${name}`, node })),
   )
 }
 
@@ -144,10 +164,10 @@ function readText(name: string, node: NodeDef): string {
 }
 
 /**
- * 選んだモデルと層が今の定義に入っていないときの通知 (入っているか, 比べる部品が無ければ null).
- * わざと変えたのかもしれないので, 知らせるだけで止めない
+ * 選んだモデルと層が今の定義に入っていないときの通知 (入っているか, 部品を 1 つも置いていなければ
+ * null). わざと変えたのかもしれないので, 知らせるだけで止めない
  *
- * @param opened - 開いてから保存していない雛形の定義 (雛形から始めていなければ null)
+ * @param opened - 開いた雛形の定義 (雛形から始めていなければ null)
  */
 export function baseNotice(
   spec: Spec,
@@ -159,6 +179,7 @@ export function baseNotice(
   if (plannedValues(spec, base, sources, units, opened).size > 0) {
     return {
       waiting: true,
+      restart: false,
       text:
         `問題の設定で選んだモデルと層は、${base.text} です。まだ定義に入っていません。` +
         '「データセットと学習のプロジェクト」の「入力と出力を作る」を押すと入ります。',
@@ -173,18 +194,27 @@ export function baseNotice(
         valueOf(node, LAYER_PARAM) === (values[LAYER_PARAM] ?? null),
     ),
   )
-  if (found.length === 0 || same) return null
+  if (same || Object.keys(spec.nodes).length === 0) return null
   const other = found
-    .map(({ name, inner }) => (inner ? undefined : sources.get(name)))
+    .map(({ name }) => sources.get(name))
     .find((source) => source && !chosen.some((values) => values[MODEL_PARAM] === source.model))
+  const fits = found.some(({ node }) =>
+    chosen.some((values) => takesBase(units, node.unit, values)),
+  )
+  const now =
+    found.length === 0
+      ? '今の定義には、学習済みの重みを読む部品がありません。'
+      : `今の定義では、${found.map(({ name, node }) => readText(name, node)).join('、')}使います。`
   const remedy = other
-    ? `データセットは ${other.model} の前処理で書き出してあるので、選んだモデルを使うなら、${STAGE_NAMES.data}の段階で書き出し直してください。`
-    : '選んだモデルと層を使うなら、「調整する」で部品の model_name と layer を直してください。'
+    ? `データセットは ${other.model} の前処理で書き出してあるので、選んだモデルを使うなら、${STAGE_NAMES.data}の段階で書き出し直してから、勧める雛形を開き直してください。`
+    : fits
+      ? '選んだモデルと層を使うなら、「調整する」で部品の model_name と layer を直すか、勧める雛形を開き直してください。'
+      : '選んだモデルと層を使うなら、勧める雛形を開き直してください。'
   return {
     waiting: false,
+    restart: !other,
     text:
       `問題の設定で選んだモデルと層は、${base.text} ですが、今の定義とは違います。` +
-      `今の定義では、${found.map(({ name, node }) => readText(name, node)).join('、')}使います。` +
-      `${remedy}わざと変えたのなら、このままで構いません。`,
+      `${now}${remedy}わざと変えたのなら、このままで構いません。`,
   }
 }

@@ -41,6 +41,7 @@ import {
 import { carriedText, useCarried } from './lib/carried'
 import {
   applyDatasetInputs,
+  baseDifference,
   datasetSummary,
   fillableExample,
   sameDefinition,
@@ -120,8 +121,8 @@ function Editor() {
     history.reset(placed)
     setBaseline(placed)
   }
-  // 開いてからどこにも保存していない同梱の例の定義 (他の定義を開いたか, 保存したら null). 問題の
-  // 設定で選んだモデルと層は, この定義のままのノードにだけ入れる (保存した値を戻さないため)
+  // 開いた同梱の例の定義 (他の定義を開いたら null). 問題の設定で選んだモデルと層は, この定義のままの
+  // ノードにだけ入れる (使う人の値を戻さないため). 例の値のまま保存しても, 後から入れられるように残す
   const [example, setExample] = useState<OpenedExample | null>(null)
   const opened = fillableExample(example, whole)
   // 最新の定義 (読み込みを待つ操作が, 待った後の定義を使うため)
@@ -1423,7 +1424,6 @@ function Editor() {
             history.replace((current) => ({ ...current, name: savedSpec.name }))
             setFileName(name)
             setSaved(JSON.stringify(savedSpec))
-            setExample(null)
           }}
           center={center}
           onSelect={setSelected}
@@ -1471,7 +1471,13 @@ function Editor() {
               ...applied.notes,
               ...template.notes,
             ]
-            notify(lines.join('. '))
+            // 選んだモデルと層との違いは, ダイアログの中にはいつも出している. 閉じた後の画面では,
+            // 問題を選んでいない間は通知の帯が無いので, ここに足す
+            const difference =
+              project === null
+                ? baseDifference(applied.spec, info, unitsFor(applied.spec), opened)
+                : null
+            notify([...lines, ...(difference ? [difference.text] : [])].join('. '))
             return { lines, applied: true, backTo: applied.backTo }
           }}
           network={network}
@@ -1486,7 +1492,6 @@ function Editor() {
           onProjectSaved={(path, savedSpec) => {
             // 書いた定義と同じ間は下書きに残さない. 画面の定義が属する問題の下書きは削除
             setProjectSaved({ spec: savedSpec, project: ownerScope(onScreen.current).project })
-            setExample(null)
             dropSavedDrafts()
             setSavedNotice({ text: `${short(path)} に保存しました。`, title: path })
             window.setTimeout(() => setSavedNotice(null), 3000)

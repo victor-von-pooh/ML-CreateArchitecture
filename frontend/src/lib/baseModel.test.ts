@@ -5,13 +5,22 @@ import {
   baseDifference,
   fillableExample,
   pretrainedBodies,
+  repeatedStepNotes,
   type DatasetInfo,
 } from './dataset'
 import { emptySpec, type NodeDef, type Spec, type UnitSpec } from './graph'
 import type { InferredShapes } from './subgraph'
 
-/** テスト用の部品の定義 (引数の名前と既定の値, 入力のポートの名前を持つ) */
-function unit(name: string, params: Record<string, unknown>, inputs = ['input']): UnitSpec {
+/** テスト用の部品の定義 (引数の名前と既定の値, 入出力のポートと, 学習済みの重みを読む引数の名前を持つ) */
+function unit(
+  name: string,
+  params: Record<string, unknown>,
+  {
+    inputs = ['input'],
+    outputs = ['output'],
+    weights = [],
+  }: { inputs?: string[]; outputs?: string[]; weights?: string[] } = {},
+): UnitSpec {
   const port = (item: string) => ({
     name: item,
     description: '',
@@ -34,7 +43,8 @@ function unit(name: string, params: Record<string, unknown>, inputs = ['input'])
       choices: null,
     })),
     inputs: inputs.map(port),
-    outputs: [port('output')],
+    outputs: outputs.map(port),
+    weights_params: weights,
     forward_params: [],
     extra_params: false,
     available: true,
@@ -44,12 +54,20 @@ function unit(name: string, params: Record<string, unknown>, inputs = ['input'])
 
 const LAYERED = { model_name: null, revision: 'main', layer: null, pretrained: true }
 
+/** 層の特徴と, まとめた特徴を出す部品の出力 */
+const FEATURES = { outputs: ['features', 'summary'], weights: ['pretrained'] }
+
 const units = new Map(
   [
-    unit('hf.AudioFeatures', { ...LAYERED, sampling_rate: null }),
-    unit('hf.TextFeatures', LAYERED),
-    unit('hf.AutoAudioModel', { model_name: null, revision: 'main', pretrained: true }),
-    unit('op.Stack', { dim: 0 }, ['xs']),
+    unit('hf.AudioFeatures', { ...LAYERED, sampling_rate: null }, FEATURES),
+    unit('hf.ImageFeatures', LAYERED, FEATURES),
+    unit('hf.TextFeatures', LAYERED, FEATURES),
+    // 層は選べるが, 前処理は部品の中で行わない (今の ML-ModelControl と同じ)
+    ...['hf.AutoAudioModel', 'hf.AutoVisionModel'].map((name) =>
+      unit(name, LAYERED, { outputs: ['last_hidden_state'], weights: ['pretrained'] }),
+    ),
+    unit('tv.Model', { name: null, weights: null }, { weights: ['weights'] }),
+    unit('op.Stack', { dim: 0 }, { inputs: ['xs'] }),
     unit('op.Scale', { factor: 1 }),
     unit('nn.BatchNorm1d', { num_features: null }),
     unit('nn.Linear', { in_features: null, out_features: null }),
@@ -69,7 +87,7 @@ function audioSpec(params: NodeDef['params'] = {}): Spec {
         params: { model_name: 'openai/whisper-base', sampling_rate: 16000, ...params },
         inputs: 'x',
       },
-      norm: { unit: 'nn.BatchNorm1d', params: { num_features: 512 }, inputs: 'backbone' },
+      norm: { unit: 'nn.BatchNorm1d', params: { num_features: 512 }, inputs: 'backbone:summary' },
       head: { unit: 'nn.Linear', params: { in_features: 512, out_features: 2 }, inputs: 'norm' },
     },
     outputs: { logits: 'head' },
@@ -99,7 +117,7 @@ const NARROW: InferredShapes = {
   nodes: {
     backbone: {
       status: 'ok',
-      outputs: { output: { kind: 'tensor', shape: [2, 384], dtype: 'float32' } },
+      outputs: { summary: { kind: 'tensor', shape: [2, 384], dtype: 'float32' } },
     },
   },
 }
@@ -136,7 +154,6 @@ describe('選んだモデルと層を雛形に入れる', () => {
       'backbone の layer を、問題の設定で選んだモデルと層に合わせて 3 にしました。',
     ])
     expect(notes).toContain('norm の num_features を、backbone の出力に合わせて 384 にしました。')
-    expect(notes.join('\n')).not.toContain('違います')
     expect(baseDifference(spec, AUDIO, units, null)).toBeNull()
   })
 
@@ -155,11 +172,14 @@ describe('選んだモデルと層を雛形に入れる', () => {
     const { spec, notes } = apply(audioSpec(), AUDIO, null)
     expect(spec.nodes.backbone).toEqual(audioSpec().nodes.backbone)
     expect(filledNotes(notes)).toEqual([])
-    expect(notes).toContain(
-      '問題の設定で選んだモデルと層は、openai/whisper-tiny の 3 番目の層の後 (層 3) ですが、今の定義とは違います。' +
+    expect(baseDifference(spec, AUDIO, units, null)).toEqual({
+      waiting: false,
+      restart: true,
+      text:
+        '問題の設定で選んだモデルと層は、openai/whisper-tiny の 3 番目の層の後 (層 3) ですが、今の定義とは違います。' +
         '今の定義では、backbone が openai/whisper-base の最後の層を使います。' +
-        '選んだモデルと層を使うなら、「調整する」で部品の model_name と layer を直してください。わざと変えたのなら、このままで構いません。',
-    )
+        '選んだモデルと層を使うなら、「調整する」で部品の model_name と layer を直すか、勧める雛形を開き直してください。わざと変えたのなら、このままで構いません。',
+    })
   })
 
   it.each([
@@ -186,29 +206,59 @@ describe('選んだモデルと層を雛形に入れる', () => {
     expect(baseDifference(spec, info, units, null)).toBeNull()
   })
 
-  it('部品に無い引数は書かない', () => {
-    const { layer: _, ...values } = AUDIO.base!.params.backbone!
-    const info = { ...AUDIO, base: { text: 'openai/whisper-tiny', params: { backbone: values } } }
-    const plain = audioSpec()
-    plain.nodes.backbone = {
-      unit: 'hf.AutoAudioModel',
-      params: { model_name: 'openai/whisper-base' },
-      inputs: 'x',
-    }
-    expect(apply(plain, info).spec.nodes.backbone!.params).toEqual({
-      model_name: 'openai/whisper-tiny',
-      revision: REVISION,
-    })
-  })
+  /** 雛形の本体を, 同じ名前の別の部品に替えた定義 */
+  function other(unit: string, params: NodeDef['params']): Spec {
+    const spec = audioSpec()
+    spec.nodes.backbone = { unit, params, inputs: 'x' }
+    return spec
+  }
 
-  it('層を選べない部品と, 名前の違うノードには何も入れない', () => {
-    const plain = audioSpec()
-    plain.nodes.backbone = {
-      unit: 'hf.AutoAudioModel',
-      params: { model_name: 'openai/whisper-base' },
-      inputs: 'x',
-    }
-    expect(apply(plain).spec.nodes.backbone).toEqual(plain.nodes.backbone)
+  /** 画像のモデルの記録 (周波数を持たない) */
+  const { sampling_rate: _rate, ...IMAGE_VALUES } = AUDIO.base!.params.backbone!
+
+  it.each([
+    [
+      '前処理を中で行わない部品',
+      'hf.AutoVisionModel',
+      { model_name: 'facebook/dinov2-small' },
+      IMAGE_VALUES,
+    ],
+    [
+      '入れる値の引数 (周波数) を持たない部品',
+      'hf.ImageFeatures',
+      { model_name: 'facebook/dinov2-small' },
+      AUDIO.base!.params.backbone!,
+    ],
+    [
+      'モデルの名前の引数を持たない部品',
+      'tv.Model',
+      { name: 'resnet18', weights: 'DEFAULT' },
+      IMAGE_VALUES,
+    ],
+  ])(
+    '%sには, 記録に層が無くても何も入れず, 雛形を開き直す案内にする',
+    (_name, unit, params, full) => {
+      const { layer: _, ...values } = full
+      for (const backbone of [full, values]) {
+        const info = { ...AUDIO, base: { text: 'openai/whisper-tiny', params: { backbone } } }
+        const opened = other(unit, params)
+        const { spec, notes } = apply(opened, info)
+        expect(spec.nodes.backbone).toEqual(opened.nodes.backbone)
+        // 選んだ層を入れない部品は, 後ろの幅を合わせる元にも, 幅を確認していない通知の元にもしない
+        expect(pretrainedBodies(spec, info, units)).toEqual([])
+        expect(notes.join('\n')).not.toContain('確認していません')
+        expect(spec.nodes.norm!.params).toEqual({ num_features: 512 })
+        const notice = baseDifference(spec, info, units, opened)
+        expect(notice?.waiting).toBe(false)
+        expect(notice?.text).toContain(
+          '使います。選んだモデルと層を使うなら、勧める雛形を開き直してください。わざと',
+        )
+        expect(notice?.text).not.toContain('model_name')
+      }
+    },
+  )
+
+  it('名前の違うノードには何も入れない', () => {
     const { backbone, ...rest } = audioSpec().nodes
     const renamed = { ...audioSpec(), nodes: { ...rest, encoder: backbone! } }
     const applied = apply(renamed)
@@ -266,7 +316,7 @@ describe('前処理をかけた入力と選んだモデルと層', () => {
         head: {
           unit: 'nn.Linear',
           params: { in_features: 768, out_features: 2 },
-          inputs: 'backbone',
+          inputs: 'backbone:summary',
         },
         text: {
           unit: 'op.Stack',
@@ -344,14 +394,66 @@ describe('前処理をかけた入力と選んだモデルと層', () => {
   })
 
   it('別のモデルの前処理をかけたデータセットでは, 層を入れず, 書き出し直す案内を出す', () => {
-    const { spec, notes } = apply(textSpec(), textInfo('bert-large-uncased', true))
+    const info = textInfo('bert-large-uncased', true)
+    const { spec } = apply(textSpec(), info)
     expect(spec.nodes.backbone!.params).toEqual({
       model_name: 'bert-large-uncased',
       revision: REVISION,
     })
-    expect(notes.join('\n')).toContain(
-      'データセットは bert-large-uncased の前処理で書き出してあるので、選んだモデルを使うなら、データの分析の段階で書き出し直してください。',
-    )
+    // 書き出し直して作り直すだけでは, 層が最後の層のままになる. 書き出し直す前に雛形を開き直しても入らない
+    expect(baseDifference(spec, info, units, textSpec())).toMatchObject({
+      waiting: false,
+      restart: false,
+      text: expect.stringContaining(
+        'データセットは bert-large-uncased の前処理で書き出してあるので、選んだモデルを使うなら、データの分析の段階で書き出し直してから、勧める雛形を開き直してください。',
+      ),
+    })
+    expect(
+      baseDifference(spec, textInfo('prajjwal1/bert-tiny', true), units, textSpec()),
+    ).toMatchObject({ waiting: false, restart: true })
+  })
+})
+
+describe('前処理を中で行う部品と, 前処理をかけた入力', () => {
+  const EXTRACTED: DatasetInfo = {
+    ...AUDIO,
+    inputs: [{ ...AUDIO.inputs[0]!, feature_extractor: { model: 'openai/whisper-base' } }],
+  }
+
+  it('選んだモデルと層は入れ, 前処理のモデルにはそろえず, 書き出し直す案内を出す', () => {
+    const { spec } = apply(audioSpec(), EXTRACTED)
+    expect(spec.nodes.backbone!.params).toEqual(AUDIO.base!.params.backbone)
+    expect(baseDifference(spec, EXTRACTED, units, null)).toBeNull()
+    expect(repeatedStepNotes(spec, EXTRACTED, units)).toEqual([
+      '入力 x は「既製のモデルの特徴の抽出」をかけて書き出してありますが、backbone (hf.AudioFeatures) は同じ前処理を中で行います。' +
+        '前処理が 2 度かかるので、学習が途中で止まるか、違う特徴を読みます。' +
+        'データの分析の段階で、「既製のモデルの特徴の抽出」を「長さの統一」に替え、データセットを書き出し直してください。',
+    ])
+  })
+
+  it('画像の部品では, 画像の前処理が重なるときだけ知らせる', () => {
+    const spec = audioSpec()
+    spec.nodes.backbone = { unit: 'hf.ImageFeatures', params: {}, inputs: 'same' }
+    spec.nodes.same = { unit: 'nn.Identity', inputs: 'x' }
+    expect(repeatedStepNotes(spec, EXTRACTED, units)).toEqual([])
+    const [item] = AUDIO.inputs
+    const image = { ...AUDIO, inputs: [{ ...item!, image_processor: { model: 'some/vit' } }] }
+    expect(repeatedStepNotes(spec, image, units)).toEqual([
+      expect.stringContaining('「既製のモデルの画像の前処理」を「画像のリサイズ」に替え'),
+    ])
+  })
+
+  it('前処理をかけていない入力, 前処理を中で行わない部品, 値を変えた入力では知らせない', () => {
+    expect(repeatedStepNotes(audioSpec(), AUDIO, units)).toEqual([])
+    const spec = audioSpec()
+    spec.nodes.backbone!.unit = 'hf.AutoAudioModel'
+    expect(repeatedStepNotes(spec, EXTRACTED, units)).toEqual([])
+    // この部品は, 今までどおり前処理のモデルにそろえる
+    expect(pretrainedBodies(spec, EXTRACTED, units)).toEqual(['backbone'])
+    const scaled = audioSpec()
+    scaled.nodes.backbone!.inputs = 'scale'
+    scaled.nodes.scale = { unit: 'op.Scale', params: { factor: 2 }, inputs: 'x' }
+    expect(repeatedStepNotes(scaled, EXTRACTED, units)).toEqual([])
   })
 })
 
@@ -359,6 +461,7 @@ describe('baseDifference', () => {
   it('開いた雛形にまだ入れていなければ, 入れる操作を案内する', () => {
     expect(baseDifference(audioSpec(), AUDIO, units, audioSpec())).toEqual({
       waiting: true,
+      restart: false,
       text:
         '問題の設定で選んだモデルと層は、openai/whisper-tiny の 3 番目の層の後 (層 3) です。まだ定義に入っていません。' +
         '「データセットと学習のプロジェクト」の「入力と出力を作る」を押すと入ります。',
@@ -377,9 +480,39 @@ describe('baseDifference', () => {
     }
   })
 
-  it('学習済みの重みを読む部品が無ければ何も出さない', () => {
+  it('記録に層が無い (最後の層) のに定義が別の層なら, 違いを知らせる', () => {
+    const { layer: _, ...values } = AUDIO.base!.params.backbone!
+    const info = { ...AUDIO, base: { text: 'openai/whisper-tiny', params: { backbone: values } } }
+    const chosen = { model_name: 'openai/whisper-tiny' }
+    expect(baseDifference(audioSpec(chosen), info, units, null)).toBeNull()
+    expect(baseDifference(audioSpec({ ...chosen, layer: 1 }), info, units, null)?.text).toContain(
+      'backbone が openai/whisper-tiny の層 1 を使います。',
+    )
+  })
+
+  it('モデルの名前を持たない部品の重みとも比べる', () => {
+    const spec = (params: NodeDef['params']): Spec => ({
+      ...emptySpec(),
+      nodes: { body: { unit: 'tv.Model', params, inputs: 'x' } },
+    })
+    const read = baseDifference(spec({ name: 'resnet18', weights: 'DEFAULT' }), AUDIO, units, null)
+    expect(read?.text).toContain('今の定義では、body が別の重み (tv.Model) を使います。')
+    // 重みを読まない設定では, 別の重みを使うと言わない
+    for (const params of [{ name: 'resnet18' }, { name: 'resnet18', weights: null }]) {
+      const { text } = baseDifference(spec(params), AUDIO, units, null)!
+      expect(text).not.toContain('別の重み')
+      expect(text).toContain(
+        '今の定義には、学習済みの重みを読む部品がありません。選んだモデルと層を使うなら、勧める雛形を開き直してください。',
+      )
+    }
+  })
+
+  it('学習済みの重みを読まない定義でも知らせ, 部品を置いていない定義では何も出さない', () => {
+    const same = { model_name: 'openai/whisper-tiny', layer: 3, pretrained: false }
+    expect(baseDifference(audioSpec(same), AUDIO, units, null)?.text).toContain(
+      '学習済みの重みを読む部品がありません',
+    )
     expect(baseDifference(emptySpec(), AUDIO, units, null)).toBeNull()
-    expect(baseDifference(audioSpec({ pretrained: false }), AUDIO, units, null)).toBeNull()
   })
 
   it('部分モデルの中の部品とも比べる', () => {

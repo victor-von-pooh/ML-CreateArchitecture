@@ -631,8 +631,8 @@ export interface paths {
          *         409, 定義を読めない場合は 422, 骨組みの約束に合わない所か, 列の
          *         予測でデータセットと形が合わない所か, 正解が文か部品の組の問題で
          *         最初の出力の形が合わない所か, 既製のモデルの名前と
-         *         リビジョンか, 音声の周波数がデータセットの前処理と違う所があり,
-         *         それぞれを飛ばす旗
+         *         リビジョンか, 音声の周波数がデータセットの前処理と違う所か, 前処理
+         *         が 2 度かかる所があり, それぞれを飛ばす旗
          *         (前の 3 つは accept_contract, 最後は accept_pretrained) が無い場合は
          *         409 (detail に画面の文 message, 種類 kind (contract,
          *         dataset か pretrained), 直す
@@ -1856,7 +1856,7 @@ export interface components {
             accept_contract: boolean;
             /**
              * Accept Pretrained
-             * @description 既製のモデルの名前かリビジョンか, 音声の周波数がデータセットの前処理と違っても書くか (偽なら, 違う所を detail の findings に付けて 409. 約束と形の確認は飛ばさない)
+             * @description 既製のモデルの名前かリビジョンか, 音声の周波数がデータセットの前処理と違うか, 前処理が 2 度かかっても書くか (偽なら, 合わない所を detail の findings に付けて 409. 約束と形の確認は飛ばさない)
              * @default false
              */
             accept_pretrained: boolean;

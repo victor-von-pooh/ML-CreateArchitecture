@@ -645,7 +645,40 @@ describe('既製のモデルの画像の前処理器で書き出したデータ�
 describe('問題の設定で選んだ公開のモデルと層', () => {
   type Defined = { nodes: Record<string, { params: Record<string, unknown> }> }
   const EXAMPLE = 'pretrained_layer_audio_classifier'
-  const BAND = '問題の設定で選んだモデルと層'
+  const CHOSEN = '問題の設定で選んだモデルと層'
+  const WAITING = 'まだ定義に入っていません。'
+  const DIFFERENT = '今の定義とは違います。'
+  const DATA = 'データセットから入力と出力を作る'
+  const SAVE = '学習のプロジェクトに保存'
+
+  /** 「直すところ」から本体のノードを選べるように, 確認の結果にエラーを入れるか */
+  let pickable = false
+  beforeEach(() => {
+    pickable = false
+  })
+
+  /** 本体のノードを選び, 層の欄に値を書く (前の値も確かめる) */
+  async function writeLayer(before: string, value: string) {
+    const fixes = await screen.findByRole('region', { name: '直すところ' })
+    fireEvent.click(within(fixes).getByRole('button', { name: /^backbone/ }))
+    const detail = await screen.findByRole('complementary', { name: '詳細' })
+    const layer = await within(detail).findByLabelText(/^layer/)
+    expect(layer).toHaveValue(before)
+    fireEvent.change(layer, { target: { value } })
+    fireEvent.blur(layer)
+    await waitFor(() => expect(band()).toHaveTextContent(DIFFERENT))
+  }
+
+  /** 画面の帯 (ダイアログの外. 出ていなければ null) */
+  const band = () =>
+    screen.queryAllByLabelText(CHOSEN).find((item) => item.role === 'status') ?? null
+
+  /** ダイアログの中の欄 */
+  const region = (dialog: HTMLElement, name: string) => within(dialog).getByRole('region', { name })
+
+  /** ダイアログの欄の中の, 選んだモデルと層の注意 */
+  const noteIn = (dialog: HTMLElement, name: string) =>
+    within(region(dialog, name)).findByRole('note', { name: CHOSEN })
 
   /** 音声の雛形 (本体, バッチ正規化, 全結合の頭) の定義. 入力の形はデータセットと同じ */
   const LAYER_TEMPLATE = {
@@ -658,7 +691,7 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
         params: { model_name: 'openai/whisper-base', sampling_rate: 16000 },
         inputs: 'x',
       },
-      norm: { unit: 'nn.BatchNorm1d', params: { num_features: 512 }, inputs: 'backbone' },
+      norm: { unit: 'nn.BatchNorm1d', params: { num_features: 512 }, inputs: 'backbone:summary' },
       head: {
         unit: 'nn.Linear',
         params: { in_features: 512, out_features: 2 },
@@ -683,10 +716,17 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
     },
   }
 
+  /** 選んだモデルと層を入れ, 後ろの幅をその出力に合わせた定義の, ノードの引数 */
+  const FILLED = {
+    backbone: { model_name: 'openai/whisper-tiny', layer: 3, sampling_rate: 16000 },
+    norm: { num_features: 384 },
+    head: { in_features: 384, out_features: 2 },
+  }
+
   /** 部品, 雛形, 選んだ層の形の推定 (幅は 384) に答える API */
   function stubLayers(inputs: DatasetInputs = WAVE_INPUTS, progress: StageProgress | number = 404) {
     const port = (name: string) => ({ name, description: '', optional: false, variadic: false })
-    const unit = (name: string, params: string[]) => ({
+    const unit = (name: string, params: string[], outputs = ['out']) => ({
       name,
       category: 'test',
       source: 'test',
@@ -694,7 +734,7 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
       params: params.map((param) => ({
         name: param,
         kind: 'int',
-        default: null,
+        default: param === 'pretrained' ? true : null,
         required: false,
         description: '',
         minimum: null,
@@ -702,7 +742,8 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
         choices: null,
       })),
       inputs: [port('input')],
-      outputs: [port('out')],
+      outputs: outputs.map(port),
+      weights_params: params.filter((param) => param === 'pretrained'),
       forward_params: [],
       extra_params: false,
       available: true,
@@ -714,7 +755,12 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
       const url = String(input)
       if (url.endsWith('/units')) {
         return Response.json([
-          unit('hf.AudioFeatures', ['model_name', 'revision', 'layer', 'sampling_rate']),
+          unit(
+            'hf.AudioFeatures',
+            ['model_name', 'revision', 'layer', 'sampling_rate', 'pretrained'],
+            ['features', 'summary'],
+          ),
+          unit('hf.AutoModel', ['model_name', 'revision', 'layer', 'pretrained']),
           unit('nn.BatchNorm1d', ['num_features']),
           unit('nn.Linear', ['in_features', 'out_features']),
         ])
@@ -728,13 +774,13 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
       }
       if (url.endsWith('/check')) {
         const { spec } = JSON.parse(String(init?.body)) as { spec: Defined }
-        if (spec.nodes.backbone?.params.layer !== 3) return Response.json(CHECKED)
-        const outputs = { out: { kind: 'tensor', shape: [2, 384], dtype: 'float32' } }
         const issue = { severity: 'error', code: 'odd', location: 'nodes.backbone' }
+        const issues = pickable ? [{ ...issue, node: 'backbone', message: 'backbone を選ぶ' }] : []
+        if (spec.nodes.backbone?.params.layer !== 3) return Response.json({ ...CHECKED, issues })
+        const outputs = { summary: { kind: 'tensor', shape: [2, 384], dtype: 'float32' } }
         return Response.json({
           ...CHECKED,
-          // 直すところからノードを選べるようにする
-          issues: [{ ...issue, node: 'backbone', message: 'backbone を選ぶ' }],
+          issues,
           nodes: { backbone: { status: 'ok', params: 0, trainable: 0, outputs } },
         })
       }
@@ -746,13 +792,24 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
     return fetchMock
   }
 
+  /** 前の問題「前の月」から引き継いだ定義 (雛形の値のまま) も答える API */
+  function stubCarried() {
+    const fetchMock = stubLayers()
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).includes('/problems/carried?')
+        ? Promise.resolve(Response.json({ name: '前の月', spec: LAYER_TEMPLATE, reason: null }))
+        : fetchMock(input, init),
+    )
+    return fetchMock
+  }
+
   /** 雛形を開いたダイアログと, 入力と出力の欄 */
-  async function openTemplate(inputs?: DatasetInputs) {
+  async function openTemplate(inputs?: DatasetInputs, props: Partial<StageAppProps> = {}) {
     const fetchMock = stubLayers(inputs)
-    renderStage({ project: 'aaaaaaaaaaaa' })
+    renderStage({ project: 'aaaaaaaaaaaa', ...props })
     const dialog = await openProjectDialog()
     await within(dialog).findByText(new RegExp(`雛形 ${EXAMPLE} を開きました`))
-    const data = within(dialog).getByRole('region', { name: 'データセットから入力と出力を作る' })
+    const data = region(dialog, DATA)
     await waitFor(() =>
       expect(within(data).getByRole('textbox', { name: 'データセットのフォルダ' })).toHaveValue(
         '/work/aaaaaaaaaaaa/outputs/dataset',
@@ -774,7 +831,9 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
   /** 画面の定義を学習のプロジェクトに保存し, 書いた定義のノードの引数を返す */
   async function savedParams(fetchMock: ReturnType<typeof stubApi>, dialog: HTMLElement) {
     const saving = await within(dialog).findByRole('group', { name: '保存先' })
-    fireEvent.click(within(saving).getByRole('button', { name: /この場所に保存|上書き/ }))
+    const button = within(saving).getByRole('button', { name: 'この場所に保存' })
+    await waitFor(() => expect(button).toBeEnabled())
+    fireEvent.click(button)
     await within(dialog).findByText(/に保存しました。$/)
     const put = fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT').at(-1)
     const { nodes } = (JSON.parse(String(put?.[1]?.body)) as { spec: Defined }).spec
@@ -784,82 +843,204 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
   it('雛形を開いて入力と出力を作ると, 選んだモデルと層が入り, 後ろの幅も合う', async () => {
     const { fetchMock, dialog, data } = await openTemplate()
     // 入力の形は初めからデータセットと同じだが, 値を入れるまでは済みにしない
-    expect(
-      await within(data).findByText(
-        '問題の設定で選んだモデルと層が、まだ定義に入っていません。「入力と出力を作る」を押すと入ります。',
-      ),
-    ).toBeInTheDocument()
+    const note = await noteIn(dialog, DATA)
+    expect(note).toHaveTextContent('openai/whisper-tiny の 3 番目の層の後 (層 3) です。')
+    expect(note).toHaveTextContent(`${WAITING}「データセットと学習のプロジェクト」の`)
+    // 「入力と出力を作る」で入るので, 雛形を開き直させない
+    expect(within(note).queryByRole('button')).toBeNull()
     expect(within(data).getByText('次')).toBeInTheDocument()
     expect(within(data).queryByText('済み')).toBeNull()
-    expect(screen.getByLabelText(BAND)).toHaveTextContent('まだ定義に入っていません')
+    expect(band()).toHaveTextContent(WAITING)
     await make(data)
     expect(
       within(data).getByText(
         'backbone の layer を、問題の設定で選んだモデルと層に合わせて 3 にしました。',
       ),
     ).toBeInTheDocument()
-    expect(within(data).queryByText(/まだ定義に入っていません/)).toBeNull()
-    expect(screen.queryByLabelText(BAND)).toBeNull()
-    expect(await savedParams(fetchMock, dialog)).toEqual({
-      backbone: { model_name: 'openai/whisper-tiny', layer: 3, sampling_rate: 16000 },
-      norm: { num_features: 384 },
-      head: { in_features: 384, out_features: 2 },
-    })
+    expect(within(dialog).queryByRole('note', { name: CHOSEN })).toBeNull()
+    expect(band()).toBeNull()
+    expect(await savedParams(fetchMock, dialog)).toEqual(FILLED)
+    expect(within(dialog).queryByRole('note', { name: CHOSEN })).toBeNull()
   })
 
   it('記録の無い問題では, 形が合えば初めから済みにし, 雛形の値のまま保存する', async () => {
     const { base: _, ...plain } = WAVE_INPUTS
     const { fetchMock, dialog, data } = await openTemplate(plain)
     await within(data).findByText('済み')
-    expect(screen.queryByLabelText(BAND)).toBeNull()
+    expect(screen.queryByLabelText(CHOSEN)).toBeNull()
     expect((await savedParams(fetchMock, dialog)).backbone).toEqual(
       LAYER_TEMPLATE.nodes.backbone.params,
     )
+    expect(screen.queryByLabelText(CHOSEN)).toBeNull()
   })
 
-  it('値を入れる前に保存した雛形には, 後から値を入れず, 違いを知らせる', async () => {
-    const { fetchMock, dialog, data } = await openTemplate()
-    await within(data).findByText(/まだ定義に入っていません/)
-    await savedParams(fetchMock, dialog)
-    expect(await screen.findByLabelText(BAND)).toHaveTextContent('今の定義とは違います')
+  it('例の値のまま保存しても, 入れる手順を済みにせず, 後から入れて保存し直せる', async () => {
+    const onStageChange = vi.fn()
+    const { fetchMock, dialog, data } = await openTemplate(undefined, {
+      onStageChange,
+      nextStage: 'train',
+    })
+    await noteIn(dialog, DATA)
+    const saving = region(dialog, SAVE)
+    expect(within(saving).queryByRole('note')).toBeNull()
+    expect((await savedParams(fetchMock, dialog)).backbone).toEqual(
+      LAYER_TEMPLATE.nodes.backbone.params,
+    )
+    // 保存とボタンは止めず, 同じ文をボタンの上にも出す. 次に押す緑のボタンは入れる方
+    const onward = within(saving).getByRole('button', { name: '学習・評価の段階へ' })
+    const note = await noteIn(dialog, SAVE)
+    expect(note).toHaveTextContent(WAITING)
+    expect(note.compareDocumentPosition(onward)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(await noteIn(dialog, DATA)).toHaveTextContent(WAITING)
+    expect(within(data).getByText('次')).toBeInTheDocument()
+    expect(within(data).queryByText('済み')).toBeNull()
+    const primary = () =>
+      within(dialog)
+        .getAllByRole('button')
+        .filter((item) => item.classList.contains('bg-primary-bg'))
+        .map((item) => item.textContent)
+    expect(primary()).toEqual(['入力と出力を作る'])
+    fireEvent.click(onward)
+    expect(onStageChange).toHaveBeenCalledWith('train')
+
+    // 後から入れると, 書いたファイルは今の定義でなくなる
     await make(data)
-    expect((await savedParams(fetchMock, dialog)).backbone).toEqual(
-      LAYER_TEMPLATE.nodes.backbone.params,
-    )
+    expect(within(dialog).queryByRole('note', { name: CHOSEN })).toBeNull()
+    expect(within(saving).queryByText('済み')).toBeNull()
+    expect(within(saving).getByText(/^保存した後に定義が変わりました。/)).toBeInTheDocument()
+    expect(within(saving).queryByRole('button', { name: '学習・評価の段階へ' })).toBeNull()
+    await waitFor(() => expect(primary()).toEqual(['この場所に保存']))
+    expect(await savedParams(fetchMock, dialog)).toEqual(FILLED)
+    await within(saving).findByText('済み')
+    expect(within(saving).queryByText(/^保存した後に定義が変わりました。/)).toBeNull()
+    await waitFor(() => expect(primary()).toEqual(['学習・評価の段階へ']))
   })
 
-  it('前の問題から引き継いだ定義には値を入れず, 違いを知らせる', async () => {
-    const base = stubLayers()
-    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
-      String(input).includes('/problems/carried?')
-        ? Promise.resolve(Response.json({ name: '前の月', spec: LAYER_TEMPLATE, reason: null }))
-        : base(input, init),
-    )
-    renderStage({ project: 'aaaaaaaaaaaa' })
+  it('前の問題から引き継いだ定義には値を入れず, 違いと雛形から始める道をダイアログの中に出す', async () => {
+    const fetchMock = stubCarried()
+    renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn(), nextStage: 'train' })
     const dialog = await openProjectDialog()
     await within(dialog).findByText(/前の問題「前の月」で選んだモデルの定義を開きました/)
-    expect(await screen.findByLabelText(BAND)).toHaveTextContent('今の定義とは違います')
-    await make(within(dialog).getByRole('region', { name: 'データセットから入力と出力を作る' }))
-    expect((await savedParams(base, dialog)).backbone).toEqual(LAYER_TEMPLATE.nodes.backbone.params)
+    // 形は初めから合うので済みになるが, 違いは読める
+    const note = await noteIn(dialog, DATA)
+    expect(note).toHaveTextContent(DIFFERENT)
+    expect(note).toHaveTextContent('backbone が openai/whisper-base の最後の層を使います。')
+    await within(region(dialog, DATA)).findByText('済み')
+    await make(region(dialog, DATA))
+    expect((await savedParams(fetchMock, dialog)).backbone).toEqual(
+      LAYER_TEMPLATE.nodes.backbone.params,
+    )
+    // 次の段階へのボタンのすぐ上にも出し, ボタンは止めない
+    const after = await noteIn(dialog, SAVE)
+    expect(after).toHaveTextContent(DIFFERENT)
+    expect(
+      within(region(dialog, SAVE)).getByRole('button', { name: '学習・評価の段階へ' }),
+    ).toBeEnabled()
+
+    // 勧める雛形から始めると, 選んだモデルと層を入れられる
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    fireEvent.click(within(after).getByRole('button', { name: `雛形 ${EXAMPLE} から始める` }))
+    await within(dialog).findByText(new RegExp(`雛形 ${EXAMPLE} を開きました`))
+    expect(await noteIn(dialog, DATA)).toHaveTextContent(WAITING)
+    await make(region(dialog, DATA))
+    expect(await savedParams(fetchMock, dialog)).toEqual(FILLED)
+  })
+
+  it('ボタンで開いた引き継いだ定義にも値を入れない', async () => {
+    recordedModels = { aaaaaaaaaaaa: { ...TEMPLATE, name: '記録した定義' } }
+    const fetchMock = stubCarried()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    renderStage({ project: 'aaaaaaaaaaaa' })
+    await screen.findByText(/この問題に記録した定義を開きました/)
+    const dialog = await openProjectDialog()
+    fireEvent.click(
+      await within(dialog).findByRole('button', { name: '前の問題のモデルの定義を開く' }),
+    )
+    await within(dialog).findByText(/前の問題「前の月」で選んだモデルの定義を開きました/)
+    expect(await noteIn(dialog, DATA)).toHaveTextContent(DIFFERENT)
+    await make(region(dialog, DATA))
+    expect((await savedParams(fetchMock, dialog)).backbone).toEqual(
+      LAYER_TEMPLATE.nodes.backbone.params,
+    )
+  })
+
+  it('問題を選ばずに開いた画面でも, ダイアログの中で違いを読める', async () => {
+    const fetchMock = stubLayers()
+    renderStage()
+    const dialog = await openProjectDialog()
+    const problems = await within(dialog).findByRole('list', {
+      name: '問題の設定の段階で保存した問題',
+    })
+    fireEvent.click(within(problems).getAllByRole('button')[0]!)
+    await within(dialog).findByText(new RegExp(`雛形 ${EXAMPLE} を開きました`))
+    expect(await noteIn(dialog, DATA)).toHaveTextContent(WAITING)
+    // 選んだ問題が無いので, 画面の帯は出ない
+    expect(band()).toBeNull()
+    await savedParams(fetchMock, dialog)
+    expect(await noteIn(dialog, SAVE)).toHaveTextContent(WAITING)
+    expect(within(region(dialog, DATA)).queryByText('済み')).toBeNull()
+  })
+
+  it('問題を選んでいない画面では, 入れられなかった違いを, 閉じた後の通知にも書く', async () => {
+    const other = structuredClone(WAVE_INPUTS)
+    other.base!.params = { encoder: other.base!.params.backbone! }
+    for (const project of [null, 'aaaaaaaaaaaa']) {
+      stubLayers(other)
+      renderStage({ project })
+      const dialog = await openProjectDialog()
+      if (project === null) {
+        const problems = await within(dialog).findByRole('list', {
+          name: '問題の設定の段階で保存した問題',
+        })
+        fireEvent.click(within(problems).getAllByRole('button')[0]!)
+      }
+      await within(dialog).findByText(new RegExp(`雛形 ${EXAMPLE} を開きました`))
+      await noteIn(dialog, DATA)
+      const data = region(dialog, DATA)
+      await make(data)
+      // ダイアログの中では, 作った結果に同じ文を重ねない
+      expect(within(data).getAllByText(new RegExp(DIFFERENT))).toHaveLength(1)
+      fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
+      await openAdjust()
+      const palette = screen.queryByRole('button', { name: '部品の一覧を開く' })
+      if (palette) fireEvent.click(palette)
+      const notice = await screen.findByText(/head の out_features を 2 にしました。/)
+      if (project === null) expect(notice).toHaveTextContent(DIFFERENT)
+      else expect(notice).not.toHaveTextContent(DIFFERENT)
+      cleanup()
+      window.localStorage.clear()
+    }
   })
 
   it('入れた後に層を例の値へ書き直したら, もう一度作っても戻さない', async () => {
+    pickable = true
     const sameModel = structuredClone(WAVE_INPUTS)
     sameModel.base!.params.backbone!.model_name = 'openai/whisper-base'
     const { fetchMock, dialog, data } = await openTemplate(sameModel)
+    await noteIn(dialog, DATA)
     await make(data)
     fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
-    const fixes = await screen.findByRole('region', { name: '直すところ' })
-    fireEvent.click(within(fixes).getByRole('button', { name: /^backbone/ }))
-    const detail = await screen.findByRole('complementary', { name: '詳細' })
-    const layer = await within(detail).findByLabelText(/^layer/)
-    expect(layer).toHaveValue('3')
-    fireEvent.change(layer, { target: { value: '' } })
-    fireEvent.blur(layer)
-    expect(await screen.findByLabelText(BAND)).toHaveTextContent('今の定義とは違います')
+    await writeLayer('3', '')
     const again = await openProjectDialog()
-    await make(within(again).getByRole('region', { name: 'データセットから入力と出力を作る' }))
+    await noteIn(again, DATA)
+    await make(region(again, DATA))
     expect((await savedParams(fetchMock, again)).backbone!.layer ?? null).toBeNull()
+  })
+
+  it('例の値のまま保存した後に書き直したノードにも, 値を入れない', async () => {
+    pickable = true
+    const { fetchMock, dialog } = await openTemplate()
+    await noteIn(dialog, DATA)
+    await savedParams(fetchMock, dialog)
+    fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
+    await writeLayer('', '1')
+    const again = await openProjectDialog()
+    await noteIn(again, DATA)
+    await make(region(again, DATA))
+    expect((await savedParams(fetchMock, again)).backbone).toEqual({
+      ...LAYER_TEMPLATE.nodes.backbone.params,
+      layer: 1,
+    })
   })
 
   it('雛形を開いたまま別の問題に替えても, その問題に記録した定義には値を入れない', async () => {
@@ -868,30 +1049,53 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
     const view = renderStage({ project: 'aaaaaaaaaaaa' })
     const dialog = await openProjectDialog()
     await within(dialog).findByText(new RegExp(`雛形 ${EXAMPLE} を開きました`))
-    expect(await screen.findByLabelText(BAND)).toHaveTextContent('まだ定義に入っていません')
+    await waitFor(() => expect(band()).toHaveTextContent(WAITING))
     switchProject(view, 'bbbbbbbbbbbb')
     await screen.findByText(/この問題に記録した定義を開きました/)
-    await waitFor(() =>
-      expect(screen.getByLabelText(BAND)).toHaveTextContent('今の定義とは違います'),
+    await waitFor(() => expect(band()).toHaveTextContent(DIFFERENT))
+  })
+
+  it('アプリの保存場所に例の値のまま保存しても待ち, 開き直した定義には値を入れない', async () => {
+    const { fetchMock, dialog } = await openTemplate()
+    fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
+    await openAdjust()
+    const answer = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.endsWith('/models') && !init?.method) {
+        return Response.json([{ name: 'mine', updated_at: '2026-01-03T00:00:00', description: '' }])
+      }
+      if (url.endsWith('/models/mine')) {
+        return Response.json({ name: 'mine', spec: { ...LAYER_TEMPLATE, name: 'mine' } })
+      }
+      return answer(input, init)
+    })
+    fireEvent.click(screen.getByRole('button', { name: /^保存/ }))
+    await screen.findByText(/^model に保存しました。/)
+    expect(band()).toHaveTextContent(WAITING)
+
+    // 保存した定義を開く
+    fireEvent.click(screen.getByRole('button', { name: '開く' }))
+    const opening = await screen.findByRole('dialog', { name: '定義を開く', hidden: true })
+    fireEvent.click(await within(opening).findByText('mine'))
+    await waitFor(() => expect(band()).toHaveTextContent(DIFFERENT))
+    const again = await openProjectDialog()
+    await noteIn(again, DATA)
+    await make(region(again, DATA))
+    expect((await savedParams(fetchMock, again)).backbone).toEqual(
+      LAYER_TEMPLATE.nodes.backbone.params,
     )
   })
 
-  it('アプリの保存場所に保存した雛形と, 戻した下書きには値を入れない', async () => {
+  it('戻した下書きには値を入れない', async () => {
     putDraft('aaaaaaaaaaaa', LAYER_TEMPLATE.nodes)
     vi.spyOn(window, 'confirm').mockReturnValue(true)
-    for (const leave of ['保存', '下書きを開く']) {
-      const { dialog } = await openTemplate()
-      fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
-      await openAdjust()
-      expect(screen.getByLabelText(BAND)).toHaveTextContent('まだ定義に入っていません')
-      const drafts = window.localStorage.getItem('ml-createarchitecture:drafts')!
-      fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${leave}`) }))
-      await waitFor(() =>
-        expect(screen.getByLabelText(BAND)).toHaveTextContent('今の定義とは違います'),
-      )
-      cleanup()
-      window.localStorage.setItem('ml-createarchitecture:drafts', drafts)
-    }
+    const { dialog } = await openTemplate()
+    fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
+    await openAdjust()
+    await waitFor(() => expect(band()).toHaveTextContent(WAITING))
+    fireEvent.click(screen.getByRole('button', { name: /^下書きを開く/ }))
+    await waitFor(() => expect(band()).toHaveTextContent(DIFFERENT))
   })
 
   it('同梱の例の一覧から開いた例にも入れられる', async () => {
@@ -899,38 +1103,55 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
     stubLayers()
     renderStage({ project: 'aaaaaaaaaaaa' })
     await inputsReceived()
-    expect(screen.queryByLabelText(BAND)).toBeNull()
+    expect(band()).toBeNull()
     fireEvent.click(await screen.findByRole('button', { name: '同梱の例から始める' }))
     fireEvent.click(await screen.findByRole('button', { name: new RegExp(EXAMPLE) }))
-    expect(await screen.findByLabelText(BAND)).toHaveTextContent('まだ定義に入っていません')
+    await waitFor(() => expect(band()).toHaveTextContent(WAITING))
   })
 
-  it('形も食い違う間は, 同じ操作の案内を重ねない', async () => {
+  it('形も食い違う間は, 画面の帯では同じ操作の案内を重ねない', async () => {
     const short = structuredClone(WAVE_INPUTS)
     short.inputs[0]!.dataset_shape = [null, 1, 48000]
-    const { data } = await openTemplate(short)
-    await within(data).findByText(/まだ定義に入っていません/)
+    const { dialog } = await openTemplate(short)
+    expect(await noteIn(dialog, DATA)).toHaveTextContent(WAITING)
     expect(await screen.findByText(/データセットの入力の形 x/)).toBeInTheDocument()
-    expect(screen.queryByLabelText(BAND)).toBeNull()
+    expect(band()).toBeNull()
   })
 
-  it('データセットを読み直している間は, 前に読んだ値と比べない', async () => {
+  it('データセットを読み直している間と, 読み直しに失敗した後は, 前に読んだ値と比べない', async () => {
     recordedModels = { aaaaaaaaaaaa: LAYER_TEMPLATE }
     const base = stubLayers()
     let open = () => undefined as void
     let gate: Promise<void> | null = null
+    let broken = false
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-      if (String(input).endsWith('/dataset/inputs')) await gate
-      return base(input, init)
+      if (!String(input).endsWith('/dataset/inputs')) return base(input, init)
+      await gate
+      return broken ? Response.json({ detail: '読めません' }, { status: 422 }) : base(input, init)
     })
+    const pause = () => (gate = new Promise<void>((resolve) => (open = resolve)))
     renderStage({ project: 'aaaaaaaaaaaa' })
-    expect(await screen.findByLabelText(BAND)).toBeInTheDocument()
-    gate = new Promise<void>((resolve) => (open = resolve))
+    await waitFor(() => expect(band()).not.toBeNull())
+    pause()
     // ダイアログを開くと読み直す
-    await openProjectDialog()
-    await waitFor(() => expect(screen.queryByLabelText(BAND)).toBeNull())
+    const dialog = await openProjectDialog()
+    await waitFor(() => expect(band()).toBeNull())
     open()
-    expect(await screen.findByLabelText(BAND)).toBeInTheDocument()
+    await waitFor(() => expect(band()).not.toBeNull())
+    await noteIn(dialog, DATA)
+
+    // 次の読み直しは失敗する
+    fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
+    broken = true
+    pause()
+    const again = await openProjectDialog()
+    await waitFor(() => expect(band()).toBeNull())
+    open()
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    expect(band()).toBeNull()
+    expect(within(again).queryByRole('note', { name: CHOSEN })).toBeNull()
   })
 
   it('前提が不足の間は, 違いを知らせない', async () => {
@@ -939,18 +1160,20 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
     renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn() })
     await screen.findByRole('region', { name: '前提が不足' })
     await inputsReceived()
-    expect(screen.queryByLabelText(BAND)).toBeNull()
+    expect(band()).toBeNull()
   })
 
   it('入れた値を元に戻すと, もう一度入れられる', async () => {
     const { fetchMock, dialog, data } = await openTemplate()
+    await noteIn(dialog, DATA)
     await make(data)
     fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
     await openAdjust()
     fireEvent.click(screen.getByRole('button', { name: '元に戻す' }))
-    expect(await screen.findByLabelText(BAND)).toHaveTextContent('まだ定義に入っていません')
+    await waitFor(() => expect(band()).toHaveTextContent(WAITING))
     const again = await openProjectDialog()
-    await make(within(again).getByRole('region', { name: 'データセットから入力と出力を作る' }))
+    await noteIn(again, DATA)
+    await make(region(again, DATA))
     expect((await savedParams(fetchMock, again)).backbone).toMatchObject({ layer: 3 })
   })
 
@@ -958,16 +1181,58 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
     recordedModels = { aaaaaaaaaaaa: LAYER_TEMPLATE }
     const fetchMock = stubLayers()
     renderStage({ project: 'aaaaaaaaaaaa' })
-    expect(await screen.findByLabelText(BAND)).toHaveTextContent(
-      'backbone が openai/whisper-base の最後の層を使います。',
+    await waitFor(() =>
+      expect(band()).toHaveTextContent('backbone が openai/whisper-base の最後の層を使います。'),
     )
     const dialog = await openProjectDialog()
-    const data = within(dialog).getByRole('region', { name: 'データセットから入力と出力を作る' })
+    await noteIn(dialog, DATA)
+    const data = region(dialog, DATA)
     await within(data).findByText('済み')
     await make(data)
     expect((await savedParams(fetchMock, dialog)).backbone).toEqual(
       LAYER_TEMPLATE.nodes.backbone.params,
     )
+  })
+
+  it('先にデータセットを書き出し直す間は, 雛形から始めるボタンを出さない', async () => {
+    const { nodes } = LAYER_TEMPLATE
+    const backbone = { ...nodes.backbone, unit: 'hf.AutoModel' }
+    recordedModels = { aaaaaaaaaaaa: { ...LAYER_TEMPLATE, nodes: { ...nodes, backbone } } }
+    const other = structuredClone(WAVE_INPUTS)
+    other.inputs[0]!.tokenizer = { model: 'other/words' }
+    for (const [inputs, buttons] of [
+      [WAVE_INPUTS, 1],
+      [other, 0],
+    ] as const) {
+      stubLayers(inputs)
+      renderStage({ project: 'aaaaaaaaaaaa' })
+      await screen.findByText(/この問題に記録した定義を開きました/)
+      const dialog = await openProjectDialog()
+      await within(dialog).findByRole('button', { name: `雛形 ${EXAMPLE} を開く` })
+      const note = await noteIn(dialog, DATA)
+      expect(note).toHaveTextContent(DIFFERENT)
+      expect(within(note).queryAllByRole('button')).toHaveLength(buttons)
+      cleanup()
+    }
+  })
+
+  it('前処理をかけたデータセットでは, 部品の中の前処理と重なることをダイアログの中で知らせる', async () => {
+    const extracted = structuredClone(WAVE_INPUTS)
+    extracted.inputs[0]!.feature_extractor = { model: 'openai/whisper-tiny' }
+    const { dialog } = await openTemplate(extracted)
+    const note = await within(region(dialog, DATA)).findByRole('note', {
+      name: 'データセットの前処理と重なる部品',
+    })
+    expect(note).toHaveTextContent('前処理が 2 度')
+    expect(note).toHaveTextContent(
+      '「既製のモデルの特徴の抽出」を「長さの統一」に替え、データセットを書き出し直してください。',
+    )
+    cleanup()
+    const plain = await openTemplate()
+    await noteIn(plain.dialog, DATA)
+    expect(
+      within(plain.dialog).queryByRole('note', { name: 'データセットの前処理と重なる部品' }),
+    ).toBeNull()
   })
 })
 
@@ -2265,6 +2530,42 @@ describe('StageApp', () => {
       expect(both).toMatch(again)
       expect(both).toContain('「入力と出力を作る」を押すと')
       expect(await refuse('nodes.backbone.model_name')).not.toMatch(again)
+      // 前処理が 2 度かかる所も, 入力と出力を作り直しても直らない
+      const repeated = /既製のモデルの前処理が 2 度かかります。データの分析の段階で/
+      const inner = await refuse('subgraphs.encoder.nodes.backbone.inputs')
+      expect(inner).toMatch(repeated)
+      expect(inner).not.toContain('「入力と出力を作る」を押すと')
+      const all = await refuse('nodes.a.inputs', 'nodes.b.sampling_rate', 'nodes.c.revision')
+      for (const text of [repeated, again, /「入力と出力を作る」を押すと/])
+        expect(all).toMatch(text)
+    })
+
+    it('前処理が 2 度かかる所だけなら, 見出しとボタンもそれに合わせる', async () => {
+      const refuse = (...ids: string[]) =>
+        Response.json(
+          {
+            detail: {
+              message: '2 度かかります。',
+              kind: 'pretrained',
+              findings: ids.map((id) => ({ level: 'error', id, message: `${id} が重なります。` })),
+            },
+          },
+          { status: 409 },
+        )
+      const alone = await saveToProject({}, (_accept, body) =>
+        body.accept_pretrained ? null : refuse('nodes.backbone.inputs'),
+      )
+      await within(alone.saving).findByRole('heading', { name: 'データセットの前処理と重なる部品' })
+      expect(within(alone.saving).getByText('前処理が 2 度')).toBeInTheDocument()
+      fireEvent.click(within(alone.saving).getByRole('button', { name: '直さずに保存' }))
+      await within(alone.saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
+      cleanup()
+      const both = await saveToProject({}, () =>
+        refuse('nodes.backbone.inputs', 'nodes.other.model_name'),
+      )
+      await within(both.saving).findByRole('heading', {
+        name: 'データセットの前処理と違う既製のモデル',
+      })
     })
 
     it('「そろえずに保存」は既製のモデルの比べだけを, 「失敗すると分かったうえで保存」は形の確認だけを飛ばす', async () => {

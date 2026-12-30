@@ -309,7 +309,7 @@ export function Toolbar({
   network: string | null
   /** 別の問題の物と知って保存すると決めた (画面の定義を選んだ問題の物にする) */
   onForeignAccept: () => void
-  /** 開いてから保存していない同梱の例の定義 (問題の設定で選んだモデルと層を入れる先. 無ければ null) */
+  /** 開いた同梱の例の定義 (問題の設定で選んだモデルと層を入れる先. 無ければ null) */
   opened: Spec | null
   /** 問題の設定の役割に合う雛形 (同梱の例か, 前の問題から引き継いだ定義) を開く */
   onTemplate: (spec: Spec, base: Spec, source: 'example' | 'carried') => boolean

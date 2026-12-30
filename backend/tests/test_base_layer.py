@@ -13,13 +13,14 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 from ml_modelcontrol import load_example
-from ml_modelcontrol.registry import get_unit
+from ml_modelcontrol.registry import describe_units, get_unit
 from samples import CLASSIFICATION_SAMPLE
 
 from ml_createarchitecture import project as project_module
 from ml_createarchitecture.app import create_app
 from ml_createarchitecture.project import (
     CARRYING_UNITS,
+    INNER_STEPS,
     DatasetBody,
     DatasetOutline,
     PretrainedRef,
@@ -28,16 +29,15 @@ from ml_createarchitecture.project import (
     dataset_outline,
     input_kind,
     pretrained_findings,
+    pretrained_message,
     quest_kind,
     read_dataset_inputs,
     recommended_example,
+    spec_graphs,
 )
 
-# 画面の側の, 値を変えない部品の一覧
-SCREEN = (
-    Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib"
-    / "graph.ts"
-)
+# 画面の側の, 値を変えない部品の一覧と, 前処理を中で行う部品の表を置く場所
+SCREEN = Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib"
 
 # 波形のままの音声の入力
 WAVE = {"name": "x", "shape": [None, 1, 80000], "dtype": "float32"}
@@ -212,6 +212,33 @@ def feature_spec(
     return spec
 
 
+def nested_spec(spec: dict[str, Any]) -> dict[str, Any]:
+    """
+    定義を部分モデル encoder に入れ, 本体の入力 x につないだ定義を作る関数
+
+    Parameters
+    ----------
+    spec: dict[str, Any]
+        部分モデルにする定義 (入力 x)
+
+    Returns
+    ----------
+    outer: dict[str, Any]
+        定義 (入力 x)
+    """
+    inner = {key: value for key, value in spec.items()
+             if key != "format_version"}
+    outer = {
+        "format_version": 1,
+        "inputs": spec["inputs"],
+        "nodes": {"body": {"unit": "sub.encoder", "inputs": "x"}},
+        "outputs": {"out": "body"},
+        "subgraphs": {"encoder": inner}
+    }
+
+    return outer
+
+
 def test_waveform_kind(dataset: Path) -> None:
     """
     元のデータが音声の 3 次元の入力だけを波形とすることを確かめる関数
@@ -378,11 +405,66 @@ def test_carrying_units() -> None:
     """
     found = re.search(
         r"CARRYING_UNITS: ReadonlySet<string> = new Set\(\[(.*?)\]\)",
-        SCREEN.read_text("utf-8"), re.DOTALL
+        (SCREEN / "graph.ts").read_text("utf-8"), re.DOTALL
     )
     assert found is not None
     assert set(re.findall(r"'([^']+)'", found.group(1))) == CARRYING_UNITS
     for name in CARRYING_UNITS:
+        assert get_unit(name).name == name
+
+
+def test_layer_units() -> None:
+    """
+    画面が選んだモデルと層を入れる部品を見分ける目印 (model_name と layer の
+    引数と, summary の出力) を, 前処理を中で行う部品と文の部品だけが持つ
+    ことを確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    layered = {
+        unit["name"]: {port["name"] for port in unit["outputs"]}
+        for unit in describe_units()
+        if {"model_name", "layer"} <= {
+            param["name"] for param in unit["params"]
+        }
+    }
+    if not layered:
+        pytest.skip("ML-ModelControl の部品が層を選べない")
+
+    # 層を選べても, 前処理を中で行わない部品がある
+    assert "hf.AutoVisionModel" in layered
+    assert {name for name, outputs in layered.items()
+            if "summary" in outputs} == {*INNER_STEPS, "hf.TextFeatures"}
+
+
+def test_inner_steps() -> None:
+    """
+    前処理を中で行う部品の表が画面と同じで, どれも登録された部品であることを
+    確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    found = re.search(
+        r"INNER_STEPS: [^=]+ = new Map\(\[(.*?)\n\]\)",
+        (SCREEN / "dataset.ts").read_text("utf-8"), re.DOTALL
+    )
+    assert found is not None
+    assert dict(
+        re.findall(r"\['([^']+)', '([^']+)'\]", found.group(1))
+    ) == INNER_STEPS
+    for name in INNER_STEPS:
         assert get_unit(name).name == name
 
 
@@ -405,21 +487,95 @@ def test_carried_inputs() -> None:
         "flat": {"unit": "op.Reshape", "inputs": {"input": "text"}},
         "text": {"unit": "op.Stack", "inputs": {"xs": ["ids", "mask"]}},
     }
-    assert carried_inputs(nodes, "body") == ["ids", "mask"]
+    graphs = spec_graphs({"nodes": nodes})
+    assert carried_inputs(graphs, None, "body") == ["ids", "mask"]
     nodes["text"]["unit"] = "op.Scale"
-    assert carried_inputs(nodes, "body") == []
-    assert carried_inputs(nodes, "text") == ["ids", "mask"]
+    assert carried_inputs(graphs, None, "body") == []
+    assert carried_inputs(graphs, None, "text") == ["ids", "mask"]
 
     loop = {
         "first": {"unit": "op.Stack", "inputs": {"xs": ["second", "ids"]}},
         "second": {"unit": "op.Reshape", "inputs": "first"},
     }
-    assert carried_inputs(loop, "first") == ["ids"]
+    graphs = spec_graphs({"nodes": loop})
+    assert carried_inputs(graphs, None, "first") == ["ids"]
 
     # 形の崩れたノードと入力
     odd = {"a": {"unit": "op.Stack", "inputs": {"xs": [3, "b", None]}},
            "b": "壊れた"}
-    assert carried_inputs(odd, "a") == []
+    assert carried_inputs(spec_graphs({"nodes": odd}), None, "a") == []
+
+
+def test_carried_inputs_nested() -> None:
+    """
+    部分モデルの中のノードが読む本体の入力を, 入れ子の部分モデルと, 値を
+    変えない部品を通ってもたどり, つないでいない入力は返さないことを確かめる
+    関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    # 入れ子の内側は入力が 1 つなので省略形, 外側は入力が 2 つなので名前で
+    # つなぐ
+    spec: dict[str, Any] = {
+        "nodes": {
+            "shaped": {"unit": "op.Reshape", "inputs": "x"},
+            "outer": {"unit": "sub.encoder",
+                      "inputs": {"wave": "shaped", "mask": "y"}},
+            "plain": {"unit": "nn.ReLU", "inputs": {"wave": "z"}},
+        },
+        "subgraphs": {
+            "encoder": {
+                "inputs": {"wave": {}, "mask": {}},
+                "nodes": {
+                    "first": {"unit": "nn.Identity", "inputs": "wave"},
+                    "inner": {"unit": "sub.reader", "inputs": "first"},
+                    "other": {"unit": "nn.ReLU", "inputs": "mask"},
+                },
+            },
+            "reader": {
+                "inputs": {"a": {}},
+                "nodes": {"body": {"unit": "hf.AudioFeatures",
+                                   "inputs": "a"}},
+            },
+            "unused": {
+                "inputs": {"x": {}},
+                "nodes": {"body": {"unit": "hf.AudioFeatures",
+                                   "inputs": "x"}},
+            },
+            "broken": "壊れた",
+        },
+    }
+    graphs = spec_graphs(spec)
+    assert list(graphs) == [None, "encoder", "reader", "unused"]
+    assert carried_inputs(graphs, "reader", "body") == ["x"]
+    assert carried_inputs(graphs, "encoder", "other") == ["y"]
+
+    # 使っていない部分モデルの入力は, 本体の同じ名前の入力ではない
+    assert carried_inputs(graphs, "unused", "body") == []
+
+    # 値を変える部品を間に置くか, 入力が 2 つなのに省略形ならたどらない
+    encoder = spec["subgraphs"]["encoder"]
+    encoder["nodes"]["first"]["unit"] = "nn.ReLU"
+    assert carried_inputs(graphs, "reader", "body") == []
+    encoder["nodes"]["first"]["unit"] = "nn.Identity"
+    spec["nodes"]["outer"]["inputs"] = "shaped"
+    assert carried_inputs(graphs, "reader", "body") == []
+
+    # 自分を使う崩れた部分モデルでも止まる
+    encoder["nodes"]["loop"] = {
+        "unit": "sub.encoder", "inputs": {"wave": "wave"}
+    }
+    assert carried_inputs(graphs, "reader", "body") == []
+
+    # 部分モデルが辞書でない定義
+    assert list(spec_graphs({"nodes": {}, "subgraphs": ["壊れた"]})) == [None]
+    assert spec_graphs({"nodes": ["壊れた"]}) == {}
 
 
 def test_stacked_text_findings() -> None:
@@ -478,13 +634,13 @@ def test_wave_rates(dataset: Path) -> None:
                           {"op": "resample", "rate": 24000}])
     assert dataset_outline(str(dataset)).rates == {"x": 24000}
 
-    # 周波数が分からなければ空
+    # 周波数が分からない入力
     for steps in ([], None, [{"op": "fix_length", "seconds": 5}],
                   [{"op": "resample"}], ["resample"]):
         write_steps(dataset, steps)
-        assert dataset_outline(str(dataset)).rates == {}, steps
+        assert dataset_outline(str(dataset)).rates == {"x": None}, steps
     (dataset / "recipe.yaml").unlink()
-    assert dataset_outline(str(dataset)).rates == {}
+    assert dataset_outline(str(dataset)).rates == {"x": None}
 
     # 特徴を取り出した入力と, 2 つの入力は波形でない
     write_steps(dataset, [{"op": "resample", "rate": 16000}])
@@ -495,6 +651,36 @@ def test_wave_rates(dataset: Path) -> None:
         {**WAVE, "feature_extractor": {"model": "openai/whisper-tiny"}}
     ]
     assert dataset_outline(str(dataset)).rates == {}
+
+
+def test_applied_steps(dataset: Path) -> None:
+    """
+    部品の中でも行うことのある既製のモデルの前処理を, 入力ごとに読むことを
+    確かめる関数
+
+    Parameters
+    ----------
+    dataset: Path
+        音声のデータセット (代わりの ML-EDA で読む)
+
+    Returns
+    ----------
+    None
+    """
+    assert dataset_outline(str(dataset)).applied == {}
+
+    # 文の番号の付け方は, 部品の中では行わない
+    info = sys.modules["ml_eda"].model_inputs(dataset)
+    ref = {"model": "some/model"}
+    info["inputs"][:] = [
+        {"name": "wave", "feature_extractor": ref},
+        {"name": "image", "image_processor": ref},
+        {"name": "ids", "tokenizer": ref},
+        {"name": "plain", "image_processor": None},
+    ]
+    assert dataset_outline(str(dataset)).applied == {
+        "wave": "feature_extractor", "image": "image_processor"
+    }
 
 
 def test_rate_findings() -> None:
@@ -513,11 +699,15 @@ def test_rate_findings() -> None:
     outline = DatasetOutline({}, rates={"x": 8000})
     found, warnings = pretrained_findings(outline, feature_spec())
     assert [item["id"] for item in found] == ["nodes.backbone.sampling_rate"]
-    assert "8000 Hz" in found[0]["message"]
-    assert "「リサンプリング」の周波数を 16000 にして" in found[0]["message"]
+    assert "8000 Hz の音声で書き出してあります" in found[0]["message"]
+    assert "backbone は 16000 Hz の音声を受け取ります" in found[0]["message"]
+    assert "「リサンプリング」の「標本化の周波数」を 16000 にして" in (
+        found[0]["message"]
+    )
+    assert "backbone の sampling_rate を 8000 にして" in found[0]["message"]
     assert warnings == []
 
-    # 同じ周波数, 分からない周波数, 重みを読まない部品は出さない
+    # 同じ周波数, 比べない入力, 重みを読まない部品は出さない
     for rates in ({"x": 16000}, {}):
         assert pretrained_findings(
             DatasetOutline({}, rates=rates), feature_spec()
@@ -546,13 +736,201 @@ def test_rate_findings() -> None:
     assert pretrained_findings(outline, linear) == ([], [])
 
 
+def test_unknown_rate() -> None:
+    """
+    書き出した周波数が分からない波形を, 周波数を受け取る部品が読むときだけ,
+    止めずに警告することを確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    outline = DatasetOutline({}, rates={"x": None})
+    for spec, name in ((feature_spec(), "backbone"),
+                       (nested_spec(feature_spec()),
+                        "部分モデル encoder の backbone")):
+        found, warnings = pretrained_findings(outline, spec)
+        assert found == [] and len(warnings) == 1
+        assert warnings[0].startswith(f"{name} は 16000 Hz の音声を")
+        assert "合っているかを確かめられません" in warnings[0]
+        assert "「標本化の周波数」を 16000 にして書き出し直す" in warnings[0]
+
+    # 重みを読まない部品と, 他の入力を読む部品
+    assert pretrained_findings(
+        outline, feature_spec({"pretrained": False})
+    ) == ([], [])
+    assert pretrained_findings(outline, feature_spec(source="y")) == ([], [])
+
+
+def test_nested_rate_findings() -> None:
+    """
+    部分モデルの中で波形を読む部品も, 直に置いたときと同じく周波数を比べる
+    ことを確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    outline = DatasetOutline({}, rates={"x": 8000})
+    spec = nested_spec(feature_spec())
+    found, warnings = pretrained_findings(outline, spec)
+    assert [item["id"] for item in found] == [
+        "subgraphs.encoder.nodes.backbone.sampling_rate"
+    ]
+    assert "部分モデル encoder の backbone は 16000 Hz" in (
+        found[0]["message"]
+    )
+    assert warnings == []
+    assert pretrained_findings(
+        DatasetOutline({}, rates={"x": 16000}), spec
+    ) == ([], [])
+
+    # 崩れたノードがあっても, 他のノードを比べる
+    spec["subgraphs"]["encoder"]["nodes"]["odd"] = "壊れた"
+    spec["nodes"]["odd"] = None
+    assert len(pretrained_findings(outline, spec)[0]) == 1
+
+
+@pytest.mark.parametrize(("unit", "step", "done", "instead"), [
+    ("hf.AudioFeatures", "feature_extractor",
+     "既製のモデルの特徴の抽出", "長さの統一"),
+    ("hf.ImageFeatures", "image_processor",
+     "既製のモデルの画像の前処理", "画像のリサイズ"),
+])
+def test_inner_findings(
+    unit: str, step: str, done: str, instead: str
+) -> None:
+    """
+    前処理をかけた入力を, 同じ前処理を中で行う部品につないだ所を, 直に置いて
+    も, 値を変えない部品を通っても, 部分モデルの中でも見つけ, 他の部品では
+    出さないことを確かめる関数
+
+    Parameters
+    ----------
+    unit: str
+        前処理を中で行う部品
+    step: str
+        入力にかけた前処理の項目
+    done: str
+        かけた手順の名前
+    instead: str
+        代わりに使う手順の名前
+
+    Returns
+    ----------
+    None
+    """
+    outline = DatasetOutline(
+        {"x": PretrainedRef(model="other/model")}, applied={"x": step}
+    )
+    spec = feature_spec()
+    node = spec["nodes"]["backbone"]
+    node["unit"] = unit
+    message = f"「{done}」を「{instead}」に替え、データセットを書き出し直して"
+
+    # 名前の違いは重ねて出さない (そろえても直らないため)
+    found, warnings = pretrained_findings(outline, spec)
+    assert [item["id"] for item in found] == ["nodes.backbone.inputs"]
+    assert message in found[0]["message"] and warnings == []
+    found, _ = pretrained_findings(outline, nested_spec(spec))
+    assert [item["id"] for item in found] == [
+        "subgraphs.encoder.nodes.backbone.inputs"
+    ]
+    assert "部分モデル encoder の backbone" in found[0]["message"]
+    spec["nodes"]["shaped"] = {"unit": "nn.Identity", "inputs": "x"}
+    node["inputs"] = "shaped"
+    assert len(pretrained_findings(outline, spec)[0]) == 1
+
+    # 重みを読まなくても, 前処理は中で行う
+    node["params"]["pretrained"] = False
+    assert len(pretrained_findings(outline, spec)[0]) == 1
+    node["params"].pop("pretrained")
+
+    # 値を変える部品の後ろと, 前処理をかけていない入力
+    spec["nodes"]["shaped"]["unit"] = "op.Scale"
+    assert pretrained_findings(outline, spec) == ([], [])
+    node["inputs"] = "x"
+    assert pretrained_findings(DatasetOutline({}), spec) == ([], [])
+
+    # 前処理を中で行わない部品は, 今までどおり名前を比べる
+    node["unit"] = "hf.AutoModel"
+    found, _ = pretrained_findings(outline, spec)
+    assert [item["id"] for item in found] == ["nodes.backbone.model_name"]
+
+    # 部分モデルの中に同じ名前の重なる部品があっても, 本体の名前は比べる
+    both = nested_spec(feature_spec())
+    both["subgraphs"]["encoder"]["nodes"]["backbone"]["unit"] = unit
+    both["nodes"]["backbone"] = node
+    found, _ = pretrained_findings(outline, both)
+    assert [item["id"] for item in found] == [
+        "subgraphs.encoder.nodes.backbone.inputs",
+        "nodes.backbone.model_name"
+    ]
+
+    # 本体にノードの無い定義は比べない
+    both["nodes"] = None
+    assert pretrained_findings(outline, both) == ([], [])
+
+    # 種類の違う前処理は, 2 度かかるとは言えない
+    other = {"feature_extractor": "image_processor",
+             "image_processor": "feature_extractor"}[step]
+    node["unit"] = unit
+    assert pretrained_findings(
+        DatasetOutline({}, applied={"x": other}), spec
+    ) == ([], [])
+
+
+def test_pretrained_message() -> None:
+    """
+    合わない所の種類ごとに, 件数と学習するとどうなるかを書くことを確かめる
+    関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    def listed(*ends: str) -> list[dict[str, Any]]:
+        return [{"id": f"nodes.body.{end}"} for end in ends]
+
+    bad = "エラーにはならずに予測だけが悪くなります。"
+    twice = "このまま学習すると、途中で止まるか、違う特徴を読みます。"
+    assert pretrained_message([]) == ""
+    assert pretrained_message(listed("model_name", "revision")) == (
+        "既製のモデルの名前かリビジョンが、データセットの前処理と違う所が 2 件"
+        f"あります。このまま学習すると、{bad}"
+    )
+    assert pretrained_message(listed("sampling_rate")) == (
+        "音声の周波数が、データセットの前処理と違う所が 1 件あります。"
+        f"このまま学習すると、{bad}"
+    )
+    assert pretrained_message(listed("inputs")) == (
+        f"既製のモデルの前処理が 2 度かかる所が 1 件あります。{twice}"
+    )
+    both = pretrained_message(listed("model_name", "sampling_rate", "inputs"))
+    assert "名前かリビジョン、または音声の周波数が、" in both
+    assert "違う所が 2 件" in both and "かかる所が 1 件" in both
+
+
 def test_save_other_rate(
     dataset: Path, tmp_path: Path, pathfinder_home: Path,
     monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    音声の周波数が違う定義の保存を, 種類 pretrained の 409 で断り, そろえずに
-    書く指定では書くことを確かめる関数
+    音声の周波数が違う定義と, 前処理が 2 度かかる定義の保存を, 種類
+    pretrained の 409 で断り, そろえずに書く指定では書き, 周波数が分からない
+    ときは書いて警告することを確かめる関数
 
     Parameters
     ----------
@@ -607,9 +985,30 @@ def test_save_other_rate(
     )
     assert response.status_code == 200, response.text
 
-    # 周波数が同じなら止めない
+    # 周波数が同じなら止めず, 分からなければ書いて警告する
     write_steps(dataset, [{"op": "resample", "rate": 16000}])
+    body["overwrite"] = True
+    response = client.put("/api/project/model", json=body)
+    assert response.status_code == 200, response.text
+    assert response.json()["warnings"] == []
+    write_steps(dataset, [{"op": "fix_length", "seconds": 5}])
+    response = client.put("/api/project/model", json=body)
+    assert response.status_code == 200, response.text
+    warnings = response.json()["warnings"]
+    assert len(warnings) == 1 and "確かめられません" in warnings[0]
+
+    # 特徴を取り出した入力
+    info = sys.modules["ml_eda"].model_inputs(dataset)
+    info["inputs"][0]["feature_extractor"] = {"model": "openai/whisper-tiny"}
+    response = client.put("/api/project/model", json=body)
+    assert response.status_code == 409, response.text
+    detail = response.json()["detail"]
+    assert detail["kind"] == "pretrained"
+    assert [item["id"] for item in detail["findings"]] == [
+        "nodes.backbone.inputs"
+    ]
+    assert "前処理が 2 度かかる所が 1 件" in detail["message"]
     response = client.put(
-        "/api/project/model", json={**body, "overwrite": True}
+        "/api/project/model", json={**body, "accept_pretrained": True}
     )
     assert response.status_code == 200, response.text

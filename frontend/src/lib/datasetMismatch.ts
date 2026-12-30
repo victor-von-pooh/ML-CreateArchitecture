@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { useApi, type DatasetInputs } from '../api/client'
 import type { BaseNotice } from './baseModel'
-import { baseDifference, contractInputs } from './dataset'
+import { baseDifference, contractInputs, repeatedStepNotes } from './dataset'
 import type { Spec, UnitSpec } from './graph'
 import { problemIdOf } from './stage'
 
@@ -69,6 +69,15 @@ function useDatasetInputs(dataset: string | null, problem: string | null) {
 }
 
 /**
+ * 読み終えたデータセットの入力 (データセットが無いか, 読めなければ null). 読み直している間も null に
+ * する (useDatasetMatch と同じ)
+ */
+function useSettledInputs(dataset: string | null, problem: string | null): DatasetInputs | null {
+  const { data, isError, isFetching } = useDatasetInputs(dataset, problem)
+  return isError || isFetching ? null : (data ?? null)
+}
+
+/**
  * データセットの入力の形を読み, 定義の入力と比べる. dataset はデータセットの場所,
  * problem は問題の設定のファイル (読み方を問題から決めるため. 無ければ null)
  */
@@ -88,8 +97,8 @@ export function useDatasetMatch(
 
 /**
  * 問題の設定で選んだ公開のモデルと層が, 今の定義に入っていないときの通知 (選んでいないか, 入って
- * いるか, 読めなければ null). dataset と problem は useDatasetMatch と同じ. opened は開いてから
- * 保存していない雛形の定義 (雛形から始めていなければ null)
+ * いるか, 読めなければ null). dataset と problem は useDatasetMatch と同じ. opened は開いた雛形の定義
+ * (雛形から始めていなければ null)
  */
 export function useBaseNotice(
   dataset: string | null,
@@ -98,10 +107,22 @@ export function useBaseNotice(
   units: Map<string, UnitSpec>,
   opened: Spec | null,
 ): BaseNotice | null {
-  const inputs = useDatasetInputs(dataset, problem)
-  // 読み直している間は比べない (useDatasetMatch と同じ)
-  if (dataset === null || !inputs.data || inputs.isError || inputs.isFetching) return null
-  return baseDifference(spec, inputs.data, units, opened)
+  const inputs = useSettledInputs(dataset, problem)
+  return inputs && baseDifference(spec, inputs, units, opened)
+}
+
+/**
+ * データセットの前処理が, 部品の中の前処理と重なって 2 度かかるときの通知 (無いか, 読めなければ空).
+ * dataset と problem は useDatasetMatch と同じ
+ */
+export function useRepeatedSteps(
+  dataset: string | null,
+  problem: string | null,
+  spec: Spec,
+  units: Map<string, UnitSpec>,
+): string[] {
+  const inputs = useSettledInputs(dataset, problem)
+  return inputs ? repeatedStepNotes(spec, inputs, units) : []
 }
 
 /**
