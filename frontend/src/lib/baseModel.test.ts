@@ -426,7 +426,7 @@ describe('前処理を中で行う部品と, 前処理をかけた入力', () =>
     expect(baseDifference(spec, EXTRACTED, units, null)).toBeNull()
     expect(repeatedStepNotes(spec, EXTRACTED, units)).toEqual([
       '入力 x は「既製のモデルの特徴の抽出」をかけて書き出してありますが、backbone (hf.AudioFeatures) は同じ前処理を中で行います。' +
-        '前処理が 2 度かかるので、学習が途中で止まるか、違う特徴を読みます。' +
+        '前処理が 2 度かかります。学習が途中で止まるか、違う特徴を読むことがあります。' +
         'データの分析の段階で、「既製のモデルの特徴の抽出」を「長さの統一」に替え、データセットを書き出し直してください。',
     ])
   })

@@ -6674,7 +6674,7 @@ def inner_findings(
             "level": "error", "id": f"{where.path}.inputs",
             "message": f"入力 {source} は「{done}」をかけて書き出してあり"
             f"ますが、{where.label} ({unit}) は同じ前処理を中で行います。"
-            "前処理が 2 度かかるので、学習が途中で止まるか、違う特徴を読み"
+            "前処理が 2 度かかります。学習が途中で止まるか、違う特徴を読むことがあり"
             f"ます。データの分析の段階で、「{done}」を「{instead}」に替え、"
             "データセットを書き出し直してください。"
         }
@@ -6889,7 +6889,7 @@ def pretrained_message(found: list[dict[str, Any]]) -> str:
     if twice:
         text += (
             f"既製のモデルの前処理が 2 度かかる所が {twice} 件あります。"
-            "このまま学習すると、途中で止まるか、違う特徴を読みます。"
+            "このまま学習すると、途中で止まるか、違う特徴を読むことがあります。"
         )
 
     return text

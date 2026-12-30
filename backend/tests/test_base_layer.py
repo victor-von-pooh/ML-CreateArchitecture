@@ -905,7 +905,7 @@ def test_pretrained_message() -> None:
         return [{"id": f"nodes.body.{end}"} for end in ends]
 
     bad = "エラーにはならずに予測だけが悪くなります。"
-    twice = "このまま学習すると、途中で止まるか、違う特徴を読みます。"
+    twice = "このまま学習すると、途中で止まるか、違う特徴を読むことがあります。"
     assert pretrained_message([]) == ""
     assert pretrained_message(listed("model_name", "revision")) == (
         "既製のモデルの名前かリビジョンが、データセットの前処理と違う所が 2 件"

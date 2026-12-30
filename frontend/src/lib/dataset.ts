@@ -943,7 +943,7 @@ export function repeatedStepNotes(
     const [done, instead] = REPLACED_STEPS[step]
     return [
       `入力 ${input} は「${done}」をかけて書き出してありますが、${node} (${unit}) は同じ前処理を中で行います。` +
-        `前処理が 2 度かかるので、学習が途中で止まるか、違う特徴を読みます。${STAGE_NAMES.data}の段階で、` +
+        `前処理が 2 度かかります。学習が途中で止まるか、違う特徴を読むことがあります。${STAGE_NAMES.data}の段階で、` +
         `「${done}」を「${instead}」に替え、データセットを書き出し直してください。`,
     ]
   })
