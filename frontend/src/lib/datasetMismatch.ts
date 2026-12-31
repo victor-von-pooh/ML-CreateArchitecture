@@ -55,6 +55,11 @@ export type DatasetMatch =
   /** 形が違う (text は通知の文) */
   | { status: 'mismatch'; text: string }
 
+/** データセットの入力を読んだ結果の置き場所の名前 (引数は useDatasetInputs と同じ) */
+export function datasetInputsKey(dataset: string | null, problem: string | null) {
+  return ['dataset-inputs', dataset, problem] as const
+}
+
 /**
  * データセットの入力を読む. dataset はデータセットの場所 (無ければ読まない), problem は問題の設定の
  * ファイル (読み方を問題から決めるため. 無ければ null)
@@ -62,7 +67,7 @@ export type DatasetMatch =
 function useDatasetInputs(dataset: string | null, problem: string | null) {
   const api = useApi()
   return useQuery({
-    queryKey: ['dataset-inputs', dataset, problem],
+    queryKey: datasetInputsKey(dataset, problem),
     queryFn: () => api.datasetInputs(dataset ?? '', problem),
     enabled: dataset !== null,
     retry: false,
@@ -88,9 +93,12 @@ export function useDatasetMatch(
   spec: Spec,
 ): DatasetMatch {
   const inputs = useDatasetInputs(dataset, problem)
-  if (dataset === null || inputs.isError) return { status: 'none' }
-  // 読み直している間も比べない (データセットを作り直した後に, 前の形で食い違いを出さないため)
-  if (!inputs.data || inputs.isFetching) return { status: 'loading' }
+  if (dataset === null) return { status: 'none' }
+  // 読み直している間も比べない (データセットを作り直した後に, 前の形で食い違いを出さないため).
+  // 前に読めなかった後の読み直しも同じなので, 読めなかったかより先に見る
+  if (inputs.isFetching) return { status: 'loading' }
+  if (inputs.isError) return { status: 'none' }
+  if (!inputs.data) return { status: 'loading' }
   if (Object.keys(spec.inputs).length === 0) return { status: 'none' }
   const text = datasetMismatch(spec, inputs.data)
   return text === null ? { status: 'match' } : { status: 'mismatch', text }

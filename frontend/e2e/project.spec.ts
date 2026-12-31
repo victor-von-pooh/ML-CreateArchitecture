@@ -75,11 +75,12 @@ async function expectBlocked(dialog: Locator, file: string) {
     .getByRole('region', { name: '学習のプロジェクトに保存' })
     .getByRole('group', { name: '保存先' })
     .getByRole('button', { name: 'この場所に保存' })
-  // データセットの入力を読んでから比べるので, 読み込みを待つ
-  await expect(button).toBeDisabled({ timeout: 20_000 })
+  // データセットの入力を読んでから比べるので, 読み込みを待つ (読んでいる間は別の理由で押せない)
   await expect(button).toHaveAccessibleDescription(
     'データセットと入力の形が合わないので、このまま保存すると学習が失敗します。先に「入力と出力を作る」を押してください。',
+    { timeout: 20_000 },
   )
+  await expect(button).toBeDisabled()
   // 入力と出力を作る手順に, 合わないことを出す
   await expect(
     dialog.getByRole('region', { name: 'データセットから入力と出力を作る' }),

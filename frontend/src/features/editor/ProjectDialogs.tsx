@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { hashKey, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { ClipboardList, FlaskConical, History, LayoutTemplate } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -20,7 +20,12 @@ import { PlaceDetails } from '../../components/PlaceDetails'
 import { Badge, Button, Dialog, ErrorBox, Spinner, type BadgeTone } from '../../components/ui'
 import { notCarriedText, readCarried, type CarriedRead } from '../../lib/carried'
 import type { BaseNotice } from '../../lib/baseModel'
-import { useBaseNotice, useDatasetMatch, useRepeatedSteps } from '../../lib/datasetMismatch'
+import {
+  datasetInputsKey,
+  useBaseNotice,
+  useDatasetMatch,
+  useRepeatedSteps,
+} from '../../lib/datasetMismatch'
 import { useProgressChange } from '../../lib/progress'
 import {
   applyDatasetInputs,
@@ -707,10 +712,18 @@ function DatasetSection({
             read.mutate(
               { target: path.trim(), from: problem },
               {
-                onSuccess: ({ info, template }) => {
+                onSuccess: ({ info, template }, { target, from }) => {
                   remember(DATASET_KEY, info.path)
-                  // 形の比べに使うデータセットの入力も読み直す (作り直したデータセットの形で比べるため)
-                  void queryClient.invalidateQueries({ queryKey: ['dataset-inputs'] })
+                  // 形の比べに使うデータセットの入力も新しくする (作り直したデータセットの形で比べるため).
+                  // 今読んだ場所は読んだ結果をそのまま使い, もう一度読み終わるまで保存を待たせない. 前から
+                  // 読んでいる途中なら取り消す (後で終わって, 古い形で置き換えないため)
+                  const key = datasetInputsKey(target, from)
+                  void queryClient.cancelQueries({ queryKey: key, exact: true })
+                  queryClient.setQueryData(key, info)
+                  void queryClient.invalidateQueries({
+                    queryKey: ['dataset-inputs'],
+                    predicate: ({ queryHash }) => queryHash !== hashKey(key),
+                  })
                   const applied = onApply(info, template)
                   setResult(applied)
                   if (applied.applied) onDone()
@@ -1845,15 +1858,19 @@ export function ProjectDialog({
     staleTime: Infinity,
   })
   const misfits = fitting && fit.data ? misfitsOf(fit.data, spec) : []
-  // 形の合わない定義は, 学習が必ず失敗するので保存させない (保存先の確認は止めない)
+  // 形の合わない定義は, 学習が必ず失敗するので保存させない (保存先の確認は止めない). データセットを
+  // 読んでいる間も, 合うかがまだ分からないので保存させない (読み終わりとボタンを押すのが重なって,
+  // 押したことが消えることも無くすため). 読めなければ止めない
   const blocked =
-    match.status === 'mismatch'
-      ? 'データセットと入力の形が合わないので、このまま保存すると学習が失敗します。先に「入力と出力を作る」を押してください。'
-      : fitting && fit.isPending
-        ? 'モデルの中で合わない所が無いかを確認しています。'
-        : misfits.length > 0
-          ? 'モデルの中に合わない所があるので、このまま保存すると学習が失敗します。上で、直すか、雛形から始めるかを選んでください。'
-          : null
+    match.status === 'loading'
+      ? 'データセットと入力の形が合うかを確認しています。合えば「この場所に保存」を押せるようになります。'
+      : match.status === 'mismatch'
+        ? 'データセットと入力の形が合わないので、このまま保存すると学習が失敗します。先に「入力と出力を作る」を押してください。'
+        : fitting && fit.isPending
+          ? 'モデルの中で合わない所が無いかを確認しています。無ければ「この場所に保存」を押せるようになります。'
+          : misfits.length > 0
+            ? 'モデルの中に合わない所があるので、このまま保存すると学習が失敗します。上で、直すか、雛形から始めるかを選んでください。'
+            : null
   const load = useMutation({
     mutationFn: ({
       example,
