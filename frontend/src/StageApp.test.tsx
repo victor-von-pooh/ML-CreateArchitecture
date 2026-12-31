@@ -435,7 +435,7 @@ describe('データセットの入力の形の食い違い', () => {
       const save = within(saving).getByRole('button', { name: 'この場所に保存' })
       expect(save).toBeDisabled()
       expect(save).toHaveAccessibleDescription(
-        'データセットと入力の形が合うかを確認しています。終わると「この場所に保存」を押せます。',
+        'データセットと入力の形が合うかを確認しています。合えば「この場所に保存」を押せるようになります。',
       )
       fireEvent.click(save)
       open()
@@ -446,6 +446,34 @@ describe('データセットの入力の形の食い違い', () => {
       expect(vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
     },
   )
+
+  it('前に読めなかった後の読み直しの間も, 保存を止める', async () => {
+    const { dialog } = await openWithRecorded(IMAGE_INPUTS)
+    const save = (from: HTMLElement) =>
+      within(from).findByRole('button', { name: 'この場所に保存' })
+    const reopen = async (from: HTMLElement) => {
+      fireEvent.click(within(from).getByRole('button', { name: '閉じる' }))
+      return save(await openProjectDialog())
+    }
+    const answer = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation(async (input, init) =>
+      String(input).endsWith('/dataset/inputs')
+        ? new Response(JSON.stringify({ detail: '読めません' }), { status: 422 })
+        : answer(input, init),
+    )
+    const failed = await reopen(dialog)
+    await waitFor(() => expect(failed).toBeEnabled())
+    let open = () => undefined as void
+    inputsGate = new Promise<void>((resolve) => (open = resolve))
+    vi.mocked(fetch).mockImplementation(answer)
+    const again = await reopen(screen.getByRole('dialog', { hidden: true }))
+    expect(again).toBeDisabled()
+    expect(again).toHaveAccessibleDescription(/^データセットと入力の形が合うかを確認しています。/)
+    open()
+    await waitFor(() =>
+      expect(again).toHaveAccessibleDescription(/^データセットと入力の形が合わないので、/),
+    )
+  })
 
   it('ダイアログを開き直しても, 定義の入力がデータセットと合えば入力と出力の手順を済みにする', async () => {
     const { dialog, saving, data } = await openWithRecorded({
@@ -910,6 +938,18 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
     expect(band()).toBeNull()
     expect(await savedParams(fetchMock, dialog)).toEqual(FILLED)
     expect(within(dialog).queryByRole('note', { name: CHOSEN })).toBeNull()
+  })
+
+  it('入力と出力を作った後は, 同じデータセットをもう一度読まずに保存できる', async () => {
+    const { fetchMock, dialog, data } = await openTemplate()
+    const reads = () =>
+      fetchMock.mock.calls.filter(([input]) => String(input).endsWith('/dataset/inputs')).length
+    const save = within(dialog).getByRole('button', { name: 'この場所に保存' })
+    await waitFor(() => expect(save).toBeEnabled())
+    const before = reads()
+    await make(data)
+    await waitFor(() => expect(save).toBeEnabled())
+    expect(reads()).toBe(before + 1)
   })
 
   it('記録の無い問題では, 形が合えば初めから済みにし, 雛形の値のまま保存する', async () => {
