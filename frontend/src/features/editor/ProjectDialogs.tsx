@@ -715,8 +715,10 @@ function DatasetSection({
                 onSuccess: ({ info, template }, { target, from }) => {
                   remember(DATASET_KEY, info.path)
                   // 形の比べに使うデータセットの入力も新しくする (作り直したデータセットの形で比べるため).
-                  // 今読んだ場所は読んだ結果をそのまま使い, もう一度読み終わるまで保存を待たせない
+                  // 今読んだ場所は読んだ結果をそのまま使い, もう一度読み終わるまで保存を待たせない. 前から
+                  // 読んでいる途中なら取り消す (後で終わって, 古い形で置き換えないため)
                   const key = datasetInputsKey(target, from)
+                  void queryClient.cancelQueries({ queryKey: key, exact: true })
                   queryClient.setQueryData(key, info)
                   void queryClient.invalidateQueries({
                     queryKey: ['dataset-inputs'],

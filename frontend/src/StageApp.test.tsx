@@ -952,6 +952,48 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
     expect(reads()).toBe(before + 1)
   })
 
+  it('読んでいる途中に入力と出力を作ると, 作った形と比べ, 後で終わった古い読みで置き換えない', async () => {
+    let open = () => undefined as void
+    inputsGate = new Promise<void>((resolve) => (open = resolve))
+    const old = WAVE_INPUTS.inputs.map((item) => ({
+      ...item,
+      shape: [2, 1, 40000],
+      dataset_shape: [null, 1, 40000],
+    }))
+    const { fetchMock, dialog, data } = await openTemplate({ ...WAVE_INPUTS, inputs: old })
+    // 読んでいる間に, データセットを作り直した
+    const answer = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation(async (input, init) =>
+      String(input).endsWith('/dataset/inputs') ? Response.json(WAVE_INPUTS) : answer(input, init),
+    )
+    await make(data)
+    const save = within(dialog).getByRole('button', { name: 'この場所に保存' })
+    await waitFor(() => expect(save).toBeEnabled())
+    open()
+    await inputsReceived()
+    expect(save).toBeEnabled()
+  })
+
+  it('記録と違う場所から入力と出力を作ると, 形を比べる記録の場所も読み直す', async () => {
+    const { fetchMock, dialog, data } = await openTemplate()
+    const reads = (path: string) =>
+      fetchMock.mock.calls.filter(
+        ([input, init]) =>
+          String(input).endsWith('/dataset/inputs') &&
+          (JSON.parse(String(init?.body)) as { path: string }).path === path,
+      ).length
+    const save = within(dialog).getByRole('button', { name: 'この場所に保存' })
+    await waitFor(() => expect(save).toBeEnabled())
+    const before = reads('/work/aaaaaaaaaaaa/outputs/dataset')
+    fireEvent.change(within(data).getByRole('textbox', { name: 'データセットのフォルダ' }), {
+      target: { value: '/work/other/dataset' },
+    })
+    await make(data)
+    await waitFor(() => expect(save).toBeEnabled())
+    expect(reads('/work/other/dataset')).toBe(1)
+    expect(reads('/work/aaaaaaaaaaaa/outputs/dataset')).toBe(before + 1)
+  })
+
   it('記録の無い問題では, 形が合えば初めから済みにし, 雛形の値のまま保存する', async () => {
     const { base: _, ...plain } = WAVE_INPUTS
     const { fetchMock, dialog, data } = await openTemplate(plain)
