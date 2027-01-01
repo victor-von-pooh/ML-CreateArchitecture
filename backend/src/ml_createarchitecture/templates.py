@@ -1,9 +1,11 @@
 """
 テンプレートのままの定義を見分け, データに合わせて書き換える API
 
+書き換える場所を ML-ModelControl の 1 か所にまとめるため, この段階は
+次のように動く.
+
 - 対象は TEMPLATE_ARGS にある同梱の例のままの定義
 - 画面はノードを辿らず, 引数の値を adapt_example に渡して定義を作る
-- 書き換える場所を ML-ModelControl の 1 か所にまとめるため
 """
 
 import copy
@@ -31,7 +33,10 @@ READ_ERRORS = (KeyError, IndexError, TypeError, ValueError, AttributeError)
 
 
 class TemplatePlace(BaseModel):
-    # 書き換える場所の種類 (input, param, shape, item), 名前, 鍵, 倍率
+    # 書き換える場所. kind は input が入力の shape の軸, param が
+    # ノードの引数, shape がノードの引数 shape の要素, item がノード
+    # の引数の並びの 1 つの要素. key は軸か引数の名前 (item だけ
+    # (引数の名前, 並びの番号))
     kind: str
     owner: str
     key: Union[int, str, tuple[str, int]]
@@ -209,7 +214,7 @@ def current_args(
 
 def find_template(spec: dict[str, Any]) -> Optional[TemplateMatch]:
     """
-    定義がどのテンプレートのままかを照らす関数
+    定義がどのテンプレートのままかを見分ける関数
 
     Parameters
     ----------

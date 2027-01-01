@@ -233,13 +233,16 @@ def get_info() -> AppInfo:
 
 
 class Names(BaseModel):
-    # 画面に出す名前の表. キーは元の値
+    # 画面に出す名前の表. 7 つとも, キーは画面が受け取る生の値
+    # (tasks は task, entries は target_kind, kinds は kind, steps は手順の
+    # op, licenses は pretrained_info の status, states は run.json の
+    # status, args はテンプレートの引数の名前)
     tasks: dict[str, str]
     entries: dict[str, str]
     kinds: dict[str, str]
     steps: dict[str, str]
     licenses: dict[str, str]
-    # states は, 表に無い値と状態の分からない実験を unknown の名前にする
+    # states には, 表に無い値と状態の分からない実験のための unknown も入れる
     states: dict[str, str]
     args: dict[str, str]
 

@@ -420,8 +420,7 @@ export interface paths {
          * @description データセットから, モデルの入力と出す値の数を読む関数
          *
          *     問題の設定を渡すと, 問題の役割ごとに入力の幅と出す値の数を決め直し,
-         *     役割に要る列の名前も返す. 幅と列の決め方は ML-EDA と ML-Quest が持ち,
-         *     このアプリには写さない
+         *     役割ごとに必要な列の名前も返す. 幅の決め方は ML-EDA と ML-Quest が持つ
          *
          *     Parameters
          *     ----------
@@ -432,13 +431,15 @@ export interface paths {
          *     ----------
          *     result: DatasetInputs
          *         入力 (形はバッチの次元を例の大きさにしたものと, データセットの形) と,
-         *         次の印
+         *         次の項目
          *
          *         - task, target, classes, target_kind, target_tokenizer: 説明の値
          *         - outputs: 出す値の数
          *         - table, rank: 表の生成の幅と, 並べるときのユーザーと品物の数
          *         - anomaly, uplift, price, demand: 役割ごとの幅と列の名前
-         *         - array, based, base, offsets: 合うテンプレートと骨組みの約束
+         *         - group: クラスタリングの符号化した行の幅
+         *         - based: 学習済みの重みを元に学ぶ作り方
+         *         - array, base, offsets: 合うテンプレートと骨組みの約束
          *
          *     Raises
          *     ----------
@@ -518,8 +519,10 @@ export interface paths {
          *     progress: dict[str, Any]
          *         - state: skip, blocked, stale, done, none
          *         - summary: 短い文
-         *         - back: 戻る段階の鍵 problem か data
-         *         - next: 次の操作の label, detail, path
+         *         - back: blocked と stale で戻る段階のキー problem か data
+         *           (他は None)
+         *         - next: none と stale で次の操作の label, detail, path
+         *           (他は None)
          *
          *     Raises
          *     ----------
@@ -598,9 +601,10 @@ export interface paths {
          *         次の場合に投げる (他は保存先を決めるときと同じ)
          *
          *         - 409: 確かめた保存先 (target) と違うか, 既にあり上書きしない
-         *         - 409: 合わない所があり, 飛ばす旗 (accept_contract か
-         *           accept_pretrained) が無い (detail に message, kind, findings,
-         *           notes, widths)
+         *         - 409: 合わない所があり, 飛ばすフラグが無い (約束とデータセット
+         *           は accept_contract, 学習済みの重みは accept_pretrained).
+         *           detail に message, kind (contract, dataset か pretrained),
+         *           findings, notes, widths
          *         - 422: 定義を読めない
          *         - 500: 書けない
          */

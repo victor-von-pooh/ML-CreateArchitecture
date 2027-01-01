@@ -458,7 +458,7 @@
     "/api/dataset/inputs": {
       "post": {
         "summary": "Read Dataset Inputs",
-        "description": "データセットから, モデルの入力と出す値の数を読む関数\n\n問題の設定を渡すと, 問題の役割ごとに入力の幅と出す値の数を決め直し,\n役割に要る列の名前も返す. 幅と列の決め方は ML-EDA と ML-Quest が持ち,\nこのアプリには写さない\n\nParameters\n----------\nbody: DatasetBody\n    データセットのディレクトリと, 問題の設定のファイル (任意)\n\nReturns\n----------\nresult: DatasetInputs\n    入力 (形はバッチの次元を例の大きさにしたものと, データセットの形) と,\n    次の印\n\n    - task, target, classes, target_kind, target_tokenizer: 説明の値\n    - outputs: 出す値の数\n    - table, rank: 表の生成の幅と, 並べるときのユーザーと品物の数\n    - anomaly, uplift, price, demand: 役割ごとの幅と列の名前\n    - array, based, base, offsets: 合うテンプレートと骨組みの約束\n\nRaises\n----------\nHTTPException\n    - 501: ML-EDA か ML-Quest, 表を読む部品が無い\n    - 404: ディレクトリ, 説明, 問題の設定か表が無い\n    - 422: 説明を読めない, 幅を求められない, 問題の設定の役割と\n      データセットの種類が合わない",
+        "description": "データセットから, モデルの入力と出す値の数を読む関数\n\n問題の設定を渡すと, 問題の役割ごとに入力の幅と出す値の数を決め直し,\n役割ごとに必要な列の名前も返す. 幅の決め方は ML-EDA と ML-Quest が持つ\n\nParameters\n----------\nbody: DatasetBody\n    データセットのディレクトリと, 問題の設定のファイル (任意)\n\nReturns\n----------\nresult: DatasetInputs\n    入力 (形はバッチの次元を例の大きさにしたものと, データセットの形) と,\n    次の項目\n\n    - task, target, classes, target_kind, target_tokenizer: 説明の値\n    - outputs: 出す値の数\n    - table, rank: 表の生成の幅と, 並べるときのユーザーと品物の数\n    - anomaly, uplift, price, demand: 役割ごとの幅と列の名前\n    - group: クラスタリングの符号化した行の幅\n    - based: 学習済みの重みを元に学ぶ作り方\n    - array, base, offsets: 合うテンプレートと骨組みの約束\n\nRaises\n----------\nHTTPException\n    - 501: ML-EDA か ML-Quest, 表を読む部品が無い\n    - 404: ディレクトリ, 説明, 問題の設定か表が無い\n    - 422: 説明を読めない, 幅を求められない, 問題の設定の役割と\n      データセットの種類が合わない",
         "operationId": "read_dataset_inputs",
         "requestBody": {
           "content": {
@@ -516,7 +516,7 @@
     "/api/progress": {
       "get": {
         "summary": "Get Progress",
-        "description": "ML-Studio の段階の並びに出す, 問題ごとの進みを返す関数\n\n記録の場所の定義だけを数え, 読むだけでファイルは動かさない. 動いて\nいる処理は無いので running は返さない\n\nParameters\n----------\nrequest: Request\n    リクエスト\nproblem: str\n    問題の識別子\npart: Optional[str] = None\n    段に分けた問題で見る段の名前\n\nReturns\n----------\nprogress: dict[str, Any]\n    - state: skip, blocked, stale, done, none\n    - summary: 短い文\n    - back: 戻る段階の鍵 problem か data\n    - next: 次の操作の label, detail, path\n\nRaises\n----------\nHTTPException\n    - 404: 問題が無いか識別子の形が違う\n    - 422: 壊れた問題のファイルと読めない場所",
+        "description": "ML-Studio の段階の並びに出す, 問題ごとの進みを返す関数\n\n記録の場所の定義だけを数え, 読むだけでファイルは動かさない. 動いて\nいる処理は無いので running は返さない\n\nParameters\n----------\nrequest: Request\n    リクエスト\nproblem: str\n    問題の識別子\npart: Optional[str] = None\n    段に分けた問題で見る段の名前\n\nReturns\n----------\nprogress: dict[str, Any]\n    - state: skip, blocked, stale, done, none\n    - summary: 短い文\n    - back: blocked と stale で戻る段階のキー problem か data\n      (他は None)\n    - next: none と stale で次の操作の label, detail, path\n      (他は None)\n\nRaises\n----------\nHTTPException\n    - 404: 問題が無いか識別子の形が違う\n    - 422: 壊れた問題のファイルと読めない場所",
         "operationId": "get_progress",
         "parameters": [
           {
@@ -613,7 +613,7 @@
     "/api/project/model": {
       "put": {
         "summary": "Save Project Model",
-        "description": "定義をプロジェクトの保存先に書く関数\n\n問題の記録から決めた保存先では, 定義の隣の models/<名前>.dataset.json\nにデータセットの目印を残す\n\nParameters\n----------\nbody: ProjectSaveBody\n    保存先を決める場所, models/ の下の名前か選んだモデル, 定義, 上書き\n    するか\n\nReturns\n----------\nsaved: ProjectSaved\n    書いたファイル, 更新時刻, 約束の確認の通知と, リビジョンの警告\n\nRaises\n----------\nHTTPException\n    次の場合に投げる (他は保存先を決めるときと同じ)\n\n    - 409: 確かめた保存先 (target) と違うか, 既にあり上書きしない\n    - 409: 合わない所があり, 飛ばす旗 (accept_contract か\n      accept_pretrained) が無い (detail に message, kind, findings,\n      notes, widths)\n    - 422: 定義を読めない\n    - 500: 書けない",
+        "description": "定義をプロジェクトの保存先に書く関数\n\n問題の記録から決めた保存先では, 定義の隣の models/<名前>.dataset.json\nにデータセットの目印を残す\n\nParameters\n----------\nbody: ProjectSaveBody\n    保存先を決める場所, models/ の下の名前か選んだモデル, 定義, 上書き\n    するか\n\nReturns\n----------\nsaved: ProjectSaved\n    書いたファイル, 更新時刻, 約束の確認の通知と, リビジョンの警告\n\nRaises\n----------\nHTTPException\n    次の場合に投げる (他は保存先を決めるときと同じ)\n\n    - 409: 確かめた保存先 (target) と違うか, 既にあり上書きしない\n    - 409: 合わない所があり, 飛ばすフラグが無い (約束とデータセット\n      は accept_contract, 学習済みの重みは accept_pretrained).\n      detail に message, kind (contract, dataset か pretrained),\n      findings, notes, widths\n    - 422: 定義を読めない\n    - 500: 書けない",
         "operationId": "save_project_model",
         "requestBody": {
           "content": {

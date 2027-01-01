@@ -188,7 +188,7 @@ def same_token(given: str, token: str) -> bool:
     Returns
     ----------
     same: bool
-        一致するかどうか
+        一致するかどうか (ASCII 以外の字も比べられるように encode する)
     """
     same = secrets.compare_digest(given.encode(), token.encode())
 
@@ -202,7 +202,7 @@ def get_token(token: Optional[str]) -> str:
     Parameters
     ----------
     token: Optional[str]
-        指定されたトークン, None の場合は環境変数かランダムに作成
+        指定されたトークン, None か空の場合は環境変数かランダムに作成
 
     Returns
     ----------
@@ -228,7 +228,8 @@ def static_file(static_dir: Path, path: str) -> Optional[Path]:
     Returns
     ----------
     target: Optional[Path]
-        画面の保存場所の中のファイル, 無い場合は None
+        画面の保存場所の中のファイル, 無い場合は None (NUL の字や
+        長すぎる名前のように調べられない場合も None)
     """
     if not path:
         return None
@@ -373,8 +374,8 @@ def create_api(
     """
     確認と画面の配信を持たない, API だけのアプリを組み立てる関数
 
-    ML-Studio が頭の下に mount する. トークン, Origin, ホスト名の確認は
-    ML-Studio が持つ
+    ML-Studio が /api/model のようなプレフィックスの下に mount する.
+    トークン, Origin, ホスト名の確認は ML-Studio が持つ
 
     Parameters
     ----------
@@ -388,7 +389,7 @@ def create_api(
     Returns
     ----------
     app: FastAPI
-        頭なしのパスを持つアプリ
+        プレフィックスを付けないパスを持つアプリ
 
     Raises
     ----------
@@ -490,7 +491,8 @@ def create_app(
     # トークン無し, 別サイトからの書き込み, 別ホスト名 (DNS rebinding) の拒否
     app.state.token = get_token(token)
     if not token and not os.environ.get(TOKEN_ENV):
-        # トークンを渡さずに作った場合は, ランダムに作ったものでの開き方を表示
+        # トークンを渡さずに (空で) 作った場合は, ランダムに作ったものでの
+    # 開き方を表示
         print(
             "ML-CreateArchitecture のトークン: "
             f"{AUTH_PATH}?token={app.state.token}",

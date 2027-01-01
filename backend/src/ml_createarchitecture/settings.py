@@ -45,7 +45,7 @@ def get_custom_modules() -> list[str]:
     Returns
     ----------
     modules: list[str]
-        モジュールの名前 (書いた順. 空白と重なりは除く)
+        モジュールの名前 (書いた順. 空白, 空の要素と重なりは除く)
     """
     # カンマで区切り, 前後の空白を除いて並べる
     value = os.environ.get(MODULES_ENV, "")
