@@ -2157,9 +2157,9 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
     if score is not None and task != "anomaly":
         raise HTTPException(
             422,
-            "異常の検知の問題ですが、このデータセットはデータの分析の"
-            "段階で異常の検知として書き出した表ではありません。異常の検知"
-            "の表として書き出したデータセットを選んでください。"
+            "異常の検知の問題ですが、データの分析の段階で異常の検知として"
+            "書き出した表ではありません。異常の検知の表として書き出した"
+            "データセットを選んでください。"
         )
     if task == "anomaly":
         anomaly = AnomalyWidth(
@@ -2177,9 +2177,8 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
     if roles is not None and task != "uplift":
         raise HTTPException(
             422,
-            "効果を見積もる問題ですが、このデータセットはデータの分析の"
-            "段階で介入の記録の表として書き出したものではありません。介入"
-            "の記録の表として書き出したデータセットを選んでください。"
+            "効果を見積もる問題ですが、データの分析の段階で介入の記録の表として書き出したものではありません。介入の記録の表として書き出したデー"
+            "タセットを選んでください。"
         )
     if task == "uplift":
         last = inputs[0].dataset_shape[-1:] if len(inputs) == 1 else []
@@ -2202,10 +2201,8 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
     if answers is not None and task != "price":
         raise HTTPException(
             422,
-            "価格の最適化の問題ですが、このデータセットはデータの"
-            "分析の段階で値段を変えた記録の表として書き出したものではあり"
-            "ません。値段を変えた記録の表として書き出したデータセットを"
-            "選んでください。"
+            "価格の最適化の問題ですが、データの分析の段階で値段を変えた記録の表として書き出したものではありません。"
+            "値段を変えた記録の表として書き出したデータセットを選んでください。"
         )
     if task == "price":
         last = inputs[0].dataset_shape[-1:] if len(inputs) == 1 else []
@@ -2227,10 +2224,8 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
     if needs is not None and task != "demand":
         raise HTTPException(
             422,
-            "需要の予測と発注の問題ですが、このデータセットはデータ"
-            "の分析の段階で需要の記録の表として書き出したものではありま"
-            "せん。需要の記録の表として書き出したデータセットを選んで"
-            "ください。"
+            "需要の予測と発注の問題ですが、データの分析の段階で需要の記録の表として書き出したものではありません。"
+            "需要の記録の表として書き出したデータセットを選んでください。"
         )
     if task == "demand":
         last = inputs[0].dataset_shape[-1:] if len(inputs) == 1 else []
