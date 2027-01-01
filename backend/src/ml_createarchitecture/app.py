@@ -41,7 +41,8 @@ UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 TOKEN_ENV = "ML_CREATEARCHITECTURE_TOKEN"
 TOKEN_COOKIE = "ml_createarchitecture_token"
 
-# 単独の起動で API を置く頭と, トークンを受け取って Cookie に保存するパス
+# 単独の起動で API を置くプレフィックスと, トークンを受け取って Cookie
+# に保存するパス
 API_PREFIX = "/api"
 AUTH_PATH = "/api/auth"
 
@@ -49,7 +50,7 @@ AUTH_PATH = "/api/auth"
 TITLE = "ML-CreateArchitecture"
 VERSION = "0.1.0"
 
-# API だけのアプリに加える router (どれも頭なし)
+# API だけのアプリに加える router (どれもプレフィックスなし)
 ROUTERS = [
     router, project_router, experiments_router, templates_router,
     carried_router
@@ -431,7 +432,7 @@ def build_openapi() -> dict[str, Any]:
     単独の起動でのパス (/api の下) の OpenAPI の仕様を作る関数
 
     外側のアプリの仕様に mount した API が入らないので, API だけのアプリの
-    仕様に頭を付ける
+    仕様にプレフィックスを付ける
 
     Parameters
     ----------
@@ -491,8 +492,8 @@ def create_app(
     # トークン無し, 別サイトからの書き込み, 別ホスト名 (DNS rebinding) の拒否
     app.state.token = get_token(token)
     if not token and not os.environ.get(TOKEN_ENV):
-        # トークンを渡さずに (空で) 作った場合は, ランダムに作ったものでの
-    # 開き方を表示
+        # トークンを渡さずに (空で) 作った場合は, ランダムに作った
+        # ものでの開き方を表示
         print(
             "ML-CreateArchitecture のトークン: "
             f"{AUTH_PATH}?token={app.state.token}",

@@ -59,7 +59,7 @@ UNSURE = (
     "設定を直すと、引き継げるかをもう一度確かめます。"
 )
 
-# 次の問題の答えで変わると引き継がない項目と, その理由. 項目は sorts_of の鍵
+# 次の問題の答えで変わると引き継がない項目と, その理由. 項目は sorts_of のキー
 CHANGED = {
     "kind": "問題の種類が前と違うためです。",
     "target": "目的変数が前と違うためです。",
@@ -332,7 +332,7 @@ def sorts_of(problem: dict[str, Any]) -> Optional[dict[str, str]]:
     Returns
     ----------
     sorts: Optional[dict[str, str]]
-        CHANGED の鍵ごとの, 比べるための文字 (作れなければ None)
+        CHANGED のキーごとの, 比べるための文字 (作れなければ None)
     """
     quest = load_library("ml_quest", "handoff")
     try:

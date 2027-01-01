@@ -547,7 +547,7 @@ class WeightsResult(BaseModel):
     gated: Optional[GatedInfo] = None
 
 
-# 外部の重みの読み込みを 1 つずつにする鍵 (大きな重みを並べて読まないため)
+# 外部の重みの読み込みを 1 つずつにするロック (大きな重みを並べて読まないため)
 WEIGHTS_LOCK = threading.Lock()
 
 

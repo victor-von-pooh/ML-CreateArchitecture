@@ -1404,9 +1404,10 @@ def based_method(problem: Any) -> Optional[BasedMethod]:
     """
     作り方が学習済みの重みを元に学ぶなら, その作り方を返す関数
 
-    学習のスクリプトは, 作り方が元に学ぶのに重みを読むノードが無いと
-    止まる. また学習済みのモデルは自前の語彙の番号を読めないので, 画面
-    はこれを見て, 入力が自前の語彙の文なら書き出し直す案内を出す
+    作り方が学習済みの重みを元に学ぶのに, 定義に重みを読むノードが無いと,
+    学習のスクリプトは止まる. また学習済みのモデルは自前の語彙の番号を
+    読めないので, 画面はこれを見て, 入力が自前の語彙の文なら書き出し直す
+    案内を出す
 
     Parameters
     ----------
@@ -1965,7 +1966,8 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
     データセットから, モデルの入力と出す値の数を読む関数
 
     問題の設定を渡すと, 問題の役割ごとに入力の幅と出す値の数を決め直し,
-    役割ごとに必要な列の名前も返す. 幅の決め方は ML-EDA と ML-Quest が持つ
+    役割ごとに必要な列の名前も返す. 幅の決め方は ML-EDA と ML-Quest が
+    持ち, このアプリには写さない
 
     Parameters
     ----------
@@ -2556,7 +2558,7 @@ def quest_kind(problem: Any, kind: Optional[str]) -> Optional[str]:
 
         - text: 番号の付け方が作り方に合うときだけ (学習済みの重みは
           tokenizer の番号, 一から学習は自前の語彙の番号)
-        - audio: 波形を読むテンプレートになるときだけ
+        - waveform: 波形を読むテンプレートになるときだけ audio にする
     """
     given = kind
     if kind in TEXT_KINDS:
@@ -2615,8 +2617,8 @@ def dataset_recipe(dataset: Any) -> Optional[dict[str, Any]]:
     Returns
     ----------
     recipe: Optional[dict[str, Any]]
-        レシピ (場所が無い, 相対の場所, 読めない場合は None. ML-Quest は
-        None を既定の戻し方とみなす)
+        レシピ (場所が無い, 相対の場所, 読めない, 辞書でない場合は
+        None. ML-Quest は None を既定の戻し方とみなす)
     """
     # 読めない理由は問わない (テンプレートと約束の確認は既定の戻し方で続けるため)
     recipe = None
@@ -3636,8 +3638,9 @@ def problem_entry(path: Path) -> ProblemEntry:
     Returns
     ----------
     entry: ProblemEntry
-        場所, 名前, 時刻, 使えるか, 各場所と保存先 (読めない 1 件の
-        ために一覧の全てを止めない)
+        場所, 名前, 時刻, 使えるか (使えない理由), プロジェクトと
+        データセットの場所, 保存先 (読めない 1 件のために一覧の全てを
+        止めない)
     """
     # 読めないものも理由を付けて並べる (名前はディレクトリの名前)
     entry = ProblemEntry(
@@ -3684,7 +3687,7 @@ def problem_entry(path: Path) -> ProblemEntry:
 
 def updated_of(entry: ProblemEntry) -> str:
     """
-    一覧の 1 件の更新時刻を, 並べ替えの鍵にする関数
+    一覧の 1 件の更新時刻を, 並べ替えのキーにする関数
 
     Parameters
     ----------
@@ -3747,21 +3750,21 @@ def list_problems(request: Request) -> ProblemList:
 
 
 # 定義の形がデータセットと合わないかの結果のキャッシュ. 何度も読み直す GET
-# で形の推定を毎回しないため. 鍵は定義と問題の設定のファイル (file_key) と
+# で形の推定を毎回しないため. キーは定義と問題の設定のファイル (file_key) と
 # データセット (場所, sha256). 確かめられない結果と途中で変わった結果は残さない
 class ShapeCache:
     # キャッシュする結果の上限 (超えたら全て捨てる)
     LIMIT = 64
 
     def __init__(self) -> None:
-        # 鍵から結果と, 複数のリクエストで共有するためのロック
+        # キーから結果と, 複数のリクエストで共有するためのロック
         self.results: dict[tuple[Any, ...], bool] = {}
         self.lock = threading.Lock()
 
     @staticmethod
     def file_key(path: Path) -> tuple[Any, ...]:
         """
-        ファイルの使い回しの鍵を作る関数
+        ファイルの使い回しのキーを作る関数
 
         Parameters
         ----------
@@ -3816,7 +3819,7 @@ class ShapeCache:
         try:
             if not is_column(problem):
                 return False
-            # 段ごとに答えが違うので, 選んだ段も鍵に入れる
+            # 段ごとに答えが違うので, 選んだ段もキーに入れる
             key = (self.file_key(spec), self.file_key(problem_path),
                    str(dataset), sha256, CURRENT_PART.get())
         except (HTTPException, OSError):
@@ -3959,7 +3962,7 @@ def inputs_sha256(
     return sha256
 
 
-# 入力と出力に関わる値の sha256 のキャッシュ. 鍵はデータセット (場所,
+# 入力と出力に関わる値の sha256 のキャッシュ. キーはデータセット (場所,
 # sha256) と問題の設定のファイル (file_key). 求められない値と途中で変わった
 # 値は残さない
 class InputsCache:
@@ -3967,7 +3970,7 @@ class InputsCache:
     LIMIT = 64
 
     def __init__(self) -> None:
-        # 鍵から値と, 複数のリクエストで共有するためのロック
+        # キーから値と, 複数のリクエストで共有するためのロック
         self.results: dict[tuple[Any, ...], str] = {}
         self.lock = threading.Lock()
 
@@ -3992,7 +3995,7 @@ class InputsCache:
             値の sha256 (求められなければ None)
         """
         try:
-            # 段ごとに入力と出力が違うので, 選んだ段も鍵に入れる
+            # 段ごとに入力と出力が違うので, 選んだ段もキーに入れる
             key = (str(dataset), sha256, ShapeCache.file_key(problem_path),
                    CURRENT_PART.get())
         except OSError:
@@ -4643,7 +4646,7 @@ def project_target(body: TargetBody) -> ProjectTarget:
 
 def contract_widths(kind: str, info: DatasetInputs) -> dict[str, int]:
     """
-    データセットから入力と出力を作るときの数を, 約束の鍵の数にする関数
+    データセットから入力と出力を作るときの数を, 約束のキーの数にする関数
 
     Parameters
     ----------
@@ -4655,7 +4658,7 @@ def contract_widths(kind: str, info: DatasetInputs) -> dict[str, int]:
     Returns
     ----------
     widths: dict[str, int]
-        最後の大きさの鍵 (features, users, items) から数
+        最後の大きさのキー (features, users, items) から数
     """
     # 骨組みの型ごとに同じ意味の数だけ使う (別の役割の数と比べないため)
     widths = {}
@@ -4956,14 +4959,14 @@ def unchecked_widths(contract: Any, widths: dict[str, int]) -> list[str]:
     contract: Any
         骨組みの約束 (ML-Quest の model_contract)
     widths: dict[str, int]
-        求めた最後の大きさの鍵から数
+        求めた最後の大きさのキーから数
 
     Returns
     ----------
     notes: list[str]
         確かめなかった入力と出力ごとの通知
     """
-    # 約束の数も渡した数も無い, 鍵を持つ入力と出力 (崩れた約束は通知無し)
+    # 約束の数も渡した数も無い, キーを持つ入力と出力 (崩れた約束は通知無し)
     notes = []
     for key, word in (("inputs", "入力"), ("outputs", "出力")):
         items = contract.get(key) if isinstance(contract, dict) else None
@@ -5177,7 +5180,7 @@ def output_size(item: dict[str, Any], widths: dict[str, int]) -> Any:
     item: dict[str, Any]
         約束の出力の項目
     widths: dict[str, int]
-        データセットから求めた最後の大きさの鍵から数
+        データセットから求めた最後の大きさのキーから数
 
     Returns
     ----------
@@ -5211,7 +5214,7 @@ def output_size_findings(
     spec: dict[str, Any]
         保存する定義
     widths: dict[str, int]
-        データセットから求めた最後の大きさの鍵から数
+        データセットから求めた最後の大きさのキーから数
 
     Returns
     ----------
@@ -6510,8 +6513,8 @@ def pretrained_findings(
     - 部品が中で行う前処理
 
     入力の前処理と周波数は入力を読むノード (carried_inputs) と, 正解の文の
-    tokenizer は文を出すノードと比べる. 周波数と前処理は部分モデルの中の
-    ノードも比べる
+    tokenizer は文を出すノードと比べる. 周波数と, 前処理が 2 度かかる所は
+    部分モデルの中のノードも比べる
 
     Parameters
     ----------
@@ -7067,15 +7070,16 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
         次の場合に投げる (他は保存先を決めるときと同じ)
 
         - 409: 確かめた保存先 (target) と違うか, 既にあり上書きしない
-        - 409: 合わない所があり, 飛ばすフラグが無い (約束とデータセット
-          は accept_contract, 学習済みの重みは accept_pretrained).
+        - 409: 合わない所があり, 飛ばすフラグが無い (約束と
+          データセットは accept_contract, 学習済みの重みは
+          accept_pretrained).
           detail に message, kind (contract, dataset か pretrained),
           findings, notes, widths
         - 422: 定義を読めない
         - 500: 書けない
     """
     # 押した時点の保存先を決め直し, 確かめた保存先と違うか, 既にあれば
-    # 確認を求める (上書きの旗を確かめた保存先にだけ効かせるため)
+    # 確認を求める (上書きのフラグを確かめた保存先にだけ効かせるため)
     target = resolve_target(body.path, body.name, body.network)
     path = Path(target.path)
     if body.target is not None and body.target != target.path:

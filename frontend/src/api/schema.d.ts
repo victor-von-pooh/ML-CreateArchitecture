@@ -420,7 +420,8 @@ export interface paths {
          * @description データセットから, モデルの入力と出す値の数を読む関数
          *
          *     問題の設定を渡すと, 問題の役割ごとに入力の幅と出す値の数を決め直し,
-         *     役割ごとに必要な列の名前も返す. 幅の決め方は ML-EDA と ML-Quest が持つ
+         *     役割ごとに必要な列の名前も返す. 幅の決め方は ML-EDA と ML-Quest が
+         *     持ち, このアプリには写さない
          *
          *     Parameters
          *     ----------
@@ -601,8 +602,9 @@ export interface paths {
          *         次の場合に投げる (他は保存先を決めるときと同じ)
          *
          *         - 409: 確かめた保存先 (target) と違うか, 既にあり上書きしない
-         *         - 409: 合わない所があり, 飛ばすフラグが無い (約束とデータセット
-         *           は accept_contract, 学習済みの重みは accept_pretrained).
+         *         - 409: 合わない所があり, 飛ばすフラグが無い (約束と
+         *           データセットは accept_contract, 学習済みの重みは
+         *           accept_pretrained).
          *           detail に message, kind (contract, dataset か pretrained),
          *           findings, notes, widths
          *         - 422: 定義を読めない

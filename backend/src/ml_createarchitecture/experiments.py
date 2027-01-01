@@ -3,7 +3,7 @@
 
 - 実験のディレクトリは <output_dir>/<名前>/<日付>/<時刻>/
 - コピーは model_spec.yaml で, その sha256 は source.yaml の model_spec
-  に書く
+  に入る
 - プロジェクトの中の保存場所だけを読み, リンクはたどらない
 """
 
@@ -65,7 +65,7 @@ MAX_VISITS = 5000
 # 実験の 3 段 (<名前>/<日付>/<時刻>)
 RUN_DEPTH = 3
 
-# リンクを辿らず (O_NOFOLLOW), 待たずに (O_NONBLOCK) 開く旗
+# リンクを辿らず (O_NOFOLLOW), 待たずに (O_NONBLOCK) 開くフラグ
 FILE_FLAGS = (
     os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
 )
@@ -265,6 +265,7 @@ def output_values(project: Path) -> list[str]:
     ----------
     values: list[str]
         プロジェクトの config, configs/default, configs/experiment の値
+        (どこにも無ければ既定の outputs)
     """
     def value_of(path: Path) -> Optional[str]:
         value = section(read_record(path), "experiment").get("output_dir")

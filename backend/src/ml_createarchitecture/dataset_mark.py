@@ -246,7 +246,7 @@ class Sha256Cache:
     @staticmethod
     def make_key(target: Path) -> tuple[str, int, int, int, int]:
         """
-        ファイルの今の状態から鍵を作る関数
+        ファイルの今の状態からキーを作る関数
 
         Parameters
         ----------
@@ -297,7 +297,7 @@ class Sha256Cache:
         if target is None:
             return None, reason
 
-        # 鍵を作れない場合は読んで理由を得る (結果はキャッシュしない)
+        # キーを作れない場合は読んで理由を得る (結果はキャッシュしない)
         try:
             key = self.make_key(target)
         except (OSError, ValueError):
@@ -308,7 +308,7 @@ class Sha256Cache:
                 self.items.move_to_end(key)
                 return found, None
 
-        # 読む間の書き換えを残さないよう, 鍵が前と同じときだけキャッシュ
+        # 読む間の書き換えを残さないよう, キーが前と同じときだけキャッシュ
         sha256, reason = hash_file(target)
         if sha256 is None:
             return sha256, reason

@@ -164,12 +164,13 @@ def leaks(detail: str, error: BaseException) -> bool:
     detail: str
         応答の文
     error: BaseException
-        原因の例外 (文が空なら種類の名前だけ見る)
+        原因の例外
 
     Returns
     ----------
     leaked: bool
-        固定の文でなく, 例外の文か種類の名前が入っていれば True
+        固定の文でなく, 例外の文 (空でない) か種類の名前が入って
+        いれば True
     """
     if UNEXPECTED_REASON in detail:
         return False
@@ -234,8 +235,8 @@ class UnexpectedErrors:
     どこでも受けずに上がってきた例外を, 500 と文の JSON にするミドルウェア
 
     - create_api の一番外に置く (CORS を置くならその内側)
-    - 想定外は固定の文にして error, 想定どおりは例外の文のまま warning
-      でログに残す
+    - 想定外は固定の文にして error, 想定どおりは warning でログに残し,
+      例外の文を返す
     - 応答を送り始めた後は, ログに残してから外へ投げる
     """
 
