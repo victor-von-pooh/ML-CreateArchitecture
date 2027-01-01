@@ -706,7 +706,7 @@ def build_error(error: Exception) -> WeightsResult:
     Returns
     ----------
     result: WeightsResult
-        読めなかった結果. 申請制の重みのエラーは, 型の名前を付けない日本語の
+        読めなかった結果. 申請制の重みのエラーは型の名前を付けない日本語の
         理由と次にすること, 理由と配布元のページ. それ以外は型の名前を
         付けたエラーメッセージ
     """

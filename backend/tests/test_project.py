@@ -5383,11 +5383,11 @@ def test_networks_are_listed(client: TestClient, tmp_path: Path) -> None:
          "平均 も同じにしてください。"),
         ("C", None, None),
         ("F", "固定",
-         "このモデルの重みは、学習で変わりません。始めの重みを "
-         "outputs/before/final_model.pt から読みます。層の数と幅は、その"
+         "このモデルの重みは学習で変わりません。始めの重みを "
+         "outputs/before/final_model.pt から読みます。層の数と幅はその"
          f"ファイルに合わせてください。{stop}"),
         ("平均", "生成 を追う",
-         "このモデルの重みは、学習の間 生成 の重みを追います。層の数と幅は "
+         "このモデルの重みは学習の間 生成 の重みを追います。層の数と幅は "
          f"生成 と同じにしてください。{stop}"),
     ]
 
