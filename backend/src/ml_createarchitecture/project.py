@@ -2,7 +2,7 @@
 データセットとプロジェクトにつなぐ API
 
 データセットの説明は ML-EDA, 問題の設定は ML-Quest を通して読む (他の段階
-のファイルは, その約束を持つライブラリを通して読む決まり). どちらも追加の
+のファイルはその約束を持つライブラリを通して読む決まり). どちらも追加の
 依存 project で入る
 """
 
@@ -184,16 +184,16 @@ class DatasetBody(BaseModel):
     problem: Optional[str] = Field(
         default=None,
         description="問題の設定のファイルの絶対のパス. 渡すと, 問題の種類ごとに"
-        "次のように入力と出力の大きさを決める. 表の生成は, 入力と出力の幅を"
-        "エンコード後の列数にする. ランキングは, path を反応の表のファイルに"
+        "次のように入力と出力の大きさを決める. 表の生成は入力と出力の幅を"
+        "エンコード後の列数にする. ランキングは path を反応の表のファイルに"
         "し, 入力 user と item の大きさを学習用のユーザーの数とアイテムの数に"
-        "する. クラスタリングは, path を群を作る表のファイルにし, 入力 x の幅を"
-        "エンコード後の列数にする. 異常の検知は, 度合いの決め方を問題の設定で"
-        "答えた内容から読む. 効果の見積もりは, データセットの説明に無い処置の列と"
-        "行の id の列を, 問題の設定で答えた内容から読む. 価格の最適化は, "
+        "する. クラスタリングは path を群を作る表のファイルにし, 入力 x の幅を"
+        "エンコード後の列数にする. 異常の検知は度合いの決め方を問題の設定で"
+        "答えた内容から読む. 効果の見積もりはデータセットの説明に無い処置の列と"
+        "行の id の列を, 問題の設定で答えた内容から読む. 価格の最適化は"
         "データセットの説明に無い値段, 原価, 商品の id, 行の id の列を, 問題の"
-        "設定で答えた内容から読む. 需要の予測と発注は, 出す値の数を学ぶ分位点の"
-        "水準の数にする. 水準は, 記録したプロジェクトの学習の設定の "
+        "設定で答えた内容から読む. 需要の予測と発注は出す値の数を学ぶ分位点の"
+        "水準の数にする. 水準は記録したプロジェクトの学習の設定の "
         "demand.levels から読み, 無ければ問題の設定の demand.levels から読む. "
         "作り方が学習済みの重みを元に学ぶ場合は, その作り方を応答の based に入れる. "
         "元にする公開のモデルと層の記録があれば, 部品に入れる値を応答の base に"
@@ -1046,7 +1046,7 @@ def read_problem(problem_path: Path) -> Any:
         raise HTTPException(
             422, f"問題を読めません: {error}"
         ) from error
-    # 段に分けた問題は, リクエストで選んだ段だけを持つ問題の設定に
+    # 段に分けた問題はリクエストで選んだ段だけを持つ問題の設定に
     problem = scoped(quest, problem, CURRENT_PART.get())
 
     return problem
@@ -1443,9 +1443,9 @@ def based_method(problem: Any) -> Optional[BasedMethod]:
     """
     問題の設定の作り方が学習済みの重みを元に学ぶなら, その作り方を返す関数
 
-    画面は, 入力が自前の語彙で番号にした文のときにこれを見て, 一から学習の
+    画面は入力が自前の語彙で番号にした文のときにこれを見て, 一から学習の
     文のテンプレートを勧めずに, 文を学習済みのモデルの tokenizer で書き出し直す案内を
-    出す (学習済みのモデルは自前の語彙の番号を読めず, 学習のスクリプトは, 作り方
+    出す (学習済みのモデルは自前の語彙の番号を読めず, 学習のスクリプトは作り方
     が学習済みの重みを元に学ぶのに定義に学習済みの重みを読むノードが無いと止まる
     ため). 書き出し直したときに勧める例の名前も添える
 
@@ -1738,7 +1738,7 @@ def described_names(
     Returns
     ----------
     columns: dict[str, Optional[str]]
-        場所から列の名前 (無ければ None. 説明の値が null の項目は, その列
+        場所から列の名前 (無ければ None. 説明の値が null の項目はその列
         が無いので答えで埋めない)
     """
     # 説明にある項目の説明の値 (null は列が無い目印) と, 説明に無い項目の
@@ -1773,7 +1773,7 @@ def price_names(
     ----------
     columns: dict[str, Optional[str]]
         price, cost, product, id の列の名前 (無ければ None. 説明の値が null
-        の項目は, その列が無いので答えで埋めない)
+        の項目はその列が無いので答えで埋めない)
     """
     columns = described_names(
         written, answers, ("price", "cost", "product", "id")
@@ -1909,7 +1909,7 @@ def demand_levels(
         notes.append(
             f"学習の設定 ({PROJECT_CONFIG}) の分位点の水準 (demand.levels) を"
             "読めないので、問題の設定の水準を使いました。学習の設定を直して"
-            "ください (学習のスクリプトは、0 より大きく 1 より小さい数を"
+            "ください (学習のスクリプトは 0 より大きく 1 より小さい数を"
             "重複なく小さい順に並べ、0.5 を含む水準でなければ止まります)。"
         )
     if asked is None:
@@ -2157,9 +2157,9 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
     if score is not None and task != "anomaly":
         raise HTTPException(
             422,
-            "異常の検知の問題ですが、このデータセットは、データの分析の"
-            "段階で異常の検知として書き出した表ではありません。異常の検知"
-            "の表として書き出したデータセットを選んでください。"
+            "異常の検知の問題ですが、データの分析の段階で異常の検知として"
+            "書き出した表ではありません。異常の検知の表として書き出した"
+            "データセットを選んでください。"
         )
     if task == "anomaly":
         anomaly = AnomalyWidth(
@@ -2177,9 +2177,8 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
     if roles is not None and task != "uplift":
         raise HTTPException(
             422,
-            "効果を見積もる問題ですが、このデータセットは、データの分析の"
-            "段階で介入の記録の表として書き出したものではありません。介入"
-            "の記録の表として書き出したデータセットを選んでください。"
+            "効果を見積もる問題ですが、データの分析の段階で介入の記録の表として書き出したものではありません。介入の記録の表として書き出したデー"
+            "タセットを選んでください。"
         )
     if task == "uplift":
         last = inputs[0].dataset_shape[-1:] if len(inputs) == 1 else []
@@ -2202,10 +2201,8 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
     if answers is not None and task != "price":
         raise HTTPException(
             422,
-            "価格の最適化の問題ですが、このデータセットは、データの"
-            "分析の段階で値段を変えた記録の表として書き出したものではあり"
-            "ません。値段を変えた記録の表として書き出したデータセットを"
-            "選んでください。"
+            "価格の最適化の問題ですが、データの分析の段階で値段を変えた記録の表として書き出したものではありません。"
+            "値段を変えた記録の表として書き出したデータセットを選んでください。"
         )
     if task == "price":
         last = inputs[0].dataset_shape[-1:] if len(inputs) == 1 else []
@@ -2227,10 +2224,8 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
     if needs is not None and task != "demand":
         raise HTTPException(
             422,
-            "需要の予測と発注の問題ですが、このデータセットは、データ"
-            "の分析の段階で需要の記録の表として書き出したものではありま"
-            "せん。需要の記録の表として書き出したデータセットを選んで"
-            "ください。"
+            "需要の予測と発注の問題ですが、データの分析の段階で需要の記録の表として書き出したものではありません。"
+            "需要の記録の表として書き出したデータセットを選んでください。"
         )
     if task == "demand":
         last = inputs[0].dataset_shape[-1:] if len(inputs) == 1 else []
@@ -2250,7 +2245,7 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
         )
         outputs = None if levels is None else len(levels)
 
-    # 表の生成は, 入力 (バッチと列の 2 次元) の列の次元と出す値の数を
+    # 表の生成は入力 (バッチと列の 2 次元) の列の次元と出す値の数を
     # 符号化した行の幅に
     table = None if problem is None else table_width(problem, path)
     if table is not None:
@@ -2580,7 +2575,7 @@ def input_kind(dataset: Path) -> Optional[str]:
     """
     データセットの入力が画像, 文, 点群, 音声, 表のどれかを返す関数
 
-    文は, 自前の語彙で番号にしたもの (text) と, 学習済みのモデルの tokenizer で
+    文は自前の語彙で番号にしたもの (text) と, 学習済みのモデルの tokenizer で
     番号にしたもの (pretrained_text) を分ける. 学習済みのモデルは自前の語彙の
     番号を読めず, 一から学習のテンプレートは 2 つの入力を読まないため. 音声も, 学習済みの
     モデルの特徴の抽出をかけたもの (audio) と, 波形のままのもの (waveform) を
@@ -2639,7 +2634,7 @@ def input_kind(dataset: Path) -> Optional[str]:
     if pretrained_ref(item.get("image_processor")) is not None:
         # 学習済みのモデルの画像の前処理器で書き出した画像 (ML-EDA の
         # model_inputs の image_processor). 平らにしたパッチなど 4 次元で
-        # ない値は, 画像のテンプレートが読めないので見分けない
+        # ない値は画像のテンプレートが読めないので見分けない
         kind = "image" if size == 4 else None
         return kind
     if pretrained_ref(item.get("feature_extractor")) is not None:
@@ -2676,7 +2671,7 @@ def quest_kind(problem: Any, kind: Optional[str]) -> Optional[str]:
     Returns
     ----------
     given: Optional[str]
-        文は, 番号の付け方が作り方に合うときだけ text (学習済みの重みは
+        文は番号の付け方が作り方に合うときだけ text (学習済みの重みは
         tokenizer の番号, 一から学習は自前の語彙の番号). 波形のままの音声は,
         波形を読むテンプレートになるとき (元にする公開のモデルと層の記録を使う
         とき) だけ audio. 他はそのまま. 合わなければ None
@@ -2786,7 +2781,7 @@ def recommended_example(problem: Any, stages: Any) -> Optional[str]:
         ML-Quest が無いか, column_model_applies か recipe_model_example の
         無い古いバージョンの場合は 501
     """
-    # ML-Quest が決めたテンプレート. 文の戻し方で替える例は, 記録のデータセットの
+    # ML-Quest が決めたテンプレート. 文の戻し方で替える例は記録のデータセットの
     # レシピを渡して ML-Quest の recipe_model_example で決め直す (選ぶ規則
     # は ML-Quest にあり, このアプリには写さない)
     model = section(stages, "model")
@@ -2899,7 +2894,7 @@ def read_cached_problem(
             if len(PROBLEM_CACHE) >= PROBLEM_CACHE_LIMIT:
                 PROBLEM_CACHE.clear()
             PROBLEM_CACHE[key] = hit
-    # 段に分けた問題は, リクエストで選んだ段だけを持つ問題の設定にし,
+    # 段に分けた問題はリクエストで選んだ段だけを持つ問題の設定にし,
     # handoff は段ごとにキャッシュする
     part = CURRENT_PART.get()
     problem = scoped(quest, hit[0], part) if part_names(hit[0]) else hit[0]
@@ -3037,7 +3032,7 @@ def from_problem(problem_path: Path) -> Optional[ProjectTarget]:
         assembly=assembly_parts(stages),
         composed=bool(config_networks(root))
     )
-    # 数値の配列は, 書き出したデータセットの形に合うテンプレート (無ければ理由の案内).
+    # 数値の配列は書き出したデータセットの形に合うテンプレート (無ければ理由の案内).
     # 他は問題の設定の役割に合うテンプレート
     fit = array_target_fit(target.assembly, dataset)
     if fit is None:
@@ -3421,7 +3416,7 @@ def config_networks(project: Path) -> dict[str, dict[str, Any]]:
     """
     骨組みの config の networks を返す関数
 
-    networks は, 式で組み立てる課題の config だけにある. モデルごとに, 定義
+    networks は式で組み立てる課題の config だけにある. モデルごとに, 定義
     の場所 (spec) と, 式がモデルに渡すもの (inputs), 式がモデルから受け取る
     もの (outputs) を持つ
 
@@ -3509,20 +3504,20 @@ def network_note(
     if leader:
         mark = f"{leader} を追う"
         texts.append(
-            f"このモデルの重みは、学習の間 {leader} の重みを追います。層の数と"
+            f"このモデルの重みは学習の間 {leader} の重みを追います。層の数と"
             f"幅は {leader} と同じにしてください。違うと、学習を始める前に"
             "止まります。"
         )
     elif model.get("frozen"):
         mark = "固定"
-        texts.append("このモデルの重みは、学習で変わりません。")
+        texts.append("このモデルの重みは学習で変わりません。")
     if weights:
         texts.append(
-            f"始めの重みを {weights} から読みます。層の数と幅は、そのファイルに"
+            f"始めの重みを {weights} から読みます。層の数と幅はそのファイルに"
             "合わせてください。違うと、学習を始める前に止まります。"
         )
 
-    # このモデルを追うモデル. 自分の定義を持つものは, 形をそろえる必要がある
+    # このモデルを追うモデル. 自分の定義を持つものは形をそろえる必要がある
     same = [other for other, row in rows.items() if row.get("copies") == name]
     apart = [other for other in rows if other not in same
              and section(models, other).get("follows") == name]
@@ -3692,7 +3687,7 @@ def check_reserved(path: Path, parts: tuple[str, ...]) -> None:
     if len(parts) == 1 and head == PROBLEM_FILE:
         raise HTTPException(
             422,
-            f"保存先 {path} は、学習のプロジェクトにコピーした問題の設定 "
+            f"保存先 {path} は学習のプロジェクトにコピーした問題の設定 "
             f"({PROBLEM_FILE}) "
             "です。モデルの定義は models/ などに置いてください。"
         )
@@ -4518,7 +4513,7 @@ def missing_questions(quest: Any, problem: Any) -> list[dict[str, Any]]:
     for item in quest.check(problem):
         if item["level"] == "error":
             errors.setdefault(str(item["id"]), str(item["message"]))
-    # ml.use が真でない (答えていないか, 使わないと決めた) 問題は, その問いも
+    # ml.use が真でない (答えていないか, 使わないと決めた) 問題はその問いも
     # 並べる
     if quest.get_value(problem, "ml.use") is not True:
         errors.setdefault("ml.use", "")
@@ -4974,7 +4969,7 @@ def contract_findings(
     if contract is None:
         return [], [], {}
 
-    # 最後の大きさは, データセットから入力と出力を作るときと同じ数. 学ぶ
+    # 最後の大きさはデータセットから入力と出力を作るときと同じ数. 学ぶ
     # 水準の数はデータセットに依らず, 学習の設定か問題の設定から
     kind = str(contract.get("skeleton"))
     widths, note = dataset_widths(target, kind)
@@ -5001,7 +4996,7 @@ def contract_findings(
     if note is None:
         notes += unchecked_widths(flat, widths)
 
-    # 出力の形の大きさは, 定義の形の推定の結果と約束の比べ
+    # 出力の形の大きさは定義の形の推定の結果と約束の比べ
     sized, unsized = output_size_findings(flat, spec, widths)
     found = [*found, *sized]
     notes += unsized
@@ -5030,7 +5025,7 @@ def port_shape(
     shape: Optional[list[Optional[int]]]
         形 (先頭はバッチの None. データを読むまで決まらなければ None)
     """
-    # 形の書いていないものは, データの 1 件の中身を渡すときだけ形が分かる
+    # 形の書いていないものはデータの 1 件の中身を渡すときだけ形が分かる
     sizes = port.get("shape") if isinstance(port, dict) else None
     if isinstance(sizes, list):
         shape: Optional[list[Optional[int]]] = [None, *sizes]
@@ -5048,7 +5043,7 @@ def formula_findings(
     式で組み立てる課題で, 定義の入力と出力が, 式がモデルに渡すものとモデル
     から受け取るものに合うかを確かめる関数
 
-    学習のスクリプトは, 式に書いた順にモデルへ渡す. このため, 名前は比べず
+    学習のスクリプトは式に書いた順にモデルへ渡す. このため, 名前は比べず
     に, 数と, 並び順の同じもの同士の形を比べる
 
     Parameters
@@ -5772,7 +5767,7 @@ def output_shape(spec: dict[str, Any]) -> Optional[dict[str, Any]]:
         return None
     name = next(iter(outputs))
 
-    # 推定できない出力は, 計算のエラーかと理由だけを残す
+    # 推定できない出力は計算のエラーかと理由だけを残す
     result = inferred_shapes(spec)
     value = result["outputs"].get(name)
     shape: dict[str, Any]
@@ -5967,7 +5962,7 @@ def column_findings(
     found, unshaped = input_findings(info, spec)
     sized, notes = dataset_output_findings(info, spec, shape)
 
-    # 出力の無い定義は, 学習のスクリプトが読む予測が無く必ず止まる
+    # 出力の無い定義は学習のスクリプトが読む予測が無く必ず止まる
     listed = spec.get("outputs")
     if not listed:
         sized = [*sized, {
@@ -6619,7 +6614,7 @@ def rate_findings(
                 f"{label} は {wanted} Hz の音声を受け取りますが "
                 "(sampling_rate)、データセットのレシピに周波数をそろえる手順"
                 "「リサンプリング」が無いので、合っているかを確かめられま"
-                "せん。違う周波数の音声は、高さと速さの違う音として読みます。"
+                "せん。違う周波数の音声は高さと速さの違う音として読みます。"
                 f"データの分析の段階で、{again}書き出し直すことを勧めます。"
             )
         elif rate != wanted:
@@ -6627,7 +6622,7 @@ def rate_findings(
                 "level": "error", "id": f"{where.path}.sampling_rate",
                 "message": f"入力 {source} は {rate} Hz の音声で書き出して"
                 f"ありますが、{label} は {wanted} Hz の音声を受け取ります "
-                "(sampling_rate)。違う周波数の音声は、高さと速さの違う音と"
+                "(sampling_rate)。違う周波数の音声は高さと速さの違う音と"
                 f"して読みます。データの分析の段階で、{again}、データセット"
                 f"を書き出し直してください。モデルが {rate} Hz の音声で学習"
                 f"したものなら、{label} の sampling_rate を {rate} にして"
@@ -6751,11 +6746,11 @@ def pretrained_findings(
     部品が中で行う前処理を, データセットの前処理と比べる関数
 
     入力にかけた前処理 (tokenizer, feature_extractor, image_processor) と
-    波形の周波数は, 入力の値をそのまま読むノード (carried_inputs) と, 正解の
+    波形の周波数は入力の値をそのまま読むノード (carried_inputs) と, 正解の
     文を番号にした tokenizer は定義の最初の出力を出すノード (文を出すノード)
     と比べる. 学習済みのモデルの前処理と重みが別のモデルか別のリビジョンだと,
     エラーにならずに予測だけが悪くなるため. 周波数と, 前処理が 2 度かかる所
-    は, 部分モデルの中のノードも比べる
+    は部分モデルの中のノードも比べる
 
     Parameters
     ----------
@@ -6779,7 +6774,7 @@ def pretrained_findings(
     if None not in graphs:
         return found, warnings
 
-    # 波形の周波数と, 部品の中で行う前処理は, 入力を読むノードと比べる
+    # 波形の周波数と, 部品の中で行う前処理は入力を読むノードと比べる
     twice: set[str] = set()
     for place, graph in graphs.items():
         for name, node in graph["nodes"].items():
@@ -6794,8 +6789,8 @@ def pretrained_findings(
             if inner and place is None:
                 twice.add(name)
 
-    # 入力の前処理は, 入力の値をそのまま読むノードと比べる (つながる入力の
-    # うち最初のものだけ). 前処理が 2 度かかるノードは, 名前をそろえても直ら
+    # 入力の前処理は入力の値をそのまま読むノードと比べる (つながる入力の
+    # うち最初のものだけ). 前処理が 2 度かかるノードは名前をそろえても直ら
     # ないので比べない
     nodes = graphs[None]["nodes"]
     compared: dict[str, list[tuple[str, PretrainedRef]]] = {}
@@ -6817,7 +6812,7 @@ def pretrained_findings(
             compared.setdefault(name, []).append((source_name, source))
 
     # 正解の文の tokenizer は, 文を出すノードと比べる. 入力の前処理と比べ
-    # 済みのノードは, 同じ名前とリビジョンなら比べ直さず (同じ文を 2 度
+    # 済みのノードは同じ名前とリビジョンなら比べ直さず (同じ文を 2 度
     # 出さないため), 別のモデルか別のハッシュなら 1 件の案内にする (どちら
     # に合わせても片方と食い違うため)
     name = text_node(spec)
@@ -6940,10 +6935,10 @@ def form_findings(
     クラスの数) で読むため). 正解が音声なら, 出力は入力と同じ形にそろえる
     ので, 2 番目の次元をデータセットの outputs (チャンネル数) と, 最後の
     次元を最初の入力の最後の次元 (標本の数) と同じにする (ML-Quest の
-    雑音の除去の部品は, 正解の波形と同じ (件数, チャンネル, 標本の数) で
+    雑音の除去の部品は正解の波形と同じ (件数, チャンネル, 標本の数) で
     読むため). 正解が数値の配列なら, 出力を正解の配列の形 (チャンネルと
     空間の大きさ) にそろえる (ML-Quest の部品が正解と同じ形で読むため).
-    数値の配列の出力の形は, 定義に書いた例の大きさではなく, 学習で流れる
+    数値の配列の出力の形は定義に書いた例の大きさではなく, 学習で流れる
     データセットの入力の形で推定する
 
     Parameters
@@ -6965,7 +6960,7 @@ def form_findings(
         形を推定できず確かめなかった通知
     """
     # 比べるものが無ければ形を推定しない (推定は重いため). 1 つの次元の
-    # 大きさは, 正解が文, 時間の区間, 音声のどれかのときだけ比べる
+    # 大きさは正解が文, 時間の区間, 音声のどれかのときだけ比べる
     ranks = ITEM_RANKS.get(assembly.shape or "") if assembly else None
     axis, last = WIDTH_AXES.get(outline.target_kind or "", (-1, None))
     width = outline.outputs if last is not None else None
@@ -6991,7 +6986,7 @@ def form_findings(
         words += "と空間の大きさ"
 
     # 推定できなければ止めない (学習済みのモデルの設定を読めないなど, 学習で
-    # 止まるとは限らないため). 数値の配列は, 学習で流すデータセットの入力の
+    # 止まるとは限らないため). 数値の配列は学習で流すデータセットの入力の
     # 形で推定し, その形で計算がエラーになれば定義に書いた形で推定する.
     # 入力が推定の上限を超えるなど, 計算のエラーでなければ定義の形に戻さない
     # (例の大きさの出力を正解と比べると, 正しいモデルも止めるため)
@@ -7093,7 +7088,7 @@ def sized_spec(
         形を替えた定義のコピー (入力が 1 つでないか, 次元の数が違うか,
         形が同じなら元の定義)
     """
-    # 次元の数が違う入力は, 替えると何の次元か分からなくなるのでそのまま
+    # 次元の数が違う入力は替えると何の次元か分からなくなるのでそのまま
     inputs = spec.get("inputs")
     if input_shape is None or not isinstance(inputs, dict) or (
         len(inputs) != 1
@@ -7156,7 +7151,7 @@ def audio_findings(
             f"入力と同じ形にそろえてあり、{channels} チャンネルです。"
         }]
 
-    # 標本の数は, 最初の入力の最後の次元 (読めなければ比べない)
+    # 標本の数は最初の入力の最後の次元 (読めなければ比べない)
     inputs = spec.get("inputs")
     first = (next(iter(inputs.values()), None)
              if isinstance(inputs, dict) else None)
@@ -7208,7 +7203,7 @@ def array_findings(
     # 理由も伝える
     word = WIDTH_AXES["array"][1]
     wanted = "" if given is None else (
-        f"今の形は、データセットの入力 {given} で計算したものです。"
+        f"今の形はデータセットの入力 {given} で計算したものです。"
     )
 
     # 正解の配列の形の呼び方 (空間が無い軸は書かない)
@@ -7376,7 +7371,7 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
     except ModelError as error:
         raise HTTPException(422, str(error)) from error
 
-    # 学習済みの重みのノードは, データセットの前処理と名前とリビジョンを先に
+    # 学習済みの重みのノードはデータセットの前処理と名前とリビジョンを先に
     # 比べる (違うとエラーにならずに予測だけが悪くなるため. 別のモデルの
     # 名前では形も変わり, 形の確認が先だと当てはまらない直し方を勧めるため.
     # 骨組みの型に依らない)
@@ -7422,7 +7417,7 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
             target.dataset, body.spec
         )
         notes = [*notes, *more]
-        # 正解が文か, 部品の組で書き出す問題は, 最初の出力の形を比べる
+        # 正解が文か, 部品の組で書き出す問題は最初の出力の形を比べる
         # (列の予測の形の確認と重ねないため, 合わない所が無いときだけ)
         if not found:
             listed, more = form_findings(outline, target.assembly, body.spec)

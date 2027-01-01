@@ -315,7 +315,7 @@ def test_array_form_uses_dataset_size() -> None:
     # 2 倍に広げるモデルは, 定義の入力が 16 × 16 なら 32 × 32 に見えるが,
     # 学習では 64 × 64 を出すので合わない. 画面のノードに出る 32 と違う数に
     # なる理由も伝える
-    basis = "今の形は、データセットの入力 [4, 1, 32, 32] で計算したものです。"
+    basis = "今の形はデータセットの入力 [4, 1, 32, 32] で計算したものです。"
     found, _ = form_findings(outline, ASSEMBLY, conv_spec(16, 1, 2))
     assert [item["message"].split("正解の")[0] for item in found] == [
         f"出力 y の 3 番目の次元を 32 にしてください (今は 64)。{basis}"
