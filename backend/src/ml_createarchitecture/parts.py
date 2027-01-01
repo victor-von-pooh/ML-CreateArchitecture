@@ -1,11 +1,9 @@
 """
-段に分けた問題 (ML-Quest) の段の選び
+段に分けた問題 (ML-Quest) の段を選ぶ仕組み
 
-ML-Studio が選んだ段の名前を, 画面は全ての呼び出しのヘッダー (x-ml-part.
-URL エンコードした名前) で送る. このモジュールの middleware がそれを
-リクエストの間の値にし, 問題の設定を読む所は選んだ段だけを持つ問題の設定
-(ML-Quest の part_problem) にして, 段が 1 つの問題と同じに扱う. この段階は
-問題の設定を書き換えない
+- 画面は選んだ段の名前をヘッダー x-ml-part で送る
+- middleware がその名前をリクエストの間の値にする
+- 問題の設定は選んだ段だけに絞り, 段が 1 つの問題と同じに扱う
 """
 from contextvars import ContextVar
 from typing import Any, Optional
@@ -133,7 +131,7 @@ def scoped(quest: Any, problem: Any, part: Optional[str]) -> Any:
     Raises
     ----------
     HTTPException
-        段に分けた問題で段を選んでいないか, 無い段の場合は 422
+        - 422: 段を選んでいないか, 無い段を選んだ
     """
     # 段が 1 つなら今までと同じ
     names = part_names(problem)

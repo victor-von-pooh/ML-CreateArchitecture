@@ -40,11 +40,10 @@ LIBRARY_INSTALL = re.compile(r'pip install -e "\.\[(\w+)\]"')
 
 def setup_words(text: str) -> str:
     """
-    ML-ModelControl の文にあるライブラリの入れ方を, このアプリの入れ方に
-    直す関数
+    ライブラリの入れ方の案内を, このアプリの入れ方に直す関数
 
-    ML-ModelControl の文は, ML-ModelControl だけを使う場合の入れ方を案内する.
-    このアプリは make setup で入れるので, 画面に出す前に直す
+    ML-ModelControl の文は ML-ModelControl だけの入れ方を案内するので,
+    画面に出す前に make setup の形に直す
 
     Parameters
     ----------
@@ -54,8 +53,7 @@ def setup_words(text: str) -> str:
     Returns
     ----------
     words: str
-        入れ方を直した文. 既定の project も書く (EXTRAS を付けると既定が
-        置き換わるため)
+        入れ方を直した文. 既定は EXTRAS で置き換わるので project も書く
     """
     words = LIBRARY_INSTALL.sub(r'make setup EXTRAS="project \1"', text)
 
@@ -67,18 +65,18 @@ LibraryText = Annotated[str, AfterValidator(setup_words)]
 
 
 class Issue(BaseModel):
-    # エラーか注意か, 識別子, 説明, ノードの名前, 場所, 部分モデルの名前
+    # 確認で見つけたエラーか注意
     severity: str
     code: str
     message: LibraryText
     node: Optional[str] = None
     location: Optional[str] = None
-    # 部分モデルの中のエラーの場合の部分モデルの名前
+    # 部分モデルの中のエラーなら, その部分モデルの名前
     subgraph: Optional[str] = None
 
 
 class NodeResult(BaseModel):
-    # 計算の結果 (ok, error, skipped), 出力ポートごとの形, パラメータ数, エラー
+    # ノードの計算の結果 (status は ok, error, skipped)
     status: str
     outputs: dict[str, Any] = {}
     params: int = 0
@@ -87,8 +85,7 @@ class NodeResult(BaseModel):
 
 
 class CheckResult(BaseModel):
-    # エラーと注意, 形の推定をしたか, ノードごとの結果, 出力の形, パラメータ数,
-    # 上限を超えて計算しなかったか, 保存する形の YAML
+    # 確認の結果 (エラーと注意, ノードごとの形, パラメータ数, YAML)
     issues: list[Issue]
     inferred: bool
     ok: bool = False
@@ -219,8 +216,7 @@ class AppInfo(BaseModel):
 @router.get("/info")
 def get_info() -> AppInfo:
     """
-    画面が場所を ~ から書くための, このアプリを動かしているユーザーのホームを
-    返す関数
+    画面が場所を ~ から書くための, ユーザーのホームを返す関数
 
     Parameters
     ----------
@@ -229,8 +225,7 @@ def get_info() -> AppInfo:
     Returns
     ----------
     info: AppInfo
-        home (ホームの実パス. 記録や表示の場所は expanduser().resolve() なので,
-        リンクを通るホームでも合うように解決する)
+        home (リンクを通る場合も合うように解決した実パス)
     """
     info = AppInfo(home=str(Path.home().resolve()))
 
@@ -238,21 +233,14 @@ def get_info() -> AppInfo:
 
 
 class Names(BaseModel):
-    # 画面に出すタスクの名前 (キーは問題の設定とデータセットの task)
+    # 画面に出す名前の表. キーは元の値
     tasks: dict[str, str]
-    # 画面に出す項目の種類の名前 (キーはデータセットの target_kind など)
     entries: dict[str, str]
-    # 画面に出すデータの種類の名前 (キーはデータの kind. reactions など)
     kinds: dict[str, str]
-    # 画面に出すレシピの手順の名前 (キーは手順の op. fix_length など)
     steps: dict[str, str]
-    # 画面に出す学習済みの重みのライセンスの分類の名前 (キーは
-    # pretrained_info の status)
     licenses: dict[str, str]
-    # 画面に出す実験の状態の名前 (キーは run.json の status. 表に無い値と
-    # 状態の分からない実験は unknown の名前)
+    # states は, 表に無い値と状態の分からない実験を unknown の名前にする
     states: dict[str, str]
-    # 画面に出すテンプレートの書き換える引数の名前 (キーはテンプレートの引数の名前)
     args: dict[str, str]
 
 
@@ -267,8 +255,7 @@ def task_names() -> dict[str, str]:
     Returns
     ----------
     names: dict[str, str]
-        task から画面の名前. ML-Quest が入っていない場合や, 表の無い
-        古いバージョンの場合は空 (画面は task をそのまま出す)
+        task から画面の名前. 表を読めない場合は空
     """
     names = library_names("ml_quest", "TASK_NAMES")
 
@@ -287,11 +274,12 @@ def get_names() -> Names:
     Returns
     ----------
     names: Names
-        tasks (ML-Quest の TASK_NAMES), entries (ML-EDA の
-        ENTRY_KIND_NAMES), kinds (ML-EDA の KIND_NAMES), steps (ML-EDA の
-        STEP_NAMES), licenses (ML-ModelControl の LICENSE_STATUS_NAMES),
-        states (ML-Found の RUN_STATUS_NAMES と, unknown に
-        UNKNOWN_RUN_STATUS_NAME), args (ML-ModelControl の ARG_NAMES)
+        画面に出す名前の表. 元は次のライブラリの表
+
+        - tasks: ML-Quest の TASK_NAMES
+        - entries, kinds, steps: ML-EDA の項目, データ, 手順の表
+        - licenses, args: ML-ModelControl のライセンスと引数の表
+        - states: ML-Found の RUN_STATUS_NAMES
     """
     names = Names(
         tasks=task_names(),
@@ -360,7 +348,6 @@ def check_spec(body: SpecBody) -> CheckResult:
     result: CheckResult
         エラーと注意, ノードごとの形とパラメータ数, YAML
     """
-    # 確かめて, エラーが無ければ形を推定 (エラーがある場合は確認の結果だけ)
     # 予期しないエラー (極端な形など) は, 定義全体のエラーとして返却
     try:
         result = run_check(body)
@@ -390,9 +377,8 @@ def run_check(body: SpecBody) -> CheckResult:
     result: CheckResult
         エラーと注意, ノードごとの形とパラメータ数, YAML
     """
-    # 定義として読めない場合と, 入力の例の要素数が大きすぎる場合は形を
-    # 推定しない. 他のエラーがあっても, エラーのあるノードとその先を除いて
-    # 推定する (組み立ての途中でも形を確かめられるように)
+    # 読めない定義と大きすぎる入力では推定しない. 他のエラーはそのノード
+    # から先を除いて推定する (組み立ての途中でも形を確かめられるように)
     issues = validate(body.spec)
     unreadable = any(issue["code"] == "invalid_spec" for issue in issues)
     yaml_text = ""
@@ -459,11 +445,7 @@ class PretrainedBody(BaseModel):
 
 class PretrainedInfo(BaseModel):
     # 学習済みの重みのライセンスの情報 (ML-ModelControl の pretrained_info).
-    # 分類 (commercial, noncommercial, unknown), 警告するか, 画面に出す説明,
-    # どこから読んだか, 推論パッケージに写せるか, 読んだバージョン, 作者, 表示の
-    # 義務, 出どころの表記の例, 重みの大きさ (バイト数), パラメータ数,
-    # 分からない理由の印, 分類の元 (配布元の記載なら source, 使う人の記載
-    # なら user)
+    # status は commercial, noncommercial, unknown, basis は source か user
     unit: str
     library: str
     model: str
@@ -494,8 +476,7 @@ def read_pretrained(body: PretrainedBody) -> Optional[PretrainedInfo]:
     """
     ノードが読む学習済みの重みのライセンスを, 配布元から読んで返す関数
 
-    結果は ML-ModelControl がプロセスの中にキャッシュするので, 同じモデルを何度
-    選んでもネットワークは 1 回だけ使う
+    結果は ML-ModelControl がキャッシュするので, ネットワークは 1 回だけ使う
 
     Parameters
     ----------
@@ -531,10 +512,8 @@ class WeightsLicense(PretrainedInfo):
 
 
 class WeightsReport(BaseModel):
-    # 外部の重みを読んだノード (部分モデルの中は . でつなぐ), 出どころ,
-    # 合わない重みで止めるか, 読めた / 形の違う / 新しい / 使わない重みの
-    # 数とキーの一部 (形の違うものはキー, ファイルの形, ノードの形),
-    # ライセンス
+    # 外部の重みを読んだノードの報告 (部分モデルの中は . でつなぐ).
+    # mismatched_keys はキー, ファイルの形, ノードの形の組
     node: str
     source: str
     strict: bool
@@ -551,16 +530,14 @@ class WeightsReport(BaseModel):
 
 
 class GatedInfo(BaseModel):
-    # 申請制の重みを読めなかった理由 (no_token, invalid_token,
-    # not_granted), 保存場所の名前, 配布元のページ
+    # 申請制の重みを読めなかった理由 (no_token, invalid_token, not_granted)
     reason: str
     hub_id: Optional[str] = None
     url: Optional[str] = None
 
 
 class WeightsResult(BaseModel):
-    # 読めたか, ノードごとの報告, 読めない場合のエラーメッセージ, 申請制の
-    # 重みを読めなかった場合の理由
+    # 重みを読めたか, ノードごとの報告, エラーと申請制の理由
     ok: bool
     reports: list[WeightsReport] = []
     error: Optional[str] = None
@@ -573,8 +550,7 @@ WEIGHTS_LOCK = threading.Lock()
 
 def uses_weights(spec: dict[str, Any]) -> bool:
     """
-    定義 (本体か部分モデル) のノードに外部の重み (weights) があるかを返す
-    関数
+    ノードに外部の重み (weights) があるかを返す関数
 
     Parameters
     ----------
@@ -605,8 +581,7 @@ def uses_weights(spec: dict[str, Any]) -> bool:
 
 def too_large_to_build(spec: dict[str, Any]) -> Optional[str]:
     """
-    確認 (POST /api/check) と同じ見積もりで, 組み立てるには大きすぎるかを
-    確かめる関数
+    組み立てるには大きすぎるかを, 確認と同じ見積もりで確かめる関数
 
     Parameters
     ----------
@@ -618,8 +593,7 @@ def too_large_to_build(spec: dict[str, Any]) -> Optional[str]:
     message: Optional[str]
         大きすぎる場合の説明, 組み立ててよい場合は None
     """
-    # 入力の例の要素数と, パラメータ数の上限 (形の推定と同じ) の確認.
-    # 読めない定義は組み立てでエラーメッセージになるので, ここでは止めない
+    # 入力の例の要素数とパラメータ数の上限の確認 (読めない定義は止めない)
     message = input_too_large(spec)
     if message is not None:
         return message
@@ -641,23 +615,21 @@ def read_weights(body: WeightsBody, request: Request) -> WeightsResult:
     """
     定義を組み立てて外部の重みを読み, ノードごとの報告を返す関数
 
-    ファイルとネットワークを使い重みも作るので, 編集のたびの確認では
-    呼ばず, 画面のボタンを押したときだけ呼ぶ
+    ファイルとネットワークを使うので, 画面のボタンを押したときだけ呼ぶ
 
     Parameters
     ----------
     body: WeightsBody
         モデルの定義
     request: Request
-        リクエスト (相対のパスの元にする定義の保存場所を取り出す)
+        リクエスト (定義の保存場所を取り出す)
 
     Returns
     ----------
     result: WeightsResult
-        読めたか, ノードごとの報告, 読めない場合のエラーメッセージ
+        読めたか, ノードごとの報告, エラーメッセージ
     """
-    # 外部の重みが無ければ組み立てない (学習済みの重みの取得を避けるため).
-    # 読んでいる途中なら待たずに知らせる
+    # 外部の重みが無ければ組み立てない (重みの取得を避けるため)
     if not uses_weights(body.spec):
         result = WeightsResult(ok=True)
         return result
@@ -673,8 +645,7 @@ def read_weights(body: WeightsBody, request: Request) -> WeightsResult:
         )
         return result
 
-    # 相対のパスは定義の保存場所から (保存した定義の保存場所と同じ)
-    # 定義のエラーと読み込みのエラーは, エラーメッセージとして返却
+    # 相対のパスは定義の保存場所から. 定義と読み込みのエラーは文として返却
     base_dir = get_store(request).root
     try:
         model = build_model(body.spec, base_dir=base_dir)
@@ -706,12 +677,9 @@ def build_error(error: Exception) -> WeightsResult:
     Returns
     ----------
     result: WeightsResult
-        読めなかった結果. 申請制の重みのエラーは型の名前を付けない日本語の
-        理由と次にすること, 理由と配布元のページ. それ以外は型の名前を
-        付けたエラーメッセージ
+        読めなかった結果. 申請制の重みなら理由と配布元のページも入る
     """
-    # ノードのエラー (NodeBuildError) は申請制のエラーを持ち, 文にノードの
-    # 名前がある. 他の道 (外部の重みの hub など) は原因のエラーから探す
+    # ノードのエラーは申請制のエラーを持つ. 他は原因のエラーから探す
     gated = getattr(error, "gated", None)
     message = str(error)
     if gated is None:
@@ -733,8 +701,7 @@ def build_error(error: Exception) -> WeightsResult:
 
 
 class ExampleWeights(BaseModel):
-    # 例の中で学習済みの重みを読むノード (部分モデルの中は . でつなぐ),
-    # 部品の名前, 引数の値 (POST /api/pretrained にそのまま渡せるもの)
+    # 例の中で学習済みの重みを読むノードと, 部品の名前, 引数の値
     node: str
     unit: str
     params: dict[str, Any] = {}
@@ -751,8 +718,7 @@ def example_weights(spec: dict[str, Any]) -> list[ExampleWeights]:
     """
     例の定義から, 学習済みの重みを読むノードを取り出す関数
 
-    開く前にライセンスと大きさを出すための入力データで, ネットワークは使わない
-    (配布元の情報は画面が POST /api/pretrained で読む)
+    開く前にライセンスを出すための入力データで, ネットワークは使わない
 
     Parameters
     ----------
@@ -764,7 +730,7 @@ def example_weights(spec: dict[str, Any]) -> list[ExampleWeights]:
     weights: list[ExampleWeights]
         重みを読むノード (本体, 部分モデルの順)
     """
-    # 本体と部分モデルのノードを, 部品の引数の値で重みを読むかを見て集める
+    # 本体と部分モデルのノードから, 重みを読むものを集める
     graphs = [("", spec.get("nodes") or {})]
     for sub, graph in (spec.get("subgraphs") or {}).items():
         graphs.append((f"{sub}.", (graph or {}).get("nodes") or {}))

@@ -33,8 +33,7 @@ def file_mode() -> int:
     return mode
 
 
-# 書いたファイルの権限 (起動のときに 1 度だけ求める. umask を読む間に他の
-# スレッドが作るファイルの権限を変えないため)
+# 書いたファイルの権限 (umask を読む間に他へ影響しないよう起動時に 1 度だけ)
 FILE_MODE = file_mode()
 
 
@@ -79,8 +78,7 @@ def write_atomic(path: Path, text: str) -> str:
     """
     ファイルを一時ファイルに書いてから置き換える関数
 
-    途中で止まっても壊れたファイルが残らないように, 書き手ごとに別の一時
-    ファイルに書く
+    途中で止まっても壊れたファイルが残らないよう, 別の一時ファイルに書く
 
     Parameters
     ----------
@@ -106,8 +104,7 @@ def write_atomic(path: Path, text: str) -> str:
     try:
         with os.fdopen(handle, "w", encoding="utf-8") as file:
             file.write(text)
-        # 一時ファイルは本人だけが読める形で作られるので, 普通のファイルと
-        # 同じ権限 (起動のときの umask に従う) に直す
+        # 一時ファイルは本人だけが読める形なので, 普通の権限に直す
         os.chmod(temp, FILE_MODE)
         Path(temp).replace(path)
     except OSError:
@@ -165,7 +162,7 @@ class ModelStore:
         models: list[dict[str, Any]]
             名前と更新時刻 (新しい順)
         """
-        # 保存場所が無ければ空, ある場合は規則に合う名前のファイルだけを一覧に
+        # 規則に合う名前のファイルだけを一覧に
         models: list[dict[str, Any]] = []
         if not self.root.is_dir():
             return models
@@ -215,9 +212,6 @@ class ModelStore:
         """
         定義を保存する関数
 
-        途中で止まっても壊れたファイルが残らないように, 一時ファイルに書いて
-        から置き換える
-
         Parameters
         ----------
         name: str
@@ -233,14 +227,13 @@ class ModelStore:
         Raises
         ----------
         ModelError
-            名前の規則に合わない場合, バージョンを読めない場合,
-            書き込めない場合
+            名前が規則に合わない, バージョンを読めない, 書き込めない場合
         """
         # バージョンを確かめてから YAML に変換
         path = self.path_for(name)
         text = spec_text(spec)
 
-        # 書き手ごとに別の一時ファイルに書いてから置き換え
+        # 一時ファイルに書いてから置き換え
         try:
             self.root.mkdir(parents=True, exist_ok=True)
             updated = write_atomic(path, text)
@@ -266,7 +259,7 @@ class ModelStore:
         Raises
         ----------
         ModelError
-            名前の規則に合わない場合, ファイルが無い場合, 消せない場合
+            名前が規則に合わない, ファイルが無い, 消せない場合
         """
         # 名前の規則で保存場所の中に限定し, 無い場合はエラー
         path = self.path_for(name)

@@ -24,7 +24,7 @@ def get_data_dir() -> Path:
     data_dir: Path
         モデルの定義のファイルを置く場所, 書き込むときに作成
     """
-    # 環境変数があればそれを使い, 無ければホームディレクトリの下に設定
+    # 環境変数か, 無ければホームディレクトリの下
     value = os.environ.get(HOME_ENV)
     if value:
         data_dir = Path(value).expanduser().resolve()
@@ -45,7 +45,7 @@ def get_custom_modules() -> list[str]:
     Returns
     ----------
     modules: list[str]
-        モジュールの名前 (書いた順. 空白と空の要素と重なりは除く)
+        モジュールの名前 (書いた順. 空白と重なりは除く)
     """
     # カンマで区切り, 前後の空白を除いて並べる
     value = os.environ.get(MODULES_ENV, "")
