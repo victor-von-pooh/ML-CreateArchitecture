@@ -37,7 +37,7 @@ def client(tmp_path: Path) -> TestClient:
 @pytest.mark.parametrize("name", list(TEMPLATE_ARGS))
 def test_match_bundled(client: TestClient, name: str) -> None:
     """
-    同梱の雛形のままの定義を, その雛形と引数の今の値として見分けることを
+    同梱のテンプレートのままの定義を, そのテンプレートと引数の今の値として見分けることを
     確かめる関数
 
     Parameters
@@ -45,13 +45,13 @@ def test_match_bundled(client: TestClient, name: str) -> None:
     client: TestClient
         API を呼ぶクライアント
     name: str
-        雛形の名前
+        テンプレートの名前
 
     Returns
     ----------
     None
     """
-    # 雛形の名前と, 全ての引数と場所
+    # テンプレートの名前と, 全ての引数と場所
     response = client.post(
         "/api/templates/match", json={"spec": load_example(name)}
     )
@@ -65,7 +65,7 @@ def test_match_bundled(client: TestClient, name: str) -> None:
 
 def test_array_template_places(client: TestClient) -> None:
     """
-    数値の配列の雛形の, 並びの 1 つの要素を書き換える場所 (種類 item) を
+    数値の配列のテンプレートの, 並びの 1 つの要素を書き換える場所 (種類 item) を
     API が (引数の名前, 並びの番号) で返し, 渡した大きさに書き換えることを
     確かめる関数
 
@@ -106,7 +106,7 @@ def test_array_template_places(client: TestClient) -> None:
     ]
     assert adapted["args"][1]["places"][0]["key"] == ["size", 0]
 
-    # 書き換えた後も, 今の値を雛形の引数として読める
+    # 書き換えた後も, 今の値をテンプレートの引数として読める
     again = client.post("/api/templates/match", json={"spec": adapted["spec"]})
     assert {arg["name"]: arg["value"] for arg in again.json()["args"]} == {
         "channels_in": 1, "channels_out": 2, "height": 24, "width": 16
@@ -115,8 +115,8 @@ def test_array_template_places(client: TestClient) -> None:
 
 def test_match_ignores_layout(client: TestClient) -> None:
     """
-    位置, 名前, 説明, 入力の形と型を変えても雛形とみなし, 一度書き換えた
-    雛形も今の値で見分けることを確かめる関数
+    位置, 名前, 説明, 入力の形と型を変えてもテンプレートとみなし, 一度書き換えた
+    テンプレートも今の値で見分けることを確かめる関数
 
     Parameters
     ----------
@@ -146,7 +146,7 @@ def test_match_ignores_layout(client: TestClient) -> None:
 @pytest.mark.parametrize("change", ["param", "node", "wire", "missing"])
 def test_match_changed(client: TestClient, change: str) -> None:
     """
-    引数, 部品, つなぎ方を変えた定義と, 同梱の例でない定義を雛形と
+    引数, 部品, つなぎ方を変えた定義と, 同梱の例でない定義をテンプレートと
     みなさないことを確かめる関数
 
     Parameters
@@ -160,7 +160,7 @@ def test_match_changed(client: TestClient, change: str) -> None:
     ----------
     None
     """
-    # 1 か所だけ変えた雛形
+    # 1 か所だけ変えたテンプレート
     spec = load_example("tabular_autoencoder")
     if change == "param":
         spec["nodes"]["enc1"]["params"]["out_features"] = 7
@@ -254,7 +254,7 @@ def test_adapt_keeps_current_values(client: TestClient) -> None:
 
 def test_adapt_errors(client: TestClient) -> None:
     """
-    書き換えられない雛形は 404, 雛形のままでない定義は 409, 値のエラーは
+    書き換えられないテンプレートは 404, テンプレートのままでない定義は 409, 値のエラーは
     422 を返すことを確かめる関数
 
     Parameters
@@ -266,14 +266,14 @@ def test_adapt_errors(client: TestClient) -> None:
     ----------
     None
     """
-    # 雛形でない名前, 変えた定義, 知らない引数と 1 未満と真偽値の値
+    # テンプレートでない名前, 変えた定義, 知らない引数と 1 未満と真偽値の値
     spec = load_example("tabular_price")
     response = client.post(
         "/api/templates/adapt",
         json={"spec": spec, "name": "mlp", "values": {}}
     )
     assert response.status_code == 404
-    assert response.json()["detail"] == "書き換えられる雛形 mlp が見つかりません。"
+    assert response.json()["detail"] == "書き換えられるテンプレート mlp が見つかりません。"
     changed = copy.deepcopy(spec)
     changed["nodes"]["units1"]["params"]["out_features"] = 3
     response = client.post(

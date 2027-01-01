@@ -57,11 +57,11 @@ class StubQuest:
         return problem
 
     def column_model_example(self, problem: Any, kind: Any) -> None:
-        # 列の予測の雛形は, このダミーでは決めない
+        # 列の予測のテンプレートは, このダミーでは決めない
         return None
 
     def column_model_applies(self, problem: Any) -> bool:
-        # 列の予測の雛形は, このダミーでは当たらない
+        # 列の予測のテンプレートは, このダミーでは当たらない
         return False
 
     def handoff(self, problem: dict[str, Any]) -> dict[str, Any]:
@@ -102,7 +102,7 @@ class StubQuest:
 
     def recipe_model_example(self, example: Any, recipe: Any) -> Any:
         """
-        受け渡しの雛形を替えずに返す関数
+        受け渡しのテンプレートを替えずに返す関数
 
         Parameters
         ----------
@@ -114,7 +114,7 @@ class StubQuest:
         Returns
         ----------
         example: Any
-            受け取った雛形
+            受け取ったテンプレート
         """
         return example
 

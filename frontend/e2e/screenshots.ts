@@ -89,7 +89,7 @@ async function placeLinear(page: Page, out: string) {
 const browser = await chromium.launch({ channel: 'chrome' })
 let page = await fresh()
 
-// VAE の雛形で, 再パラメータ化のノードを選ぶ
+// VAE のテンプレートで, 再パラメータ化のノードを選ぶ
 await openExample(page, 'vae', 'z', '[8, 8]')
 await arrange(page, 2)
 await page.locator('[data-id="z"]').getByText('z', { exact: true }).click()
@@ -102,7 +102,7 @@ await arrange(page, 0)
 await page.locator('[data-id="conv1"]').getByText('conv1', { exact: true }).click()
 await shoot(page, 'cnn')
 
-// 開くの一覧 (保存した定義, 同梱の例と雛形, 学習の実験の定義のコピー)
+// 開くの一覧 (保存した定義, 同梱の例とテンプレート, 学習の実験の定義のコピー)
 page = await fresh()
 await page.getByRole('button', { name: '開く', exact: true }).click()
 const open = page.getByRole('dialog', { name: '定義を開く' })

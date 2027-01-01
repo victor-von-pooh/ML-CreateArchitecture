@@ -45,7 +45,7 @@ const units = new Map(
   ].map((item) => [item.name, item]),
 )
 
-/** 既製の画像のモデルの後ろに, 平均, バッチ正規化, 全結合の頭を置いた定義 (幅は 768) */
+/** 学習済みの画像のモデルの後ろに, 平均, バッチ正規化, 全結合の頭を置いた定義 (幅は 768) */
 function imageSpec(): Spec {
   return {
     ...emptySpec(),
@@ -85,7 +85,7 @@ const NOTES = [
 ]
 
 describe('fitBodyWidths', () => {
-  it('形の推定が止まったバッチ正規化の後ろの全結合まで, 既製のモデルの出力の幅にする', () => {
+  it('形の推定が止まったバッチ正規化の後ろの全結合まで, 学習済みのモデルの出力の幅にする', () => {
     const notes: string[] = []
     const { nodes } = fitBodyWidths(imageSpec(), ['backbone'], NARROW, units, notes)
     expect(nodes.norm!.params).toEqual({ num_features: 384 })
@@ -93,7 +93,7 @@ describe('fitBodyWidths', () => {
     expect(notes).toEqual(NOTES)
   })
 
-  it('既製のモデルに直につないだ全結合は, つないだ出力の最後の次元にする', () => {
+  it('学習済みのモデルに直につないだ全結合は, つないだ出力の最後の次元にする', () => {
     const spec = imageSpec()
     spec.nodes = {
       backbone: spec.nodes.backbone!,
@@ -199,7 +199,7 @@ describe('fitBodyWidths', () => {
     expect(nodes.last!.params).toEqual({ in_features: 32, out_features: 10 })
   })
 
-  it('幅が合っているか, 既製のモデルの形が分からなければ何も変えず通知しない', () => {
+  it('幅が合っているか, 学習済みのモデルの形が分からなければ何も変えず通知しない', () => {
     const notes: string[] = []
     const fitted = imageSpec()
     fitted.nodes.norm!.params = { num_features: 384 }
@@ -225,7 +225,7 @@ describe('applyDatasetInputs と形の推定の結果', () => {
     outputs: 3,
   }
 
-  it('前処理に合わせて既製のモデルを変えたら, 後ろの幅も合わせて通知する', () => {
+  it('前処理に合わせて学習済みのモデルを変えたら, 後ろの幅も合わせて通知する', () => {
     const { spec, notes } = applyDatasetInputs(imageSpec(), info, units, null, {}, NARROW)
     expect(spec.nodes.backbone!.params).toEqual({ model_name: 'facebook/dinov2-small' })
     expect(spec.nodes.norm!.params).toEqual({ num_features: 384 })

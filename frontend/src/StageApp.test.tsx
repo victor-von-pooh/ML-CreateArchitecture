@@ -46,7 +46,7 @@ const PROBLEMS: ProblemList = {
   error: null,
 }
 
-/** 問題の設定の役割に合う雛形の定義 (入力から出力へ 1 つの部品でつなぐ) */
+/** 問題の設定の役割に合うテンプレートの定義 (入力から出力へ 1 つの部品でつなぐ) */
 const TEMPLATE = {
   format_version: 1,
   name: 'tabular_mlp',
@@ -534,7 +534,7 @@ function switchProject(view: ReturnType<typeof renderStage>, project: string | n
   )
 }
 
-describe('既製のモデルの画像の前処理器で書き出したデータセット', () => {
+describe('学習済みのモデルの画像の前処理器で書き出したデータセット', () => {
   type Defined = { nodes: Record<string, { params: Record<string, unknown> }> }
 
   /**
@@ -656,7 +656,7 @@ describe('既製のモデルの画像の前処理器で書き出したデータ�
       },
     })
 
-  it('入力と出力を作ると, 既製のモデルを前処理にそろえ, 後ろの幅をその出力に合わせる', async () => {
+  it('入力と出力を作ると, 学習済みのモデルを前処理にそろえ, 後ろの幅をその出力に合わせる', async () => {
     const { data, checked } = await makeFromProcessed(narrow)
     for (const text of ['norm の num_features', 'head の in_features']) {
       expect(
@@ -671,7 +671,7 @@ describe('既製のモデルの画像の前処理器で書き出したデータ�
     })
   })
 
-  it('既製のモデルの名前と 2 つの幅の変更は, 1 回の「元に戻す」で全て戻る', async () => {
+  it('学習済みのモデルの名前と 2 つの幅の変更は, 1 回の「元に戻す」で全て戻る', async () => {
     const { fetchMock, dialog } = await makeFromProcessed(narrow)
     fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
     await openAdjust()
@@ -744,7 +744,7 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
   const noteIn = (dialog: HTMLElement, name: string) =>
     within(region(dialog, name)).findByRole('note', { name: CHOSEN })
 
-  /** 音声の雛形 (本体, バッチ正規化, 全結合の頭) の定義. 入力の形はデータセットと同じ */
+  /** 音声のテンプレート (本体, バッチ正規化, 全結合の頭) の定義. 入力の形はデータセットと同じ */
   const LAYER_TEMPLATE = {
     ...TEMPLATE,
     name: EXAMPLE,
@@ -787,7 +787,7 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
     head: { in_features: 384, out_features: 2 },
   }
 
-  /** 部品, 雛形, 選んだ層の形の推定 (幅は 384) に答える API */
+  /** 部品, テンプレート, 選んだ層の形の推定 (幅は 384) に答える API */
   function stubLayers(inputs: DatasetInputs = WAVE_INPUTS, progress: StageProgress | number = 404) {
     const port = (name: string) => ({ name, description: '', optional: false, variadic: false })
     const unit = (name: string, params: string[], outputs = ['out']) => ({
@@ -844,7 +844,7 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
       }
       if (url.endsWith('/templates/match')) return Response.json(null)
       if (url.endsWith('/examples')) {
-        return Response.json([{ name: EXAMPLE, description: '音声の雛形', weights: [] }])
+        return Response.json([{ name: EXAMPLE, description: '音声のテンプレート', weights: [] }])
       }
       if (url.endsWith(`/examples/${EXAMPLE}`)) {
         return Response.json({ name: EXAMPLE, spec: LAYER_TEMPLATE })
@@ -869,7 +869,7 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
     return fetchMock
   }
 
-  /** 前の問題「前の月」から引き継いだ定義 (雛形の値のまま) も答える API */
+  /** 前の問題「前の月」から引き継いだ定義 (テンプレートの値のまま) も答える API */
   function stubCarried() {
     const fetchMock = stubLayers()
     vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
@@ -880,12 +880,12 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
     return fetchMock
   }
 
-  /** 雛形を開いたダイアログと, 入力と出力の欄 */
+  /** テンプレートを開いたダイアログと, 入力と出力の欄 */
   async function openTemplate(inputs?: DatasetInputs, props: Partial<StageAppProps> = {}) {
     const fetchMock = stubLayers(inputs)
     renderStage({ project: 'aaaaaaaaaaaa', ...props })
     const dialog = await openProjectDialog()
-    await within(dialog).findByText(new RegExp(`雛形 ${EXAMPLE} を開きました`))
+    await within(dialog).findByText(new RegExp(`テンプレート ${EXAMPLE} を開きました`))
     const data = region(dialog, DATA)
     await waitFor(() =>
       expect(within(data).getByRole('textbox', { name: 'データセットのフォルダ' })).toHaveValue(
@@ -917,13 +917,13 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
     return Object.fromEntries(Object.entries(nodes).map(([name, node]) => [name, node.params]))
   }
 
-  it('雛形を開いて入力と出力を作ると, 選んだモデルと層が入り, 後ろの幅も合う', async () => {
+  it('テンプレートを開いて入力と出力を作ると, 選んだモデルと層が入り, 後ろの幅も合う', async () => {
     const { fetchMock, dialog, data } = await openTemplate()
     // 入力の形は初めからデータセットと同じだが, 値を入れるまでは済みにしない
     const note = await noteIn(dialog, DATA)
     expect(note).toHaveTextContent('openai/whisper-tiny の 3 番目の層の後 (層 3) です。')
     expect(note).toHaveTextContent(`${WAITING}「データセットと学習のプロジェクト」の`)
-    // 「入力と出力を作る」で入るので, 雛形を開き直させない
+    // 「入力と出力を作る」で入るので, テンプレートを開き直させない
     expect(within(note).queryByRole('button')).toBeNull()
     expect(within(data).getByText('次')).toBeInTheDocument()
     expect(within(data).queryByText('済み')).toBeNull()
@@ -994,7 +994,7 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
     expect(reads('/work/aaaaaaaaaaaa/outputs/dataset')).toBe(before + 1)
   })
 
-  it('記録の無い問題では, 形が合えば初めから済みにし, 雛形の値のまま保存する', async () => {
+  it('記録の無い問題では, 形が合えば初めから済みにし, テンプレートの値のまま保存する', async () => {
     const { base: _, ...plain } = WAVE_INPUTS
     const { fetchMock, dialog, data } = await openTemplate(plain)
     await within(data).findByText('済み')
@@ -1047,7 +1047,7 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
     await waitFor(() => expect(primary()).toEqual(['学習・評価の段階へ']))
   })
 
-  it('前の問題から引き継いだ定義には値を入れず, 違いと雛形から始める道をダイアログの中に出す', async () => {
+  it('前の問題から引き継いだ定義には値を入れず, 違いとテンプレートから始める道をダイアログの中に出す', async () => {
     const fetchMock = stubCarried()
     renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn(), nextStage: 'train' })
     const dialog = await openProjectDialog()
@@ -1068,10 +1068,10 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
       within(region(dialog, SAVE)).getByRole('button', { name: '学習・評価の段階へ' }),
     ).toBeEnabled()
 
-    // 勧める雛形から始めると, 選んだモデルと層を入れられる
+    // 勧めるテンプレートから始めると, 選んだモデルと層を入れられる
     vi.spyOn(window, 'confirm').mockReturnValue(true)
-    fireEvent.click(within(after).getByRole('button', { name: `雛形 ${EXAMPLE} から始める` }))
-    await within(dialog).findByText(new RegExp(`雛形 ${EXAMPLE} を開きました`))
+    fireEvent.click(within(after).getByRole('button', { name: `テンプレート ${EXAMPLE} から始める` }))
+    await within(dialog).findByText(new RegExp(`テンプレート ${EXAMPLE} を開きました`))
     expect(await noteIn(dialog, DATA)).toHaveTextContent(WAITING)
     await make(region(dialog, DATA))
     expect(await savedParams(fetchMock, dialog)).toEqual(FILLED)
@@ -1135,7 +1135,7 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
       name: '問題の設定の段階で保存した問題',
     })
     fireEvent.click(within(problems).getAllByRole('button')[0]!)
-    await within(dialog).findByText(new RegExp(`雛形 ${EXAMPLE} を開きました`))
+    await within(dialog).findByText(new RegExp(`テンプレート ${EXAMPLE} を開きました`))
     expect(await noteIn(dialog, DATA)).toHaveTextContent(WAITING)
     // 選んだ問題が無いので, 画面の帯は出ない
     expect(band()).toBeNull()
@@ -1157,7 +1157,7 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
         })
         fireEvent.click(within(problems).getAllByRole('button')[0]!)
       }
-      await within(dialog).findByText(new RegExp(`雛形 ${EXAMPLE} を開きました`))
+      await within(dialog).findByText(new RegExp(`テンプレート ${EXAMPLE} を開きました`))
       await noteIn(dialog, DATA)
       const data = region(dialog, DATA)
       await make(data)
@@ -1206,12 +1206,12 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
     })
   })
 
-  it('雛形を開いたまま別の問題に替えても, その問題に記録した定義には値を入れない', async () => {
+  it('テンプレートを開いたまま別の問題に替えても, その問題に記録した定義には値を入れない', async () => {
     recordedModels = { bbbbbbbbbbbb: LAYER_TEMPLATE }
     stubLayers()
     const view = renderStage({ project: 'aaaaaaaaaaaa' })
     const dialog = await openProjectDialog()
-    await within(dialog).findByText(new RegExp(`雛形 ${EXAMPLE} を開きました`))
+    await within(dialog).findByText(new RegExp(`テンプレート ${EXAMPLE} を開きました`))
     await waitFor(() => expect(band()).toHaveTextContent(WAITING))
     switchProject(view, 'bbbbbbbbbbbb')
     await screen.findByText(/この問題に記録した定義を開きました/)
@@ -1357,7 +1357,7 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
     )
   })
 
-  it('先にデータセットを書き出し直す間は, 雛形から始めるボタンを出さない', async () => {
+  it('先にデータセットを書き出し直す間は, テンプレートから始めるボタンを出さない', async () => {
     const { nodes } = LAYER_TEMPLATE
     const backbone = { ...nodes.backbone, unit: 'hf.AutoModel' }
     recordedModels = { aaaaaaaaaaaa: { ...LAYER_TEMPLATE, nodes: { ...nodes, backbone } } }
@@ -1371,7 +1371,7 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
       renderStage({ project: 'aaaaaaaaaaaa' })
       await screen.findByText(/この問題に記録した定義を開きました/)
       const dialog = await openProjectDialog()
-      await within(dialog).findByRole('button', { name: `雛形 ${EXAMPLE} を開く` })
+      await within(dialog).findByRole('button', { name: `テンプレート ${EXAMPLE} を開く` })
       const note = await noteIn(dialog, DATA)
       expect(note).toHaveTextContent(DIFFERENT)
       expect(within(note).queryAllByRole('button')).toHaveLength(buttons)
@@ -1422,7 +1422,7 @@ describe('ML-Studio で選んだ問題が替わったとき', () => {
     const view = renderStage({ project: 'aaaaaaaaaaaa' })
     await openAdjust()
     const dialog = await openProjectDialog()
-    await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
+    await within(dialog).findByText(/テンプレート tabular_mlp を開きました/)
     fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
     switchProject(view, 'bbbbbbbbbbbb')
     expect(await screen.findByText(/この問題に記録した定義を開きました/)).toBeInTheDocument()
@@ -1434,7 +1434,7 @@ describe('ML-Studio で選んだ問題が替わったとき', () => {
     const view = renderStage({ project: 'aaaaaaaaaaaa' })
     await openAdjust()
     const dialog = await openProjectDialog()
-    await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
+    await within(dialog).findByText(/テンプレート tabular_mlp を開きました/)
     fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
     expect(screen.getByText('head')).toBeInTheDocument()
     switchProject(view, 'bbbbbbbbbbbb')
@@ -1456,7 +1456,7 @@ describe('素早い切り替えと編集', () => {
     const view = renderStage({ project: 'aaaaaaaaaaaa' })
     await openAdjust()
     const dialog = await openProjectDialog()
-    await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
+    await within(dialog).findByText(/テンプレート tabular_mlp を開きました/)
     fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
     switchProject(view, 'bbbbbbbbbbbb')
     switchProject(view, 'aaaaaaaaaaaa')
@@ -1827,7 +1827,7 @@ describe('段階を開き直したとき', () => {
     await openAdjust()
     expect(await screen.findByRole('region', BAND)).toBeInTheDocument()
     const dialog = await openProjectDialog()
-    await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
+    await within(dialog).findByText(/テンプレート tabular_mlp を開きました/)
     const saving = within(dialog).getByRole('region', { name: '学習のプロジェクトに保存' })
     fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
     await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
@@ -2180,7 +2180,7 @@ describe('StageApp', () => {
     )
   })
 
-  it('ML-Studio の問題の雛形を開くと部品の一覧を畳み, 1 回の操作で開ける', async () => {
+  it('ML-Studio の問題のテンプレートを開くと部品の一覧を畳み, 1 回の操作で開ける', async () => {
     // 広い画面 (部品の一覧を開いた状態で始まる)
     const width = window.innerWidth
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 })
@@ -2192,9 +2192,9 @@ describe('StageApp', () => {
         await screen.findByRole('button', { name: '部品の一覧を畳む', hidden: true }),
       ).toBeInTheDocument()
       const dialog = await openProjectDialog()
-      await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
+      await within(dialog).findByText(/テンプレート tabular_mlp を開きました/)
       expect(
-        within(dialog).getByText(/この雛形がおすすめの形なので、部品の一覧は畳みました/),
+        within(dialog).getByText(/このテンプレートがおすすめの形なので、部品の一覧は畳みました/),
       ).toBeInTheDocument()
       fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
       const open = await screen.findByRole('button', { name: '部品の一覧を開く' })
@@ -2214,8 +2214,8 @@ describe('StageApp', () => {
     const first = renderStage({ project: 'aaaaaaaaaaaa' })
     await openAdjust()
     const dialog = await openProjectDialog()
-    // 新しく始める定義なので, ML-Studio の問題の設定の雛形を開く (保存していない変更になる)
-    await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
+    // 新しく始める定義なので, ML-Studio の問題の設定のテンプレートを開く (保存していない変更になる)
+    await within(dialog).findByText(/テンプレート tabular_mlp を開きました/)
     const saving = within(dialog).getByRole('region', { name: '学習のプロジェクトに保存' })
     fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
     await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
@@ -2237,15 +2237,15 @@ describe('StageApp', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('雛形を開かなかった理由は, 学習のプロジェクトに保存した後の定義に合わせて出し直す', async () => {
+  it('テンプレートを開かなかった理由は, 学習のプロジェクトに保存した後の定義に合わせて出し直す', async () => {
     stubApi('/api/model', 'tabular_mlp')
     renderStage({ project: 'aaaaaaaaaaaa' })
     await openAdjust()
     await screen.findByRole('button', { name: 'データセットと学習のプロジェクト' })
-    // 定義を変えてから開くと, 保存していない変更があるので雛形は開かない
+    // 定義を変えてから開くと, 保存していない変更があるのでテンプレートは開かない
     fireEvent.click(screen.getByRole('button', { name: '入力' }))
     const dialog = await openProjectDialog()
-    const template = await within(dialog).findByRole('region', { name: '役割に合う雛形' })
+    const template = await within(dialog).findByRole('region', { name: '役割に合うテンプレート' })
     await within(template).findByText(/保存していない変更があるので開いていません/)
     const saving = within(dialog).getByRole('region', { name: '学習のプロジェクトに保存' })
     fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
@@ -2274,7 +2274,7 @@ describe('StageApp', () => {
     await screen.findByRole('button', { name: 'データセットと学習のプロジェクト' })
     fireEvent.click(screen.getByRole('button', { name: '入力' }))
     const dialog = await openProjectDialog()
-    const template = await within(dialog).findByRole('region', { name: '役割に合う雛形' })
+    const template = await within(dialog).findByRole('region', { name: '役割に合うテンプレート' })
     await within(template).findByText(/保存していない変更があるので開いていません/)
     const saving = within(dialog).getByRole('region', { name: '学習のプロジェクトに保存' })
     fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
@@ -2289,7 +2289,7 @@ describe('StageApp', () => {
     release()
     await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
     // 保存したので変更は無く, 部品の無い定義. 新しい保存先には定義が無いので, そのまま開けると出す
-    const note = within(dialog).getByRole('region', { name: '役割に合う雛形' })
+    const note = within(dialog).getByRole('region', { name: '役割に合うテンプレート' })
     expect(within(note).queryByText(/保存先に定義が既にある/)).toBeNull()
     expect(
       within(note).getByText(/今は新しく始める定義なので、押すとそのまま開きます/),
@@ -2328,7 +2328,7 @@ describe('StageApp', () => {
     const first = renderStage({ project: 'aaaaaaaaaaaa' })
     await openAdjust()
     const dialog = await openProjectDialog()
-    await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
+    await within(dialog).findByText(/テンプレート tabular_mlp を開きました/)
     const saving = within(dialog).getByRole('region', { name: '学習のプロジェクトに保存' })
     fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
     await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
@@ -2352,7 +2352,7 @@ describe('StageApp', () => {
     stubApi('/api/model', 'tabular_mlp')
     const first = renderStage({ project: 'aaaaaaaaaaaa' })
     const dialog = await openProjectDialog()
-    await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
+    await within(dialog).findByText(/テンプレート tabular_mlp を開きました/)
     const saving = within(dialog).getByRole('region', { name: '学習のプロジェクトに保存' })
     fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
     await within(saving).findByText('/work/aaaaaaaaaaaa/models/model.yaml に保存しました。')
@@ -2395,7 +2395,7 @@ describe('StageApp', () => {
   })
 
   describe('保存した後の次の段階', () => {
-    /** 雛形を開いた状態から学習のプロジェクトに保存する (失敗させるなら PUT を 500 にする) */
+    /** テンプレートを開いた状態から学習のプロジェクトに保存する (失敗させるなら PUT を 500 にする) */
     async function saveToProject(
       props: Partial<StageAppProps>,
       put?: (accept: boolean, body: { accept_pretrained?: boolean }) => Response | null,
@@ -2416,7 +2416,7 @@ describe('StageApp', () => {
       }
       const view = renderStage({ project: 'aaaaaaaaaaaa', ...props })
       const dialog = await openProjectDialog()
-      await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
+      await within(dialog).findByText(/テンプレート tabular_mlp を開きました/)
       const saving = within(dialog).getByRole('region', { name: '学習のプロジェクトに保存' })
       fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
       return { ...view, saving }
@@ -2445,9 +2445,9 @@ describe('StageApp', () => {
       stubApi('/api/model', 'tabular_mlp')
       renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn(), nextStage: 'train' })
       const dialog = await openProjectDialog()
-      await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
-      // 雛形は開いたので済み, 次は入力と出力を作る
-      const template = within(dialog).getByRole('region', { name: '役割に合う雛形' })
+      await within(dialog).findByText(/テンプレート tabular_mlp を開きました/)
+      // テンプレートは開いたので済み, 次は入力と出力を作る
+      const template = within(dialog).getByRole('region', { name: '役割に合うテンプレート' })
       expect(within(template).getByText('済み')).toBeInTheDocument()
       const data = within(dialog).getByRole('region', { name: 'データセットから入力と出力を作る' })
       expect(within(data).getByText('次')).toBeInTheDocument()
@@ -2460,10 +2460,10 @@ describe('StageApp', () => {
       expect(greens(dialog)).toEqual(['学習・評価の段階へ'])
     })
 
-    it('入力と出力を作った後に雛形を開くと, 入力と出力の手順を「次」に戻し, ボタンも緑にする', async () => {
+    it('入力と出力を作った後にテンプレートを開くと, 入力と出力の手順を「次」に戻し, ボタンも緑にする', async () => {
       const greens = (root: HTMLElement) =>
         Array.from(root.querySelectorAll('button.bg-primary-bg')).map((item) => item.textContent)
-      // 記録した定義を開くので, 雛形は開かずに勧める
+      // 記録した定義を開くので, テンプレートは開かずに勧める
       recordedModels = { aaaaaaaaaaaa: RECORDED }
       stubApi('/api/model', 'tabular_mlp', 404, {
         path: '/work/aaaaaaaaaaaa/outputs/dataset',
@@ -2473,7 +2473,7 @@ describe('StageApp', () => {
       renderStage({ project: 'aaaaaaaaaaaa' })
       await screen.findByText(/この問題に記録した定義を開きました/)
       const dialog = await openProjectDialog()
-      const template = await within(dialog).findByRole('region', { name: '役割に合う雛形' })
+      const template = await within(dialog).findByRole('region', { name: '役割に合うテンプレート' })
       expect(within(template).getByText('任意')).toBeInTheDocument()
       const data = within(dialog).getByRole('region', { name: 'データセットから入力と出力を作る' })
       await waitFor(() =>
@@ -2484,15 +2484,15 @@ describe('StageApp', () => {
       fireEvent.click(within(data).getByRole('button', { name: '入力と出力を作る' }))
       await within(data).findByText('済み')
       expect(greens(dialog)).toEqual(['この場所に保存'])
-      // 雛形で定義を置き換えたので, 入力と出力はもう一度作る
-      fireEvent.click(within(template).getByRole('button', { name: '雛形 tabular_mlp を開く' }))
-      await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
+      // テンプレートで定義を置き換えたので, 入力と出力はもう一度作る
+      fireEvent.click(within(template).getByRole('button', { name: 'テンプレート tabular_mlp を開く' }))
+      await within(dialog).findByText(/テンプレート tabular_mlp を開きました/)
       expect(within(data).getByText('次')).toBeInTheDocument()
       expect(within(data).queryByText('済み')).toBeNull()
       expect(greens(dialog)).toEqual(['入力と出力を作る'])
     })
 
-    /** 文の入力で, 作り方が既製の重みを元に学ぶ問題のデータセットから入力と出力を作る */
+    /** 文の入力で, 作り方が学習済みの重みを元に学ぶ問題のデータセットから入力と出力を作る */
     async function applyTextBased(props: Partial<StageAppProps>, label: string, value: string) {
       stubApi('/api/model', null, 404, {
         path: '/work/aaaaaaaaaaaa/outputs/dataset',
@@ -2520,9 +2520,9 @@ describe('StageApp', () => {
       return data
     }
 
-    it('自前の語彙の文で作り方が既製の重みを元に学ぶなら, ML-Studio の下ではデータの分析の段階へのボタンを出す', async () => {
+    it('自前の語彙の文で作り方が学習済みの重みを元に学ぶなら, ML-Studio の下ではデータの分析の段階へのボタンを出す', async () => {
       const onStageChange = vi.fn()
-      const data = await applyTextBased({ onStageChange }, '既製の特徴の上に頭だけ学習', 'head')
+      const data = await applyTextBased({ onStageChange }, '学習済みの特徴の上に頭だけ学習', 'head')
       expect(within(data).queryByText(/lstm_classifier/)).toBeNull()
       expect(within(data).queryByText(/まだ最後まで学習できません/)).toBeNull()
       expect(within(data).queryByRole('button', { name: '問題の設定の段階へ' })).toBeNull()
@@ -2534,7 +2534,7 @@ describe('StageApp', () => {
       const data = await applyTextBased({}, '全体を微調整', 'finetune')
       expect(
         within(data).getByText(
-          '作り方が「全体を微調整」ですが、データセットの文は「語彙の作成とトークン化」で番号にしてあります。既製のモデルはこの番号を読めません。データの分析の段階で、文の前処理を「既製のモデルの tokenizer でトークン化」に替えて書き出し直してください。書き出し直すと、既製のモデルを読む雛形 bert_classifier を勧めます。',
+          '作り方が「全体を微調整」ですが、データセットの文は「語彙の作成とトークン化」で番号にしてあります。学習済みのモデルはこの番号を読めません。データの分析の段階で、文の前処理を「学習済みのモデルの tokenizer でトークン化」に替えて書き出し直してください。書き出し直すと、学習済みのモデルを読むテンプレート bert_classifier を勧めます。',
         ),
       ).toBeInTheDocument()
       expect(within(data).queryByRole('button', { name: 'データの分析の段階へ' })).toBeNull()
@@ -2631,7 +2631,7 @@ describe('StageApp', () => {
       expect(onProgressChange).toHaveBeenCalledTimes(1)
     })
 
-    it('既製のモデルがデータセットの前処理と違う所では, そろえる案内とそろえずに保存するボタンを出す', async () => {
+    it('学習済みのモデルがデータセットの前処理と違う所では, そろえる案内とそろえずに保存するボタンを出す', async () => {
       const { saving } = await saveToProject(
         { onStageChange: vi.fn(), nextStage: 'train' },
         (_accept, body) =>
@@ -2656,13 +2656,13 @@ describe('StageApp', () => {
       )
       expect(
         await within(saving).findByRole('heading', {
-          name: 'データセットの前処理と違う既製のモデル',
+          name: 'データセットの前処理と違う学習済みのモデル',
         }),
       ).toBeInTheDocument()
       expect(within(saving).getByText('予測が悪くなる')).toBeInTheDocument()
       expect(
         within(saving).getByText(
-          /既製のモデルの名前とリビジョンをデータセットの前処理にそろえます/,
+          /学習済みのモデルの名前とリビジョンをデータセットの前処理にそろえます/,
         ),
       ).toBeInTheDocument()
       expect(within(saving).getByText('nodes.backbone.model_name')).toBeInTheDocument()
@@ -2696,7 +2696,7 @@ describe('StageApp', () => {
       expect(both).toContain('「入力と出力を作る」を押すと')
       expect(await refuse('nodes.backbone.model_name')).not.toMatch(again)
       // 前処理が 2 度かかる所も, 入力と出力を作り直しても直らない
-      const repeated = /既製のモデルの前処理が 2 度かかります。データの分析の段階で/
+      const repeated = /学習済みのモデルの前処理が 2 度かかります。データの分析の段階で/
       const inner = await refuse('subgraphs.encoder.nodes.backbone.inputs')
       expect(inner).toMatch(repeated)
       expect(inner).not.toContain('「入力と出力を作る」を押すと')
@@ -2729,11 +2729,11 @@ describe('StageApp', () => {
         refuse('nodes.backbone.inputs', 'nodes.other.model_name'),
       )
       await within(both.saving).findByRole('heading', {
-        name: 'データセットの前処理と違う既製のモデル',
+        name: 'データセットの前処理と違う学習済みのモデル',
       })
     })
 
-    it('「そろえずに保存」は既製のモデルの比べだけを, 「失敗すると分かったうえで保存」は形の確認だけを飛ばす', async () => {
+    it('「そろえずに保存」は学習済みのモデルの比べだけを, 「失敗すると分かったうえで保存」は形の確認だけを飛ばす', async () => {
       const sent: [boolean, boolean][] = []
       const refuse = (kind: string) =>
         Response.json(
@@ -3035,7 +3035,7 @@ describe('StageApp', () => {
       renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn() })
       expect(await screen.findByText(RECOMPOSE.next!.detail)).toBeInTheDocument()
       const dialog = await openProjectDialog()
-      await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
+      await within(dialog).findByText(/テンプレート tabular_mlp を開きました/)
       failing = true
       const saving = within(dialog).getByRole('region', { name: '学習のプロジェクトに保存' })
       fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
@@ -3047,7 +3047,7 @@ describe('StageApp', () => {
       const fetchMock = stubApi('/api/model', 'tabular_mlp', RECOMPOSE)
       renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn() })
       const dialog = await openProjectDialog()
-      await within(dialog).findByText(/雛形 tabular_mlp を開きました/)
+      await within(dialog).findByText(/テンプレート tabular_mlp を開きました/)
       const count = () =>
         fetchMock.mock.calls.filter(([input]) => String(input).includes('/progress?')).length
       await waitFor(() => expect(count()).toBe(1))

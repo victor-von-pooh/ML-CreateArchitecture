@@ -128,7 +128,7 @@ def test_info_home_is_the_real_server_home(
 def test_names_are_read_from_libraries(client: TestClient) -> None:
     """
     /api/names が, ML-Quest のタスクの名前, ML-EDA の項目の種類とデータの
-    種類とレシピの手順の名前, ML-ModelControl のライセンスの分類と雛形の引数の名前, ML-Found の実験の
+    種類とレシピの手順の名前, ML-ModelControl のライセンスの分類とテンプレートの引数の名前, ML-Found の実験の
     状態の名前をそのまま返すことを確かめる関数
 
     Parameters
@@ -647,7 +647,7 @@ def test_examples_weights(client: TestClient) -> None:
     ----------
     None
     """
-    # 既製の重みの例は resnet18 のノードを, 部品と引数の値ごと返す (開く前に
+    # 学習済みの重みの例は resnet18 のノードを, 部品と引数の値ごと返す (開く前に
     # POST /api/pretrained でライセンスと大きさを読むため)
     examples = {
         item["name"]: item for item in client.get("/api/examples").json()

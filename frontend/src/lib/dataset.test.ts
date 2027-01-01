@@ -26,7 +26,7 @@ const TASKS: Readonly<Record<string, string>> = {
   demand: '需要の予測と発注',
 }
 
-/** バックエンドの /api/names が返す雛形の引数の名前 (ML-ModelControl の ARG_NAMES のうちテストで使うもの) */
+/** バックエンドの /api/names が返すテンプレートの引数の名前 (ML-ModelControl の ARG_NAMES のうちテストで使うもの) */
 const ARGS: Readonly<Record<string, string>> = {
   features: '学習に使う列の数',
   noise: 'ノイズの幅',
@@ -121,7 +121,7 @@ const units = new Map([
 
 units.set('nn.Upsample', unit('nn.Upsample', ['size']))
 
-/** 既製の音声のモデルの本体 (hf.AutoAudioModel. revision の既定は main) */
+/** 学習済みの音声のモデルの本体 (hf.AutoAudioModel. revision の既定は main) */
 units.set('hf.AutoAudioModel', {
   ...unit('hf.AutoAudioModel', ['model_name', 'pretrained', 'revision', 'local_files_only']),
   params: unit('hf.AutoAudioModel', [
@@ -138,7 +138,7 @@ units.set('hf.AutoAudioModel', {
   outputs: [{ name: 'last_hidden_state', description: '', optional: false, variadic: false }],
 })
 
-/** 既製のモデルの特徴の抽出で書き出した音声の入力 (ML-EDA の model_inputs. Whisper のメルスペクトログラム) */
+/** 学習済みのモデルの特徴の抽出で書き出した音声の入力 (ML-EDA の model_inputs. Whisper のメルスペクトログラム) */
 const EXTRACTED = [
   {
     name: 'input_features',
@@ -148,7 +148,7 @@ const EXTRACTED = [
   },
 ]
 
-/** 同梱の例 pretrained_audio_classifier と同じ形の定義 (既製の Whisper のエンコーダーの後ろに全結合の頭) */
+/** 同梱の例 pretrained_audio_classifier と同じ形の定義 (学習済みの Whisper のエンコーダーの後ろに全結合の頭) */
 function audioSpec(model = 'openai/whisper-base'): Spec {
   return {
     ...emptySpec(),
@@ -169,7 +169,7 @@ function audioSpec(model = 'openai/whisper-base'): Spec {
   }
 }
 
-/** 既製の音声から文へのモデル (hf.AutoModelForSpeechSeq2Seq. revision の既定は main) */
+/** 学習済みの音声から文へのモデル (hf.AutoModelForSpeechSeq2Seq. revision の既定は main) */
 units.set('hf.AutoModelForSpeechSeq2Seq', {
   ...units.get('hf.AutoAudioModel')!,
   name: 'hf.AutoModelForSpeechSeq2Seq',
@@ -180,7 +180,7 @@ units.set('hf.AutoModelForSpeechSeq2Seq', {
   outputs: [{ name: 'logits', description: '', optional: false, variadic: false }],
 })
 
-/** 同梱の例 pretrained_speech_to_text と同じ形の定義 (既製の Whisper をそのまま置く) */
+/** 同梱の例 pretrained_speech_to_text と同じ形の定義 (学習済みの Whisper をそのまま置く) */
 function speechSpec(): Spec {
   return {
     ...emptySpec(),
@@ -210,7 +210,7 @@ const SPEECH: DatasetInfo = {
   outputs: 51865,
 }
 
-/** 既製のモデルの tokenizer で番号にした文の入力 (ML-EDA の model_inputs の 2 つ) */
+/** 学習済みのモデルの tokenizer で番号にした文の入力 (ML-EDA の model_inputs の 2 つ) */
 const TOKENIZED = [
   {
     name: 'input_ids',
@@ -221,7 +221,7 @@ const TOKENIZED = [
   { name: 'attention_mask', shape: [4, 64], dtype: 'int64' },
 ]
 
-/** 同梱の例 bert_classifier と同じ形の定義 (既製の BERT の後ろに全結合の頭) */
+/** 同梱の例 bert_classifier と同じ形の定義 (学習済みの BERT の後ろに全結合の頭) */
 function bertSpec(): Spec {
   return {
     ...emptySpec(),
@@ -245,7 +245,7 @@ function bertSpec(): Spec {
   }
 }
 
-/** 雛形の引数ごとの書き換える場所 (ML-ModelControl の TEMPLATE_ARGS の形) */
+/** テンプレートの引数ごとの書き換える場所 (ML-ModelControl の TEMPLATE_ARGS の形) */
 type Places = Record<string, TemplatePlace[]>
 
 /** 入力の形の軸の場所 */
@@ -290,7 +290,7 @@ function writePlaces(spec: Spec, places: Places, values: Record<string, number>)
 }
 
 /**
- * 雛形のままの定義として入れた結果 (バックエンドの照らし合わせと書き換えの代わりに,
+ * テンプレートのままの定義として入れた結果 (バックエンドの照らし合わせと書き換えの代わりに,
  * 場所から今の値を読み, データセットから決めた値を書いた定義を渡す)
  */
 function viaTemplate(name: string, spec: Spec, places: Places, info: DatasetInfo) {
@@ -348,7 +348,7 @@ describe('applyDatasetInputs', () => {
     )
   })
 
-  it('文の入力には head を置かず, 文の雛形へ案内する', () => {
+  it('文の入力には head を置かず, 文のテンプレートへ案内する', () => {
     const text: DatasetInfo = {
       ...table,
       inputs: [{ name: 'tokens', shape: [4, 32], dtype: 'int64', vocabulary: 500 }],
@@ -360,13 +360,13 @@ describe('applyDatasetInputs', () => {
     expect(notes.join('\n')).not.toContain('このまま保存して学習できます')
   })
 
-  it('自前の語彙の文で作り方が既製の重みを元に学ぶなら, tokenizer で書き出し直す案内にして勧める例を添える', () => {
+  it('自前の語彙の文で作り方が学習済みの重みを元に学ぶなら, tokenizer で書き出し直す案内にして勧める例を添える', () => {
     const text: DatasetInfo = {
       ...table,
       inputs: [{ name: 'tokens', shape: [4, 32], dtype: 'int64', vocabulary: 500 }],
       based: {
         value: 'head',
-        label: '既製の特徴の上に頭だけ学習',
+        label: '学習済みの特徴の上に頭だけ学習',
         text_example: 'bert_classifier',
       },
     }
@@ -374,7 +374,7 @@ describe('applyDatasetInputs', () => {
     expect(applied.spec.nodes).toEqual({})
     expect(applied.backTo).toBe('data')
     expect(applied.notes.at(-1)).toBe(
-      '作り方が「既製の特徴の上に頭だけ学習」ですが、データセットの文は「語彙の作成とトークン化」で番号にしてあります。既製のモデルはこの番号を読めません。データの分析の段階で、文の前処理を「既製のモデルの tokenizer でトークン化」に替えて書き出し直してください。書き出し直すと、既製のモデルを読む雛形 bert_classifier を勧めます。',
+      '作り方が「学習済みの特徴の上に頭だけ学習」ですが、データセットの文は「語彙の作成とトークン化」で番号にしてあります。学習済みのモデルはこの番号を読めません。データの分析の段階で、文の前処理を「学習済みのモデルの tokenizer でトークン化」に替えて書き出し直してください。書き出し直すと、学習済みのモデルを読むテンプレート bert_classifier を勧めます。',
     )
     const joined = applied.notes.join('\n')
     expect(joined).not.toContain('lstm_classifier')
@@ -382,11 +382,11 @@ describe('applyDatasetInputs', () => {
   })
 
   it('勧める例が無い作り方の文では, 書き出し直す案内だけにする', () => {
-    expect(textBasedNote('全体を微調整')).not.toContain('雛形')
+    expect(textBasedNote('全体を微調整')).not.toContain('テンプレート')
     expect(textBasedNote('全体を微調整')).toMatch(/書き出し直してください。$/)
   })
 
-  it('tokenizer の文で作り方が既製の重みを元に学ぶなら, head を置かず勧める例を開く案内にする', () => {
+  it('tokenizer の文で作り方が学習済みの重みを元に学ぶなら, head を置かず勧める例を開く案内にする', () => {
     const text: DatasetInfo = {
       ...table,
       inputs: TOKENIZED,
@@ -397,14 +397,14 @@ describe('applyDatasetInputs', () => {
     expect(Object.keys(applied.spec.inputs)).toEqual(['input_ids', 'attention_mask'])
     expect(applied.backTo).toBeUndefined()
     expect(applied.notes.at(-1)).toBe(
-      '入力は既製のモデル cl-tohoku/bert-base-japanese-v3 の tokenizer の番号なので、全結合の head は置いていません。「開く」の同梱の例から bert_classifier を開き、もう一度入力と出力を作ってください。',
+      '入力は学習済みのモデル cl-tohoku/bert-base-japanese-v3 の tokenizer の番号なので、全結合の head は置いていません。「開く」の同梱の例から bert_classifier を開き、もう一度入力と出力を作ってください。',
     )
     expect(applied.notes.join('\n')).not.toContain('このまま保存して学習できます')
   })
 
   it('tokenizer の文で勧める例が無ければ, hf の部品を置く案内にする', () => {
     expect(pretrainedTextNote('bert-base-uncased', true, null)).toBe(
-      '入力は既製のモデル bert-base-uncased の tokenizer の番号なので、全結合の head は置いていません。左の一覧から既製のモデルを読む hf の部品を置き、input_ids と attention_mask をつないでください。',
+      '入力は学習済みのモデル bert-base-uncased の tokenizer の番号なので、全結合の head は置いていません。左の一覧から学習済みのモデルを読む hf の部品を置き、input_ids と attention_mask をつないでください。',
     )
   })
 
@@ -414,11 +414,11 @@ describe('applyDatasetInputs', () => {
     expect(applied.spec.nodes).toEqual({})
     expect(applied.backTo).toBe('problem')
     expect(applied.notes.at(-1)).toBe(
-      '入力は既製のモデル cl-tohoku/bert-base-japanese-v3 の tokenizer の番号なので、全結合の head は置いていません。この番号は既製のモデルでしか読めません。問題の設定の段階で、作り方を既製の重みを元に学ぶもの (頭だけ学習など) に変えてください。',
+      '入力は学習済みのモデル cl-tohoku/bert-base-japanese-v3 の tokenizer の番号なので、全結合の head は置いていません。この番号は学習済みのモデルでしか読めません。問題の設定の段階で、作り方を学習済みの重みを元に学ぶもの (頭だけ学習など) に変えてください。',
     )
   })
 
-  it('tokenizer の文を bert_classifier に入れると, 既製のモデルの名前とリビジョンを tokenizer にそろえる', () => {
+  it('tokenizer の文を bert_classifier に入れると, 学習済みのモデルの名前とリビジョンを tokenizer にそろえる', () => {
     const text: DatasetInfo = {
       ...table,
       inputs: TOKENIZED,
@@ -459,7 +459,7 @@ describe('applyDatasetInputs', () => {
     expect(again.notes.join('\n')).not.toContain('model_name')
   })
 
-  it('音声の特徴を pretrained_audio_classifier に入れると, 既製のモデルの名前とリビジョンを特徴の抽出にそろえる', () => {
+  it('音声の特徴を pretrained_audio_classifier に入れると, 学習済みのモデルの名前とリビジョンを特徴の抽出にそろえる', () => {
     const audio: DatasetInfo = { ...table, inputs: EXTRACTED }
     const { spec, notes } = applyDatasetInputs(audioSpec(), audio, units)
     expect(spec.nodes.backbone!.params).toEqual({
@@ -497,9 +497,9 @@ describe('applyDatasetInputs', () => {
     expect(notes).toContain(
       `whisper の revision を、データセットの前処理と同じ ${'f'.repeat(40)} にしました。`,
     )
-    // 語彙の数は既製のモデルが決めるので, 引数を手で入れる案内を出さない
+    // 語彙の数は学習済みのモデルが決めるので, 引数を手で入れる案内を出さない
     expect(notes).toContain(
-      '出力 logits の語彙の数は、既製のモデルを読む whisper が決めます。正解の文の語彙の数 51865 と同じかは、問題を選んで保存するときに確かめます。',
+      '出力 logits の語彙の数は、学習済みのモデルを読む whisper が決めます。正解の文の語彙の数 51865 と同じかは、問題を選んで保存するときに確かめます。',
     )
     expect(notes.join('\n')).not.toContain('手で入れて')
     expect(datasetSummary(SPEECH, {}, { text: '文' })).toBe(
@@ -579,7 +579,7 @@ describe('applyDatasetInputs', () => {
     expect(applied.notes.join('\n')).not.toContain('正解の文の tokenizer と同じ')
   })
 
-  it('作り方が一から学習なら, 今までどおり文の雛形へ案内する', () => {
+  it('作り方が一から学習なら, 今までどおり文のテンプレートへ案内する', () => {
     const text: DatasetInfo = {
       ...table,
       inputs: [{ name: 'tokens', shape: [4, 32], dtype: 'int64', vocabulary: 500 }],
@@ -660,7 +660,7 @@ describe('applyDatasetInputs', () => {
   })
 })
 
-describe('applyDatasetInputs (表の雛形 mlp)', () => {
+describe('applyDatasetInputs (表のテンプレート mlp)', () => {
   // ML-ModelControl の同梱の例 mlp と同じつなぎ方 (本物のファイルは e2e で確かめる)
   const mlp: Spec = {
     ...emptySpec(),
@@ -908,7 +908,7 @@ describe('applyDatasetInputs (表の生成)', () => {
     expect(notes).toContain('head の out_features を 8 にしました。')
   })
 
-  it('雛形 diffusion_denoiser のままなら, 書き換えた雛形に入れて今と同じ定義にする', () => {
+  it('テンプレート diffusion_denoiser のままなら, 書き換えたテンプレートに入れて今と同じ定義にする', () => {
     const places: Places = {
       features: [inputAt('x', 1), paramAt('x_fc', 'in_features'), paramAt('head', 'out_features')],
     }
@@ -917,11 +917,11 @@ describe('applyDatasetInputs (表の生成)', () => {
     expect(spec).toEqual(applyDatasetInputs(denoiser, generated, units).spec)
     expect(notes[0]).toContain('問題 顧客の表 は表の生成なので')
     expect(notes).toContain(
-      '定義が雛形 diffusion_denoiser のままなので、データに合わせる引数を雛形の書き換え ' +
+      '定義がテンプレート diffusion_denoiser のままなので、データに合わせる引数をテンプレートの書き換え ' +
         '(adapt_example) で書き換えました。関わるノードの引数と入力の形をそろえています。',
     )
     expect(notes.at(-1)).toBe(
-      '雛形の引数 features (学習に使う列の数) を 16 から 8 にしました ' +
+      'テンプレートの引数 features (学習に使う列の数) を 16 から 8 にしました ' +
         '(入力 x の形の 2 番目、x_fc の in_features、head の out_features)。',
     )
     expect(notes.join('\n')).not.toContain('head の out_features を 8 にしました')
@@ -1080,7 +1080,7 @@ describe('applyDatasetInputs (並べる)', () => {
     )
   })
 
-  it('雛形 two_tower_retrieval のままなら, 書き換えた雛形に入れて今と同じ定義にする', () => {
+  it('テンプレート two_tower_retrieval のままなら, 書き換えたテンプレートに入れて今と同じ定義にする', () => {
     const places: Places = {
       users: [inputAt('user', 1), paramAt('user_fc1', 'in_features')],
       items: [inputAt('item', 1), paramAt('item_fc1', 'in_features')],
@@ -1090,7 +1090,7 @@ describe('applyDatasetInputs (並べる)', () => {
     expect(spec).toEqual(applyDatasetInputs(tower, reactions, units).spec)
     expect(notes[1]).toBe('反応の強さ (qty) が 0 以下か数でない 1 行を除きました')
     expect(notes).toContain(
-      '雛形の引数 users (学習用のユーザーの数) を 12 から 6 にしました (入力 user の形の 2 番目、user_fc1 の in_features)。',
+      'テンプレートの引数 users (学習用のユーザーの数) を 12 から 6 にしました (入力 user の形の 2 番目、user_fc1 の in_features)。',
     )
     expect(notes.at(-1)).toBe(
       '出力 score はユーザーとアイテムの全ての組の点数の表なので、出力の大きさは変えていません。',
@@ -1139,14 +1139,14 @@ describe('applyDatasetInputs (まとめる)', () => {
     )
   })
 
-  it('雛形 contrastive_encoder のままなら, features を符号化した行の幅にして今と同じ定義にする', () => {
+  it('テンプレート contrastive_encoder のままなら, features を符号化した行の幅にして今と同じ定義にする', () => {
     const places: Places = { features: [inputAt('x', 1), paramAt('fc1', 'in_features')] }
     const { spec, notes, values } = viaTemplate('contrastive_encoder', encoder, places, customers)
     expect(values).toEqual({ features: 6 })
     expect(spec).toEqual(applyDatasetInputs(encoder, customers, units).spec)
     expect(notes[0]).toContain('はクラスタリングなので')
     expect(notes).toContain(
-      '雛形の引数 features (学習に使う列の数) を 16 から 6 にしました (入力 x の形の 2 番目、fc1 の in_features)。',
+      'テンプレートの引数 features (学習に使う列の数) を 16 から 6 にしました (入力 x の形の 2 番目、fc1 の in_features)。',
     )
     expect(notes.at(-1)).toContain('similarity は行どうしの類似度の表なので')
   })
@@ -1193,7 +1193,7 @@ describe('applyDatasetInputs (異常の検知)', () => {
     )
   })
 
-  it('雛形 tabular_autoencoder のままなら, 縮めた幅は渡さずに今と同じ定義にする', () => {
+  it('テンプレート tabular_autoencoder のままなら, 縮めた幅は渡さずに今と同じ定義にする', () => {
     const places: Places = {
       features: [inputAt('x', 1), paramAt('enc1', 'in_features'), paramAt('dec2', 'out_features')],
       bottleneck: [paramAt('enc2', 'out_features'), paramAt('dec1', 'in_features')],
@@ -1207,7 +1207,7 @@ describe('applyDatasetInputs (異常の検知)', () => {
     expect(values).toEqual({ features: 3 })
     expect(spec).toEqual(applyDatasetInputs(autoencoder, readings, units).spec)
     expect(notes.at(-1)).toBe(
-      '雛形の引数 features (学習に使う列の数) を 16 から 3 にしました ' +
+      'テンプレートの引数 features (学習に使う列の数) を 16 から 3 にしました ' +
         '(入力 x の形の 2 番目、enc1 の in_features、dec2 の out_features)。',
     )
   })
@@ -1317,7 +1317,7 @@ describe('applyDatasetInputs (効果を見積もる)', () => {
     )
   })
 
-  it('雛形 tabular_uplift のままなら, 書き換えた雛形に入れて今と同じ定義にし, 出力は 1 のままと知らせる', () => {
+  it('テンプレート tabular_uplift のままなら, 書き換えたテンプレートに入れて今と同じ定義にし, 出力は 1 のままと知らせる', () => {
     const places: Places = {
       features: [
         inputAt('x', 1),
@@ -1329,11 +1329,11 @@ describe('applyDatasetInputs (効果を見積もる)', () => {
     expect(values).toEqual({ features: 5 })
     expect(spec).toEqual(applyDatasetInputs(twoHeads, log, units).spec)
     expect(notes).toContain(
-      '雛形の引数 features (学習に使う列の数) を 16 から 5 にしました ' +
+      'テンプレートの引数 features (学習に使う列の数) を 16 から 5 にしました ' +
         '(入力 x の形の 2 番目、treated1 の in_features、control1 の in_features)。',
     )
     expect(notes.at(-1)).toBe(
-      '出力 treated と control の値の数は雛形の 1 のままです。' +
+      '出力 treated と control の値の数はテンプレートの 1 のままです。' +
         '効果の見積もりの 2 つの出力は、どちらも 1 行に 1 つの値を出します。',
     )
   })
@@ -1409,17 +1409,17 @@ describe('applyDatasetInputs (効果を見積もる)', () => {
     )
   })
 
-  it('雛形 tabular_uplift_s のままなら, features を学習に使う列の数 + 1 にし, 出力は 1 のままと知らせる', () => {
+  it('テンプレート tabular_uplift_s のままなら, features を学習に使う列の数 + 1 にし, 出力は 1 のままと知らせる', () => {
     const places: Places = { features: [inputAt('x', 1), paramAt('outcome1', 'in_features')] }
     const { spec, notes, values } = viaTemplate('tabular_uplift_s', oneHead, places, sLog)
     expect(values).toEqual({ features: 6 })
     expect(spec).toEqual(applyDatasetInputs(oneHead, sLog, units).spec)
     expect(notes).toContain(
-      '雛形の引数 features (学習に使う列の数) を 17 から 6 にしました ' +
+      'テンプレートの引数 features (学習に使う列の数) を 17 から 6 にしました ' +
         '(入力 x の形の 2 番目、outcome1 の in_features)。',
     )
     expect(notes.at(-1)).toBe(
-      '出力 outcome の値の数は雛形の 1 のままです。結果の予測は 1 行に 1 つの値を出します。',
+      '出力 outcome の値の数はテンプレートの 1 のままです。結果の予測は 1 行に 1 つの値を出します。',
     )
   })
 })
@@ -1462,7 +1462,7 @@ describe('applyDatasetInputs (価格の最適化)', () => {
 
   /** 出力の値の数を変えないことの通知 */
   const kept =
-    '出力の値の数は変えていません (販売数の予測は 1 行に 1 つの値なので、雛形の 1 のまま使います)。'
+    '出力の値の数は変えていません (販売数の予測は 1 行に 1 つの値なので、テンプレートの 1 のまま使います)。'
 
   it('入力の幅を特徴の列と値段の列の数にし, 出力の値の数は変えず, 決め方を初めに知らせる', () => {
     const { spec, notes } = applyDatasetInputs(sales, record, units)
@@ -1484,13 +1484,13 @@ describe('applyDatasetInputs (価格の最適化)', () => {
     )
   })
 
-  it('雛形 tabular_price のままなら, 書き換えた雛形に入れて今と同じ定義にし, 出力は変えないと知らせる', () => {
+  it('テンプレート tabular_price のままなら, 書き換えたテンプレートに入れて今と同じ定義にし, 出力は変えないと知らせる', () => {
     const places: Places = { features: [inputAt('x', 1), paramAt('units1', 'in_features')] }
     const { spec, notes, values } = viaTemplate('tabular_price', sales, places, record)
     expect(values).toEqual({ features: 5 })
     expect(spec).toEqual(applyDatasetInputs(sales, record, units).spec)
     expect(notes).toContain(
-      '雛形の引数 features (学習に使う列の数) を 17 から 5 にしました (入力 x の形の 2 番目、units1 の in_features)。',
+      'テンプレートの引数 features (学習に使う列の数) を 17 から 5 にしました (入力 x の形の 2 番目、units1 の in_features)。',
     )
     expect(notes.at(-1)).toBe(kept)
   })
@@ -1592,7 +1592,7 @@ describe('applyDatasetInputs (需要の予測と発注)', () => {
     )
   })
 
-  it('雛形 tabular_demand のままなら, 水準の数を渡して今と同じ定義にし, 水準の決め方を知らせる', () => {
+  it('テンプレート tabular_demand のままなら, 水準の数を渡して今と同じ定義にし, 水準の決め方を知らせる', () => {
     const places: Places = {
       features: [inputAt('x', 1), paramAt('demand1', 'in_features')],
       levels: [paramAt('demand2', 'out_features')],
@@ -1603,7 +1603,7 @@ describe('applyDatasetInputs (需要の予測と発注)', () => {
     expect(notes.at(-1)).toBe(
       '出力 quantiles の値の数を、学ぶ分位点の水準 (0.1, 0.5, 0.75, 0.9) の数 4 ' +
         '(問題 発注の見直し の水準。水準ごとに 1 つの値) にしました ' +
-        '(雛形の引数 levels を 9 から 4 に: demand2 の out_features)。',
+        '(テンプレートの引数 levels を 9 から 4 に: demand2 の out_features)。',
     )
     // 水準が分からなければ水準の数は渡さず, 今の値のまま
     const unknown = { ...record, outputs: null, demand: { ...record.demand!, levels: null } }
@@ -1678,7 +1678,7 @@ describe('applyDatasetInputs (需要の予測と発注)', () => {
   })
 })
 
-describe('applyDatasetInputs (雛形のままのファイルの組)', () => {
+describe('applyDatasetInputs (テンプレートのままのファイルの組)', () => {
   /** 同梱の例 unet_segmentation の入力と最初と最後の畳み込み (3 チャンネル, 2 クラス) */
   const unet: Spec = {
     ...emptySpec(),
@@ -1717,7 +1717,7 @@ describe('applyDatasetInputs (雛形のままのファイルの組)', () => {
     outputs: { cloud: 'cloud' },
   }
 
-  it('雛形 unet_segmentation のままなら, チャンネル数とクラス数を渡して今と同じ定義にする', () => {
+  it('テンプレート unet_segmentation のままなら, チャンネル数とクラス数を渡して今と同じ定義にする', () => {
     const places: Places = {
       channels: [inputAt('image', 1), paramAt('enc1a', 'in_channels')],
       classes: [paramAt('head', 'out_channels')],
@@ -1727,7 +1727,7 @@ describe('applyDatasetInputs (雛形のままのファイルの組)', () => {
     expect(spec).toEqual(applyDatasetInputs(unet, masks, units).spec)
     expect(spec.inputs.image!.shape).toEqual([4, 1, 32, 32])
     expect(notes.at(-1)).toBe(
-      '雛形の引数 classes (クラス数) を 2 から 3 にしました (head の out_channels)。',
+      'テンプレートの引数 classes (クラス数) を 2 から 3 にしました (head の out_channels)。',
     )
     // タスクの無い (出す値の数の分からない) データセットはクラス数を渡さない
     const unknown = { ...masks, outputs: null }
@@ -1738,7 +1738,7 @@ describe('applyDatasetInputs (雛形のままのファイルの組)', () => {
     )
   })
 
-  /** 点群の雛形の引数の場所 */
+  /** 点群のテンプレートの引数の場所 */
   const cloudPlaces: Places = {
     points_in: [inputAt('observed', 1)],
     points_out: [
@@ -1747,7 +1747,7 @@ describe('applyDatasetInputs (雛形のままのファイルの組)', () => {
     ],
   }
 
-  it('雛形 point_cloud_predictor のままなら, 入力の点の数と出す点の数を渡して今と同じ定義にする', () => {
+  it('テンプレート point_cloud_predictor のままなら, 入力の点の数と出す点の数を渡して今と同じ定義にする', () => {
     const observed: DatasetInfo = {
       ...clouds,
       inputs: [{ ...clouds.inputs[0]!, name: 'observed', shape: [4, 128, 3] }],
@@ -1764,15 +1764,15 @@ describe('applyDatasetInputs (雛形のままのファイルの組)', () => {
     expect(spec.nodes.decode2!.params).toEqual({ in_features: 64, out_features: 3072 })
     expect(spec.nodes.cloud!.params).toEqual({ shape: [1024, 3] })
     expect(notes).toContain(
-      '雛形の引数 points_in (入力の点の数) を 512 から 128 にしました (入力 observed の形の 2 番目)。',
+      'テンプレートの引数 points_in (入力の点の数) を 512 から 128 にしました (入力 observed の形の 2 番目)。',
     )
     expect(notes.at(-1)).toBe(
-      '雛形の引数 points_out (出す点の数) を 256 から 1024 にしました ' +
+      'テンプレートの引数 points_out (出す点の数) を 256 から 1024 にしました ' +
         '(decode2 の out_features (× 3)、cloud の shape の 1 番目)。',
     )
   })
 
-  it('雛形 point_cloud_classifier のままなら, 点の数とクラス数を渡す', () => {
+  it('テンプレート point_cloud_classifier のままなら, 点の数とクラス数を渡す', () => {
     /** 同梱の例 point_cloud_classifier の入力と最初と最後の全結合 (1024 点, 10 クラス) */
     const classifier: Spec = {
       ...emptySpec(),
@@ -1813,11 +1813,11 @@ describe('applyDatasetInputs (雛形のままのファイルの組)', () => {
     expect(spec.inputs.points!.shape).toEqual([4, 256, 3])
     expect(spec.nodes.head2!.params).toEqual({ in_features: 64, out_features: 3 })
     expect(notes.at(-1)).toBe(
-      '雛形の引数 classes (クラス数) を 10 から 3 にしました (head2 の out_features)。',
+      'テンプレートの引数 classes (クラス数) を 10 から 3 にしました (head2 の out_features)。',
     )
   })
 
-  it('雛形の入力と名前の違うデータセットの入力は, 雛形の入力の名前を変えずに入れない', () => {
+  it('テンプレートの入力と名前の違うデータセットの入力は, テンプレートの入力の名前を変えずに入れない', () => {
     const { spec, notes, values } = viaTemplate(
       'point_cloud_predictor',
       predictor,
@@ -1829,13 +1829,13 @@ describe('applyDatasetInputs (雛形のままのファイルの組)', () => {
     expect(spec.nodes.encode1!.inputs).toBe('observed')
     expect(spec.nodes.cloud!.params).toEqual({ shape: [1024, 3] })
     expect(notes).toContain(
-      'データセットの入力 capture は雛形 point_cloud_predictor の入力 (observed) と名前が違うので、' +
-        '定義に入れていません (雛形の入力の名前は学習のスクリプトとの約束なので変えません)。',
+      'データセットの入力 capture はテンプレート point_cloud_predictor の入力 (observed) と名前が違うので、' +
+        '定義に入れていません (テンプレートの入力の名前は学習のスクリプトとの約束なので変えません)。',
     )
     expect(notes.join('\n')).not.toContain('の名前を capture にしました')
   })
 
-  it('次元の数が雛形の入力と違うデータセットの入力からは, 引数を決めずに知らせる', () => {
+  it('次元の数がテンプレートの入力と違うデータセットの入力からは, 引数を決めずに知らせる', () => {
     const flat: DatasetInfo = {
       ...clouds,
       inputs: [{ name: 'observed', shape: [4, 7], dtype: 'float32' }],
@@ -1850,8 +1850,8 @@ describe('applyDatasetInputs (雛形のままのファイルの組)', () => {
     )
     expect(values).toEqual({})
     expect(notes).toEqual([
-      'データセットの入力 observed [4, 7] は雛形の入力 observed と次元の数が違うので、' +
-        '雛形の引数 points_in (入力の点の数) は今の 512 のままです。',
+      'データセットの入力 observed [4, 7] はテンプレートの入力 observed と次元の数が違うので、' +
+        'テンプレートの引数 points_in (入力の点の数) は今の 512 のままです。',
     ])
   })
 
@@ -1876,10 +1876,10 @@ describe('applyDatasetInputs (雛形のままのファイルの組)', () => {
     expect(spec.nodes.fc1!.params).toEqual({ in_features: 16, out_features: 32 })
     expect(spec.nodes.fc2!.params).toEqual({ in_features: 32, out_features: 7 })
     expect(notes).toContain(
-      '雛形の引数 noise (ノイズの幅) はデータの幅でないので、データセットから決めずに今の 16 のままです。',
+      'テンプレートの引数 noise (ノイズの幅) はデータの幅でないので、データセットから決めずに今の 16 のままです。',
     )
     expect(notes.at(-1)).toBe(
-      'データセットが決める出力の値の数 3 は使っていません。雛形 gan_generator の出力の大きさは、雛形の決まりに従います。' +
+      'データセットが決める出力の値の数 3 は使っていません。テンプレート gan_generator の出力の大きさは、テンプレートの決まりに従います。' +
         '出力 fake は生成する行なので 1 行の幅。',
     )
   })
@@ -1919,7 +1919,7 @@ it('結果の通知のタスクと正解の種類はバックエンドの名前�
   expect(datasetSummary(other, TASKS, ENTRIES)).toContain('タスク toString、正解 y (toString)')
 })
 
-describe('applyDatasetInputs (既製の重みの画像の分類の雛形)', () => {
+describe('applyDatasetInputs (学習済みの重みの画像の分類のテンプレート)', () => {
   /** ML-ModelControl の同梱の例 pretrained_image_classifier と同じ形の定義 */
   function pretrained(): Spec {
     return {
@@ -1968,7 +1968,7 @@ describe('applyDatasetInputs (既製の重みの画像の分類の雛形)', () =
   })
 })
 
-describe('applyDatasetInputs (雑音の除去の雛形)', () => {
+describe('applyDatasetInputs (雑音の除去のテンプレート)', () => {
   /** 同梱の例 denoise_audio を縮めた定義 (波形 x から差分を推定して入力に足す. 1 チャンネル) */
   function denoiseSpec(): Spec {
     return {
@@ -2004,33 +2004,33 @@ describe('applyDatasetInputs (雑音の除去の雛形)', () => {
     outputs: 2,
   }
 
-  /** 雛形 denoise_audio の書き換える場所 (ML-ModelControl の TEMPLATE_ARGS) */
+  /** テンプレート denoise_audio の書き換える場所 (ML-ModelControl の TEMPLATE_ARGS) */
   const places: Places = {
     channels: [inputAt('x', 1), paramAt('enc', 'in_channels'), paramAt('head', 'out_channels')],
   }
 
-  it('雛形のままなら, チャンネル数と長さをデータセットの入力に合わせ, 保存を止める食い違いが残らない', () => {
+  it('テンプレートのままなら, チャンネル数と長さをデータセットの入力に合わせ, 保存を止める食い違いが残らない', () => {
     const { spec, notes, values } = viaTemplate('denoise_audio', denoiseSpec(), places, STEREO)
     expect(values).toEqual({ channels: 2 })
-    // 雛形の入力の名前はデータセットと同じ x なので, 形をデータセットの形で入れ直す
+    // テンプレートの入力の名前はデータセットと同じ x なので, 形をデータセットの形で入れ直す
     expect(spec.inputs.x!.shape).toEqual([4, 2, 64000])
     expect(spec.nodes.enc!.params).toMatchObject({ in_channels: 2, out_channels: 32 })
     expect(spec.nodes.head!.params).toMatchObject({ in_channels: 32, out_channels: 2 })
     expect(notes.at(-1)).toBe(
-      '雛形の引数 channels (チャンネル数) を 1 から 2 にしました ' +
+      'テンプレートの引数 channels (チャンネル数) を 1 から 2 にしました ' +
         '(入力 x の形の 2 番目、enc の in_channels、head の out_channels)。',
     )
     expect(notes.join('\n')).not.toContain('名前が違う')
     // 「この場所に保存」を止める, データセットとの形の食い違いが無い
     expect(datasetMismatch(spec, STEREO)).toBeNull()
-    // 雛形を開いたまま (入力と出力を作る前) は, 長さが違うので保存を止める
+    // テンプレートを開いたまま (入力と出力を作る前) は, 長さが違うので保存を止める
     expect(datasetMismatch(denoiseSpec(), STEREO)).toContain(
       'データセットの入力の形 x [バッチ, 2, 64000] と今の定義の入力 x [2, 1, 16000] が違います',
     )
   })
 })
 
-describe('applyDatasetInputs (時間の区間の雛形)', () => {
+describe('applyDatasetInputs (時間の区間のテンプレート)', () => {
   /** 刻みと隠れ層の軸を入れ替える部品と, 特徴ごとのバッチ正規化 */
   const withFrames = new Map([
     ...units,
@@ -2040,7 +2040,7 @@ describe('applyDatasetInputs (時間の区間の雛形)', () => {
 
   const WAV2VEC = { model: 'facebook/wav2vec2-base', revision: 'e'.repeat(40) }
 
-  /** 同梱の例 pretrained_audio_segments と同じ形の定義 (既製の wav2vec 2.0 の後ろに刻みごとの頭) */
+  /** 同梱の例 pretrained_audio_segments と同じ形の定義 (学習済みの wav2vec 2.0 の後ろに刻みごとの頭) */
   function segmentsSpec(): Spec {
     return {
       ...emptySpec(),
@@ -2099,8 +2099,8 @@ describe('applyDatasetInputs (時間の区間の雛形)', () => {
   })
 })
 
-describe('applyDatasetInputs (文を出す既製のモデル)', () => {
-  /** 既製の文から文へのモデル (hf.AutoModelForSeq2SeqLM. revision の既定は main) */
+describe('applyDatasetInputs (文を出す学習済みのモデル)', () => {
+  /** 学習済みの文から文へのモデル (hf.AutoModelForSeq2SeqLM. revision の既定は main) */
   const seq2seq: UnitSpec = {
     ...units.get('hf.AutoAudioModel')!,
     name: 'hf.AutoModelForSeq2SeqLM',
@@ -2111,7 +2111,7 @@ describe('applyDatasetInputs (文を出す既製のモデル)', () => {
     ],
     outputs: [{ name: 'logits', description: '', optional: false, variadic: false }],
   }
-  /** 既製の画像から文へのモデル (hf.AutoModelForImageTextToText. revision の既定は main) */
+  /** 学習済みの画像から文へのモデル (hf.AutoModelForImageTextToText. revision の既定は main) */
   const captioner: UnitSpec = {
     ...seq2seq,
     name: 'hf.AutoModelForImageTextToText',
@@ -2120,7 +2120,7 @@ describe('applyDatasetInputs (文を出す既製のモデル)', () => {
       { name: 'decoder_input_ids', description: '', optional: false, variadic: false },
     ],
   }
-  /** 既製の CTC で音声から文を出すモデル (hf.AutoModelForCTC. 文の側の入力は無い) */
+  /** 学習済みの CTC で音声から文を出すモデル (hf.AutoModelForCTC. 文の側の入力は無い) */
   const ctc: UnitSpec = {
     ...seq2seq,
     name: 'hf.AutoModelForCTC',
@@ -2139,7 +2139,7 @@ describe('applyDatasetInputs (文を出す既製のモデル)', () => {
   const OPUS = { model: 'Helsinki-NLP/opus-mt-ja-en', revision: 'a'.repeat(40) }
   const VIT_GPT2 = { model: 'nlpconnect/vit-gpt2-image-captioning', revision: 'b'.repeat(40) }
 
-  /** 同梱の例 pretrained_text_to_text と同じ形の定義 (既製の Marian をそのまま置く) */
+  /** 同梱の例 pretrained_text_to_text と同じ形の定義 (学習済みの Marian をそのまま置く) */
   function translationSpec(): Spec {
     return {
       ...emptySpec(),
@@ -2163,7 +2163,7 @@ describe('applyDatasetInputs (文を出す既製のモデル)', () => {
     }
   }
 
-  /** 同梱の例 pretrained_image_to_text と同じ形の定義 (既製の ViT と GPT-2 の組をそのまま置く) */
+  /** 同梱の例 pretrained_image_to_text と同じ形の定義 (学習済みの ViT と GPT-2 の組をそのまま置く) */
   function captionSpec(): Spec {
     return {
       ...emptySpec(),
@@ -2196,7 +2196,7 @@ describe('applyDatasetInputs (文を出す既製のモデル)', () => {
     outputs: 60716,
   }
 
-  /** 画像と説明文の組のデータセット (画像は既製のモデルの画像の前処理器で変換したもの) */
+  /** 画像と説明文の組のデータセット (画像は学習済みのモデルの画像の前処理器で変換したもの) */
   const CAPTION: DatasetInfo = {
     path: '/data/captions',
     inputs: [
@@ -2226,7 +2226,7 @@ describe('applyDatasetInputs (文を出す既製のモデル)', () => {
     // 正解の tokenizer は入力の前処理と同じなので, 同じことを 2 度知らせない
     expect(notes.join('\n')).not.toContain('正解の文の tokenizer')
     expect(notes).toContain(
-      '出力 logits の語彙の数は、既製のモデルを読む marian が決めます。正解の文の語彙の数 60716 と同じかは、問題を選んで保存するときに確かめます。',
+      '出力 logits の語彙の数は、学習済みのモデルを読む marian が決めます。正解の文の語彙の数 60716 と同じかは、問題を選んで保存するときに確かめます。',
     )
     expect(datasetSummary(TRANSLATION, {}, { text: '文' })).toBe(
       'データセットから入れました: 入力 input_ids [4, 64]、attention_mask [4, 64]、正解 en (文)、語彙の数 60716。',
@@ -2260,7 +2260,7 @@ describe('applyDatasetInputs (文を出す既製のモデル)', () => {
 
   const WAV2VEC = { model: 'facebook/wav2vec2-base-960h', revision: 'd'.repeat(40) }
 
-  /** 同梱の例 pretrained_speech_to_text_ctc と同じ形の定義 (既製の wav2vec 2.0 をそのまま置く) */
+  /** 同梱の例 pretrained_speech_to_text_ctc と同じ形の定義 (学習済みの wav2vec 2.0 をそのまま置く) */
   function ctcSpec(): Spec {
     return {
       ...emptySpec(),
@@ -2302,7 +2302,7 @@ describe('applyDatasetInputs (文を出す既製のモデル)', () => {
     )
     expect(notes.join('\n')).not.toContain('正解の文の tokenizer')
     expect(notes).toContain(
-      '出力 logits の語彙の数は、既製のモデルを読む wav2vec が決めます。正解の文の語彙の数 32 と同じかは、問題を選んで保存するときに確かめます。',
+      '出力 logits の語彙の数は、学習済みのモデルを読む wav2vec が決めます。正解の文の語彙の数 32 と同じかは、問題を選んで保存するときに確かめます。',
     )
     // 入力の前処理が無くても, 正解の tokenizer で文を出すノードをそろえる
     const other = ctcSpec()
@@ -2377,7 +2377,7 @@ describe('applyDatasetInputs (数値の配列)', () => {
     width: [itemAt('up', 'size', 1)],
   }
 
-  /** 8 × 8 の 1 チャンネルから, 12 × 16 の 2 チャンネルを出すデータセット (形に合う雛形は field_to_field_2d) */
+  /** 8 × 8 の 1 チャンネルから, 12 × 16 の 2 チャンネルを出すデータセット (形に合うテンプレートは field_to_field_2d) */
   const finer: DatasetInfo = {
     path: '/data/heat',
     inputs: [{ name: 'x', shape: [4, 1, 8, 8], dtype: 'float32', dataset_shape: [null, 1, 8, 8] }],
@@ -2403,27 +2403,27 @@ describe('applyDatasetInputs (数値の配列)', () => {
       args: [{ name: 'height', before: 16, after: 32, places: [itemAt('up', 'size', 0)] }],
     }
     const { notes } = applyDatasetInputs(field, finer, units, adapted)
-    expect(notes).toContain('雛形の引数 height を 16 から 32 にしました (up の size の 1 番目)。')
+    expect(notes).toContain('テンプレートの引数 height を 16 から 32 にしました (up の size の 1 番目)。')
   })
 
-  it('形に合う雛形のままなら, ML-ModelControl が求めた値でチャンネル数と出す大きさを書き換える', () => {
+  it('形に合うテンプレートのままなら, ML-ModelControl が求めた値でチャンネル数と出す大きさを書き換える', () => {
     const { spec, notes, values } = viaTemplate('field_to_field_2d', field, places, finer)
     expect(values).toEqual({ channels_in: 1, channels_out: 2, height: 12, width: 16 })
     expect(spec.inputs.x!.shape).toEqual([4, 1, 8, 8])
     expect(spec.nodes.head!.params).toMatchObject({ out_channels: 2 })
     expect(spec.nodes.up!.params).toMatchObject({ size: [12, 16] })
     expect(notes).toContain(
-      '雛形の引数 channels_out を 1 から 2 にしました (head の out_channels)。',
+      'テンプレートの引数 channels_out を 1 から 2 にしました (head の out_channels)。',
     )
-    expect(notes).toContain('雛形の引数 height を 16 から 12 にしました (up の size の 1 番目)。')
-    expect(notes).toContain('雛形の引数 width は 16 のままです (up の size の 2 番目)。')
+    expect(notes).toContain('テンプレートの引数 height を 16 から 12 にしました (up の size の 1 番目)。')
+    expect(notes).toContain('テンプレートの引数 width は 16 のままです (up の size の 2 番目)。')
   })
 
-  it('形に合う雛形でない雛形と, 形に合う雛形が無いときは, 引数を今の値のままにして理由を伝える', () => {
+  it('形に合うテンプレートでないテンプレートと, 形に合うテンプレートが無いときは, 引数を今の値のままにして理由を伝える', () => {
     const other = viaTemplate('unet_segmentation', field, places, finer)
     expect(other.values).toEqual({})
     expect(other.notes).toContain(
-      'データセットの配列の形に合う雛形は field_to_field_2d なので、雛形 unet_segmentation の引数は今の値のままです。',
+      'データセットの配列の形に合うテンプレートは field_to_field_2d なので、テンプレート unet_segmentation の引数は今の値のままです。',
     )
     const none: DatasetInfo = {
       ...finer,
@@ -2432,29 +2432,29 @@ describe('applyDatasetInputs (数値の配列)', () => {
         target_shape: [1, 32],
         example: null,
         values: null,
-        note: '入力の空間は 2 次元、正解の空間は 1 次元で、次元の数が違うので、形に合う雛形がありません。',
+        note: '入力の空間は 2 次元、正解の空間は 1 次元で、次元の数が違うので、形に合うテンプレートがありません。',
       },
     }
     const gap = viaTemplate('field_to_field_2d', field, places, none)
     expect(gap.values).toEqual({})
     expect(gap.notes).toContain(
-      '入力の空間は 2 次元、正解の空間は 1 次元で、次元の数が違うので、形に合う雛形がありません。雛形 field_to_field_2d の引数は今の値のままです。',
+      '入力の空間は 2 次元、正解の空間は 1 次元で、次元の数が違うので、形に合うテンプレートがありません。テンプレート field_to_field_2d の引数は今の値のままです。',
     )
   })
 
-  it('雛形を使わない定義には, 正解の配列の形を出力の形として知らせ, 形に合う雛形か無い理由を添える', () => {
+  it('テンプレートを使わない定義には, 正解の配列の形を出力の形として知らせ, 形に合うテンプレートか無い理由を添える', () => {
     const own: Spec = { ...emptySpec(), nodes: { ...field.nodes } }
     const { notes } = applyDatasetInputs(own, finer, units)
     expect(notes).toContain(
       '正解の配列は 1 件が [2, 12, 16] (チャンネル数 2) の形です。出力の形は、件数の次元の後ろにこの形を続けたものにしてください。',
     )
-    expect(notes).toContain('この形に合う雛形は field_to_field_2d です。')
+    expect(notes).toContain('この形に合うテンプレートは field_to_field_2d です。')
     expect(notes.join('')).not.toContain('最後の部品の引数に手で入れてください')
     const none: DatasetInfo = {
       ...finer,
-      array: { ...finer.array!, example: null, values: null, note: '形に合う雛形がありません。' },
+      array: { ...finer.array!, example: null, values: null, note: '形に合うテンプレートがありません。' },
     }
-    expect(applyDatasetInputs(own, none, units).notes).toContain('形に合う雛形がありません。')
+    expect(applyDatasetInputs(own, none, units).notes).toContain('形に合うテンプレートがありません。')
   })
 
   it('入れた結果の頭には, 出力の値の数の代わりに正解の形を出す', () => {

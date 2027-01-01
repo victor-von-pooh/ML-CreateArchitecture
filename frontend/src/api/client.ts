@@ -81,7 +81,7 @@ export type ContractFinding = { level: string; id: string; message: string }
 
 /**
  * 保存の 409 で断られた所の種類. contract は骨組みの約束, dataset は列の予測でデータセットと形が
- * 合わない所, pretrained は既製のモデルの名前, リビジョン, 音声の周波数がデータセットの前処理と
+ * 合わない所, pretrained は学習済みのモデルの名前, リビジョン, 音声の周波数がデータセットの前処理と
  * 違う所
  */
 export type ContractKind = 'contract' | 'dataset' | 'pretrained'
@@ -218,13 +218,13 @@ export function createApi(base: string, part: string | null = null) {
         method: 'POST',
         body: JSON.stringify({ path, problem }),
       }),
-    /** 定義が書き換えられる雛形のままなら, 雛形と引数の今の値と場所 (雛形でなければ null) */
+    /** 定義が書き換えられるテンプレートのままなら, テンプレートと引数の今の値と場所 (テンプレートでなければ null) */
     matchTemplate: (spec: Spec) =>
       call<TemplateMatch | null>(`${base}/templates/match`, {
         method: 'POST',
         body: JSON.stringify({ spec }),
       }),
-    /** 雛形のままの定義の引数を ML-ModelControl の adapt_example で書き換える (書かない引数は今の値) */
+    /** テンプレートのままの定義の引数を ML-ModelControl の adapt_example で書き換える (書かない引数は今の値) */
     adaptTemplate: (spec: Spec, name: string, values: Record<string, number>) =>
       call<TemplateAdapted>(`${base}/templates/adapt`, {
         method: 'POST',
@@ -247,7 +247,7 @@ export function createApi(base: string, part: string | null = null) {
     /**
      * 定義をプロジェクトの保存先に書く (target は確かめた保存先. 決め直した保存先と違うか,
      * 既にあり overwrite が偽なら 409. 骨組みの約束に合わない所があり acceptContract が偽なら,
-     * 直す場所を detail に付けて 409. 既製のモデルがデータセットの前処理と違い acceptPretrained が偽でも 409)
+     * 直す場所を detail に付けて 409. 学習済みのモデルがデータセットの前処理と違い acceptPretrained が偽でも 409)
      */
     saveProjectModel: (
       path: string,

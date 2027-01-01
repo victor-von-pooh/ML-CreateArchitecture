@@ -303,7 +303,7 @@ export function Toolbar({
   onNameChange?: (name: string) => void
   /** 保存しているか (保存の間は下書きを戻す操作を止めるため) */
   onSavingChange?: (saving: boolean) => void
-  /** データセットから読んだ入力と出す値の数 (と雛形のままの定義を書き換えた結果) を本体の定義に入れ, 知らせる文を返す */
+  /** データセットから読んだ入力と出す値の数 (とテンプレートのままの定義を書き換えた結果) を本体の定義に入れ, 知らせる文を返す */
   onDataset: (info: DatasetInputs, template: DatasetTemplate) => DatasetApplied
   /** 定義をプロジェクトに書いた (書いたファイルの場所と, 書いた定義) */
   onProjectSaved: (path: string, spec: Spec) => void
@@ -315,7 +315,7 @@ export function Toolbar({
   onForeignAccept: () => void
   /** 開いた同梱の例の定義 (問題の設定で選んだモデルと層を入れる先. 無ければ null) */
   opened: Spec | null
-  /** 問題の設定の役割に合う雛形 (同梱の例か, 前の問題から引き継いだ定義) を開く */
+  /** 問題の設定の役割に合うテンプレート (同梱の例か, 前の問題から引き継いだ定義) を開く */
   onTemplate: (spec: Spec, base: Spec, source: 'example' | 'carried') => boolean
   /** 大きさの合わない部品 (決まらなければ null) を「調整する」で開く */
   onFix: (id: string | null) => void

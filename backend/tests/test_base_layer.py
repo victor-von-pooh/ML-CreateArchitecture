@@ -1,5 +1,5 @@
 """
-問題の設定に記録した公開のモデルと層を画面に渡すことと, 既製のモデルと音声の周波数を
+問題の設定に記録した公開のモデルと層を画面に渡すことと, 学習済みのモデルと音声の周波数を
 データセットの前処理と比べることのテスト
 """
 
@@ -43,7 +43,7 @@ SCREEN = Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib"
 # 波形のままの音声の入力
 WAVE = {"name": "x", "shape": [None, 1, 80000], "dtype": "float32"}
 
-# 選んだ公開のモデルと層 (ML-Quest の with_base に渡す形) と, 雛形に入れる値
+# 選んだ公開のモデルと層 (ML-Quest の with_base に渡す形) と, テンプレートに入れる値
 BASE = {"kind": "audio", "name": "openai/whisper-tiny",
         "revision": "a" * 40, "layer": 3, "rate": 16000}
 VALUES = {"backbone": {
@@ -121,7 +121,7 @@ def write_steps(path: Path, steps: Any) -> None:
 
 def head_problem(base: Optional[dict[str, Any]] = None) -> dict[str, Any]:
     """
-    既製の重みの上に頭だけを学ぶ分類の問題を, 実物の ML-Quest で作る関数
+    学習済みの重みの上に頭だけを学ぶ分類の問題を, 実物の ML-Quest で作る関数
 
     Parameters
     ----------
@@ -342,7 +342,7 @@ def test_dataset_inputs_base(
     dataset: Path, tmp_path: Path
 ) -> None:
     """
-    実物の ML-Quest で, 記録のある音声の問題に層から組む雛形を勧め, データ
+    実物の ML-Quest で, 記録のある音声の問題に層から組むテンプレートを勧め, データ
     セットの入力と一緒に入れる値を返し, 記録の無い問題では今までと同じに
     することを確かめる関数
 
@@ -361,7 +361,7 @@ def test_dataset_inputs_base(
     stages = {"model": {"example": None},
               "data": {"project_dataset": str(dataset)}}
 
-    # 記録の無い問題 (波形を読む雛形は無い)
+    # 記録の無い問題 (波形を読むテンプレートは無い)
     plain = head_problem()
     path = tmp_path / "plain" / "problem.yaml"
     quest.save_problem(plain, path)
@@ -384,7 +384,7 @@ def test_dataset_inputs_base(
     example = recommended_example(problem, stages)
     assert example == "pretrained_layer_audio_classifier"
 
-    # 値を入れるノードと引数が, 勧める雛形にある
+    # 値を入れるノードと引数が, 勧めるテンプレートにある
     nodes = load_example(example)["nodes"]
     for name, values in result.base.params.items():
         params = {param.name for param in get_unit(nodes[name]["unit"]).params}
@@ -668,7 +668,7 @@ def test_wave_rates(dataset: Path) -> None:
 
 def test_applied_steps(dataset: Path) -> None:
     """
-    部品の中でも行うことのある既製のモデルの前処理を, 入力ごとに読むことを
+    部品の中でも行うことのある学習済みのモデルの前処理を, 入力ごとに読むことを
     確かめる関数
 
     Parameters
@@ -814,9 +814,9 @@ def test_nested_rate_findings() -> None:
 
 @pytest.mark.parametrize(("unit", "step", "done", "instead"), [
     ("hf.AudioFeatures", "feature_extractor",
-     "既製のモデルの特徴の抽出", "長さの統一"),
+     "学習済みのモデルの特徴の抽出", "長さの統一"),
     ("hf.ImageFeatures", "image_processor",
-     "既製のモデルの画像の前処理", "画像のリサイズ"),
+     "学習済みのモデルの画像の前処理", "画像のリサイズ"),
 ])
 def test_inner_findings(
     unit: str, step: str, done: str, instead: str
@@ -921,7 +921,7 @@ def test_pretrained_message() -> None:
     twice = "このまま学習すると、途中で止まるか、違う特徴を読むことがあります。"
     assert pretrained_message([]) == ""
     assert pretrained_message(listed("model_name", "revision")) == (
-        "既製のモデルの名前かリビジョンが、データセットの前処理と違う所が 2 件"
+        "学習済みのモデルの名前かリビジョンが、データセットの前処理と違う所が 2 件"
         f"あります。このまま学習すると、{bad}"
     )
     assert pretrained_message(listed("sampling_rate")) == (
@@ -929,7 +929,7 @@ def test_pretrained_message() -> None:
         f"このまま学習すると、{bad}"
     )
     assert pretrained_message(listed("inputs")) == (
-        f"既製のモデルの前処理が 2 度かかる所が 1 件あります。{twice}"
+        f"学習済みのモデルの前処理が 2 度かかる所が 1 件あります。{twice}"
     )
     both = pretrained_message(listed("model_name", "sampling_rate", "inputs"))
     assert "名前かリビジョン、または音声の周波数が、" in both

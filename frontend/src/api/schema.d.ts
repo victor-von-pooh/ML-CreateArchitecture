@@ -439,7 +439,7 @@ export interface paths {
          *     (データセットの説明を先, 説明に無ければ問題の設定の答え) と, 需要の予測と
          *     発注の問題の設定なら学ぶ分位点の水準 (記録のプロジェクトの学習の設定を先,
          *     無ければ問題の設定の受け渡し) も返し, 出す値の数を水準の数にする (水準が
-         *     分からなければ無し). 元にする公開のモデルと層の記録があれば, 雛形の部品に
+         *     分からなければ無し). 元にする公開のモデルと層の記録があれば, テンプレートの部品に
          *     入れる値 (ML-Quest の example_params) も返す
          *
          *     Parameters
@@ -617,7 +617,7 @@ export interface paths {
          *     Returns
          *     ----------
          *     saved: ProjectSaved
-         *         書いたファイル, 更新時刻, 骨組みの約束の確認の通知と, 既製のモデル
+         *         書いたファイル, 更新時刻, 骨組みの約束の確認の通知と, 学習済みのモデル
          *         のリビジョンの警告
          *
          *     問題の記録から決めた保存先では, 定義の隣の models/<名前>.dataset.json
@@ -630,7 +630,7 @@ export interface paths {
          *         確かめた保存先 (target) と違う場合と, 既にあり上書きしない場合は
          *         409, 定義を読めない場合は 422, 骨組みの約束に合わない所か, 列の
          *         予測でデータセットと形が合わない所か, 正解が文か部品の組の問題で
-         *         最初の出力の形が合わない所か, 既製のモデルの名前と
+         *         最初の出力の形が合わない所か, 学習済みのモデルの名前と
          *         リビジョンか, 音声の周波数がデータセットの前処理と違う所か, 前処理
          *         が 2 度かかる所があり, それぞれを飛ばす旗
          *         (前の 3 つは accept_contract, 最後は accept_pretrained) が無い場合は
@@ -761,7 +761,7 @@ export interface paths {
         put?: never;
         /**
          * Match Template
-         * @description 定義が書き換えられる雛形のままかを照らす関数
+         * @description 定義が書き換えられるテンプレートのままかを照らす関数
          *
          *     Parameters
          *     ----------
@@ -771,7 +771,7 @@ export interface paths {
          *     Returns
          *     ----------
          *     match: Optional[TemplateMatch]
-         *         雛形の名前と, 引数ごとの今の値と場所 (雛形でなければ None)
+         *         テンプレートの名前と, 引数ごとの今の値と場所 (テンプレートでなければ None)
          */
         post: operations["match_template"];
         delete?: never;
@@ -791,12 +791,12 @@ export interface paths {
         put?: never;
         /**
          * Adapt Template
-         * @description 雛形のままの定義を, 渡した引数の値に書き換える関数
+         * @description テンプレートのままの定義を, 渡した引数の値に書き換える関数
          *
          *     Parameters
          *     ----------
          *     body: AdaptBody
-         *         雛形のままの定義, 雛形の名前, 引数の名前ごとの値 (書かない引数は
+         *         テンプレートのままの定義, テンプレートの名前, 引数の名前ごとの値 (書かない引数は
          *         今の定義の値のまま)
          *
          *     Returns
@@ -991,19 +991,19 @@ export interface components {
             target_shape: number[];
             /**
              * Example
-             * @description 形に合う雛形 (ML-ModelControl の同梱の例の名前. 合うものが無ければ無し)
+             * @description 形に合うテンプレート (ML-ModelControl の同梱の例の名前. 合うものが無ければ無し)
              */
             example?: string | null;
             /**
              * Values
-             * @description 雛形の引数の名前ごとの, 形から求めた値 (array_values. 雛形が無いか, 値を求められなければ無し)
+             * @description テンプレートの引数の名前ごとの, 形から求めた値 (array_values. テンプレートが無いか, 値を求められなければ無し)
              */
             values?: {
                 [key: string]: number;
             } | null;
             /**
              * Note
-             * @description 形に合う雛形が無い理由か, 値を求められなかった理由の案内
+             * @description 形に合うテンプレートが無い理由か, 値を求められなかった理由の案内
              */
             note?: string | null;
         };
@@ -1061,7 +1061,7 @@ export interface components {
             label: string;
             /**
              * Text Example
-             * @description 入力が既製のモデルの tokenizer で番号にした文のときに, この作り方で勧める同梱の例の名前 (ML-Quest の column_model_example. 無ければ無し)
+             * @description 入力が学習済みのモデルの tokenizer で番号にした文のときに, この作り方で勧める同梱の例の名前 (ML-Quest の column_model_example. 無ければ無し)
              */
             text_example?: string | null;
         };
@@ -1121,7 +1121,7 @@ export interface components {
             path: string;
             /**
              * Problem
-             * @description 問題の設定のファイルの絶対のパス. 渡すと, 問題の種類ごとに次のように入力と出力の大きさを決める. 表の生成は, 入力と出力の幅をエンコード後の列数にする. ランキングは, path を反応の表のファイルにし, 入力 user と item の大きさを学習用のユーザーの数とアイテムの数にする. クラスタリングは, path を群を作る表のファイルにし, 入力 x の幅をエンコード後の列数にする. 異常の検知は, 度合いの決め方を問題の設定で答えた内容から読む. 効果の見積もりは, データセットの説明に無い処置の列と行の id の列を, 問題の設定で答えた内容から読む. 価格の最適化は, データセットの説明に無い値段, 原価, 商品の id, 行の id の列を, 問題の設定で答えた内容から読む. 需要の予測と発注は, 出す値の数を学ぶ分位点の水準の数にする. 水準は, 記録したプロジェクトの学習の設定の demand.levels から読み, 無ければ問題の設定の demand.levels から読む. 作り方が既製の重みを元に学ぶ場合は, その作り方を応答の based に入れる. 元にする公開のモデルと層の記録があれば, 部品に入れる値を応答の base に入れる
+             * @description 問題の設定のファイルの絶対のパス. 渡すと, 問題の種類ごとに次のように入力と出力の大きさを決める. 表の生成は, 入力と出力の幅をエンコード後の列数にする. ランキングは, path を反応の表のファイルにし, 入力 user と item の大きさを学習用のユーザーの数とアイテムの数にする. クラスタリングは, path を群を作る表のファイルにし, 入力 x の幅をエンコード後の列数にする. 異常の検知は, 度合いの決め方を問題の設定で答えた内容から読む. 効果の見積もりは, データセットの説明に無い処置の列と行の id の列を, 問題の設定で答えた内容から読む. 価格の最適化は, データセットの説明に無い値段, 原価, 商品の id, 行の id の列を, 問題の設定で答えた内容から読む. 需要の予測と発注は, 出す値の数を学ぶ分位点の水準の数にする. 水準は, 記録したプロジェクトの学習の設定の demand.levels から読み, 無ければ問題の設定の demand.levels から読む. 作り方が学習済みの重みを元に学ぶ場合は, その作り方を応答の based に入れる. 元にする公開のモデルと層の記録があれば, 部品に入れる値を応答の base に入れる
              */
             problem?: string | null;
         };
@@ -1143,11 +1143,11 @@ export interface components {
              * @description 文の語の番号の入力の語彙の大きさ (埋め込みの数)
              */
             vocabulary?: number | null;
-            /** @description 既製のモデルの tokenizer で番号にした文の入力 (input_ids) の, 当てはめた tokenizer のモデルの名前と revision */
+            /** @description 学習済みのモデルの tokenizer で番号にした文の入力 (input_ids) の, 当てはめた tokenizer のモデルの名前と revision */
             tokenizer?: components["schemas"]["PretrainedRef"] | null;
-            /** @description 既製のモデルの feature extractor で特徴を取り出した音声の入力の, 当てはめた feature extractor のモデルの名前と revision */
+            /** @description 学習済みのモデルの feature extractor で特徴を取り出した音声の入力の, 当てはめた feature extractor のモデルの名前と revision */
             feature_extractor?: components["schemas"]["PretrainedRef"] | null;
-            /** @description 画像の前処理器 (既製のモデルのもの) で書き出した pixel_values に当てはめた, 前処理器のモデルの名前と revision */
+            /** @description 画像の前処理器 (学習済みのモデルのもの) で書き出した pixel_values に当てはめた, 前処理器のモデルの名前と revision */
             image_processor?: components["schemas"]["PretrainedRef"] | null;
         };
         /** DatasetInputs */
@@ -1171,7 +1171,7 @@ export interface components {
             target_tokenizer?: components["schemas"]["PretrainedRef"] | null;
             /** Outputs */
             outputs?: number | null;
-            /** @description 正解が数値の配列のデータセットの, 入力と正解の形と, 形に合う雛形の引数の値 (他の種類のデータセットは無し) */
+            /** @description 正解が数値の配列のデータセットの, 入力と正解の形と, 形に合うテンプレートの引数の値 (他の種類のデータセットは無し) */
             array?: components["schemas"]["ArrayFit"] | null;
             /** @description 表の生成の問題の設定で, 入力と出力の幅にしたエンコード後の列数 (他の種類の問題では無し) */
             table?: components["schemas"]["TableWidth"] | null;
@@ -1187,9 +1187,9 @@ export interface components {
             price?: components["schemas"]["PriceWidth"] | null;
             /** @description 需要の記録のデータセットか需要の予測と発注の問題の設定で, 入力 x の幅にした学習に使う列の数, 数えない列と, 出力の値の数にした学ぶ分位点の水準 (他の種類の問題では無し) */
             demand?: components["schemas"]["DemandWidth"] | null;
-            /** @description 問題の設定の作り方が既製の重みを元に学ぶ (頭だけ, 一部, 全体の微調整) なら, その作り方 (他と, 問題の設定を渡していなければ無し) */
+            /** @description 問題の設定の作り方が学習済みの重みを元に学ぶ (頭だけ, 一部, 全体の微調整) なら, その作り方 (他と, 問題の設定を渡していなければ無し) */
             based?: components["schemas"]["BasedMethod"] | null;
-            /** @description 問題の設定に, 元にする公開のモデルと層の記録があり, このデータセットで使うなら, 雛形の部品に入れる値 (記録が無いか使わない問題と, 問題の設定を渡していなければ無し) */
+            /** @description 問題の設定に, 元にする公開のモデルと層の記録があり, このデータセットで使うなら, テンプレートの部品に入れる値 (記録が無いか使わない問題と, 問題の設定を渡していなければ無し) */
             base?: components["schemas"]["BaseLayer"] | null;
             /**
              * Offsets
@@ -1765,7 +1765,7 @@ export interface components {
             target?: string | null;
             /**
              * Example
-             * @description 役割に合う雛形 (ML-ModelControl の同梱の例の名前)
+             * @description 役割に合うテンプレート (ML-ModelControl の同梱の例の名前)
              */
             example?: string | null;
             /**
@@ -1854,13 +1854,13 @@ export interface components {
             target?: string | null;
             /**
              * Accept Contract
-             * @description 骨組みの約束に合わない所か, データセットと形が合わない所があっても書くか (偽なら, 合わない所を detail の findings に付けて 409). 既製のモデルの名前とリビジョンの比べは飛ばさない
+             * @description 骨組みの約束に合わない所か, データセットと形が合わない所があっても書くか (偽なら, 合わない所を detail の findings に付けて 409). 学習済みのモデルの名前とリビジョンの比べは飛ばさない
              * @default false
              */
             accept_contract: boolean;
             /**
              * Accept Pretrained
-             * @description 既製のモデルの名前かリビジョンか, 音声の周波数がデータセットの前処理と違うか, 前処理が 2 度かかっても書くか (偽なら, 合わない所を detail の findings に付けて 409. 約束と形の確認は飛ばさない)
+             * @description 学習済みのモデルの名前かリビジョンか, 音声の周波数がデータセットの前処理と違うか, 前処理が 2 度かかっても書くか (偽なら, 合わない所を detail の findings に付けて 409. 約束と形の確認は飛ばさない)
              * @default false
              */
             accept_pretrained: boolean;
@@ -1878,7 +1878,7 @@ export interface components {
             notes?: string[];
             /**
              * Warnings
-             * @description 既製のモデルのリビジョンがデータセットの前処理と同じ中身かを確かめられなかった警告 (どちらかがコミットのハッシュでない場合) と, データセットの入力の形では計算できない警告
+             * @description 学習済みのモデルのリビジョンがデータセットの前処理と同じ中身かを確かめられなかった警告 (どちらかがコミットのハッシュでない場合) と, データセットの入力の形では計算できない警告
              */
             warnings?: string[];
         };
@@ -1909,12 +1909,12 @@ export interface components {
             problem_path?: string | null;
             /**
              * Example
-             * @description 問題の設定の役割に合う雛形 (ML-ModelControl の同梱の例の名前. 合うものが無ければ無し)
+             * @description 問題の設定の役割に合うテンプレート (ML-ModelControl の同梱の例の名前. 合うものが無ければ無し)
              */
             example?: string | null;
             /**
              * Example Note
-             * @description 役割に合う雛形が無い理由の案内 (書き出した数値の配列のデータセットの形に合う雛形が無いときだけ. 他は無し)
+             * @description 役割に合うテンプレートが無い理由の案内 (書き出した数値の配列のデータセットの形に合うテンプレートが無いときだけ. 他は無し)
              */
             example_note?: string | null;
             /** @description 型 assembly の問題で使う部品の組 (ML-Quest の受け渡しの assembly. 型 assembly でない問題と, 問題の記録から決めていない保存先は無し) */

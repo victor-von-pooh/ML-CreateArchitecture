@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { NoTemplateNote, TemplateNote } from './ProjectDialogs'
 
 describe('TemplateNote', () => {
-  it('開いた雛形は通知だけを出す', () => {
+  it('開いたテンプレートは通知だけを出す', () => {
     render(
       <TemplateNote
         template={{ example: 'two_tower_retrieval', problem: '推薦', opened: true, reason: null }}
@@ -14,7 +14,7 @@ describe('TemplateNote', () => {
       />,
     )
     expect(screen.getByRole('status')).toHaveTextContent(
-      '問題 推薦 の役割に合う雛形 two_tower_retrieval を開きました',
+      '問題 推薦 の役割に合うテンプレート two_tower_retrieval を開きました',
     )
     expect(screen.queryByRole('button')).toBeNull()
   })
@@ -32,7 +32,7 @@ describe('TemplateNote', () => {
     expect(screen.getByText(/部品の一覧は畳みました/)).toHaveTextContent(
       '「部品の一覧を開く」で開きます',
     )
-    // 開いていない雛形には添えない
+    // 開いていないテンプレートには添えない
     rerender(
       <TemplateNote
         template={{ example: 'cnn_classifier', problem: '仕分け', opened: false, reason: null }}
@@ -45,7 +45,7 @@ describe('TemplateNote', () => {
     expect(screen.queryByText(/部品の一覧は畳みました/)).toBeNull()
   })
 
-  it('開いていない雛形は理由と「雛形を開く」を出す', () => {
+  it('開いていないテンプレートは理由と「テンプレートを開く」を出す', () => {
     const onOpen = vi.fn()
     render(
       <TemplateNote
@@ -61,13 +61,13 @@ describe('TemplateNote', () => {
       />,
     )
     expect(screen.getByRole('status')).toHaveTextContent(
-      '問題の役割に合う雛形 unet_segmentation があります。今の定義があるので開いていません。',
+      '問題の役割に合うテンプレート unet_segmentation があります。今の定義があるので開いていません。',
     )
-    fireEvent.click(screen.getByRole('button', { name: '雛形 unet_segmentation を開く' }))
+    fireEvent.click(screen.getByRole('button', { name: 'テンプレート unet_segmentation を開く' }))
     expect(onOpen).toHaveBeenCalledTimes(1)
   })
 
-  it('理由の無い開いていない雛形は, そのまま開けることを出す', () => {
+  it('理由の無い開いていないテンプレートは, そのまま開けることを出す', () => {
     render(
       <TemplateNote
         template={{ example: 'vae', problem: null, opened: false, reason: null }}
@@ -77,7 +77,7 @@ describe('TemplateNote', () => {
       />,
     )
     expect(screen.getByRole('status')).toHaveTextContent(
-      '問題の役割に合う雛形 vae があります。今は新しく始める定義なので、押すとそのまま開きます。',
+      '問題の役割に合うテンプレート vae があります。今は新しく始める定義なので、押すとそのまま開きます。',
     )
   })
 
@@ -95,11 +95,11 @@ describe('TemplateNote', () => {
 })
 
 describe('NoTemplateNote', () => {
-  it('雛形が無い理由を「選べません」の表示と一緒に出し, 開くボタンは出さない', () => {
-    render(<NoTemplateNote note="次元の数が違うので、形に合う雛形がありません。" />)
-    expect(screen.getByRole('region', { name: '役割に合う雛形' })).toHaveTextContent('選べません')
+  it('テンプレートが無い理由を「選べません」の表示と一緒に出し, 開くボタンは出さない', () => {
+    render(<NoTemplateNote note="次元の数が違うので、形に合うテンプレートがありません。" />)
+    expect(screen.getByRole('region', { name: '役割に合うテンプレート' })).toHaveTextContent('選べません')
     expect(screen.getByRole('status')).toHaveTextContent(
-      '次元の数が違うので、形に合う雛形がありません。',
+      '次元の数が違うので、形に合うテンプレートがありません。',
     )
     expect(screen.queryByRole('button')).toBeNull()
   })

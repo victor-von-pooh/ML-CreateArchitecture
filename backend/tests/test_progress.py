@@ -537,7 +537,7 @@ def test_skip(setup: Setup, monkeypatch: pytest.MonkeyPatch) -> None:
     assert progress["next"] is None
     assert progress["summary"] == "この問題ではモデルの定義は必要ありません。"
 
-    # 要らない理由の文があれば, その文を出す (合う雛形の無い問題)
+    # 要らない理由の文があれば, その文を出す (合うテンプレートの無い問題)
     reason = "コードを自分で用意する問題なので、必要ありません。"
     needs = {"data": {"needed": False},
              "model": {"needed": False, "reason": reason}}
@@ -1172,7 +1172,7 @@ def test_real_quest_retired_method(
     client: TestClient, pathfinder_home: Path
 ) -> None:
     """
-    実物の ML-Quest で, 選べなくなった作り方 (既製のモデルをそのまま) の
+    実物の ML-Quest で, 選べなくなった作り方 (学習済みのモデルをそのまま) の
     答えが残る古い問題が blocked になり, 作り方の問いを返すことを確かめる
     関数
 

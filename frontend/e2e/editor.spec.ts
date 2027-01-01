@@ -1306,7 +1306,7 @@ test('全結合の出力を等分して, 平均と対数分散から潜在変数
   await expect(decide(page)).toContainText('エラー 0 件')
 })
 
-test('VAE の雛形を開くと, エラー 0 件で形とパラメータ数が出る', async ({ page }) => {
+test('VAE のテンプレートを開くと, エラー 0 件で形とパラメータ数が出る', async ({ page }) => {
   await openEditor(page)
   await page.getByRole('button', { name: '開く', exact: true }).click()
   // 例のボタンの名前は例の名前だけで, 数行の説明はボタンの説明として読む
@@ -1383,7 +1383,7 @@ test('同梱の例を開く前に, 学習済みの重みのライセンスと引
   await expect(bert).toContainText('微調整したモデルは、元の重みのライセンスを引き継ぎます。')
   // 開く前に見る分だけ (推論パッケージの扱いなどは置いた後の詳細で見る)
   await expect(bert).not.toContainText('推論パッケージ')
-  // 本体を backbone と呼ぶ既製の重みの例は 12 (torchvision と Hugging Face の
+  // 本体を backbone と呼ぶ学習済みの重みの例は 12 (torchvision と Hugging Face の
   // それぞれで画像の分類と回帰, 音声の分類, 時間の区間の 6 つと, 層を選ぶ
   // 画像, 音声, 文の分類と回帰の 6 つ)
   await expect(dialog.getByRole('region', { name: 'backbone の学習済みの重み' })).toHaveCount(12)

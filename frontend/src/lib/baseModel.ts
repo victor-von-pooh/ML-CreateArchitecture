@@ -1,4 +1,4 @@
-// 問題の設定で選んだ公開のモデルと層 (ML-Quest の base) を, 雛形の部品に入れる
+// 問題の設定で選んだ公開のモデルと層 (ML-Quest の base) を, テンプレートの部品に入れる
 
 import type { PretrainedSource } from './dataset'
 import { hasParam, type NodeDef, type Spec, type UnitSpec } from './graph'
@@ -16,7 +16,7 @@ export interface BaseLayer {
 export interface BaseNotice {
   /** 「入力と出力を作る」を押すと入るか (偽なら, 使う人が決めた値なので自動では変えない) */
   waiting: boolean
-  /** 今, 勧める雛形を開き直せば入れられるか (先にデータセットを書き出し直すか, もう開いているなら偽) */
+  /** 今, 勧めるテンプレートを開き直せば入れられるか (先にデータセットを書き出し直すか, もう開いているなら偽) */
   restart: boolean
   text: string
 }
@@ -53,14 +53,14 @@ function takesBase(
 }
 
 /**
- * 雛形のノードに入れる値 (入れるものが無ければ空の表)
+ * テンプレートのノードに入れる値 (入れるものが無ければ空の表)
  *
- * 入れるのは, 開いた雛形の値のままのノードだけ. 使う人が変えた値や, 前に保存した定義の値を, 記録
+ * 入れるのは, 開いたテンプレートの値のままのノードだけ. 使う人が変えた値や, 前に保存した定義の値を, 記録
  * した値に戻さないため. 選んだモデルと層を入れられない部品 (takesBase) と, 別のモデルの前処理を
  * かけた入力を読むノードには, モデルの名前も入れない (選んだ層でない特徴を使う定義になるか,
  * 前処理と重みが合わなくなるため)
  *
- * @param opened - 開いた雛形の定義 (雛形から始めていなければ null)
+ * @param opened - 開いたテンプレートの定義 (テンプレートから始めていなければ null)
  */
 function plannedValues(
   spec: Spec,
@@ -94,7 +94,7 @@ function plannedValues(
 }
 
 /**
- * 選んだモデルと層を, 開いた雛形のままのノードに入れる
+ * 選んだモデルと層を, 開いたテンプレートのままのノードに入れる
  *
  * @param notes - 知らせる文 (入れた引数ごとに足す)
  */
@@ -167,7 +167,7 @@ function readText(name: string, node: NodeDef): string {
  * 選んだモデルと層が今の定義に入っていないときの通知 (入っているか, 部品を 1 つも置いていなければ
  * null). わざと変えたのかもしれないので, 知らせるだけで止めない
  *
- * @param opened - 開いた雛形の定義 (雛形から始めていなければ null)
+ * @param opened - 開いたテンプレートの定義 (テンプレートから始めていなければ null)
  */
 export function baseNotice(
   spec: Spec,
@@ -206,10 +206,10 @@ export function baseNotice(
       ? '今の定義には、学習済みの重みを読む部品がありません。'
       : `今の定義では、${found.map(({ name, node }) => readText(name, node)).join('、')}使います。`
   const remedy = other
-    ? `データセットは ${other.model} の前処理で書き出してあるので、選んだモデルを使うなら、${STAGE_NAMES.data}の段階で書き出し直してから、勧める雛形を開き直してください。`
+    ? `データセットは ${other.model} の前処理で書き出してあるので、選んだモデルを使うなら、${STAGE_NAMES.data}の段階で書き出し直してから、勧めるテンプレートを開き直してください。`
     : fits
-      ? '選んだモデルと層を使うなら、「調整する」で部品の model_name と layer を直すか、勧める雛形を開き直してください。'
-      : '選んだモデルと層を使うなら、勧める雛形を開き直してください。'
+      ? '選んだモデルと層を使うなら、「調整する」で部品の model_name と layer を直すか、勧めるテンプレートを開き直してください。'
+      : '選んだモデルと層を使うなら、勧めるテンプレートを開き直してください。'
   return {
     waiting: false,
     restart: !other,

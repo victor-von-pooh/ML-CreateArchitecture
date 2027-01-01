@@ -123,17 +123,17 @@ READ_ERRORS = (
     yaml.YAMLError
 )
 
-# 既製の重みを元に学ぶ作り方 (ML-Quest の作り方の値)
+# 学習済みの重みを元に学ぶ作り方 (ML-Quest の作り方の値)
 BASED_METHODS = ("head", "partial", "finetune")
 
-# データセットの文の入力の種類 (input_kind. 自前の語彙の番号と, 既製の
+# データセットの文の入力の種類 (input_kind. 自前の語彙の番号と, 学習済みの
 # モデルの tokenizer の番号)
 TEXT_KINDS = ("text", "pretrained_text")
 
 # 特徴を取り出していない音声の入力の種類 (input_kind)
 WAVEFORM_KIND = "waveform"
 
-# 既製のモデルの前処理を中で行う部品から, 同じ前処理をかけるレシピの手順
+# 学習済みのモデルの前処理を中で行う部品から, 同じ前処理をかけるレシピの手順
 # (ML-EDA の model_inputs の項目) への表. 画面の
 # frontend/src/lib/dataset.ts の INNER_STEPS と同じにする
 INNER_STEPS: Mapping[str, str] = MappingProxyType({
@@ -149,7 +149,7 @@ REPLACED_STEPS: Mapping[str, tuple[str, str]] = MappingProxyType({
 })
 
 # 入力の値を変えずに, 重ねる, 並べ替える, 取り出すだけの部品. 後ろの部品は
-# 入力の値をそのまま読むので, 既製のモデルを前処理と比べるときは, これらを
+# 入力の値をそのまま読むので, 学習済みのモデルを前処理と比べるときは, これらを
 # 通ったつながりもたどる. 値を変える部品 (op.Scale など) は, 前処理と違う
 # モデルに合わせて直すために置くことがあるので, たどらない. 画面の
 # frontend/src/lib/graph.ts の CARRYING_UNITS と同じにする
@@ -195,7 +195,7 @@ class DatasetBody(BaseModel):
         "設定で答えた内容から読む. 需要の予測と発注は, 出す値の数を学ぶ分位点の"
         "水準の数にする. 水準は, 記録したプロジェクトの学習の設定の "
         "demand.levels から読み, 無ければ問題の設定の demand.levels から読む. "
-        "作り方が既製の重みを元に学ぶ場合は, その作り方を応答の based に入れる. "
+        "作り方が学習済みの重みを元に学ぶ場合は, その作り方を応答の based に入れる. "
         "元にする公開のモデルと層の記録があれば, 部品に入れる値を応答の base に"
         "入れる"
     )
@@ -218,7 +218,7 @@ class TargetBody(BaseModel):
 
 
 class PretrainedRef(BaseModel):
-    # 入力にかけた既製のモデルの前処理 (ML-EDA の model_inputs の
+    # 入力にかけた学習済みのモデルの前処理 (ML-EDA の model_inputs の
     # tokenizer, feature_extractor, image_processor のどれか)
     model: str = Field(
         description="モデルの名前 (Hugging Face の名前か手元のディレクトリ)"
@@ -244,18 +244,18 @@ class DatasetInput(BaseModel):
     )
     tokenizer: Optional[PretrainedRef] = Field(
         default=None,
-        description="既製のモデルの tokenizer で番号にした文の入力 "
+        description="学習済みのモデルの tokenizer で番号にした文の入力 "
         "(input_ids) の, 当てはめた tokenizer のモデルの名前と revision"
     )
     feature_extractor: Optional[PretrainedRef] = Field(
         default=None,
-        description="既製のモデルの feature extractor で特徴を取り出した"
+        description="学習済みのモデルの feature extractor で特徴を取り出した"
         "音声の入力の, 当てはめた feature extractor のモデルの名前と "
         "revision"
     )
     image_processor: Optional[PretrainedRef] = Field(
         default=None,
-        description="画像の前処理器 (既製のモデルのもの) で書き出した "
+        description="画像の前処理器 (学習済みのモデルのもの) で書き出した "
         "pixel_values に当てはめた, 前処理器のモデルの名前と revision"
     )
 
@@ -312,7 +312,7 @@ class RankSize(BaseModel):
 
 
 class BasedMethod(BaseModel):
-    # 既製の重みを元に学ぶ作り方 (頭だけ, 一部, 全体の微調整) の答え
+    # 学習済みの重みを元に学ぶ作り方 (頭だけ, 一部, 全体の微調整) の答え
     value: str = Field(
         description="作り方の値 (ML-Quest の作り方の head, partial か "
         "finetune)"
@@ -323,7 +323,7 @@ class BasedMethod(BaseModel):
     )
     text_example: Optional[str] = Field(
         default=None,
-        description="入力が既製のモデルの tokenizer で番号にした文のときに, "
+        description="入力が学習済みのモデルの tokenizer で番号にした文のときに, "
         "この作り方で勧める同梱の例の名前 (ML-Quest の "
         "column_model_example. 無ければ無し)"
     )
@@ -331,7 +331,7 @@ class BasedMethod(BaseModel):
 
 class BaseLayer(BaseModel):
     # 問題の設定に記録した, 元にする公開のモデルと層 (ML-Quest の base) を,
-    # 雛形の部品に入れる値にしたもの
+    # テンプレートの部品に入れる値にしたもの
     text: str = Field(
         description="モデルの名前と層の言い方 (ML-Quest の base_text)"
     )
@@ -481,7 +481,7 @@ class DemandWidth(BaseModel):
 
 
 class ArrayFit(BaseModel):
-    # 数値の配列のデータセットの形と, その形に合う雛形 (ML-Quest の
+    # 数値の配列のデータセットの形と, その形に合うテンプレート (ML-Quest の
     # array_model_example と ML-ModelControl の array_values が決める)
     input_shape: list[int] = Field(
         description="1 件の入力の形 (チャンネル, 空間...)"
@@ -491,17 +491,17 @@ class ArrayFit(BaseModel):
     )
     example: Optional[str] = Field(
         default=None,
-        description="形に合う雛形 (ML-ModelControl の同梱の例の名前. 合う"
+        description="形に合うテンプレート (ML-ModelControl の同梱の例の名前. 合う"
         "ものが無ければ無し)"
     )
     values: Optional[dict[str, int]] = Field(
         default=None,
-        description="雛形の引数の名前ごとの, 形から求めた値 (array_values. "
-        "雛形が無いか, 値を求められなければ無し)"
+        description="テンプレートの引数の名前ごとの, 形から求めた値 (array_values. "
+        "テンプレートが無いか, 値を求められなければ無し)"
     )
     note: Optional[str] = Field(
         default=None,
-        description="形に合う雛形が無い理由か, 値を求められなかった理由の"
+        description="形に合うテンプレートが無い理由か, 値を求められなかった理由の"
         "案内"
     )
 
@@ -528,7 +528,7 @@ class DatasetInputs(BaseModel):
     array: Optional[ArrayFit] = Field(
         default=None,
         description="正解が数値の配列のデータセットの, 入力と正解の形と, "
-        "形に合う雛形の引数の値 (他の種類のデータセットは無し)"
+        "形に合うテンプレートの引数の値 (他の種類のデータセットは無し)"
     )
     table: Optional[TableWidth] = Field(
         default=None,
@@ -568,14 +568,14 @@ class DatasetInputs(BaseModel):
     )
     based: Optional[BasedMethod] = Field(
         default=None,
-        description="問題の設定の作り方が既製の重みを元に学ぶ (頭だけ, 一部, "
+        description="問題の設定の作り方が学習済みの重みを元に学ぶ (頭だけ, 一部, "
         "全体の微調整) なら, その作り方 (他と, 問題の設定を渡していなければ"
         "無し)"
     )
     base: Optional[BaseLayer] = Field(
         default=None,
         description="問題の設定に, 元にする公開のモデルと層の記録があり, この"
-        "データセットで使うなら, 雛形の部品に入れる値 (記録が無いか使わない"
+        "データセットで使うなら, テンプレートの部品に入れる値 (記録が無いか使わない"
         "問題と, 問題の設定を渡していなければ無し)"
     )
     offsets: dict[str, int] = Field(
@@ -639,13 +639,13 @@ class ProjectTarget(BaseModel):
     )
     example: Optional[str] = Field(
         default=None,
-        description="問題の設定の役割に合う雛形 (ML-ModelControl の"
+        description="問題の設定の役割に合うテンプレート (ML-ModelControl の"
         "同梱の例の名前. 合うものが無ければ無し)"
     )
     example_note: Optional[str] = Field(
         default=None,
-        description="役割に合う雛形が無い理由の案内 (書き出した数値の配列の"
-        "データセットの形に合う雛形が無いときだけ. 他は無し)"
+        description="役割に合うテンプレートが無い理由の案内 (書き出した数値の配列の"
+        "データセットの形に合うテンプレートが無いときだけ. 他は無し)"
     )
     assembly: Optional[AssemblyParts] = Field(
         default=None,
@@ -692,7 +692,7 @@ class ProblemEntry(BaseModel):
     )
     example: Optional[str] = Field(
         default=None,
-        description="役割に合う雛形 (ML-ModelControl の同梱の例の名前)"
+        description="役割に合うテンプレート (ML-ModelControl の同梱の例の名前)"
     )
     composed: bool = Field(
         default=False,
@@ -732,11 +732,11 @@ class ProjectSaveBody(BaseModel):
         default=False,
         description="骨組みの約束に合わない所か, データセットと形が合わない"
         "所があっても書くか (偽なら, 合わない所を detail の findings に"
-        "付けて 409). 既製のモデルの名前とリビジョンの比べは飛ばさない"
+        "付けて 409). 学習済みのモデルの名前とリビジョンの比べは飛ばさない"
     )
     accept_pretrained: bool = Field(
         default=False,
-        description="既製のモデルの名前かリビジョンか, 音声の周波数がデータ"
+        description="学習済みのモデルの名前かリビジョンか, 音声の周波数がデータ"
         "セットの前処理と違うか, 前処理が 2 度かかっても書くか (偽なら, "
         "合わない所を detail の findings に付けて 409. "
         "約束と形の確認は飛ばさない)"
@@ -755,7 +755,7 @@ class ProjectSaved(BaseModel):
     )
     warnings: list[str] = Field(
         default_factory=list,
-        description="既製のモデルのリビジョンがデータセットの前処理と同じ"
+        description="学習済みのモデルのリビジョンがデータセットの前処理と同じ"
         "中身かを確かめられなかった警告 (どちらかがコミットのハッシュで"
         "ない場合) と, データセットの入力の形では計算できない警告"
     )
@@ -1441,12 +1441,12 @@ def anomaly_score(problem: Any) -> Optional[str]:
 
 def based_method(problem: Any) -> Optional[BasedMethod]:
     """
-    問題の設定の作り方が既製の重みを元に学ぶなら, その作り方を返す関数
+    問題の設定の作り方が学習済みの重みを元に学ぶなら, その作り方を返す関数
 
     画面は, 入力が自前の語彙で番号にした文のときにこれを見て, 一から学習の
-    文の雛形を勧めずに, 文を既製のモデルの tokenizer で書き出し直す案内を
-    出す (既製のモデルは自前の語彙の番号を読めず, 学習のスクリプトは, 作り方
-    が既製の重みを元に学ぶのに定義に既製の重みを読むノードが無いと止まる
+    文のテンプレートを勧めずに, 文を学習済みのモデルの tokenizer で書き出し直す案内を
+    出す (学習済みのモデルは自前の語彙の番号を読めず, 学習のスクリプトは, 作り方
+    が学習済みの重みを元に学ぶのに定義に学習済みの重みを読むノードが無いと止まる
     ため). 書き出し直したときに勧める例の名前も添える
 
     Parameters
@@ -1495,7 +1495,7 @@ def based_method(problem: Any) -> Optional[BasedMethod]:
 
 def base_layer(problem: Any, dataset: Path) -> Optional[BaseLayer]:
     """
-    問題の設定に記録した, 元にする公開のモデルと層を, 雛形の部品に入れる値に
+    問題の設定に記録した, 元にする公開のモデルと層を, テンプレートの部品に入れる値に
     する関数
 
     記録を使うかと, どのノードのどの引数に何を入れるかは ML-Quest が決める
@@ -2054,7 +2054,7 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
     (データセットの説明を先, 説明に無ければ問題の設定の答え) と, 需要の予測と
     発注の問題の設定なら学ぶ分位点の水準 (記録のプロジェクトの学習の設定を先,
     無ければ問題の設定の受け渡し) も返し, 出す値の数を水準の数にする (水準が
-    分からなければ無し). 元にする公開のモデルと層の記録があれば, 雛形の部品に
+    分からなければ無し). 元にする公開のモデルと層の記録があれば, テンプレートの部品に
     入れる値 (ML-Quest の example_params) も返す
 
     Parameters
@@ -2296,7 +2296,7 @@ def contract_offsets(problem: Any) -> dict[str, int]:
 
     数は ML-Quest の model_contract の入力の offset (効果の見積もりの
     s_learner は処置の列を入力の終わりに足すので 1) で, このアプリには
-    コピーしない (雛形の名前で決めず, 骨組みの約束に合わせるため)
+    コピーしない (テンプレートの名前で決めず, 骨組みの約束に合わせるため)
 
     Parameters
     ----------
@@ -2333,9 +2333,9 @@ def contract_offsets(problem: Any) -> dict[str, int]:
 
 def array_fit(info: Any) -> Optional[ArrayFit]:
     """
-    数値の配列のデータセットの形から, 合う雛形と引数の値を求める関数
+    数値の配列のデータセットの形から, 合うテンプレートと引数の値を求める関数
 
-    雛形は ML-Quest の array_model_example が, 引数の値は ML-ModelControl の
+    テンプレートは ML-Quest の array_model_example が, 引数の値は ML-ModelControl の
     array_values が決める (規則はこのアプリに写さない). チャンネルの軸の
     読み方はデータの分析の段階で替えられるので, 問題の設定の受け渡しの
     model.example でなく, 書き出したデータセットの形から決める
@@ -2348,9 +2348,9 @@ def array_fit(info: Any) -> Optional[ArrayFit]:
     Returns
     ----------
     fit: Optional[ArrayFit]
-        入力と正解の形と, 合う雛形, 引数の値, 雛形が無いか値を求められない
+        入力と正解の形と, 合うテンプレート, 引数の値, テンプレートが無いか値を求められない
         ときの案内. 正解が数値の配列のデータセットでないか, ML-Quest が
-        無いか古いときは None (雛形を勧めるだけなので, 止めない)
+        無いか古いときは None (テンプレートを勧めるだけなので, 止めない)
     """
     # 正解が数値の配列のデータセットだけ
     fit = None
@@ -2364,7 +2364,7 @@ def array_fit(info: Any) -> Optional[ArrayFit]:
     if found is None:
         return fit
 
-    # 雛形があれば引数の値を (形が合わなければ理由を案内に), 無ければ理由を
+    # テンプレートがあれば引数の値を (形が合わなければ理由を案内に), 無ければ理由を
     # 案内に
     example = found["example"]
     values = None
@@ -2390,7 +2390,7 @@ def no_example_note(
     input_shape: list[int], target_shape: list[int]
 ) -> str:
     """
-    数値の配列の形に合う雛形が無いときの案内の文を作る関数
+    数値の配列の形に合うテンプレートが無いときの案内の文を作る関数
 
     無い理由の文は ML-Quest の array_example_gap が持つ (データの分析の段階の
     気付きと同じ理由にするため)
@@ -2412,12 +2412,12 @@ def no_example_note(
     HTTPException
         ML-Quest が古く array_example_gap が無い場合は 501
     """
-    # 理由は「…ので」で終わる (合う雛形が無ければ必ず返る)
+    # 理由は「…ので」で終わる (合うテンプレートが無ければ必ず返る)
     gap = load_library("ml_quest.data", "array_example_gap")
     reason = gap.array_example_gap(input_shape, target_shape)
     lead = f"{reason}、" if reason else ""
     note = (
-        f"{lead}形に合う雛形がありません。正解と同じ形の配列を出すモデルを自分で"
+        f"{lead}形に合うテンプレートがありません。正解と同じ形の配列を出すモデルを自分で"
         "組み立てれば、学習と推論に使えます。"
     )
 
@@ -2428,7 +2428,7 @@ def array_target_fit(
     assembly: Optional[AssemblyParts], dataset: Any
 ) -> Optional[ArrayFit]:
     """
-    数値の配列の問題の, 書き出したデータセットの形に合う雛形を求める関数
+    数値の配列の問題の, 書き出したデータセットの形に合うテンプレートを求める関数
 
     Parameters
     ----------
@@ -2441,7 +2441,7 @@ def array_target_fit(
     Returns
     ----------
     fit: Optional[ArrayFit]
-        形に合う雛形 (出力の部品が数値の配列でないか, データセットを書き出して
+        形に合うテンプレート (出力の部品が数値の配列でないか, データセットを書き出して
         いないか読めないときは None. 受け渡しの model.example は書き出す前の
         データから決めたもので, 書き出し直しで変わることがあるため, 書き出した
         後はこの値を使う)
@@ -2528,7 +2528,7 @@ def example_names() -> frozenset[str]:
 
 def known_example(value: Any) -> Optional[str]:
     """
-    受け渡しの雛形の名前を, 同梱の例にあるものだけにする関数
+    受け渡しのテンプレートの名前を, 同梱の例にあるものだけにする関数
 
     Parameters
     ----------
@@ -2539,7 +2539,7 @@ def known_example(value: Any) -> Optional[str]:
     ----------
     example: Optional[str]
         同梱の例の名前 (無いか, 今の ML-ModelControl に無い名前なら None.
-        開けない雛形を出さないため)
+        開けないテンプレートを出さないため)
     """
     # 名前でない値は一覧を見ずに除く
     if not isinstance(value, str):
@@ -2580,11 +2580,11 @@ def input_kind(dataset: Path) -> Optional[str]:
     """
     データセットの入力が画像, 文, 点群, 音声, 表のどれかを返す関数
 
-    文は, 自前の語彙で番号にしたもの (text) と, 既製のモデルの tokenizer で
-    番号にしたもの (pretrained_text) を分ける. 既製のモデルは自前の語彙の
-    番号を読めず, 一から学習の雛形は 2 つの入力を読まないため. 音声も, 既製の
+    文は, 自前の語彙で番号にしたもの (text) と, 学習済みのモデルの tokenizer で
+    番号にしたもの (pretrained_text) を分ける. 学習済みのモデルは自前の語彙の
+    番号を読めず, 一から学習のテンプレートは 2 つの入力を読まないため. 音声も, 学習済みの
     モデルの特徴の抽出をかけたもの (audio) と, 波形のままのもの (waveform) を
-    分ける. 読む雛形が違うため
+    分ける. 読むテンプレートが違うため
 
     Parameters
     ----------
@@ -2597,13 +2597,13 @@ def input_kind(dataset: Path) -> Optional[str]:
         image (4 次元の入力 1 つ), text (語彙の大きさを持つ 2 次元の入力
         1 つ), pretrained_text (tokenizer を持つ input_ids と
         attention_mask の 2 つ), pointcloud ((バッチ, 点の数, 3) の
-        float32 の入力 1 つ), audio (既製のモデルの feature_extractor を
+        float32 の入力 1 つ), audio (学習済みのモデルの feature_extractor を
         持つ入力 1 つ), waveform (元のデータが音声の, 他の 3 次元の入力
-        1 つ) か table (他の 2 次元の入力 1 つ). 既製のモデルの
+        1 つ) か table (他の 2 次元の入力 1 つ). 学習済みのモデルの
         image_processor を持つ入力 1 つは, 4 次元なら image. 読めない,
         入力が 1 つでない (pretrained_text を除く), 他の形の場合は None
     """
-    # 説明だけを読む ML-EDA の入力の求め方 (無い, 読めない場合は雛形無し)
+    # 説明だけを読む ML-EDA の入力の求め方 (無い, 読めない場合はテンプレート無し)
     kind = None
     if not dataset.is_dir():
         return kind
@@ -2622,7 +2622,7 @@ def input_kind(dataset: Path) -> Optional[str]:
     if names == ["input_ids", "attention_mask"] and pretrained_ref(
         inputs[0].get("tokenizer")
     ) is not None:
-        # 既製のモデルの tokenizer で番号にした文 (ML-EDA の model_inputs)
+        # 学習済みのモデルの tokenizer で番号にした文 (ML-EDA の model_inputs)
         kind = "pretrained_text"
         return kind
     if len(inputs) != 1:
@@ -2637,13 +2637,13 @@ def input_kind(dataset: Path) -> Optional[str]:
         kind = "text" if size == 2 else None
         return kind
     if pretrained_ref(item.get("image_processor")) is not None:
-        # 既製のモデルの画像の前処理器で書き出した画像 (ML-EDA の
+        # 学習済みのモデルの画像の前処理器で書き出した画像 (ML-EDA の
         # model_inputs の image_processor). 平らにしたパッチなど 4 次元で
-        # ない値は, 画像の雛形が読めないので見分けない
+        # ない値は, 画像のテンプレートが読めないので見分けない
         kind = "image" if size == 4 else None
         return kind
     if pretrained_ref(item.get("feature_extractor")) is not None:
-        # 既製のモデルの特徴の抽出で書き出した音声 (ML-EDA の model_inputs
+        # 学習済みのモデルの特徴の抽出で書き出した音声 (ML-EDA の model_inputs
         # の feature_extractor)
         kind = "audio"
         return kind
@@ -2676,9 +2676,9 @@ def quest_kind(problem: Any, kind: Optional[str]) -> Optional[str]:
     Returns
     ----------
     given: Optional[str]
-        文は, 番号の付け方が作り方に合うときだけ text (既製の重みは
+        文は, 番号の付け方が作り方に合うときだけ text (学習済みの重みは
         tokenizer の番号, 一から学習は自前の語彙の番号). 波形のままの音声は,
-        波形を読む雛形になるとき (元にする公開のモデルと層の記録を使う
+        波形を読むテンプレートになるとき (元にする公開のモデルと層の記録を使う
         とき) だけ audio. 他はそのまま. 合わなければ None
     """
     given = kind
@@ -2686,7 +2686,7 @@ def quest_kind(problem: Any, kind: Optional[str]) -> Optional[str]:
         based = based_method(problem) is not None
         given = "text" if (kind == "pretrained_text") == based else None
     elif kind == WAVEFORM_KIND:
-        # 記録が無ければ, 音声の雛形は特徴の抽出をかけた入力を読む
+        # 記録が無ければ, 音声のテンプレートは特徴の抽出をかけた入力を読む
         quest = load_library("ml_quest", "active_value")
         values = getattr(quest, "example_params", None)
         used = values is not None and bool(values(problem, "audio"))
@@ -2743,7 +2743,7 @@ def dataset_recipe(dataset: Any) -> Optional[dict[str, Any]]:
         レシピ (場所が無い, 相対の場所, 読めない, 辞書でない場合は None.
         ML-Quest は None を既定の文の戻し方とみなす)
     """
-    # 読めない理由は問わない (雛形と約束の確認は既定の戻し方で続けるため)
+    # 読めない理由は問わない (テンプレートと約束の確認は既定の戻し方で続けるため)
     recipe = None
     if not isinstance(dataset, str) or not dataset:
         return recipe
@@ -2759,7 +2759,7 @@ def dataset_recipe(dataset: Any) -> Optional[dict[str, Any]]:
 
 def recommended_example(problem: Any, stages: Any) -> Optional[str]:
     """
-    問題の設定と受け渡しの値から, 問題の役割に合う雛形の名前を返す関数
+    問題の設定と受け渡しの値から, 問題の役割に合うテンプレートの名前を返す関数
 
     Parameters
     ----------
@@ -2772,13 +2772,13 @@ def recommended_example(problem: Any, stages: Any) -> Optional[str]:
     ----------
     example: Optional[str]
         同梱の例の名前 (無ければ None). ML-Quest の model.example を先に
-        使い, 無ければ, 選べる作り方 (一から学習か既製の重みを元に学ぶ) を
+        使い, 無ければ, 選べる作り方 (一から学習か学習済みの重みを元に学ぶ) を
         答えた列の予測だけ, 記録のデータセットの入力の種類 (このアプリが
         読んで求める) を渡した ML-Quest の column_model_example で選ぶ
         (当たるかは column_model_applies で先に判定し, 当たらなければ
         データセットを読まない). どちらも, 記録のデータセットのレシピ (文の
         戻し方, 画像の前処理器) に合う例に recipe_model_example で決め直す.
-        文と波形のままの音声は, 雛形が読めるものだけを渡す (quest_kind)
+        文と波形のままの音声は, テンプレートが読めるものだけを渡す (quest_kind)
 
     Raises
     ----------
@@ -2786,7 +2786,7 @@ def recommended_example(problem: Any, stages: Any) -> Optional[str]:
         ML-Quest が無いか, column_model_applies か recipe_model_example の
         無い古いバージョンの場合は 501
     """
-    # ML-Quest が決めた雛形. 文の戻し方で替える例は, 記録のデータセットの
+    # ML-Quest が決めたテンプレート. 文の戻し方で替える例は, 記録のデータセットの
     # レシピを渡して ML-Quest の recipe_model_example で決め直す (選ぶ規則
     # は ML-Quest にあり, このアプリには写さない)
     model = section(stages, "model")
@@ -2800,7 +2800,7 @@ def recommended_example(problem: Any, stages: Any) -> Optional[str]:
     if example is not None:
         return example
 
-    # 雛形が当たる列の予測か (選べる作り方を答えたか. 古い問題に残った
+    # テンプレートが当たる列の予測か (選べる作り方を答えたか. 古い問題に残った
     # 選べない作り方は当たらない) の判定は ML-Quest. 当たらない問題では
     # データセットを読まない
     quest = load_library("ml_quest", "column_model_applies")
@@ -2815,8 +2815,8 @@ def recommended_example(problem: Any, stages: Any) -> Optional[str]:
     except HTTPException:
         return example
     kind = quest_kind(problem, kind)
-    # 既製のモデルの画像の前処理器をかけたデータセットでは, 同じモデルを
-    # 読む雛形に替える (規則は同じく ML-Quest の recipe_model_example)
+    # 学習済みのモデルの画像の前処理器をかけたデータセットでは, 同じモデルを
+    # 読むテンプレートに替える (規則は同じく ML-Quest の recipe_model_example)
     example = known_example(
         quest.recipe_model_example(
             choose(problem, kind), dataset_recipe(dataset)
@@ -2949,7 +2949,7 @@ def missing_record(problem_path: Path) -> str:
             f"学習のプロジェクト {project_path} は書き出してありますが、"
             "モデルの定義の保存先 (model.project_model_spec) が記録されて"
             "いません。学習のプロジェクトのフォルダを選ぶと、config の "
-            "model.spec に保存します (無ければ学習スクリプトの雛形の"
+            "model.spec に保存します (無ければ学習スクリプトのテンプレートの"
             f"既定の {DEFAULT_SPEC})。"
         )
         return reason
@@ -3037,8 +3037,8 @@ def from_problem(problem_path: Path) -> Optional[ProjectTarget]:
         assembly=assembly_parts(stages),
         composed=bool(config_networks(root))
     )
-    # 数値の配列は, 書き出したデータセットの形に合う雛形 (無ければ理由の案内).
-    # 他は問題の設定の役割に合う雛形
+    # 数値の配列は, 書き出したデータセットの形に合うテンプレート (無ければ理由の案内).
+    # 他は問題の設定の役割に合うテンプレート
     fit = array_target_fit(target.assembly, dataset)
     if fit is None:
         target.example = recommended_example(problem, stages)
@@ -4049,7 +4049,7 @@ def inputs_values(info: DatasetInputs) -> dict[str, Any]:
     データセットから読んだ入力と出力のうち, モデルの定義に関わる値を
     取り出す関数
 
-    行の数, 分割, 問題の名前, 作り方 (既製の重みを使うか) は入れない.
+    行の数, 分割, 問題の名前, 作り方 (学習済みの重みを使うか) は入れない.
     データセットを書き出し直しても, これらが変わるだけなら定義を作り直す
     必要は無いため
 
@@ -4969,7 +4969,7 @@ def contract_findings(
     except READ_ERRORS as error:
         raise HTTPException(
             422,
-            f"学習スクリプトの雛形の入力と出力の約束を読めません: {error}"
+            f"学習スクリプトのテンプレートの入力と出力の約束を読めません: {error}"
         ) from error
     if contract is None:
         return [], [], {}
@@ -4986,7 +4986,7 @@ def contract_findings(
     except READ_ERRORS as error:
         raise HTTPException(
             422,
-            f"学習スクリプトの雛形の入力と出力の約束と比べられません: {error}"
+            f"学習スクリプトのテンプレートの入力と出力の約束と比べられません: {error}"
         ) from error
     # 1 件あたりの出力の形がベクトルでない出力 (並びなど) は, 大きさを
     # 比べる軸を約束が持たないので, ここでは比べない (正解が文の語彙の数は
@@ -5521,7 +5521,7 @@ def size_findings(
         actual = shape[-1] if len(shape) == 2 else None
         message = (
             f"出力 {name} を (件数, {expected.strip()}) の 2 次元の形に"
-            "してください (学習スクリプトの雛形は出力をそのまま使います。"
+            "してください (学習スクリプトのテンプレートは出力をそのまま使います。"
             f"今は形 {shape})。"
         )
     if actual == size:
@@ -5804,8 +5804,8 @@ def dataset_output_findings(
     定義の出力の形を, データセットの出す値の数と比べる関数
 
     分類, 回帰, 時系列の予測で, 出力が 1 つの定義だけを比べる. 学習
-    スクリプトの雛形は出力を (件数, 数) の形で読むので, 2 次元で最後の次元の
-    大きさが数と合うことを求める. 回帰と時系列の予測の雛形は最後の次元を
+    スクリプトのテンプレートは出力を (件数, 数) の形で読むので, 2 次元で最後の次元の
+    大きさが数と合うことを求める. 回帰と時系列の予測のテンプレートは最後の次元を
     squeeze して読むので, (件数,) の形も合うとみなす
 
     Parameters
@@ -5985,7 +5985,7 @@ COMMIT_HASH = re.compile(r"[0-9a-f]{40}")
 
 def local_model(model: str) -> bool:
     """
-    既製のモデルの名前が, 手元のディレクトリを指すかを返す関数
+    学習済みのモデルの名前が, 手元のディレクトリを指すかを返す関数
 
     Parameters
     ----------
@@ -6009,7 +6009,7 @@ def local_model(model: str) -> bool:
 
 def same_model(first: str, second: str) -> bool:
     """
-    2 つの既製のモデルの名前が同じモデルを指すかを返す関数
+    2 つの学習済みのモデルの名前が同じモデルを指すかを返す関数
 
     Parameters
     ----------
@@ -6033,7 +6033,7 @@ def same_model(first: str, second: str) -> bool:
 
 def pretrained_params(unit: Any) -> Optional[Any]:
     """
-    部品が既製の重みを名前とリビジョンで読むなら, revision の既定を返す
+    部品が学習済みの重みを名前とリビジョンで読むなら, revision の既定を返す
     関数
 
     Parameters
@@ -6101,7 +6101,7 @@ NO_OUTLINE = DatasetOutline(sources={})
 
 def dataset_outline(dataset: Optional[str]) -> DatasetOutline:
     """
-    記録のデータセットの説明から, 既製のモデルの前処理と, 正解の種類と
+    記録のデータセットの説明から, 学習済みのモデルの前処理と, 正解の種類と
     出す値の数を読む関数
 
     Parameters
@@ -6183,7 +6183,7 @@ def wave_rates(
     inputs: Any
         ML-EDA の model_inputs の inputs
     sources: Mapping[str, PretrainedRef]
-        入力の名前から, かけた既製のモデルの前処理
+        入力の名前から, かけた学習済みのモデルの前処理
     recipe: Optional[dict[str, Any]]
         当てはめたレシピ (dataset_recipe)
 
@@ -6285,7 +6285,7 @@ def compare_pretrained(
     source: PretrainedRef, words: SourceWords
 ) -> tuple[list[dict[str, Any]], list[str]]:
     """
-    既製の重みのノード 1 つの名前とリビジョンを, データセットの前処理
+    学習済みの重みのノード 1 つの名前とリビジョンを, データセットの前処理
     1 つと比べる関数
 
     Parameters
@@ -6365,7 +6365,7 @@ def pretrained_node(
     nodes: dict[str, Any], name: str
 ) -> Optional[tuple[dict[str, Any], Any]]:
     """
-    ノードが既製の重みを名前とリビジョンで読むなら, 引数と revision の
+    ノードが学習済みの重みを名前とリビジョンで読むなら, 引数と revision の
     既定を返す関数
 
     Parameters
@@ -6642,7 +6642,7 @@ def inner_findings(
     outline: DatasetOutline
 ) -> list[dict[str, Any]]:
     """
-    既製のモデルの前処理を中で行う部品 1 つに, 同じ前処理をかけて書き出した
+    学習済みのモデルの前処理を中で行う部品 1 つに, 同じ前処理をかけて書き出した
     入力をつないだ所を返す関数
 
     前処理が 2 度かかり, 部品が値の範囲の確認で学習を止めるか, 止まらなければ
@@ -6747,13 +6747,13 @@ def pretrained_findings(
     outline: DatasetOutline, spec: dict[str, Any]
 ) -> tuple[list[dict[str, Any]], list[str]]:
     """
-    既製の重みのノードの名前とリビジョンと, 部品が受け取る音声の周波数と,
+    学習済みの重みのノードの名前とリビジョンと, 部品が受け取る音声の周波数と,
     部品が中で行う前処理を, データセットの前処理と比べる関数
 
     入力にかけた前処理 (tokenizer, feature_extractor, image_processor) と
     波形の周波数は, 入力の値をそのまま読むノード (carried_inputs) と, 正解の
     文を番号にした tokenizer は定義の最初の出力を出すノード (文を出すノード)
-    と比べる. 既製のモデルの前処理と重みが別のモデルか別のリビジョンだと,
+    と比べる. 学習済みのモデルの前処理と重みが別のモデルか別のリビジョンだと,
     エラーにならずに予測だけが悪くなるため. 周波数と, 前処理が 2 度かかる所
     は, 部分モデルの中のノードも比べる
 
@@ -6878,7 +6878,7 @@ def pretrained_message(found: list[dict[str, Any]]) -> str:
     rates = ends.count("sampling_rate")
     names = len(ends) - twice - rates
     what = "、または".join([
-        *(["既製のモデルの名前かリビジョン"] if names else []),
+        *(["学習済みのモデルの名前かリビジョン"] if names else []),
         *(["音声の周波数"] if rates else []),
     ])
     text = ""
@@ -6890,7 +6890,7 @@ def pretrained_message(found: list[dict[str, Any]]) -> str:
         )
     if twice:
         text += (
-            f"既製のモデルの前処理が 2 度かかる所が {twice} 件あります。"
+            f"学習済みのモデルの前処理が 2 度かかる所が {twice} 件あります。"
             "このまま学習すると、途中で止まるか、違う特徴を読むことがあります。"
         )
 
@@ -6914,7 +6914,7 @@ ITEM_NAMES: Mapping[str, str] = MappingProxyType({
 # 正解の音声のチャンネル数と比べる (ML-Quest の雑音の除去の部品は, 入力と
 # 同じ (件数, チャンネル, 標本の数) で読む). 数値の配列は 2 番目の次元を
 # 正解の配列のチャンネル数と比べる (ML-Quest の部品は正解と同じ (件数,
-# チャンネル, 空間...) で読む). チャンネル数の呼び方は, 雛形の引数の名前
+# チャンネル, 空間...) で読む). チャンネル数の呼び方は, テンプレートの引数の名前
 # (ML-ModelControl の ARG_NAMES) から受け取る
 WIDTH_AXES: Mapping[str, tuple[int, str]] = MappingProxyType({
     "text": (-1, "語彙の数"), "segments": (-1, "クラスの数"),
@@ -6990,7 +6990,7 @@ def form_findings(
     if outline.target_kind == "array" and len(outline.target_shape or ()) > 1:
         words += "と空間の大きさ"
 
-    # 推定できなければ止めない (既製のモデルの設定を読めないなど, 学習で
+    # 推定できなければ止めない (学習済みのモデルの設定を読めないなど, 学習で
     # 止まるとは限らないため). 数値の配列は, 学習で流すデータセットの入力の
     # 形で推定し, その形で計算がエラーになれば定義に書いた形で推定する.
     # 入力が推定の上限を超えるなど, 計算のエラーでなければ定義の形に戻さない
@@ -7147,7 +7147,7 @@ def audio_findings(
     if len(shape) != 3:
         return []
     if shape[1] != channels:
-        # 呼び方は WIDTH_AXES と同じく雛形の引数の名前から受け取る
+        # 呼び方は WIDTH_AXES と同じくテンプレートの引数の名前から受け取る
         word = WIDTH_AXES["audio"][1]
         return [{
             "level": "error", "id": f"outputs.{name}",
@@ -7337,7 +7337,7 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
     Returns
     ----------
     saved: ProjectSaved
-        書いたファイル, 更新時刻, 骨組みの約束の確認の通知と, 既製のモデル
+        書いたファイル, 更新時刻, 骨組みの約束の確認の通知と, 学習済みのモデル
         のリビジョンの警告
 
     問題の記録から決めた保存先では, 定義の隣の models/<名前>.dataset.json
@@ -7350,7 +7350,7 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
         確かめた保存先 (target) と違う場合と, 既にあり上書きしない場合は
         409, 定義を読めない場合は 422, 骨組みの約束に合わない所か, 列の
         予測でデータセットと形が合わない所か, 正解が文か部品の組の問題で
-        最初の出力の形が合わない所か, 既製のモデルの名前と
+        最初の出力の形が合わない所か, 学習済みのモデルの名前と
         リビジョンか, 音声の周波数がデータセットの前処理と違う所か, 前処理
         が 2 度かかる所があり, それぞれを飛ばす旗
         (前の 3 つは accept_contract, 最後は accept_pretrained) が無い場合は
@@ -7376,7 +7376,7 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
     except ModelError as error:
         raise HTTPException(422, str(error)) from error
 
-    # 既製の重みのノードは, データセットの前処理と名前とリビジョンを先に
+    # 学習済みの重みのノードは, データセットの前処理と名前とリビジョンを先に
     # 比べる (違うとエラーにならずに予測だけが悪くなるため. 別のモデルの
     # 名前では形も変わり, 形の確認が先だと当てはまらない直し方を勧めるため.
     # 骨組みの型に依らない)
@@ -7405,7 +7405,7 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
         else:
             found, notes, widths = contract_findings(target, body.spec)
         message = (
-            "モデルの入力と出力に、学習スクリプトの雛形が読む形と"
+            "モデルの入力と出力に、学習スクリプトのテンプレートが読む形と"
             f"合わない所が {len(found)} 件あります。直してから保存するか、"
             "直さずに保存するかを選んでください。"
         )

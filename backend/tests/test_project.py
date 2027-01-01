@@ -798,11 +798,11 @@ class StubQuest:
         return problem
 
     def column_model_example(self, problem: Any, kind: Any) -> None:
-        # 列の予測の雛形は, このダミーでは決めない
+        # 列の予測のテンプレートは, このダミーでは決めない
         return None
 
     def column_model_applies(self, problem: Any) -> bool:
-        # 列の予測の雛形は, このダミーでは当たらない
+        # 列の予測のテンプレートは, このダミーでは当たらない
         return False
 
     def handoff(self, problem: dict[str, Any]) -> dict[str, Any]:
@@ -843,7 +843,7 @@ class StubQuest:
 
     def recipe_model_example(self, example: Any, recipe: Any) -> Any:
         """
-        受け渡しの雛形を替えずに返す関数
+        受け渡しのテンプレートを替えずに返す関数
 
         Parameters
         ----------
@@ -855,7 +855,7 @@ class StubQuest:
         Returns
         ----------
         example: Any
-            受け取った雛形
+            受け取ったテンプレート
         """
         return example
 
@@ -971,9 +971,9 @@ def test_problem_record(
     assert response.json()["path"] == str(project / "models" / "cnn.yaml")
     assert response.json()["problem"] == "sales"
 
-    # 役割に合う雛形の名前を渡す (名前の保存先でも. 異常の検知の
+    # 役割に合うテンプレートの名前を渡す (名前の保存先でも. 異常の検知の
     # 自己符号化器も). 同梱の例に無い名前と名前でない値は渡さない (開けない
-    # 雛形を出さないため)
+    # テンプレートを出さないため)
     for example in ("unet_segmentation", "tabular_autoencoder"):
         record["model"]["example"] = example
         for name, path in ((None, spec_path),
@@ -1835,7 +1835,7 @@ def rank_problem(quest: Any) -> dict[str, Any]:
     Returns
     ----------
     problem: dict[str, Any]
-        問題の設定 (雛形は two_tower_retrieval. 反応の表の列は member,
+        問題の設定 (テンプレートは two_tower_retrieval. 反応の表の列は member,
         item_id, ts, qty)
     """
     # 見本の役割を作り直す (ML-Quest のテストの役割の入れ替えと同じ)
@@ -1863,7 +1863,7 @@ def rank_problem(quest: Any) -> dict[str, Any]:
 
 def test_problem_example(client: TestClient, tmp_path: Path) -> None:
     """
-    本物の ML-Quest の受け渡しの雛形の名前を, 一覧と保存先に渡すことを
+    本物の ML-Quest の受け渡しのテンプレートの名前を, 一覧と保存先に渡すことを
     確かめる関数
 
     Parameters
@@ -1877,7 +1877,7 @@ def test_problem_example(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 並べるを一から学習するものと, 見本 (表の列の予測. 雛形無し)
+    # 並べるを一から学習するものと, 見本 (表の列の予測. テンプレート無し)
     quest = pytest.importorskip("ml_quest")
     home = tmp_path / "pathfinder"
     example = quest.example_problem(next(iter(quest.EXAMPLES)))
@@ -1912,7 +1912,7 @@ def test_column_example(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    一から学習する列の予測の雛形を, データセットの入力で選ぶことを
+    一から学習する列の予測のテンプレートを, データセットの入力で選ぶことを
     確かめる関数
 
     Parameters
@@ -1957,9 +1957,9 @@ def test_column_example(
     inputs[:] = [{"name": "x", "shape": [None, 5]}]
     assert recommended_example(classification, stages()) == "mlp"
 
-    # 重みを元に学ぶ作り方では, 画像の分類と音声の分類は既製の重みを読む
-    # 雛形 (pretrained_image_classifier, pretrained_audio_classifier). 表の
-    # 分類は雛形無し
+    # 重みを元に学ぶ作り方では, 画像の分類と音声の分類は学習済みの重みを読む
+    # テンプレート (pretrained_image_classifier, pretrained_audio_classifier). 表の
+    # 分類はテンプレート無し
     for method in ("head", "partial", "finetune"):
         based = quest.answer(classification, f"{quest.PART}.method", method)
         inputs[:] = [{"name": "image", "shape": [None, 3, 32, 32]}]
@@ -1968,17 +1968,17 @@ def test_column_example(
         )
         inputs[:] = [{"name": "x", "shape": [None, 5]}]
         assert recommended_example(based, stages()) is None
-        # 既製のモデルの特徴の抽出で書き出した音声は, 音声の分類の雛形
+        # 学習済みのモデルの特徴の抽出で書き出した音声は, 音声の分類のテンプレート
         inputs[:] = [{"name": "input_features", "shape": [None, 80, 3000],
                       "feature_extractor": {"model": "openai/whisper-tiny"}}]
         assert recommended_example(based, stages()) == (
             "pretrained_audio_classifier"
         )
-    # 一から学習の音声の分類は雛形無し (ML-Quest の表に無い)
+    # 一から学習の音声の分類はテンプレート無し (ML-Quest の表に無い)
     assert recommended_example(classification, stages()) is None
 
-    # 既製のモデルの画像の前処理器で書き出した画像は, 同じモデルを読む
-    # 雛形 (torchvision の雛形は前処理と重みのモデルが合わないため).
+    # 学習済みのモデルの画像の前処理器で書き出した画像は, 同じモデルを読む
+    # テンプレート (torchvision のテンプレートは前処理と重みのモデルが合わないため).
     # 一から学習では替えない
     recipe = dataset / "recipe.yaml"
     recipe.write_text(yaml.safe_dump({
@@ -1996,37 +1996,37 @@ def test_column_example(
     recipe.unlink()
     inputs[:] = [{"name": "x", "shape": [None, 5]}]
 
-    # タスクを回帰にした問題: 表の回帰は mlp, 画像の回帰は雛形無し
+    # タスクを回帰にした問題: 表の回帰は mlp, 画像の回帰はテンプレート無し
     regression = quest.answer(classification, f"{quest.PART}.task", "regression")
     assert recommended_example(regression, stages()) == "mlp"
     inputs[:] = [{"name": "image", "shape": [None, 1, 28, 28]}]
     assert recommended_example(regression, stages()) is None
     inputs[:] = [{"name": "x", "shape": [None, 5]}]
 
-    # 時系列の予測 (総菜を作る量) は表なら mlp, 画像なら雛形無し
+    # 時系列の予測 (総菜を作る量) は表なら mlp, 画像ならテンプレート無し
     forecast = quest.example_problem(FORECAST_SAMPLE)
     assert recommended_example(forecast, stages()) == "mlp"
     inputs[:] = [{"name": "image", "shape": [None, 1, 28, 28]}]
     assert recommended_example(forecast, stages()) is None
     inputs[:] = [{"name": "x", "shape": [None, 5]}]
 
-    # 列でない正解は雛形無し
+    # 列でない正解はテンプレート無し
     assert recommended_example(
         quest.example_problem(EFFECT_SAMPLE), stages()
     ) is None
 
-    # 選べなくなった作り方 (既製のモデルをそのまま) の答えが残る古い問題も
-    # 雛形無し (答える関数は選べない作り方を断るので, 値を直接書く)
+    # 選べなくなった作り方 (学習済みのモデルをそのまま) の答えが残る古い問題も
+    # テンプレート無し (答える関数は選べない作り方を断るので, 値を直接書く)
     retired = copy.deepcopy(classification)
     retired["ml"]["parts"][0]["method"] = "pretrained"
     assert recommended_example(retired, stages()) is None
 
-    # 自前の語彙の文は ML-Quest の文の雛形 (lstm_classifier) を引く
+    # 自前の語彙の文は ML-Quest の文のテンプレート (lstm_classifier) を引く
     vocabulary = [{"name": "tokens", "shape": [None, 5], "vocabulary": 9}]
     inputs[:] = vocabulary
     assert recommended_example(classification, stages()) == "lstm_classifier"
 
-    # 既製のモデルの tokenizer の文は, 一から学習では雛形無し (2 つの入力
+    # 学習済みのモデルの tokenizer の文は, 一から学習ではテンプレート無し (2 つの入力
     # を lstm_classifier が読まないため)
     tokenized = [
         {"name": "input_ids", "shape": [None, 8], "dtype": "int64", "row": 0,
@@ -2037,8 +2037,8 @@ def test_column_example(
     inputs[:] = tokenized
     assert recommended_example(classification, stages()) is None
 
-    # 既製の重みを元に学ぶ作り方では, tokenizer の文に ML-Quest の既製の
-    # 重みの文の雛形を勧め, 自前の語彙の文には勧めない (既製のモデルは
+    # 学習済みの重みを元に学ぶ作り方では, tokenizer の文に ML-Quest の学習済みの
+    # 重みの文のテンプレートを勧め, 自前の語彙の文には勧めない (学習済みのモデルは
     # 自前の語彙の番号を読めないため)
     text_example = quest.column_model_example(
         quest.answer(classification, f"{quest.PART}.method", "head"), "text"
@@ -2051,7 +2051,7 @@ def test_column_example(
         inputs[:] = vocabulary
         assert recommended_example(based, stages()) is None
 
-    # 入力が 2 つ, 読めない, データセットが無い場合は雛形無し
+    # 入力が 2 つ, 読めない, データセットが無い場合はテンプレート無し
     inputs[:] = [{"name": "a", "shape": [None, 5]},
                  {"name": "b", "shape": [None, 5]}]
     assert recommended_example(classification, stages()) is None
@@ -2064,12 +2064,12 @@ def test_column_example(
     missing["data"]["project_dataset"] = "relative/dataset"
     assert recommended_example(classification, missing) is None
 
-    # ML-Quest の雛形を先に使う
+    # ML-Quest のテンプレートを先に使う
     record = stages()
     record["model"]["example"] = "unet_segmentation"
     assert recommended_example(classification, record) == "unet_segmentation"
 
-    # 文字起こしの雛形は, 記録のデータセットのレシピの文の戻し方で ML-Quest
+    # 文字起こしのテンプレートは, 記録のデータセットのレシピの文の戻し方で ML-Quest
     # の recipe_model_example が決め直す (CTC なら CTC の例. レシピが無い
     # か, 1 語ずつ生成する戻し方なら受け渡しの例のまま)
     record["model"]["example"] = "pretrained_speech_to_text"
@@ -2176,7 +2176,7 @@ def test_input_kind(
         inputs[:] = [{"name": "x", **item}]
         assert input_kind(dataset) == kind, item
 
-    # 既製のモデルの tokenizer の文 (input_ids と attention_mask の 2 つで,
+    # 学習済みのモデルの tokenizer の文 (input_ids と attention_mask の 2 つで,
     # input_ids が tokenizer を持つ). tokenizer が無いか名前が違えば見分けない
     ids = {"name": "input_ids", "shape": [None, 8], "dtype": "int64",
            "tokenizer": {"model": "bert-base-uncased", "revision": "main"}}
@@ -2190,7 +2190,7 @@ def test_input_kind(
     inputs[:] = [ids, "attention_mask"]
     assert input_kind(dataset) is None
 
-    # 既製のモデルの特徴の抽出で書き出した音声 (feature_extractor を持つ
+    # 学習済みのモデルの特徴の抽出で書き出した音声 (feature_extractor を持つ
     # 入力 1 つ). 形に依らない. 名前の無い feature_extractor は見分けない
     whisper = {"name": "input_features", "shape": [None, 80, 3000],
                "dtype": "float32",
@@ -2208,7 +2208,7 @@ def test_input_kind(
     inputs[:] = [{**whisper, "feature_extractor": {"model": ""}}]
     assert input_kind(dataset) is None
 
-    # 既製のモデルの画像の前処理器で書き出した画像 (image_processor を持つ
+    # 学習済みのモデルの画像の前処理器で書き出した画像 (image_processor を持つ
     # 入力 1 つ) は, 4 次元なら画像. 平らにしたパッチのような 4 次元でない
     # 値は見分けない. 名前の無い image_processor は形で見分ける
     pixels = {"name": "pixel_values", "shape": [None, 3, 224, 224],
@@ -2251,7 +2251,7 @@ def test_problem_column_example(
     recorded = quest.record_project(problem, project)
     saved = save_problem(quest, home, "churn", recorded)
 
-    # データセットを書き出す前は雛形無し
+    # データセットを書き出す前はテンプレート無し
     response = client.post("/api/project/target", json={"path": str(saved)})
     assert response.status_code == 200, response.text
     assert response.json()["example"] is None
@@ -2381,8 +2381,8 @@ def test_dataset_inputs_text_vocabulary(
     # 番号) の数の範囲
     assert 2 + 2 < size <= 2 + 2 + 4 + 5
 
-    # 問題の設定を渡すと, 作り方が既製の重みを元に学ぶときだけ作り方を返す
-    # (画面が文の雛形を勧めずに作り方を変える案内を出すため)
+    # 問題の設定を渡すと, 作り方が学習済みの重みを元に学ぶときだけ作り方を返す
+    # (画面が文のテンプレートを勧めずに作り方を変える案内を出すため)
     quest = pytest.importorskip("ml_quest")
     example = quest.example_problem(next(iter(quest.EXAMPLES)))
     labels = {item["value"]: item["label"] for item in quest.METHODS}
@@ -2655,7 +2655,7 @@ def group_problem(quest: Any) -> dict[str, Any]:
     Returns
     ----------
     problem: dict[str, Any]
-        問題の設定 (雛形は contrastive_encoder. 表の列は customer, spend,
+        問題の設定 (テンプレートは contrastive_encoder. 表の列は customer, spend,
         visits, region で, 群を作る列は spend, visits, region)
     """
     # 見本の役割を作り直す (ML-Quest のテストの役割の入れ替えと同じ)
@@ -3054,7 +3054,7 @@ def test_dataset_inputs_anomaly(client: TestClient, tmp_path: Path) -> None:
             "problem": CLASSIFICATION_SAMPLE
         }
 
-        # 雛形 tabular_autoencoder の入力と出力の幅に入れた定義の形の推定
+        # テンプレート tabular_autoencoder の入力と出力の幅に入れた定義の形の推定
         # (エラー無し. 再構成は入力と同じ形で, 縮めた幅はそのまま)
         spec = client.get("/api/examples/tabular_autoencoder").json()["spec"]
         spec["inputs"]["x"]["shape"] = body["inputs"][0]["shape"]
@@ -3107,7 +3107,7 @@ def test_dataset_inputs_anomaly(client: TestClient, tmp_path: Path) -> None:
 
 def test_problem_anomaly(client: TestClient, tmp_path: Path) -> None:
     """
-    異常の検知の問題の設定は, 自己符号化器なら雛形 tabular_autoencoder を
+    異常の検知の問題の設定は, 自己符号化器ならテンプレート tabular_autoencoder を
     返し, 距離に基づく度合いなら定義が要らない理由で選べなくすることを
     確かめる関数 (ML-Quest が無ければ飛ばす)
 
@@ -3343,7 +3343,7 @@ def test_dataset_inputs_uplift(client: TestClient, tmp_path: Path) -> None:
         "id": "customer_id", "problem": CLASSIFICATION_SAMPLE
     }
 
-    # 雛形 tabular_uplift の入力の幅に入れた定義の形の推定 (エラー無し. 2 つの
+    # テンプレート tabular_uplift の入力の幅に入れた定義の形の推定 (エラー無し. 2 つの
     # 出力はどちらも (バッチ, 1). 隠れ層の幅はそのまま)
     spec = client.get("/api/examples/tabular_uplift").json()["spec"]
     spec["inputs"]["x"]["shape"] = body["inputs"][0]["shape"]
@@ -3585,7 +3585,7 @@ def test_rank_size_missing_reader(
 
 def test_problem_uplift(client: TestClient, tmp_path: Path) -> None:
     """
-    骨組みを書き出した効果の見積もりの問題の設定が選べて, 雛形
+    骨組みを書き出した効果の見積もりの問題の設定が選べて, テンプレート
     tabular_uplift を返すことを確かめる関数 (ML-Quest が無ければ飛ばす)
 
     Parameters
@@ -3771,7 +3771,7 @@ def test_dataset_inputs_price(client: TestClient, tmp_path: Path) -> None:
         "problem": CLASSIFICATION_SAMPLE
     }
 
-    # 雛形 tabular_price の入力の幅に入れた定義の形の推定 (エラー無し. 出力
+    # テンプレート tabular_price の入力の幅に入れた定義の形の推定 (エラー無し. 出力
     # は (バッチ, 1). 隠れ層の幅はそのまま)
     spec = client.get("/api/examples/tabular_price").json()["spec"]
     spec["inputs"]["x"]["shape"] = body["inputs"][0]["shape"]
@@ -3868,7 +3868,7 @@ def test_dataset_inputs_price_answers(
 
 def test_problem_price(client: TestClient, tmp_path: Path) -> None:
     """
-    骨組みを書き出した価格の最適化の問題の設定が選べて, 雛形
+    骨組みを書き出した価格の最適化の問題の設定が選べて, テンプレート
     tabular_price を返すことを確かめる関数 (ML-Quest が無ければ飛ばす)
 
     Parameters
@@ -4063,7 +4063,7 @@ def test_dataset_inputs_demand(client: TestClient, tmp_path: Path) -> None:
         "notes": [], "problem": CLASSIFICATION_SAMPLE
     }
 
-    # 雛形 tabular_demand の入力の幅と水準の数に入れた定義の形の推定 (エラー
+    # テンプレート tabular_demand の入力の幅と水準の数に入れた定義の形の推定 (エラー
     # 無し. 出力は (バッチ, 水準の数). 隠れ層の幅はそのまま)
     spec = client.get("/api/examples/tabular_demand").json()["spec"]
     spec["inputs"]["x"]["shape"] = body["inputs"][0]["shape"]
@@ -4219,7 +4219,7 @@ def test_dataset_inputs_demand_levels(
 
 def test_problem_demand(client: TestClient, tmp_path: Path) -> None:
     """
-    骨組みを書き出した需要の予測と発注の問題の設定が選べて, 雛形
+    骨組みを書き出した需要の予測と発注の問題の設定が選べて, テンプレート
     tabular_demand を返すことを確かめる関数 (ML-Quest が無ければ飛ばす)
 
     Parameters
@@ -4252,7 +4252,7 @@ def test_problem_demand(client: TestClient, tmp_path: Path) -> None:
     assert entries["demand"]["example"] == "tabular_demand"
 
 
-# 骨組みの約束を確かめる役割ごとの, 雛形と出力の 1 つの名前
+# 骨組みの約束を確かめる役割ごとの, テンプレートと出力の 1 つの名前
 CONTRACT_CASES = {
     "anomaly": ("tabular_autoencoder", "recon"),
     "rank": ("two_tower_retrieval", "score"),
@@ -4263,8 +4263,8 @@ CONTRACT_CASES = {
 }
 
 
-# 雛形のままの出力の形の最後の大きさが, 骨組みが読む数と違う出力 (異常の
-# 検知の再構成は雛形の列の数, 需要の予測と発注は雛形の水準の数)
+# テンプレートのままの出力の形の最後の大きさが, 骨組みが読む数と違う出力 (異常の
+# 検知の再構成はテンプレートの列の数, 需要の予測と発注はテンプレートの水準の数)
 TEMPLATE_OUTPUTS = {
     "anomaly": ["outputs.recon"],
     "demand": ["outputs.quantiles"],
@@ -4331,7 +4331,7 @@ def contract_problem(
 
 def template_values(info: dict[str, Any]) -> dict[str, int]:
     """
-    データセットから読んだ入力と出力から, 雛形の書き換える引数の値を作る
+    データセットから読んだ入力と出力から, テンプレートの書き換える引数の値を作る
     関数 (画面の「データセットから入力と出力を作る」と同じ値)
 
     Parameters
@@ -4363,7 +4363,7 @@ def test_project_save_contract(
     """
     問題の設定から決めた保存先では, 骨組みの学習のスクリプトが読む入力と
     出力に合わない定義を直す場所付きの 409 で断り, データセットから作った
-    雛形は通し, 直さずに書く指定では書くことを確かめる関数 (ML-EDA と
+    テンプレートは通し, 直さずに書く指定では書くことを確かめる関数 (ML-EDA と
     check_model_contract のある ML-Quest が無ければ飛ばす)
 
     Parameters
@@ -4379,7 +4379,7 @@ def test_project_save_contract(
     ----------
     None
     """
-    # 記録のデータセットから入力と出力を作った雛形
+    # 記録のデータセットから入力と出力を作ったテンプレート
     ml_eda = pytest.importorskip("ml_eda")
     ml_quest = pytest.importorskip("ml_quest")
     if not hasattr(ml_quest, "check_model_contract"):
@@ -4402,7 +4402,7 @@ def test_project_save_contract(
     spec = response.json()["spec"]
     names = list(spec["inputs"])
 
-    # 雛形のままの幅は, 入力ごとの直す場所と数を出す 409 (書き無し)
+    # テンプレートのままの幅は, 入力ごとの直す場所と数を出す 409 (書き無し)
     response = client.put(
         "/api/project/model", json={"path": str(place), "spec": template}
     )
@@ -4481,7 +4481,7 @@ def test_project_save_output_size(
     ----------
     None
     """
-    # 記録のデータセットから作った雛形の, 出力の前のノードの幅だけを変更
+    # 記録のデータセットから作ったテンプレートの, 出力の前のノードの幅だけを変更
     ml_eda = pytest.importorskip("ml_eda")
     ml_quest = pytest.importorskip("ml_quest")
     if not hasattr(ml_quest, "check_model_contract"):
@@ -4577,7 +4577,7 @@ def adapted_spec(
     client: TestClient, place: Path, example: str
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """
-    記録のデータセットから入力と出力を作った雛形を返す関数
+    記録のデータセットから入力と出力を作ったテンプレートを返す関数
 
     Parameters
     ----------
@@ -4586,16 +4586,16 @@ def adapted_spec(
     place: Path
         問題の設定のファイル
     example: str
-        雛形の名前
+        テンプレートの名前
 
     Returns
     ----------
     spec: dict[str, Any]
-        書き換えた雛形の定義
+        書き換えたテンプレートの定義
     target: dict[str, Any]
         保存先 (POST /api/project/target の結果)
     """
-    # 保存先, データセットの入力と出力, 雛形の書き換え
+    # 保存先, データセットの入力と出力, テンプレートの書き換え
     target = client.post(
         "/api/project/target", json={"path": str(place)}
     ).json()
@@ -4735,7 +4735,7 @@ def test_project_save_output_kept_shape(
     assert response.json()["detail"]["findings"] == [{
         "level": "error", "id": "outputs.recon",
         "message": f"出力 recon を (件数, 学習に使う列の数 {columns}) の "
-                   "2 次元の形にしてください (学習スクリプトの雛形は出力を"
+                   "2 次元の形にしてください (学習スクリプトのテンプレートは出力を"
                    f"そのまま使います。今は形 [{batch}, {columns}, 1])。"
     }]
     assert not Path(target["path"]).exists()
@@ -4816,7 +4816,7 @@ def test_project_save_contract_without_dataset(
     ----------
     None
     """
-    # 雛形のままの幅の定義と, 消したデータセット
+    # テンプレートのままの幅の定義と, 消したデータセット
     ml_eda = pytest.importorskip("ml_eda")
     ml_quest = pytest.importorskip("ml_quest")
     if not hasattr(ml_quest, "check_model_contract"):
@@ -4998,7 +4998,7 @@ def churn_project(quest: Any, eda: Any, root: Path, home: Path) -> Path:
 
 def churn_spec(client: TestClient, features: int, classes: int) -> Any:
     """
-    雛形 mlp の入力の幅と出力の数を書き換えた定義を作る関数
+    テンプレート mlp の入力の幅と出力の数を書き換えた定義を作る関数
 
     Parameters
     ----------
@@ -5044,7 +5044,7 @@ def test_project_save_column_shape(
     ----------
     None
     """
-    # 雛形のまま (入力 16, 出力 3) は, 入力と出力の両方の直す場所
+    # テンプレートのまま (入力 16, 出力 3) は, 入力と出力の両方の直す場所
     quest = pytest.importorskip("ml_quest")
     eda = pytest.importorskip("ml_eda")
     saved = churn_project(quest, eda, tmp_path, pathfinder_home)
@@ -5497,7 +5497,7 @@ def test_progress_column_shape(
         project_module, "PROGRESS_SHAPES", project_module.ShapeCache()
     )
 
-    # 雛形のまま直さずに保存した定義は none
+    # テンプレートのまま直さずに保存した定義は none
     quest = pytest.importorskip("ml_quest")
     eda = pytest.importorskip("ml_eda")
     saved = churn_project(quest, eda, tmp_path, pathfinder_home)
@@ -5616,7 +5616,7 @@ def test_progress_column_shape_from_mark(
         found: dict[str, Any] = response.json()
         return found
 
-    # 雛形のまま直さずに保存した定義 (出力の数が違う) は, 目印に推定の
+    # テンプレートのまま直さずに保存した定義 (出力の数が違う) は, 目印に推定の
     # 結果が残り, 進みは推定せずに none
     quest = pytest.importorskip("ml_quest")
     eda = pytest.importorskip("ml_eda")
@@ -5902,7 +5902,7 @@ VIT_GPT2 = PretrainedRef(
 
 def audio_spec(params: dict[str, Any]) -> dict[str, Any]:
     """
-    音声の特徴を既製のモデルの本体に入れ, 平均して頭で分類する定義を作る
+    音声の特徴を学習済みのモデルの本体に入れ, 平均して頭で分類する定義を作る
     関数
 
     Parameters
@@ -5937,7 +5937,7 @@ def audio_spec(params: dict[str, Any]) -> dict[str, Any]:
 
 def test_pretrained_findings() -> None:
     """
-    入力に直接つながる既製の重みのノードを前処理と比べ, 名前か, どちらも
+    入力に直接つながる学習済みの重みのノードを前処理と比べ, 名前か, どちらも
     ハッシュのリビジョンが違えば合わない所にし, ハッシュでないリビジョン
     は警告にすることを確かめる関数
 
@@ -6168,7 +6168,7 @@ def test_project_save_pretrained(
     monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    問題から決めた保存先では, 既製のモデルの名前かリビジョンがデータ
+    問題から決めた保存先では, 学習済みのモデルの名前かリビジョンがデータ
     セットの前処理と違う定義を種類 pretrained の 409 で断り, ハッシュで
     ないリビジョンは書いて警告を返すことを確かめる関数 (ML-EDA と
     ML-Quest が無ければ飛ばす)
@@ -6224,7 +6224,7 @@ def test_project_save_pretrained(
     assert response.json()["detail"]["kind"] == "pretrained"
     assert shape_calls == []
 
-    # 形を直さずに書く指定では既製のモデルの比べを飛ばさず, そろえずに書く
+    # 形を直さずに書く指定では学習済みのモデルの比べを飛ばさず, そろえずに書く
     # 指定では形の確認を飛ばさない
     response = client.put("/api/project/model", json={
         "path": str(saved), "accept_contract": True,
@@ -6284,7 +6284,7 @@ def test_project_save_pretrained(
 
 def speech_spec(params: dict[str, Any]) -> dict[str, Any]:
     """
-    音声の特徴と教師の並びから, 既製のモデルで次の番号のロジットを出す
+    音声の特徴と教師の並びから, 学習済みのモデルで次の番号のロジットを出す
     定義 (同梱の例 pretrained_speech_to_text と同じ形) を作る関数
 
     Parameters
@@ -6320,7 +6320,7 @@ WHISPER = PretrainedRef(model="openai/whisper-tiny", revision=HASH_A)
 
 def test_pretrained_findings_target() -> None:
     """
-    正解の文の tokenizer を, 定義の最初の出力を出す既製の重みのノードと,
+    正解の文の tokenizer を, 定義の最初の出力を出す学習済みの重みのノードと,
     入力の前処理と同じ決まりで比べることを確かめる関数
 
     Returns
@@ -6417,7 +6417,7 @@ def test_pretrained_findings_target() -> None:
     found, _ = pretrained_findings(target, spec)
     assert [item["id"] for item in found] == ["nodes.whisper.model_name"]
 
-    # 最初の出力を出すノードが既製の重みでないか, 重みを読まなければ比べ
+    # 最初の出力を出すノードが学習済みの重みでないか, 重みを読まなければ比べ
     # ない
     spec = speech_spec({"model_name": "other"})
     spec["nodes"]["head"] = {
@@ -6441,7 +6441,7 @@ def test_form_findings(monkeypatch: pytest.MonkeyPatch) -> None:
     Parameters
     ----------
     monkeypatch: pytest.MonkeyPatch
-        形の推定の差し替え (既製のモデルの設定を読むのにネットワークが
+        形の推定の差し替え (学習済みのモデルの設定を読むのにネットワークが
         要るため)
 
     Returns
@@ -6743,7 +6743,7 @@ def test_project_save_speech(
 
 
 class CtcQuest(SpeechQuest):
-    # CTC の文字起こしの ML-Quest. 戻し方の読み方と雛形の替え方は本物の
+    # CTC の文字起こしの ML-Quest. 戻し方の読み方とテンプレートの替え方は本物の
     # ML-Quest の関数を使い, 約束の関数が受けた戻し方を残す
 
     def __init__(self, record: dict[str, Any], quest: Any):
@@ -6812,7 +6812,7 @@ def test_project_save_ctc(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    データセットのレシピの文の戻し方が ctc の文字起こしで, 勧める雛形を
+    データセットのレシピの文の戻し方が ctc の文字起こしで, 勧めるテンプレートを
     CTC の例に替え, 約束の確認に戻し方を渡し, 特徴の抽出と正解の
     tokenizer にそろえた CTC の定義を保存できることを確かめる関数
 
@@ -6829,7 +6829,7 @@ def test_project_save_ctc(
     ----------
     None
     """
-    # 戻し方の読み方と雛形の替え方は本物の ML-Quest のもの
+    # 戻し方の読み方とテンプレートの替え方は本物の ML-Quest のもの
     quest = pytest.importorskip("ml_quest")
     project = make_project_dir(tmp_path / "proj").resolve()
     problem = tmp_path / "store" / "speech.yaml"
@@ -6874,7 +6874,7 @@ def test_project_save_ctc(
 
     monkeypatch.setattr(project_module, "inferred_shapes", inferred)
 
-    # 勧める雛形は CTC の例 (今の ML-ModelControl の同梱の例にある名前)
+    # 勧めるテンプレートは CTC の例 (今の ML-ModelControl の同梱の例にある名前)
     response = client.post(
         "/api/project/target", json={"path": str(problem)}
     )
@@ -6906,13 +6906,13 @@ def test_project_save_segments(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    音声の中の時間の区間の問題で, 勧める雛形が pretrained_audio_segments に
+    音声の中の時間の区間の問題で, 勧めるテンプレートが pretrained_audio_segments に
     なり, 頭の出力をクラスの数にした定義が約束の確認を通って保存でき, クラス
     の数が違えば止まることを確かめる関数
 
     問題の設定, データセットの書き出し, 約束は本物の ML-Quest と ML-EDA を
     使う. データセットは特徴の抽出の代わりに波形の長さをそろえる手順で
-    書き出し, 既製のモデルを読まない (ネットワークに出ない)
+    書き出し, 学習済みのモデルを読まない (ネットワークに出ない)
 
     Parameters
     ----------
@@ -6921,7 +6921,7 @@ def test_project_save_segments(
     tmp_path: Path
         pytest が用意する一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        形の推定の差し替え (既製のモデルの設定を読むのにネットワークが
+        形の推定の差し替え (学習済みのモデルの設定を読むのにネットワークが
         要るため)
 
     Returns
@@ -6980,7 +6980,7 @@ def test_project_save_segments(
                          **(load["options"] or {}))
     eda.export_dataset(data, recipe, Path(problem["project"]["dataset"]))
 
-    # 勧める雛形は時間の区間の例で, 部品の組は刻みごとのクラスの並び
+    # 勧めるテンプレートは時間の区間の例で, 部品の組は刻みごとのクラスの並び
     response = client.post("/api/project/target", json={"path": str(path)})
     assert response.status_code == 200, response.text
     assert response.json()["example"] == "pretrained_audio_segments"
@@ -7089,7 +7089,7 @@ def test_audio_form_findings() -> None:
 
 def test_project_save_denoise(client: TestClient, tmp_path: Path) -> None:
     """
-    音声から雑音を除く問題で, 勧める雛形が denoise_audio になり, 例の
+    音声から雑音を除く問題で, 勧めるテンプレートが denoise_audio になり, 例の
     まま約束の確認を通って保存でき, チャンネル数が違えば止まることを
     確かめる関数
 
@@ -7160,7 +7160,7 @@ def test_project_save_denoise(client: TestClient, tmp_path: Path) -> None:
                          **(load["options"] or {}))
     eda.export_dataset(data, recipe, Path(problem["project"]["dataset"]))
 
-    # 勧める雛形は雑音の除去の例で, 部品の組はチャンネル数を幅にした並び
+    # 勧めるテンプレートは雑音の除去の例で, 部品の組はチャンネル数を幅にした並び
     response = client.post("/api/project/target", json={"path": str(path)})
     assert response.status_code == 200, response.text
     assert response.json()["example"] == "denoise_audio"
@@ -7174,7 +7174,7 @@ def test_project_save_denoise(client: TestClient, tmp_path: Path) -> None:
     assert info["outputs"] == 1
     assert info["inputs"][0]["shape"][1:] == [1, 64000]
 
-    # 雛形の入力の名前はデータセットの入力と同じ x (違うと, 画面は入力を
+    # テンプレートの入力の名前はデータセットの入力と同じ x (違うと, 画面は入力を
     # 入れ直さず, データセットと形が合わないとして保存を止める). 画面が
     # 「入力と出力を作る」で入れる形にすると, 約束の確認を通って保存できる
     spec = load_example("denoise_audio")
@@ -7238,7 +7238,7 @@ def seq2seq_spec(
     inputs: dict[str, Any], unit: str, params: dict[str, Any]
 ) -> dict[str, Any]:
     """
-    データセットの入力と教師の並びから, 既製のモデルで次の番号のロジットを
+    データセットの入力と教師の並びから, 学習済みのモデルで次の番号のロジットを
     出す定義 (同梱の例 pretrained_text_to_text と pretrained_image_to_text
     と同じ形) を作る関数
 

@@ -252,7 +252,7 @@ class Names(BaseModel):
     # 画面に出す実験の状態の名前 (キーは run.json の status. 表に無い値と
     # 状態の分からない実験は unknown の名前)
     states: dict[str, str]
-    # 画面に出す雛形の書き換える引数の名前 (キーは雛形の引数の名前)
+    # 画面に出すテンプレートの書き換える引数の名前 (キーはテンプレートの引数の名前)
     args: dict[str, str]
 
 
@@ -751,7 +751,7 @@ def example_weights(spec: dict[str, Any]) -> list[ExampleWeights]:
     """
     例の定義から, 学習済みの重みを読むノードを取り出す関数
 
-    開く前にライセンスと大きさを出すための材料で, ネットワークは使わない
+    開く前にライセンスと大きさを出すための入力データで, ネットワークは使わない
     (配布元の情報は画面が POST /api/pretrained で読む)
 
     Parameters
