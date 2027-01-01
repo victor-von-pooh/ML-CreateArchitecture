@@ -6518,7 +6518,7 @@ def test_form_findings(monkeypatch: pytest.MonkeyPatch) -> None:
     assert notes == ["データセットから語彙の数を読めないため、出力 logits の"
                      "最後の次元の大きさは確認していません。"]
 
-    # 時間の区間は, 最後の次元を区間のラベルの数と比べる (刻みの数は比べない)
+    # 時間の区間は最後の次元を区間のラベルの数と比べる (刻みの数は比べない)
     segments = DatasetOutline({}, target_kind="segments", outputs=3)
     frames = project_module.AssemblyParts(
         output_part="segments", method_part="based", shape="sequence",

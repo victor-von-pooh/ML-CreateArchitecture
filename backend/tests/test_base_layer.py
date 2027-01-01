@@ -682,7 +682,7 @@ def test_applied_steps(dataset: Path) -> None:
     """
     assert dataset_outline(str(dataset)).applied == {}
 
-    # 文の番号の付け方は, 部品の中では行わない
+    # 文の番号の付け方は部品の中では行わない
     info = sys.modules["ml_eda"].model_inputs(dataset)
     ref = {"model": "some/model"}
     info["inputs"][:] = [

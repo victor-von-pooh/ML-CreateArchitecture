@@ -622,7 +622,7 @@ def make_store(
     ----------
     None
     """
-    # 書き出した方は, 記録のデータセットを作ったデータセットにする (入力と
+    # 書き出した方は記録のデータセットを作ったデータセットにする (入力と
     # 出力を作れるように)
     problem = ml_quest.example_problem(next(iter(ml_quest.EXAMPLES)))
     recorded = ml_quest.record_project(
