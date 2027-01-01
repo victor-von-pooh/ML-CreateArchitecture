@@ -6909,7 +6909,7 @@ ITEM_NAMES: Mapping[str, str] = MappingProxyType({
 # 正解の音声のチャンネル数と比べる (ML-Quest の雑音の除去の部品は, 入力と
 # 同じ (件数, チャンネル, 標本の数) で読む). 数値の配列は 2 番目の次元を
 # 正解の配列のチャンネル数と比べる (ML-Quest の部品は正解と同じ (件数,
-# チャンネル, 空間...) で読む). チャンネル数の呼び方は, テンプレートの引数の名前
+# チャンネル, 空間...) で読む). チャンネル数の呼び方はテンプレートの引数の名前
 # (ML-ModelControl の ARG_NAMES) から受け取る
 WIDTH_AXES: Mapping[str, tuple[int, str]] = MappingProxyType({
     "text": (-1, "語彙の数"), "segments": (-1, "クラスの数"),
@@ -6954,7 +6954,7 @@ def form_findings(
     ----------
     found: list[dict[str, Any]]
         合わない所 (level, id, message. id は outputs.<名前>). データ
-        セットの入力の形で計算できないことは, level を warning にして足す
+        セットの入力の形で計算できないことは level を warning にして足す
         (保存は止めない)
     notes: list[str]
         形を推定できず確かめなかった通知
@@ -6964,7 +6964,7 @@ def form_findings(
     ranks = ITEM_RANKS.get(assembly.shape or "") if assembly else None
     axis, last = WIDTH_AXES.get(outline.target_kind or "", (-1, None))
     width = outline.outputs if last is not None else None
-    # 数で始まる呼び方は, 前の「の」との間を空ける
+    # 数で始まる呼び方は前の「の」との間を空ける
     where = "最後の次元" if axis == -1 else f" {axis + 1} 番目の次元"
     listed = spec.get("outputs")
     outputs = listed if isinstance(listed, dict) else {}

@@ -202,7 +202,7 @@ def list_units() -> list[dict[str, Any]]:
     units: list[dict[str, Any]]
         ML-ModelControl の部品ごとの名前, 説明, 引数, ポート
     """
-    # 使えない部品の理由の入れ方は, このアプリの入れ方に直す
+    # 使えない部品の理由の入れ方はこのアプリの入れ方に直す
     units: list[dict[str, Any]] = [
         {**unit, "reason": setup_words(unit["reason"])}
         for unit in describe_units()
