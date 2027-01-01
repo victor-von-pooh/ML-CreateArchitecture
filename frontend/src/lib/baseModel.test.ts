@@ -76,7 +76,7 @@ const units = new Map(
 
 const REVISION = 'a'.repeat(40)
 
-/** 音声のモデルの途中の層の後ろに, バッチ正規化と全結合の頭を置いた雛形 */
+/** 音声のモデルの途中の層の後ろに, バッチ正規化と全結合の頭を置いたテンプレート */
 function audioSpec(params: NodeDef['params'] = {}): Spec {
   return {
     ...emptySpec(),
@@ -136,8 +136,8 @@ function apply(
 const filledNotes = (notes: string[]) =>
   notes.filter((note) => note.includes('問題の設定で選んだモデルと層に合わせて'))
 
-describe('選んだモデルと層を雛形に入れる', () => {
-  it('開いた雛形に名前, リビジョン, 層を入れ, 後ろの幅をその出力に合わせて, 入れたものを知らせる', () => {
+describe('選んだモデルと層をテンプレートに入れる', () => {
+  it('開いたテンプレートに名前, リビジョン, 層を入れ, 後ろの幅をその出力に合わせて, 入れたものを知らせる', () => {
     const { spec, notes } = apply(audioSpec())
     expect(spec.nodes.backbone!.params).toEqual({
       model_name: 'openai/whisper-tiny',
@@ -168,7 +168,7 @@ describe('選んだモデルと層を雛形に入れる', () => {
     }
   })
 
-  it('保存した定義と引き継いだ定義 (雛形から始めていない) の値は変えず, 違いだけを知らせる', () => {
+  it('保存した定義と引き継いだ定義 (テンプレートから始めていない) の値は変えず, 違いだけを知らせる', () => {
     const { spec, notes } = apply(audioSpec(), AUDIO, null)
     expect(spec.nodes.backbone).toEqual(audioSpec().nodes.backbone)
     expect(filledNotes(notes)).toEqual([])
@@ -178,7 +178,7 @@ describe('選んだモデルと層を雛形に入れる', () => {
       text:
         '問題の設定で選んだモデルと層は、openai/whisper-tiny の 3 番目の層の後 (層 3) ですが、今の定義とは違います。' +
         '今の定義では、backbone が openai/whisper-base の最後の層を使います。' +
-        '選んだモデルと層を使うなら、「調整する」で部品の model_name と layer を直すか、勧める雛形を開き直してください。わざと変えたのなら、このままで構いません。',
+        '選んだモデルと層を使うなら、「調整する」で部品の model_name と layer を直すか、勧めるテンプレートを開き直してください。わざと変えたのなら、このままで構いません。',
     })
   })
 
@@ -187,7 +187,7 @@ describe('選んだモデルと層を雛形に入れる', () => {
     ['リビジョン', { revision: 'b'.repeat(40) }],
     ['層', { layer: 1 }],
     ['周波数', { sampling_rate: 8000 }],
-  ])('雛形を開いた後に%sを変えたノードは, 選んだ値に戻さない', (_name, params) => {
+  ])('テンプレートを開いた後に%sを変えたノードは, 選んだ値に戻さない', (_name, params) => {
     const { spec, notes } = apply(audioSpec(params), AUDIO, audioSpec())
     expect(spec.nodes.backbone).toEqual(audioSpec(params).nodes.backbone)
     expect(filledNotes(notes)).toEqual([])
@@ -206,7 +206,7 @@ describe('選んだモデルと層を雛形に入れる', () => {
     expect(baseDifference(spec, info, units, null)).toBeNull()
   })
 
-  /** 雛形の本体を, 同じ名前の別の部品に替えた定義 */
+  /** テンプレートの本体を, 同じ名前の別の部品に替えた定義 */
   function other(unit: string, params: NodeDef['params']): Spec {
     const spec = audioSpec()
     spec.nodes.backbone = { unit, params, inputs: 'x' }
@@ -236,7 +236,7 @@ describe('選んだモデルと層を雛形に入れる', () => {
       IMAGE_VALUES,
     ],
   ])(
-    '%sには, 記録に層が無くても何も入れず, 雛形を開き直す案内にする',
+    '%sには, 記録に層が無くても何も入れず, テンプレートを開き直す案内にする',
     (_name, unit, params, full) => {
       const { layer: _, ...values } = full
       for (const backbone of [full, values]) {
@@ -251,7 +251,7 @@ describe('選んだモデルと層を雛形に入れる', () => {
         const notice = baseDifference(spec, info, units, opened)
         expect(notice?.waiting).toBe(false)
         expect(notice?.text).toContain(
-          '使います。選んだモデルと層を使うなら、勧める雛形を開き直してください。わざと',
+          '使います。選んだモデルと層を使うなら、勧めるテンプレートを開き直してください。わざと',
         )
         expect(notice?.text).not.toContain('model_name')
       }
@@ -298,7 +298,7 @@ describe('fillableExample', () => {
 })
 
 describe('前処理をかけた入力と選んだモデルと層', () => {
-  /** 番号とマスクを 1 つに重ねて, 文のモデルに渡す雛形 */
+  /** 番号とマスクを 1 つに重ねて, 文のモデルに渡すテンプレート */
   function textSpec(): Spec {
     return {
       ...emptySpec(),
@@ -400,12 +400,12 @@ describe('前処理をかけた入力と選んだモデルと層', () => {
       model_name: 'bert-large-uncased',
       revision: REVISION,
     })
-    // 書き出し直して作り直すだけでは, 層が最後の層のままになる. 書き出し直す前に雛形を開き直しても入らない
+    // 書き出し直して作り直すだけでは, 層が最後の層のままになる. 書き出し直す前にテンプレートを開き直しても入らない
     expect(baseDifference(spec, info, units, textSpec())).toMatchObject({
       waiting: false,
       restart: false,
       text: expect.stringContaining(
-        'データセットは bert-large-uncased の前処理で書き出してあるので、選んだモデルを使うなら、データの分析の段階で書き出し直してから、勧める雛形を開き直してください。',
+        'データセットは bert-large-uncased の前処理で書き出してあるので、選んだモデルを使うなら、データの分析の段階で書き出し直してから、勧めるテンプレートを開き直してください。',
       ),
     })
     expect(
@@ -472,7 +472,7 @@ describe('前処理を中で行う部品と, 前処理をかけた入力', () =>
 })
 
 describe('baseDifference', () => {
-  it('開いた雛形にまだ入れていなければ, 入れる操作を案内する', () => {
+  it('開いたテンプレートにまだ入れていなければ, 入れる操作を案内する', () => {
     expect(baseDifference(audioSpec(), AUDIO, units, audioSpec())).toEqual({
       waiting: true,
       restart: false,
@@ -516,7 +516,7 @@ describe('baseDifference', () => {
       const { text } = baseDifference(spec(params), AUDIO, units, null)!
       expect(text).not.toContain('別の重み')
       expect(text).toContain(
-        '今の定義には、学習済みの重みを読む部品がありません。選んだモデルと層を使うなら、勧める雛形を開き直してください。',
+        '今の定義には、学習済みの重みを読む部品がありません。選んだモデルと層を使うなら、勧めるテンプレートを開き直してください。',
       )
     }
   })

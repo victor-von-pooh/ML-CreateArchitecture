@@ -44,7 +44,7 @@ describe('templateAction', () => {
     }
   })
 
-  it('雛形が無ければ今までどおり', () => {
+  it('テンプレートが無ければ今までどおり', () => {
     for (const example of [null, undefined, '']) {
       expect(templateAction({ example, chosen: true, fresh: true, exists: false })).toBeNull()
     }
@@ -70,7 +70,7 @@ describe('templateConfirm', () => {
   it('保存していない変更か今の定義があれば確かめ, 新しく始める定義なら確かめない', () => {
     expect(templateConfirm({ fresh: false, dirty: true })).toContain('保存していない変更を捨てて')
     expect(templateConfirm({ fresh: false, dirty: false })).toContain(
-      '今の定義を雛形で置き換えますか',
+      '今の定義をテンプレートで置き換えますか',
     )
     expect(templateConfirm({ fresh: true, dirty: false })).toBeNull()
   })

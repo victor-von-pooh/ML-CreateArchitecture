@@ -17,7 +17,7 @@ const clouds = fileURLToPath(new URL('.work/clouds', import.meta.url))
 const arrays = fileURLToPath(new URL('.work/arrays', import.meta.url))
 const project = fileURLToPath(new URL('.work/project', import.meta.url))
 const modelFile = `${project}/models/model.yaml`
-// 役割に合う雛形 (two_tower_retrieval) のある問題の設定のプロジェクト
+// 役割に合うテンプレート (two_tower_retrieval) のある問題の設定のプロジェクト
 const rankProject = fileURLToPath(new URL('.work/rank_project', import.meta.url))
 // 異常の検知 (自己符号化器) の問題の設定のプロジェクト (記録の場所に, 学習に使う 3 列と
 // 異常の行にだけ目印のある正解の列の, 異常の検知の表がある)
@@ -114,9 +114,9 @@ async function expectSaved(page: Page, dialog: Locator, file: string, overwrite 
   // 画面の文は短いパス (ホームの下は ~) なので, 全体のパスは title で確かめる
   await expect(save.getByRole('status')).toContainText(`/${basename(file)} に保存しました`)
   await expect(save.getByRole('status')).toHaveAttribute('title', file)
-  await expect(save.getByRole('region', { name: '学習スクリプトの雛形に合わない所' })).toHaveCount(
-    0,
-  )
+  await expect(
+    save.getByRole('region', { name: '学習スクリプトのテンプレートに合わない所' }),
+  ).toHaveCount(0)
   page.off('dialog', ask)
   expect(asked).toBe('')
 }
@@ -147,7 +147,7 @@ test('データセットから入力と出力を作ると, エラー無しで形
   await expect(page.locator('[data-id="head"]')).toHaveCount(0)
 })
 
-test('表の分類の雛形 mlp に表のデータセットを入れると, fc1 の in_features と head の out_features が合う', async ({
+test('表の分類のテンプレート mlp に表のデータセットを入れると, fc1 の in_features と head の out_features が合う', async ({
   page,
 }) => {
   // 同梱の mlp (入力 16 列, 3 クラス) を開き, 3 列の 3 クラスの表を入れる
@@ -191,13 +191,13 @@ test('同梱の U-Net の例を, ファイルの組のデータセットのチ�
   await expect(result).toContainText('入力 image [4, 1, ?, ?]')
   await expect(result).toContainText('正解 mask (領域)、クラス 3、出力の値の数 3')
   await expect(result).toContainText(
-    '定義が雛形 unet_segmentation のままなので、データに合わせる引数を雛形の書き換え',
+    '定義がテンプレート unet_segmentation のままなので、データに合わせる引数をテンプレートの書き換え',
   )
   await expect(result).toContainText(
-    '雛形の引数 channels (チャンネル数) を 3 から 1 にしました (入力 image の形の 2 番目、enc1a の in_channels)',
+    'テンプレートの引数 channels (チャンネル数) を 3 から 1 にしました (入力 image の形の 2 番目、enc1a の in_channels)',
   )
   await expect(result).toContainText(
-    '雛形の引数 classes (クラス数) を 2 から 3 にしました (head の out_channels)',
+    'テンプレートの引数 classes (クラス数) を 2 から 3 にしました (head の out_channels)',
   )
   await dialog.getByRole('button', { name: '閉じる' }).click()
   await expect(page.locator('[data-id="head"]')).toContainText('[4, 3, 32, 32]', {
@@ -221,17 +221,17 @@ test('同梱の点群の例を, ファイルの組のデータセットの入力
   await section.getByLabel('データセットのフォルダ').fill(clouds)
   await section.getByRole('button', { name: '入力と出力を作る' }).click()
 
-  // 入力の点の数 128 と出す点の数 64 を, 雛形の書き換えで関わる場所にそろえて入れる
+  // 入力の点の数 128 と出す点の数 64 を, テンプレートの書き換えで関わる場所にそろえて入れる
   const result = section.getByRole('status')
   await expect(result).toContainText('入力 observed [4, 128, 3]')
   await expect(result).toContainText(
-    '定義が雛形 point_cloud_predictor のままなので、データに合わせる引数を雛形の書き換え',
+    '定義がテンプレート point_cloud_predictor のままなので、データに合わせる引数をテンプレートの書き換え',
   )
   await expect(result).toContainText(
-    '雛形の引数 points_in (入力の点の数) を 512 から 128 にしました (入力 observed の形の 2 番目)',
+    'テンプレートの引数 points_in (入力の点の数) を 512 から 128 にしました (入力 observed の形の 2 番目)',
   )
   await expect(result).toContainText(
-    '雛形の引数 points_out (出す点の数) を 256 から 64 にしました (decode2 の out_features (× 3)、cloud の shape の 1 番目)',
+    'テンプレートの引数 points_out (出す点の数) を 256 から 64 にしました (decode2 の out_features (× 3)、cloud の shape の 1 番目)',
   )
   await dialog.getByRole('button', { name: '閉じる' }).click()
   await expect(page.locator('[data-id="cloud"]')).toContainText('[4, 64, 3]', {
@@ -239,13 +239,13 @@ test('同梱の点群の例を, ファイルの組のデータセットの入力
   })
   await expect(decide(page)).toContainText('エラー 0 件')
 
-  // 入れた後の雛形にも, 入れ直せる (今の値を雛形の引数として読む)
+  // 入れた後のテンプレートにも, 入れ直せる (今の値をテンプレートの引数として読む)
   const again = await openDialog(page)
   const retry = again.getByRole('region', { name: 'データセットから入力と出力を作る' })
   await retry.getByLabel('データセットのフォルダ').fill(clouds)
   await retry.getByRole('button', { name: '入力と出力を作る' }).click()
   await expect(retry.getByRole('status')).toContainText(
-    '雛形の引数 points_out (出す点の数) は 64 のままです',
+    'テンプレートの引数 points_out (出す点の数) は 64 のままです',
   )
   await again.getByRole('button', { name: '閉じる' }).click()
 })
@@ -265,17 +265,19 @@ test('同梱の数値の配列の例を, 数値の配列のデータセットの
   await section.getByLabel('データセットのフォルダ').fill(arrays)
   await section.getByRole('button', { name: '入力と出力を作る' }).click()
 
-  // 入力の形と正解の形を伝え, 出すチャンネル数と高さと幅を雛形の書き換えで関わる場所にそろえて入れる
+  // 入力の形と正解の形を伝え, 出すチャンネル数と高さと幅をテンプレートの書き換えで関わる場所にそろえて入れる
   const result = section.getByRole('status')
   await expect(result).toContainText('入力 x [4, 1, 8, 8]')
   await expect(result).toContainText('正解の形 [2, 12, 16]')
   await expect(result).toContainText(
-    '雛形の引数 channels_out (出すチャンネル数) を 1 から 2 にしました (head の out_channels、skip の out_channels)',
+    'テンプレートの引数 channels_out (出すチャンネル数) を 1 から 2 にしました (head の out_channels、skip の out_channels)',
   )
   await expect(result).toContainText(
-    '雛形の引数 height (出す配列の高さ) を 32 から 12 にしました (up1 の size の 1 番目、up2 の size の 1 番目、up3 の size の 1 番目、up_x の size の 1 番目)',
+    'テンプレートの引数 height (出す配列の高さ) を 32 から 12 にしました (up1 の size の 1 番目、up2 の size の 1 番目、up3 の size の 1 番目、up_x の size の 1 番目)',
   )
-  await expect(result).toContainText('雛形の引数 width (出す配列の幅) を 32 から 16 にしました')
+  await expect(result).toContainText(
+    'テンプレートの引数 width (出す配列の幅) を 32 から 16 にしました',
+  )
   await dialog.getByRole('button', { name: '閉じる' }).click()
   await expect(page.locator('[data-id="head"]')).toContainText('[4, 2, 12, 16]', {
     timeout: 20_000,
@@ -303,13 +305,13 @@ test('同梱の拡散の例に表のデータセットを入れると, 残す時
     '入力 t はデータセットにありませんが、つないでいるので残しました。最初の次元 (バッチ) は例の大きさ 4 にしました ([4])',
   )
   await expect(result).toContainText(
-    '定義が雛形 diffusion_denoiser のままなので、データに合わせる引数を雛形の書き換え',
+    '定義がテンプレート diffusion_denoiser のままなので、データに合わせる引数をテンプレートの書き換え',
   )
   await expect(result).toContainText(
-    '雛形の引数 features (学習に使う列の数) を 16 から 3 にしました (入力 x の形の 2 番目、x_fc の in_features、head の out_features)',
+    'テンプレートの引数 features (学習に使う列の数) を 16 から 3 にしました (入力 x の形の 2 番目、x_fc の in_features、head の out_features)',
   )
   await expect(result).toContainText(
-    'データセットが決める出力の値の数 3 は使っていません。雛形 diffusion_denoiser の出力の大きさは、雛形の決まりに従います。',
+    'データセットが決める出力の値の数 3 は使っていません。テンプレート diffusion_denoiser の出力の大きさは、テンプレートの決まりに従います。',
   )
   await dialog.getByRole('button', { name: '閉じる' }).click()
 
@@ -555,7 +557,7 @@ test('問題の設定を一覧から選ぶと, 記録のデータセットと保
   await expect(page.getByRole('region', { name: '保存していない定義の下書き' })).toHaveCount(0)
 })
 
-test('雛形のある問題の設定を新しく始めるときに選ぶと雛形を開き, 定義があるときは選べるようにする', async ({
+test('テンプレートのある問題の設定を新しく始めるときに選ぶとテンプレートを開き, 定義があるときは選べるようにする', async ({
   page,
 }) => {
   await openEditor(page)
@@ -563,13 +565,13 @@ test('雛形のある問題の設定を新しく始めるときに選ぶと雛�
   let rank = dialog
     .getByRole('list', { name: '問題の設定の段階で保存した問題' })
     .getByRole('button', { name: /e2e の推薦/ })
-  await expect(rank).toContainText('雛形: two_tower_retrieval')
+  await expect(rank).toContainText('テンプレート: two_tower_retrieval')
 
-  // 新規の画面で選ぶと, 雛形を開いたまま続けられる (保存先は今までどおり記録の場所)
+  // 新規の画面で選ぶと, テンプレートを開いたまま続けられる (保存先は今までどおり記録の場所)
   await rank.click()
-  let note = dialog.getByRole('region', { name: '役割に合う雛形' })
+  let note = dialog.getByRole('region', { name: '役割に合うテンプレート' })
   await expect(note.getByRole('status')).toContainText(
-    '問題 e2e の推薦 の役割に合う雛形 two_tower_retrieval を開きました',
+    '問題 e2e の推薦 の役割に合うテンプレート two_tower_retrieval を開きました',
   )
   await expect(note.getByRole('button')).toHaveCount(0)
   const save = dialog.getByRole('region', { name: '学習のプロジェクトに保存' })
@@ -580,9 +582,9 @@ test('雛形のある問題の設定を新しく始めるときに選ぶと雛�
   await expect(page.locator('[data-id="user_fc1"]')).toBeVisible({ timeout: 20_000 })
   // まだどこにも保存していないので, 保存していない変更になる (通知はダイアログの中だけ)
   await expect(page.getByRole('button', { name: '保存 *' })).toBeVisible()
-  await expect(page.getByText('雛形 two_tower_retrieval を開きました')).toHaveCount(0)
+  await expect(page.getByText('テンプレート two_tower_retrieval を開きました')).toHaveCount(0)
 
-  // 既に定義がある場合は上書きせず, 「雛形を開く」で選ぶ
+  // 既に定義がある場合は上書きせず, 「テンプレートを開く」で選ぶ
   await openEditor(page)
   await page.getByRole('button', { name: '開く', exact: true }).click()
   await page.getByRole('button', { name: 'mlp', exact: true }).click()
@@ -592,7 +594,7 @@ test('雛形のある問題の設定を新しく始めるときに選ぶと雛�
     .getByRole('list', { name: '問題の設定の段階で保存した問題' })
     .getByRole('button', { name: /e2e の推薦/ })
   await rank.click()
-  note = dialog.getByRole('region', { name: '役割に合う雛形' })
+  note = dialog.getByRole('region', { name: '役割に合うテンプレート' })
   await expect(note.getByRole('status')).toContainText('今の定義があるので開いていません')
   await expect(page.locator('[data-id="fc1"]')).toHaveCount(1)
   // 保存していない変更が無くても, 今の定義を置き換えるので確かめる
@@ -601,14 +603,14 @@ test('雛形のある問題の設定を新しく始めるときに選ぶと雛�
     asked = confirm.message()
     void confirm.accept()
   })
-  await note.getByRole('button', { name: '雛形 two_tower_retrieval を開く' }).click()
+  await note.getByRole('button', { name: 'テンプレート two_tower_retrieval を開く' }).click()
   await expect(note.getByRole('status')).toContainText('を開きました')
-  expect(asked).toContain('今の定義を雛形で置き換えますか')
+  expect(asked).toContain('今の定義をテンプレートで置き換えますか')
   await dialog.getByRole('button', { name: '閉じる' }).click()
   await expect(page.locator('[data-id="user_fc1"]')).toBeVisible({ timeout: 20_000 })
   await expect(page.locator('[data-id="fc1"]')).toHaveCount(0)
 
-  // 開いた雛形は保存していないので, 閉じるときに確かめる
+  // 開いたテンプレートは保存していないので, 閉じるときに確かめる
   const unload = new Promise<string>((resolve) =>
     page.once('dialog', (confirm) => {
       resolve(confirm.type())
@@ -619,7 +621,7 @@ test('雛形のある問題の設定を新しく始めるときに選ぶと雛�
   expect(await unload).toBe('beforeunload')
 })
 
-test('前の問題で選んだモデルの定義を開き, 中が合わなければ保存を止めて, 直すか雛形から始めるかを選べる', async ({
+test('前の問題で選んだモデルの定義を開き, 中が合わなければ保存を止めて, 直すかテンプレートから始めるかを選べる', async ({
   page,
 }) => {
   // ML-Studio の代わりに, 次の問題の始まりの定義を頼む
@@ -641,7 +643,7 @@ test('前の問題で選んだモデルの定義を開き, 中が合わなけれ
   await expect(carried.getByRole('status')).toContainText(
     '前の問題「e2e の前の月の解約」で選んだモデルの定義を開きました',
   )
-  const template = dialog.getByRole('region', { name: '役割に合う雛形' })
+  const template = dialog.getByRole('region', { name: '役割に合うテンプレート' })
   await expect(template.getByRole('status')).toContainText(
     '前の問題で選んだモデルの定義を開いたので開いていません',
   )
@@ -656,15 +658,15 @@ test('前の問題で選んだモデルの定義を開き, 中が合わなけれ
   await expect(dialog).toHaveCount(0)
   await expect(page.getByRole('complementary', { name: '詳細' })).toContainText('nn.LayerNorm')
 
-  // 雛形から始めれば, 入力と出力を作って保存できる
+  // テンプレートから始めれば, 入力と出力を作って保存できる
   dialog = await openDialog(page)
   await dialog
     .getByRole('list', { name: '問題の設定の段階で保存した問題' })
     .getByRole('button', { name: /e2e の次の月の解約/ })
     .click()
   page.once('dialog', (confirm) => void confirm.accept())
-  await misfit.getByRole('button', { name: '雛形 mlp から始める' }).click()
-  await expect(template.getByRole('status')).toContainText('雛形 mlp を開きました')
+  await misfit.getByRole('button', { name: 'テンプレート mlp から始める' }).click()
+  await expect(template.getByRole('status')).toContainText('テンプレート mlp を開きました')
   await dialog.getByRole('button', { name: '入力と出力を作る' }).click()
   await expect(misfit).toHaveCount(0)
   await expectSaved(page, dialog, `${carriedProject}/models/model.yaml`)
@@ -689,7 +691,7 @@ async function holdNext(page: Page, url: string) {
   return release
 }
 
-test('保存先の確認と雛形の読み込みの間は「入力と出力を作る」を押せず, 開いた雛形に作った入力と出力が残る', async ({
+test('保存先の確認とテンプレートの読み込みの間は「入力と出力を作る」を押せず, 開いたテンプレートに作った入力と出力が残る', async ({
   page,
 }) => {
   await openEditor(page)
@@ -711,29 +713,31 @@ test('保存先の確認と雛形の読み込みの間は「入力と出力を�
   )
   releaseTarget()
   await expect(make).toHaveAccessibleDescription(
-    '雛形を開いています。終わると「入力と出力を作る」を押せます。',
+    'テンプレートを開いています。終わると「入力と出力を作る」を押せます。',
   )
   await expect(make).toBeDisabled()
   releaseTemplate()
-  const note = dialog.getByRole('region', { name: '役割に合う雛形' })
-  await expect(note.getByRole('status')).toContainText('雛形 tabular_autoencoder を開きました')
+  const note = dialog.getByRole('region', { name: '役割に合うテンプレート' })
+  await expect(note.getByRole('status')).toContainText(
+    'テンプレート tabular_autoencoder を開きました',
+  )
 
-  // 開き終わると押せて, 雛形の定義に入力と出力が入ったまま残る
+  // 開き終わると押せて, テンプレートの定義に入力と出力が入ったまま残る
   await make.click()
   await expect(data.getByRole('status')).toContainText(
-    '定義が雛形 tabular_autoencoder のままなので、データに合わせる引数を雛形の書き換え',
+    '定義がテンプレート tabular_autoencoder のままなので、データに合わせる引数をテンプレートの書き換え',
   )
   await dialog.getByRole('button', { name: '閉じる' }).click()
   await expect(page.locator('[data-id="dec2"]')).toContainText('[4, 3]', { timeout: 20_000 })
 })
 
-test('雛形の読み込みの間に入力と出力が入ったら, 雛形は開かず, 作った定義を残す', async ({
+test('テンプレートの読み込みの間に入力と出力が入ったら, テンプレートは開かず, 作った定義を残す', async ({
   page,
 }) => {
   await openEditor(page)
   const dialog = await openDialog(page)
   const data = dialog.getByRole('region', { name: 'データセットから入力と出力を作る' })
-  // データセットを読んでいる間に, 一覧から雛形のある問題を選ぶ
+  // データセットを読んでいる間に, 一覧からテンプレートのある問題を選ぶ
   const releaseInputs = await holdNext(page, '**/api/dataset/inputs')
   const releaseTemplate = await holdNext(page, '**/api/examples/tabular_autoencoder')
   await data.getByLabel('データセットのフォルダ').fill(dataset)
@@ -743,39 +747,41 @@ test('雛形の読み込みの間に入力と出力が入ったら, 雛形は開
     .getByRole('list', { name: '問題の設定の段階で保存した問題' })
     .getByRole('button', { name: /e2e の異常の検知/ })
     .click()
-  await expect(data).toContainText('雛形を開いています。')
+  await expect(data).toContainText('テンプレートを開いています。')
   releaseInputs()
   await expect(data.getByRole('status')).toContainText('入力 x [4, 3]')
   releaseTemplate()
 
-  // 雛形で置き換えず, 開かなかった理由と「雛形を開く」を出す
-  const note = dialog.getByRole('region', { name: '役割に合う雛形' })
-  await expect(note.getByRole('button', { name: '雛形 tabular_autoencoder を開く' })).toBeEnabled()
+  // テンプレートで置き換えず, 開かなかった理由と「テンプレートを開く」を出す
+  const note = dialog.getByRole('region', { name: '役割に合うテンプレート' })
+  await expect(
+    note.getByRole('button', { name: 'テンプレート tabular_autoencoder を開く' }),
+  ).toBeEnabled()
   await expect(note.getByRole('status')).toContainText('保存していない変更があるので開いていません')
   await dialog.getByRole('button', { name: '閉じる' }).click()
   await expect(page.locator('[data-id="head"]')).toContainText('[4, 3]', { timeout: 20_000 })
   await expect(page.locator('[data-id="dec2"]')).toHaveCount(0)
 })
 
-test('異常の検知の問題の設定を新しく始めるときに選ぶと自己符号化器の雛形を開き, 入力と出力の幅を学習に使う列の数にする', async ({
+test('異常の検知の問題の設定を新しく始めるときに選ぶと自己符号化器のテンプレートを開き, 入力と出力の幅を学習に使う列の数にする', async ({
   page,
 }) => {
   await openEditor(page)
   const dialog = await openDialog(page)
   const problems = dialog.getByRole('list', { name: '問題の設定の段階で保存した問題' })
   const anomaly = problems.getByRole('button', { name: /e2e の異常の検知/ })
-  await expect(anomaly).toContainText('雛形: tabular_autoencoder')
+  await expect(anomaly).toContainText('テンプレート: tabular_autoencoder')
 
-  // 距離に基づく度合いは雛形の名前を出さず, 定義が要らない理由で選べない
+  // 距離に基づく度合いはテンプレートの名前を出さず, 定義が要らない理由で選べない
   const distance = problems.getByRole('listitem').filter({ hasText: 'e2e の距離の度合い' })
   await expect(distance).toContainText('モデルの定義は必要ありません')
-  await expect(distance).not.toContainText('雛形:')
+  await expect(distance).not.toContainText('テンプレート:')
 
-  // 新規の画面で選ぶと雛形を開き, 保存先は記録の場所
+  // 新規の画面で選ぶとテンプレートを開き, 保存先は記録の場所
   await anomaly.click()
-  const note = dialog.getByRole('region', { name: '役割に合う雛形' })
+  const note = dialog.getByRole('region', { name: '役割に合うテンプレート' })
   await expect(note.getByRole('status')).toContainText(
-    '問題 e2e の異常の検知 の役割に合う雛形 tabular_autoencoder を開きました',
+    '問題 e2e の異常の検知 の役割に合うテンプレート tabular_autoencoder を開きました',
   )
   await expect(note.getByRole('button')).toHaveCount(0)
   await expect(
@@ -784,7 +790,7 @@ test('異常の検知の問題の設定を新しく始めるときに選ぶと�
       .getByRole('group', { name: '保存先' }),
   ).toContainText(`${anomalyProject}/models/model.yaml`)
 
-  // 雛形のままの幅 16 は, 記録のデータセットの学習に使う列の数 3 と違うので, 保存させない
+  // テンプレートのままの幅 16 は, 記録のデータセットの学習に使う列の数 3 と違うので, 保存させない
   const anomalyFile = `${anomalyProject}/models/model.yaml`
   await expectBlocked(dialog, anomalyFile)
 
@@ -803,10 +809,10 @@ test('異常の検知の問題の設定を新しく始めるときに選ぶと�
       '(オートエンコーダーは入力を作り直すので、出力を入力と同じ幅にします。正解ラベルの列 is_anomaly は数えません)',
   )
   await expect(result).toContainText(
-    '定義が雛形 tabular_autoencoder のままなので、データに合わせる引数を雛形の書き換え',
+    '定義がテンプレート tabular_autoencoder のままなので、データに合わせる引数をテンプレートの書き換え',
   )
   await expect(result).toContainText(
-    '雛形の引数 features (学習に使う列の数) を 16 から 3 にしました (入力 x の形の 2 番目、enc1 の in_features、dec2 の out_features)',
+    'テンプレートの引数 features (学習に使う列の数) を 16 から 3 にしました (入力 x の形の 2 番目、enc1 の in_features、dec2 の out_features)',
   )
 
   // 作った定義は骨組みに合うので, 合わない所を出さずに書く
@@ -824,7 +830,7 @@ test('異常の検知の問題の設定を新しく始めるときに選ぶと�
   await expect(page.getByText('学習のプロジェクトに保存済み')).toBeVisible()
 })
 
-test('効果の見積もりの問題の設定を新しく始めるときに選ぶと効果の雛形を開き, 入力の幅を処置の列を除いた列の数にする', async ({
+test('効果の見積もりの問題の設定を新しく始めるときに選ぶと効果のテンプレートを開き, 入力の幅を処置の列を除いた列の数にする', async ({
   page,
 }) => {
   await openEditor(page)
@@ -832,13 +838,13 @@ test('効果の見積もりの問題の設定を新しく始めるときに選�
   const uplift = dialog
     .getByRole('list', { name: '問題の設定の段階で保存した問題' })
     .getByRole('button', { name: /e2e のクーポンの効果/ })
-  await expect(uplift).toContainText('雛形: tabular_uplift')
+  await expect(uplift).toContainText('テンプレート: tabular_uplift')
 
-  // 新規の画面で選ぶと雛形を開き, 保存先は記録の場所
+  // 新規の画面で選ぶとテンプレートを開き, 保存先は記録の場所
   await uplift.click()
-  const note = dialog.getByRole('region', { name: '役割に合う雛形' })
+  const note = dialog.getByRole('region', { name: '役割に合うテンプレート' })
   await expect(note.getByRole('status')).toContainText(
-    '問題 e2e のクーポンの効果 の役割に合う雛形 tabular_uplift を開きました',
+    '問題 e2e のクーポンの効果 の役割に合うテンプレート tabular_uplift を開きました',
   )
   await expect(note.getByRole('button')).toHaveCount(0)
   await expect(
@@ -847,7 +853,7 @@ test('効果の見積もりの問題の設定を新しく始めるときに選�
       .getByRole('group', { name: '保存先' }),
   ).toContainText(`${upliftProject}/models/model.yaml`)
 
-  // 雛形のままの幅は骨組みが読む数と違うので, 保存させない
+  // テンプレートのままの幅は骨組みが読む数と違うので, 保存させない
   const file = `${upliftProject}/models/model.yaml`
   await expectBlocked(dialog, file)
 
@@ -871,12 +877,14 @@ test('効果の見積もりの問題の設定を新しく始めるときに選�
       'どちらも 1 行に 1 つの値です',
   )
   await expect(result).toContainText(
-    '定義が雛形 tabular_uplift のままなので、データに合わせる引数を雛形の書き換え',
+    '定義がテンプレート tabular_uplift のままなので、データに合わせる引数をテンプレートの書き換え',
   )
   await expect(result).toContainText(
-    '雛形の引数 features (学習に使う列の数) を 16 から 2 にしました (入力 x の形の 2 番目、treated1 の in_features、control1 の in_features)',
+    'テンプレートの引数 features (学習に使う列の数) を 16 から 2 にしました (入力 x の形の 2 番目、treated1 の in_features、control1 の in_features)',
   )
-  await expect(result).toContainText('出力 treated と control の値の数は雛形の 1 のままです')
+  await expect(result).toContainText(
+    '出力 treated と control の値の数はテンプレートの 1 のままです',
+  )
 
   // 作った定義は骨組みに合うので, 合わない所を出さずに書く
   await expectSaved(page, dialog, file)
@@ -895,7 +903,7 @@ test('効果の見積もりの問題の設定を新しく始めるときに選�
   await expect(page.getByText('学習のプロジェクトに保存済み')).toBeVisible()
 })
 
-test('価格の最適化の問題の設定を新しく始めるときに選ぶと売れ行きの雛形を開き, 入力の幅を特徴の列と値段の列の数にする', async ({
+test('価格の最適化の問題の設定を新しく始めるときに選ぶと売れ行きのテンプレートを開き, 入力の幅を特徴の列と値段の列の数にする', async ({
   page,
 }) => {
   await openEditor(page)
@@ -903,13 +911,13 @@ test('価格の最適化の問題の設定を新しく始めるときに選ぶ�
   const price = dialog
     .getByRole('list', { name: '問題の設定の段階で保存した問題' })
     .getByRole('button', { name: /e2e の値段の見直し/ })
-  await expect(price).toContainText('雛形: tabular_price')
+  await expect(price).toContainText('テンプレート: tabular_price')
 
-  // 新規の画面で選ぶと雛形を開き, 保存先は記録の場所
+  // 新規の画面で選ぶとテンプレートを開き, 保存先は記録の場所
   await price.click()
-  const note = dialog.getByRole('region', { name: '役割に合う雛形' })
+  const note = dialog.getByRole('region', { name: '役割に合うテンプレート' })
   await expect(note.getByRole('status')).toContainText(
-    '問題 e2e の値段の見直し の役割に合う雛形 tabular_price を開きました',
+    '問題 e2e の値段の見直し の役割に合うテンプレート tabular_price を開きました',
   )
   await expect(note.getByRole('button')).toHaveCount(0)
   await expect(
@@ -918,7 +926,7 @@ test('価格の最適化の問題の設定を新しく始めるときに選ぶ�
       .getByRole('group', { name: '保存先' }),
   ).toContainText(`${priceProject}/models/model.yaml`)
 
-  // 雛形のままの幅は骨組みが読む数と違うので, 保存させない
+  // テンプレートのままの幅は骨組みが読む数と違うので, 保存させない
   const file = `${priceProject}/models/model.yaml`
   await expectBlocked(dialog, file)
 
@@ -942,13 +950,13 @@ test('価格の最適化の問題の設定を新しく始めるときに選ぶ�
       '商品の id (値段を選ぶ単位) の列 product_id、行を見分ける id の列 record_id',
   )
   await expect(result).toContainText(
-    '定義が雛形 tabular_price のままなので、データに合わせる引数を雛形の書き換え',
+    '定義がテンプレート tabular_price のままなので、データに合わせる引数をテンプレートの書き換え',
   )
   await expect(result).toContainText(
-    '雛形の引数 features (学習に使う列の数) を 17 から 3 にしました (入力 x の形の 2 番目、units1 の in_features)',
+    'テンプレートの引数 features (学習に使う列の数) を 17 から 3 にしました (入力 x の形の 2 番目、units1 の in_features)',
   )
   await expect(result).toContainText(
-    '出力の値の数は変えていません (販売数の予測は 1 行に 1 つの値なので、雛形の 1 のまま使います)',
+    '出力の値の数は変えていません (販売数の予測は 1 行に 1 つの値なので、テンプレートの 1 のまま使います)',
   )
 
   // 作った定義は骨組みに合うので, 合わない所を出さずに書く
@@ -967,7 +975,7 @@ test('価格の最適化の問題の設定を新しく始めるときに選ぶ�
   await expect(page.getByText('学習のプロジェクトに保存済み')).toBeVisible()
 })
 
-test('需要の予測と発注の問題の設定を新しく始めるときに選ぶと需要の雛形を開き, 入力の幅と出力の値の数を学ぶ水準の数にする', async ({
+test('需要の予測と発注の問題の設定を新しく始めるときに選ぶと需要のテンプレートを開き, 入力の幅と出力の値の数を学ぶ水準の数にする', async ({
   page,
 }) => {
   await openEditor(page)
@@ -975,13 +983,13 @@ test('需要の予測と発注の問題の設定を新しく始めるときに�
   const demand = dialog
     .getByRole('list', { name: '問題の設定の段階で保存した問題' })
     .getByRole('button', { name: /e2e の発注の見直し/ })
-  await expect(demand).toContainText('雛形: tabular_demand')
+  await expect(demand).toContainText('テンプレート: tabular_demand')
 
-  // 新規の画面で選ぶと雛形を開き, 保存先は記録の場所
+  // 新規の画面で選ぶとテンプレートを開き, 保存先は記録の場所
   await demand.click()
-  const note = dialog.getByRole('region', { name: '役割に合う雛形' })
+  const note = dialog.getByRole('region', { name: '役割に合うテンプレート' })
   await expect(note.getByRole('status')).toContainText(
-    '問題 e2e の発注の見直し の役割に合う雛形 tabular_demand を開きました',
+    '問題 e2e の発注の見直し の役割に合うテンプレート tabular_demand を開きました',
   )
   await expect(note.getByRole('button')).toHaveCount(0)
   await expect(
@@ -990,7 +998,7 @@ test('需要の予測と発注の問題の設定を新しく始めるときに�
       .getByRole('group', { name: '保存先' }),
   ).toContainText(`${demandProject}/models/model.yaml`)
 
-  // 雛形のままの幅と水準の数は骨組みが読む数と違うので, 保存させない
+  // テンプレートのままの幅と水準の数は骨組みが読む数と違うので, 保存させない
   const file = `${demandProject}/models/model.yaml`
   await expectBlocked(dialog, file)
 
@@ -1015,15 +1023,15 @@ test('需要の予測と発注の問題の設定を新しく始めるときに�
       '在庫の数 (発注の数から引く) の列 stock、行を見分ける id の列 record_id',
   )
   await expect(result).toContainText(
-    '定義が雛形 tabular_demand のままなので、データに合わせる引数を雛形の書き換え',
+    '定義がテンプレート tabular_demand のままなので、データに合わせる引数をテンプレートの書き換え',
   )
   await expect(result).toContainText(
-    '雛形の引数 features (学習に使う列の数) を 16 から 5 にしました (入力 x の形の 2 番目、demand1 の in_features)',
+    'テンプレートの引数 features (学習に使う列の数) を 16 から 5 にしました (入力 x の形の 2 番目、demand1 の in_features)',
   )
   await expect(result).toContainText(
     '出力 quantiles の値の数を、学ぶ分位点の水準 (0.1, 0.5, 0.75, 0.9) の数 4 ' +
       '(学習のプロジェクトの設定にある水準。水準ごとに 1 つの値) にしました ' +
-      '(雛形の引数 levels を 9 から 4 に: demand2 の out_features)',
+      '(テンプレートの引数 levels を 9 から 4 に: demand2 の out_features)',
   )
 
   // 作った定義は骨組みに合うので, 合わない所を出さずに書く
@@ -1052,10 +1060,10 @@ test('ランキングの問題の設定を選んで入力と出力を作ると, 
     .getByRole('button', { name: /e2e の推薦/ })
     .click()
   await expect(
-    dialog.getByRole('region', { name: '役割に合う雛形' }).getByRole('status'),
-  ).toContainText('雛形 two_tower_retrieval を開きました')
+    dialog.getByRole('region', { name: '役割に合うテンプレート' }).getByRole('status'),
+  ).toContainText('テンプレート two_tower_retrieval を開きました')
 
-  // 雛形のままのユーザーと品物の数は骨組みが読む数と違うので, 保存させない
+  // テンプレートのままのユーザーと品物の数は骨組みが読む数と違うので, 保存させない
   const file = `${rankProject}/models/model.yaml`
   await expectBlocked(dialog, file)
 
@@ -1078,13 +1086,13 @@ test('ランキングの問題の設定を選んで入力と出力を作ると, 
     '(時刻の順に分けた学習用の反応は 32 行。分ける割合は学習のプロジェクトの設定にある、検証用 0.1 とテスト用 0.1',
   )
   await expect(result).toContainText(
-    '定義が雛形 two_tower_retrieval のままなので、データに合わせる引数を雛形の書き換え',
+    '定義がテンプレート two_tower_retrieval のままなので、データに合わせる引数をテンプレートの書き換え',
   )
   await expect(result).toContainText(
-    '雛形の引数 users (学習用のユーザーの数) を 12 から 6 にしました (入力 user の形の 2 番目、user_fc1 の in_features)',
+    'テンプレートの引数 users (学習用のユーザーの数) を 12 から 6 にしました (入力 user の形の 2 番目、user_fc1 の in_features)',
   )
   await expect(result).toContainText(
-    '雛形の引数 items (学習用のアイテムの数) を 20 から 4 にしました (入力 item の形の 2 番目、item_fc1 の in_features)',
+    'テンプレートの引数 items (学習用のアイテムの数) を 20 から 4 にしました (入力 item の形の 2 番目、item_fc1 の in_features)',
   )
 
   // 作った定義は骨組みに合うので, 合わない所を出さずに書く

@@ -1,6 +1,6 @@
 """
 正解が数値の配列の課題 (計算の結果や観測の場) で, 書き出したデータセットの
-形に合う雛形を開き, 出力の形を正解の配列と比べるテスト
+形に合うテンプレートを開き, 出力の形を正解の配列と比べるテスト
 """
 
 import copy
@@ -146,7 +146,7 @@ def array_problem(
 
 def fit_from(client: TestClient, path: Path, place: Path) -> dict[str, Any]:
     """
-    データセットの入力と出力の API が返す, 数値の配列の形と雛形を読む関数
+    データセットの入力と出力の API が返す, 数値の配列の形とテンプレートを読む関数
 
     Parameters
     ----------
@@ -217,7 +217,7 @@ def test_array_form_findings() -> None:
         "(stride のある畳み込み、Upsample など) を見直してください。"
     ]
 
-    # 空間が 1 次元の雛形は, 次元の数が違うと伝える
+    # 空間が 1 次元のテンプレートは, 次元の数が違うと伝える
     line = adapt_example(
         "field_to_field_1d", array_values("field_to_field_1d", [1, 32], [2, 32])
     )
@@ -598,7 +598,7 @@ def test_array_example_and_values(
     stale: Optional[str]
 ) -> None:
     """
-    書き出した数値の配列のデータセットの形に合う雛形が, 保存先の API と
+    書き出した数値の配列のデータセットの形に合うテンプレートが, 保存先の API と
     データセットの入力の API で同じになり, 引数の値を形から求めて返し,
     その値で書き換えた定義が保存できることを確かめる関数
 
@@ -613,7 +613,7 @@ def test_array_example_and_values(
     target: tuple[int, ...]
         正解の 1 件の形
     example: str
-        形に合う雛形
+        形に合うテンプレート
     values: dict[str, int]
         形から求めた引数の値
     stale: Optional[str]
@@ -626,20 +626,20 @@ def test_array_example_and_values(
     """
     path, place = array_problem(tmp_path, given, target)
 
-    # 保存先の API は雛形を勧め, 案内は出さない
+    # 保存先の API はテンプレートを勧め, 案内は出さない
     response = client.post("/api/project/target", json={"path": str(path)})
     assert response.status_code == 200, response.text
     assert response.json()["example"] == example
     assert response.json()["example_note"] is None
 
-    # データセットの入力の API は同じ雛形と, 形から求めた引数の値を返す
+    # データセットの入力の API は同じテンプレートと, 形から求めた引数の値を返す
     fit = fit_from(client, path, place)
     assert fit == {
         "input_shape": list(given), "target_shape": list(target),
         "example": example, "values": values, "note": None
     }
 
-    # 値で書き換えた雛形は, 入力の形を入れ直せば保存できる
+    # 値で書き換えたテンプレートは, 入力の形を入れ直せば保存できる
     spec = load_example(example)
     response = client.post("/api/templates/adapt", json={
         "spec": spec, "name": example, "values": values
@@ -674,7 +674,7 @@ def test_array_example_follows_exported_dataset(
 ) -> None:
     """
     データの分析の段階でチャンネルの軸の読み方を替えると, 受け渡しの
-    model.example でなく, 書き出したデータセットの形で雛形を決め直すことを
+    model.example でなく, 書き出したデータセットの形でテンプレートを決め直すことを
     確かめる関数
 
     Parameters
@@ -711,7 +711,7 @@ def test_array_example_before_export(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    データセットを書き出す前は, 受け渡しの model.example の雛形を勧める
+    データセットを書き出す前は, 受け渡しの model.example のテンプレートを勧める
     ことを確かめる関数
 
     Parameters
@@ -726,7 +726,7 @@ def test_array_example_before_export(
     None
     """
     # 書き出していなければ, 保存先の API は ML-Quest が元のデータから決めた
-    # 雛形をそのまま返す
+    # テンプレートをそのまま返す
     path, _ = array_problem(tmp_path, (1, 16, 16), (1, 16, 16), export=False)
     response = client.post("/api/project/target", json={"path": str(path)})
     assert response.status_code == 200, response.text
@@ -736,8 +736,8 @@ def test_array_example_before_export(
 
 def test_array_without_example(client: TestClient, tmp_path: Path) -> None:
     """
-    形に合う雛形が無い数値の配列 (1 次元の入力から 2 次元の場を出す) では,
-    雛形を勧めず, 自分で組めば使えることを案内し, 組んだ定義は正解の形と
+    形に合うテンプレートが無い数値の配列 (1 次元の入力から 2 次元の場を出す) では,
+    テンプレートを勧めず, 自分で組めば使えることを案内し, 組んだ定義は正解の形と
     比べて保存できることを確かめる関数
 
     Parameters
@@ -754,7 +754,7 @@ def test_array_without_example(client: TestClient, tmp_path: Path) -> None:
     path, place = array_problem(tmp_path, (1, 32), (1, 16, 16))
     note = (
         "入力の空間は 1 次元、正解の空間は 2 次元で、次元の数が違うので、"
-        "形に合う雛形がありません。正解と同じ形の配列を出すモデルを自分で"
+        "形に合うテンプレートがありません。正解と同じ形の配列を出すモデルを自分で"
         "組み立てれば、学習と推論に使えます。"
     )
     response = client.post("/api/project/target", json={"path": str(path)})

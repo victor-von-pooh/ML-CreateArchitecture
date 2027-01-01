@@ -205,7 +205,7 @@ def make_project(path: Path) -> None:
 def rank_problem() -> dict:
     """
     見本の課題から, 並べる役割を一から学習する問題の設定 (役割に
-    合う雛形は two_tower_retrieval) を作る関数
+    合うテンプレートは two_tower_retrieval) を作る関数
 
     Parameters
     ----------
@@ -248,8 +248,8 @@ def anomaly_problem(name: str, score: str) -> dict:
     name: str
         問題の設定の名前
     score: str
-        度合いの決め方 (autoencoder なら雛形は tabular_autoencoder,
-        distance なら雛形は無し)
+        度合いの決め方 (autoencoder ならテンプレートは tabular_autoencoder,
+        distance ならテンプレートは無し)
 
     Returns
     ----------
@@ -598,7 +598,7 @@ def make_store(
     dataset: Path
         記録に書くデータセットのディレクトリ
     rank_project: Path
-        雛形のある問題の設定のプロジェクトのディレクトリ (ランキングの骨組みを
+        テンプレートのある問題の設定のプロジェクトのディレクトリ (ランキングの骨組みを
         書き出し, 反応の表を置く)
     anomaly_project: Path
         異常の検知の問題の設定のプロジェクトのディレクトリ (自己符号化器の
@@ -640,7 +640,7 @@ def make_store(
     no_spec["project"]["model_spec"] = None
     ml_quest.save_problem(no_spec, path / "problems" / "no_spec")
 
-    # 役割に合う雛形があり, 保存先にまだ定義が無いもの (別のプロジェクト.
+    # 役割に合うテンプレートがあり, 保存先にまだ定義が無いもの (別のプロジェクト.
     # 他のテストが書く定義と重ならないように). 反応の表はユーザー 6 人と品物
     # 4 つの 40 行で, 新しい 4 行だけに出るユーザー m9 と品物 i9 は, 骨組みの
     # 割合 (検証用とテスト用が 1 割ずつ) では学習用にいない

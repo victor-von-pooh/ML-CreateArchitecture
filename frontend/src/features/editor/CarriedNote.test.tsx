@@ -78,7 +78,7 @@ describe('CarriedNote', () => {
 })
 
 describe('MisfitNote', () => {
-  it('合わない所を並べ, 直すか雛形から始めるかを選べる', () => {
+  it('合わない所を並べ, 直すかテンプレートから始めるかを選べる', () => {
     const onFix = vi.fn()
     const onTemplate = vi.fn()
     const misfits = [{ id: 'norm', label: 'norm', text: '7 にしてください。' }]
@@ -94,9 +94,9 @@ describe('MisfitNote', () => {
     expect(screen.getByRole('listitem')).toHaveTextContent('norm: 7 にしてください。')
     fireEvent.click(screen.getByRole('button', { name: '「調整する」で直す' }))
     expect(onFix).toHaveBeenCalledWith('norm')
-    fireEvent.click(screen.getByRole('button', { name: '雛形 mlp から始める' }))
+    fireEvent.click(screen.getByRole('button', { name: 'テンプレート mlp から始める' }))
     expect(onTemplate).toHaveBeenCalledTimes(1)
-    // 役割に合う雛形が無ければ, 直すボタンだけ
+    // 役割に合うテンプレートが無ければ, 直すボタンだけ
     rerender(
       <MisfitNote
         misfits={misfits}

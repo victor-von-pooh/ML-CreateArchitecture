@@ -1,10 +1,10 @@
 """
-雛形のままの定義を見分け, データに合わせて書き換える API
+テンプレートのままの定義を見分け, データに合わせて書き換える API
 
 「データセットから入力と出力を作る」で, 本体の定義が ML-ModelControl の
-書き換えられる雛形 (TEMPLATE_ARGS にある同梱の例) のままなら, 画面がノード
-をたどって引数を決めずに, 雛形の引数の値を adapt_example に渡して定義を
-作る. 雛形ごとの書き換える場所を ML-ModelControl の 1 か所にまとめるため
+書き換えられるテンプレート (TEMPLATE_ARGS にある同梱の例) のままなら, 画面がノード
+をたどって引数を決めずに, テンプレートの引数の値を adapt_example に渡して定義を
+作る. テンプレートごとの書き換える場所を ML-ModelControl の 1 か所にまとめるため
 """
 
 import copy
@@ -49,7 +49,7 @@ class TemplateArg(BaseModel):
 
 
 class TemplateMatch(BaseModel):
-    # 雛形の名前と, 書き換える引数ごとの今の値と場所
+    # テンプレートの名前と, 書き換える引数ごとの今の値と場所
     name: str
     args: list[TemplateArg]
 
@@ -63,7 +63,7 @@ class TemplateChange(BaseModel):
 
 
 class TemplateAdapted(BaseModel):
-    # 雛形の名前, 書き換えた定義, 渡した引数ごとの前と後の値
+    # テンプレートの名前, 書き換えた定義, 渡した引数ごとの前と後の値
     name: str
     spec: dict[str, Any]
     args: list[TemplateChange]
@@ -75,7 +75,7 @@ class MatchBody(BaseModel):
 
 
 class AdaptBody(BaseModel):
-    # 雛形のままの定義, 雛形の名前, 引数の名前ごとの値
+    # テンプレートのままの定義, テンプレートの名前, 引数の名前ごとの値
     spec: dict[str, Any]
     name: str
     values: dict[str, Any]
@@ -168,27 +168,27 @@ def current_args(
     loose: Optional[dict[str, Any]] = None
 ) -> Optional[dict[str, int]]:
     """
-    定義が雛形のままなら, 書き換える引数の今の値を返す関数
+    定義がテンプレートのままなら, 書き換える引数の今の値を返す関数
 
     引数の最初の場所の値を倍率で割って今の値とし, その値で adapt_example
-    した定義と, 照らさない項目を除いて同じなら雛形のままとみなす
+    した定義と, 照らさない項目を除いて同じならテンプレートのままとみなす
 
     Parameters
     ----------
     spec: dict[str, Any]
         定義
     name: str
-        雛形の名前 (TEMPLATE_ARGS にある同梱の例)
+        テンプレートの名前 (TEMPLATE_ARGS にある同梱の例)
     loose: Optional[dict[str, Any]] = None
-        定義の照らさない項目を除いたコピー (無ければ求める. 雛形ごとに
+        定義の照らさない項目を除いたコピー (無ければ求める. テンプレートごとに
         照らすときに 1 回だけ求めるため)
 
     Returns
     ----------
     values: Optional[dict[str, int]]
-        引数の名前ごとの今の値 (雛形のままでなければ None)
+        引数の名前ごとの今の値 (テンプレートのままでなければ None)
     """
-    # 最初の場所の今の値 (読めないか, 倍率で割り切れない 1 未満は雛形でない)
+    # 最初の場所の今の値 (読めないか, 倍率で割り切れない 1 未満はテンプレートでない)
     places = template_places(name)
     values: dict[str, int] = {}
     for arg, found in places.items():
@@ -201,7 +201,7 @@ def current_args(
             return None
         values[arg] = raw // scale
 
-    # 今の値で書き換えた雛形との照らし合わせ
+    # 今の値で書き換えたテンプレートとの照らし合わせ
     expected = adapt_example(name, values)
     if loose is None:
         loose = loose_spec(spec)
@@ -213,7 +213,7 @@ def current_args(
 
 def find_template(spec: dict[str, Any]) -> Optional[TemplateMatch]:
     """
-    定義が書き換えられる雛形のままかを照らし, 雛形と引数を返す関数
+    定義が書き換えられるテンプレートのままかを照らし, テンプレートと引数を返す関数
 
     Parameters
     ----------
@@ -223,9 +223,9 @@ def find_template(spec: dict[str, Any]) -> Optional[TemplateMatch]:
     Returns
     ----------
     match: Optional[TemplateMatch]
-        雛形の名前と, 引数ごとの今の値と場所 (雛形でなければ None)
+        テンプレートの名前と, 引数ごとの今の値と場所 (テンプレートでなければ None)
     """
-    # 雛形の順に照らし, 最初に合ったもの
+    # テンプレートの順に照らし, 最初に合ったもの
     loose = loose_spec(spec)
     for name, places in TEMPLATE_ARGS.items():
         values = current_args(spec, name, loose)
@@ -248,7 +248,7 @@ def kept_spec(
     adapted: dict[str, Any], spec: dict[str, Any], name: str
 ) -> dict[str, Any]:
     """
-    書き換えた雛形に, 今の定義の位置, 名前と説明, 入力の形と型を残す関数
+    書き換えたテンプレートに, 今の定義の位置, 名前と説明, 入力の形と型を残す関数
 
     Parameters
     ----------
@@ -257,7 +257,7 @@ def kept_spec(
     spec: dict[str, Any]
         今の定義
     name: str
-        雛形の名前
+        テンプレートの名前
 
     Returns
     ----------
@@ -281,7 +281,7 @@ def kept_spec(
         else:
             value.pop("ui", None)
 
-    # 入力の項目は今の定義のまま, 形は書き換える軸だけ雛形の値
+    # 入力の項目は今の定義のまま, 形は書き換える軸だけテンプレートの値
     axes = input_axes(name)
     for item, value in kept["inputs"].items():
         before = copy.deepcopy(spec["inputs"][item])
@@ -301,12 +301,12 @@ def kept_spec(
 
 def input_axes(name: str) -> dict[str, list[int]]:
     """
-    雛形の, 入力ごとの書き換える軸を返す関数
+    テンプレートの, 入力ごとの書き換える軸を返す関数
 
     Parameters
     ----------
     name: str
-        雛形の名前
+        テンプレートの名前
 
     Returns
     ----------
@@ -326,7 +326,7 @@ def input_axes(name: str) -> dict[str, list[int]]:
 @router.post("/templates/match")
 def match_template(body: MatchBody) -> Optional[TemplateMatch]:
     """
-    定義が書き換えられる雛形のままかを照らす関数
+    定義が書き換えられるテンプレートのままかを照らす関数
 
     Parameters
     ----------
@@ -336,7 +336,7 @@ def match_template(body: MatchBody) -> Optional[TemplateMatch]:
     Returns
     ----------
     match: Optional[TemplateMatch]
-        雛形の名前と, 引数ごとの今の値と場所 (雛形でなければ None)
+        テンプレートの名前と, 引数ごとの今の値と場所 (テンプレートでなければ None)
     """
     match = find_template(body.spec)
 
@@ -346,12 +346,12 @@ def match_template(body: MatchBody) -> Optional[TemplateMatch]:
 @router.post("/templates/adapt")
 def adapt_template(body: AdaptBody) -> TemplateAdapted:
     """
-    雛形のままの定義を, 渡した引数の値に書き換える関数
+    テンプレートのままの定義を, 渡した引数の値に書き換える関数
 
     Parameters
     ----------
     body: AdaptBody
-        雛形のままの定義, 雛形の名前, 引数の名前ごとの値 (書かない引数は
+        テンプレートのままの定義, テンプレートの名前, 引数の名前ごとの値 (書かない引数は
         今の定義の値のまま)
 
     Returns
@@ -359,17 +359,17 @@ def adapt_template(body: AdaptBody) -> TemplateAdapted:
     adapted: TemplateAdapted
         書き換えた定義と, 渡した引数ごとの前と後の値と場所
     """
-    # 書き換えられる雛形 (無ければ 404) と, 雛形のままか (でなければ 409)
+    # 書き換えられるテンプレート (無ければ 404) と, テンプレートのままか (でなければ 409)
     try:
         places = template_places(body.name)
     except KeyError as error:
         raise HTTPException(
-            404, f"書き換えられる雛形 {body.name} が見つかりません。"
+            404, f"書き換えられるテンプレート {body.name} が見つかりません。"
         ) from error
     current = current_args(body.spec, body.name)
     if current is None:
         raise HTTPException(
-            409, f"定義が雛形 {body.name} のままではないので書き換えません。"
+            409, f"定義がテンプレート {body.name} のままではないので書き換えません。"
         )
 
     # 今の値に渡した値を重ねた書き換え (値のエラーは 422)

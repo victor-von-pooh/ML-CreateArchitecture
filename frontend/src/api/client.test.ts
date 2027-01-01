@@ -71,7 +71,7 @@ describe('readError と contractDetail', () => {
     })
   })
 
-  it('データセットと形が合わない所と既製のモデルの前処理と違う所は, 種類を返す', async () => {
+  it('データセットと形が合わない所と学習済みのモデルの前処理と違う所は, 種類を返す', async () => {
     mockFetch(409, {
       detail: { message: '形が合いません', kind: 'dataset', findings: [], notes: [] },
     })

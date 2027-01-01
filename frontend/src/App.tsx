@@ -121,7 +121,7 @@ function Editor() {
   // 保存する定義 (whole) と, 画面で編集している定義 (spec. 部分モデルを
   // 編集している間はその部分モデル)
   const whole = history.value
-  // 始めた定義 (開いた定義, 雛形, 下書き, データセットから作った定義). 「調整する」のたたんだ行に,
+  // 始めた定義 (開いた定義, テンプレート, 下書き, データセットから作った定義). 「調整する」のたたんだ行に,
   // ここから変えた項目の数を出す
   const [baseline, setBaseline] = useState<Spec>(() => withStateVersion(emptySpec()))
   const resetTo = (placed: Spec) => {
@@ -274,7 +274,7 @@ function Editor() {
 
   // 前の確認の結果を出している間 (placeholderData と, 白紙の定義の結果のまま定義が落ち着くのを
   // 待つ間) は, 何も作っていない定義の確認の結果 (部品が無いなど) を除く. 最初の部品を置いた直後と,
-  // 開いた直後に雛形を読み込んだ直後に, 前の白紙の結果がエラーとして出ないため
+  // 開いた直後にテンプレートを読み込んだ直後に, 前の白紙の結果がエラーとして出ないため
   const stale = check.isPlaceholderData || (debounced !== target && isUnstarted(debounced))
   const checkData = useMemo(
     () =>
@@ -1488,7 +1488,7 @@ function Editor() {
           onDataset={(info, template) => {
             // 本体の定義に 1 回の変更として入れ, 部品の一覧の上にも知らせる
             const current = latest.current
-            // 読む間 (雛形を書き換える間) に定義が変わっていれば入れない (変えた定義を, 読む前の
+            // 読む間 (テンプレートを書き換える間) に定義が変わっていれば入れない (変えた定義を, 読む前の
             // 定義から作った結果で戻さないため)
             if (!sameDefinition(template.base, current)) {
               const lines = [
@@ -1547,7 +1547,7 @@ function Editor() {
           opened={opened}
           onTemplate={(loaded, base, source) => {
             // 読み込みの間に定義が変わっていれば開かない (作った入力と出力や, 変えた定義を
-            // 雛形で消さないため)
+            // テンプレートで消さないため)
             if (!sameDefinition(base, latest.current)) return false
             // 保存する名前はそのまま (開いているデータセットとプロジェクトの
             // ダイアログを閉じずに, 続けて入力と出力を作って保存できるように).
@@ -1556,7 +1556,7 @@ function Editor() {
             setStartNotice(null)
             setOwnFile(null)
             setProjectSaved(null)
-            // ML-Studio で問題を選んでいれば, 雛形をおすすめの形として示すため部品の一覧を
+            // ML-Studio で問題を選んでいれば, テンプレートをおすすめの形として示すため部品の一覧を
             // 畳む (左上のボタンか / で 1 回で開ける)
             if (project !== null) setPanels((current) => ({ ...current, left: false }))
             const placed = withStateVersion(placeMissing(loaded, unitsFor(loaded)))

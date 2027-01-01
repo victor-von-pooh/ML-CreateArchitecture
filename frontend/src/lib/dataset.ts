@@ -22,34 +22,36 @@ export const TEXT_HEAD_NOTE =
   '入力は文の単語の番号なので、全結合の head は置いていません。「開く」の同梱の例から lstm_classifier を開き、もう一度入力と出力を作ってください。'
 
 /**
- * 自前の語彙で番号にした文の入力で, 問題の設定の作り方が既製の重みを元に学ぶときの通知
- * (lstm_classifier を勧めない). 既製のモデルは自前の語彙の番号を読めないので, データの分析の
- * 段階で文を既製のモデルの tokenizer で書き出し直す案内にする. 手順の名前は ML-EDA の手順の名前
+ * 自前の語彙で番号にした文の入力で, 問題の設定の作り方が学習済みの重みを元に学ぶときの通知
+ * (lstm_classifier を勧めない). 学習済みのモデルは自前の語彙の番号を読めないので, データの分析の
+ * 段階で文を学習済みのモデルの tokenizer で書き出し直す案内にする. 手順の名前は ML-EDA の手順の名前
  *
  * @param label - 作り方の名前 (ML-Quest の作り方の選択肢の名前)
  * @param example - 書き出し直したときに勧める同梱の例の名前 (ML-Quest が決める. 無ければ null)
  */
 export function textBasedNote(label: string, example: string | null = null): string {
-  const after = example ? `書き出し直すと、既製のモデルを読む雛形 ${example} を勧めます。` : ''
-  return `作り方が「${label}」ですが、データセットの文は「語彙の作成とトークン化」で番号にしてあります。既製のモデルはこの番号を読めません。${STAGE_NAMES.data}の段階で、文の前処理を「既製のモデルの tokenizer でトークン化」に替えて書き出し直してください。${after}`
+  const after = example
+    ? `書き出し直すと、学習済みのモデルを読むテンプレート ${example} を勧めます。`
+    : ''
+  return `作り方が「${label}」ですが、データセットの文は「語彙の作成とトークン化」で番号にしてあります。学習済みのモデルはこの番号を読めません。${STAGE_NAMES.data}の段階で、文の前処理を「学習済みのモデルの tokenizer でトークン化」に替えて書き出し直してください。${after}`
 }
 
 /**
- * 既製のモデルの tokenizer で番号にした文の入力で, 部品の無い定義から入力と出力を作ったときの
- * 通知 (head を置かない). 作り方が既製の重みを元に学ぶなら勧める例を開く案内にし, 一から学習
- * なら作り方を変える案内にする (一から学習の雛形は tokenizer の 2 つの入力を読まないため)
+ * 学習済みのモデルの tokenizer で番号にした文の入力で, 部品の無い定義から入力と出力を作ったときの
+ * 通知 (head を置かない). 作り方が学習済みの重みを元に学ぶなら勧める例を開く案内にし, 一から学習
+ * なら作り方を変える案内にする (一から学習のテンプレートは tokenizer の 2 つの入力を読まないため)
  *
  * @param model - tokenizer のモデルの名前
- * @param based - 作り方が既製の重みを元に学ぶか
+ * @param based - 作り方が学習済みの重みを元に学ぶか
  * @param example - 勧める同梱の例の名前 (無ければ null)
  */
 export function pretrainedTextNote(model: string, based: boolean, example: string | null): string {
-  const head = `入力は既製のモデル ${model} の tokenizer の番号なので、全結合の head は置いていません。`
+  const head = `入力は学習済みのモデル ${model} の tokenizer の番号なので、全結合の head は置いていません。`
   if (!based)
-    return `${head}この番号は既製のモデルでしか読めません。${STAGE_NAMES.problem}の段階で、作り方を既製の重みを元に学ぶもの (頭だけ学習など) に変えてください。`
+    return `${head}この番号は学習済みのモデルでしか読めません。${STAGE_NAMES.problem}の段階で、作り方を学習済みの重みを元に学ぶもの (頭だけ学習など) に変えてください。`
   return example
     ? `${head}「開く」の同梱の例から ${example} を開き、もう一度入力と出力を作ってください。`
-    : `${head}左の一覧から既製のモデルを読む hf の部品を置き、input_ids と attention_mask をつないでください。`
+    : `${head}左の一覧から学習済みのモデルを読む hf の部品を置き、input_ids と attention_mask をつないでください。`
 }
 
 /** torchvision のモデルを名前で作る部品 (3 チャンネルの画像を読む) */
@@ -74,15 +76,15 @@ export interface DatasetInput {
   dataset_shape?: (number | null)[]
   /** 文の語の番号の入力の語彙の大きさ (語の番号の上限 + 1. 文でなければ無い) */
   vocabulary?: number | null
-  /** 既製のモデルの tokenizer で番号にした文の入力 (input_ids) の, tokenizer のモデルの名前と revision */
+  /** 学習済みのモデルの tokenizer で番号にした文の入力 (input_ids) の, tokenizer のモデルの名前と revision */
   tokenizer?: PretrainedSource | null
-  /** 既製のモデルの feature extractor で特徴を取り出した音声の入力の, feature extractor のモデルの名前と revision */
+  /** 学習済みのモデルの feature extractor で特徴を取り出した音声の入力の, feature extractor のモデルの名前と revision */
   feature_extractor?: PretrainedSource | null
-  /** 既製のモデルの画像の前処理器で書き出した画像の入力 (pixel_values) の, 前処理器のモデルの名前と revision */
+  /** 学習済みのモデルの画像の前処理器で書き出した画像の入力 (pixel_values) の, 前処理器のモデルの名前と revision */
   image_processor?: PretrainedSource | null
 }
 
-/** 入力にかけた既製のモデルの前処理 (ML-EDA の model_inputs の tokenizer, feature_extractor, image_processor のどれか) */
+/** 入力にかけた学習済みのモデルの前処理 (ML-EDA の model_inputs の tokenizer, feature_extractor, image_processor のどれか) */
 export interface PretrainedSource {
   model: string
   revision?: string | null
@@ -205,17 +207,17 @@ export interface DemandWidth {
   problem?: string | null
 }
 
-/** 数値の配列のデータセットの形と, 形に合う雛形 (ML-Quest の array_model_example と ML-ModelControl の array_values が決める) */
+/** 数値の配列のデータセットの形と, 形に合うテンプレート (ML-Quest の array_model_example と ML-ModelControl の array_values が決める) */
 export interface ArrayFit {
   /** 1 件の入力の形 (チャンネル, 空間...) */
   input_shape: number[]
   /** 1 件の正解の形 (チャンネル, 空間...) */
   target_shape: number[]
-  /** 形に合う雛形 (合うものが無ければ無い) */
+  /** 形に合うテンプレート (合うものが無ければ無い) */
   example?: string | null
-  /** 雛形の引数の名前ごとの, 形から求めた値 (雛形が無いか, 値を求められなければ無い) */
+  /** テンプレートの引数の名前ごとの, 形から求めた値 (テンプレートが無いか, 値を求められなければ無い) */
   values?: Record<string, number> | null
-  /** 形に合う雛形が無い理由か, 値を求められなかった理由の案内 */
+  /** 形に合うテンプレートが無い理由か, 値を求められなかった理由の案内 */
   note?: string | null
 }
 
@@ -232,7 +234,7 @@ export interface DatasetInfo {
   target_tokenizer?: PretrainedSource | null
   /** 出す値の数 (正解が文なら, 1 つの位置に出す値の数の語彙の数) */
   outputs?: number | null
-  /** 正解が数値の配列のデータセットの, 入力と正解の形と, 形に合う雛形の引数の値 (他は無い) */
+  /** 正解が数値の配列のデータセットの, 入力と正解の形と, 形に合うテンプレートの引数の値 (他は無い) */
   array?: ArrayFit | null
   /** 表の生成の問題の設定で, 入力と出力の幅にした符号化した行の幅 (他は無い) */
   table?: TableWidth | null
@@ -248,7 +250,7 @@ export interface DatasetInfo {
   price?: PriceWidth | null
   /** 需要の記録のデータセットで, 入力 x の幅にした学習に使う列の数, 数えない列と学ぶ水準 (他は無い) */
   demand?: DemandWidth | null
-  /** 問題の設定の作り方が既製の重みを元に学ぶ (頭だけ, 一部, 全体の微調整) なら, 作り方の値と名前 (他は無い) */
+  /** 問題の設定の作り方が学習済みの重みを元に学ぶ (頭だけ, 一部, 全体の微調整) なら, 作り方の値と名前 (他は無い) */
   based?: { value: string; label: string; text_example?: string | null } | null
   /** 問題の設定で選んだ, 元にする公開のモデルと層 (記録が無いか, 使わない問題は無い) */
   base?: BaseLayer | null
@@ -271,7 +273,7 @@ export interface DatasetApplied {
 }
 
 /**
- * 雛形の書き換える場所 (API の TemplatePlace. 種類 input は入力の形の軸, param はノードの引数,
+ * テンプレートの書き換える場所 (API の TemplatePlace. 種類 input は入力の形の軸, param はノードの引数,
  * shape はノードの引数 shape の要素, item はノードの引数の並びの 1 つの要素で鍵は [引数の名前, 番号])
  */
 export interface TemplatePlace {
@@ -282,13 +284,13 @@ export interface TemplatePlace {
   scale: number
 }
 
-/** 雛形のままの定義の雛形と, 書き換える引数ごとの今の値と場所 (API の TemplateMatch) */
+/** テンプレートのままの定義のテンプレートと, 書き換える引数ごとの今の値と場所 (API の TemplateMatch) */
 export interface TemplateMatch {
   name: string
   args: { name: string; value: number; places: TemplatePlace[] }[]
 }
 
-/** 雛形を書き換えた結果 (spec は書き換えた定義. args は渡した引数ごとの前と後の値と場所. notes は値を決めなかった通知) */
+/** テンプレートを書き換えた結果 (spec は書き換えた定義. args は渡した引数ごとの前と後の値と場所. notes は値を決めなかった通知) */
 export interface TemplateApplied {
   name: string
   spec: Spec
@@ -296,29 +298,29 @@ export interface TemplateApplied {
   notes?: string[]
 }
 
-/** データセットから決めた雛形の引数の値と, 決めなかった引数の通知 */
+/** データセットから決めたテンプレートの引数の値と, 決めなかった引数の通知 */
 export interface TemplateValues {
   values: Record<string, number>
   notes: string[]
 }
 
-/** 雛形の, データセットの出す値の数にする引数 (入力の形の軸に書く引数は, 入力の大きさで決める) */
+/** テンプレートの, データセットの出す値の数にする引数 (入力の形の軸に書く引数は, 入力の大きさで決める) */
 const OUTPUT_ARGS: Record<string, string> = {
   unet_segmentation: 'classes',
   point_cloud_predictor: 'points_out',
   point_cloud_classifier: 'classes',
 }
 
-/** 雛形の, 学ぶ分位点の水準の数にする引数 */
+/** テンプレートの, 学ぶ分位点の水準の数にする引数 */
 const LEVELS_ARGS: Record<string, string> = { tabular_demand: 'levels' }
 
-/** 雛形の, データの幅でない入力の軸の引数 (GAN の生成器の雑音の幅. データセットから決めない) */
+/** テンプレートの, データの幅でない入力の軸の引数 (GAN の生成器の雑音の幅. データセットから決めない) */
 const NOT_DATA_ARGS: Record<string, string[]> = { gan_generator: ['noise'] }
 
-/** 雛形の, データセットの 1 行の幅 (2 次元の入力 1 つの 2 番目の大きさ) にする, 入力の軸でない引数 */
+/** テンプレートの, データセットの 1 行の幅 (2 次元の入力 1 つの 2 番目の大きさ) にする, 入力の軸でない引数 */
 const ROW_WIDTH_ARGS: Record<string, string> = { gan_generator: 'features' }
 
-/** データセットの出す値の数を使わない雛形と, 出力の大きさの決まり */
+/** データセットの出す値の数を使わないテンプレートと, 出力の大きさの決まり */
 const OUTPUT_RULES: Record<string, string> = {
   vae: '出力 recon は入力と同じ幅で、mu と logvar は潜在の幅',
   tabular_autoencoder: '出力 recon は入力を作り直すので入力と同じ幅',
@@ -333,7 +335,7 @@ const OUTPUT_RULES: Record<string, string> = {
 const GROUP_OUTPUT_NOTE =
   '出力 embedding は埋め込みの幅 (定義で決める) で、similarity は行どうしの類似度の表なので、出力の大きさは変えていません。'
 
-/** 雛形の引数の名前の表 (ML-ModelControl の ARG_NAMES を /api/names の args で受け取る) */
+/** テンプレートの引数の名前の表 (ML-ModelControl の ARG_NAMES を /api/names の args で受け取る) */
 export type ArgNames = Readonly<Record<string, string>>
 
 /** 通知に出す引数の名前と意味 (名前の表に無い引数は名前だけ) */
@@ -374,11 +376,11 @@ export function contractInputs(info: DatasetInfo): DatasetInfo {
 }
 
 /**
- * 雛形の書き換える引数の値をデータセットから決める
+ * テンプレートの書き換える引数の値をデータセットから決める
  *
  * 入力の形の軸に書く引数は, 同じ名前のデータセットの入力 (定義の入力とデータセットの入力が
  * 1 つずつなら名前の違う入力) のその軸の大きさ (データセットで決まらない軸と, 次元の数が
- * 雛形の入力と違う入力からは決めない). GAN の生成器の雑音の幅 (noise) はデータの幅でないので
+ * テンプレートの入力と違う入力からは決めない). GAN の生成器の雑音の幅 (noise) はデータの幅でないので
  * 決めず, 出す 1 行の幅 (features) をデータセットの 2 次元の入力 1 つの幅にする.
  * unet_segmentation と point_cloud_classifier の classes, point_cloud_predictor の points_out は
  * 出す値の数,
@@ -399,8 +401,8 @@ export function templateValues(
     info.inputs.length === 1 && Object.keys(spec.inputs).length === 1 ? info.inputs[0]! : null
   const positive = (size: unknown): size is number =>
     typeof size === 'number' && Number.isInteger(size) && size > 0
-  // 数値の配列のデータセットは, 形に合う雛形の引数を ML-ModelControl の array_values が求めた値にする
-  // (計算はここに写さない). 形に合わない雛形は, 引数を今の値のままにする
+  // 数値の配列のデータセットは, 形に合うテンプレートの引数を ML-ModelControl の array_values が求めた値にする
+  // (計算はここに写さない). 形に合わないテンプレートは, 引数を今の値のままにする
   if (info.array) {
     const { example, values: sized, note } = info.array
     if (example === match.name && sized) {
@@ -409,8 +411,8 @@ export function templateValues(
     }
     notes.push(
       example && example !== match.name
-        ? `データセットの配列の形に合う雛形は ${example} なので、雛形 ${match.name} の引数は今の値のままです。`
-        : `${note ?? ''}雛形 ${match.name} の引数は今の値のままです。`,
+        ? `データセットの配列の形に合うテンプレートは ${example} なので、テンプレート ${match.name} の引数は今の値のままです。`
+        : `${note ?? ''}テンプレート ${match.name} の引数は今の値のままです。`,
     )
     return { values, notes }
   }
@@ -418,7 +420,7 @@ export function templateValues(
     const place = arg.places.find((found) => found.kind === 'input')
     if (NOT_DATA_ARGS[match.name]?.includes(arg.name)) {
       notes.push(
-        `雛形の引数 ${argText(arg.name, argNames)} はデータの幅でないので、データセットから決めずに今の ${arg.value} のままです。`,
+        `テンプレートの引数 ${argText(arg.name, argNames)} はデータの幅でないので、データセットから決めずに今の ${arg.value} のままです。`,
       )
       continue
     }
@@ -428,8 +430,8 @@ export function templateValues(
       const rank = spec.inputs[place.owner]?.shape?.length
       if (item && rank !== undefined && item.shape.length !== rank) {
         notes.push(
-          `データセットの入力 ${item.name} ${shapeText(item.shape)} は雛形の入力 ${place.owner} と次元の数が違うので、` +
-            `雛形の引数 ${argText(arg.name, argNames)} は今の ${arg.value} のままです。`,
+          `データセットの入力 ${item.name} ${shapeText(item.shape)} はテンプレートの入力 ${place.owner} と次元の数が違うので、` +
+            `テンプレートの引数 ${argText(arg.name, argNames)} は今の ${arg.value} のままです。`,
         )
         continue
       }
@@ -442,7 +444,7 @@ export function templateValues(
       if (row && row.shape.length === 2 && positive(row.shape[1])) values[arg.name] = row.shape[1]
       else {
         notes.push(
-          `データセットの入力が 2 次元の 1 つでないので、雛形の引数 ${argText(arg.name, argNames)} は今の ${arg.value} のままです。`,
+          `データセットの入力が 2 次元の 1 つでないので、テンプレートの引数 ${argText(arg.name, argNames)} は今の ${arg.value} のままです。`,
         )
       }
     }
@@ -455,7 +457,7 @@ export function templateValues(
   return { values, notes }
 }
 
-/** 定義の名前を除いて同じ定義か (雛形の書き換えに送った定義と, 入れるときの定義を照らす) */
+/** 定義の名前を除いて同じ定義か (テンプレートの書き換えに送った定義と, 入れるときの定義を照らす) */
 export function sameDefinition(first: Spec, second: Spec): boolean {
   return JSON.stringify({ ...first, name: '' }) === JSON.stringify({ ...second, name: '' })
 }
@@ -476,7 +478,7 @@ export function fillableExample(example: OpenedExample | null, current: Spec): S
   return example.spec
 }
 
-/** 雛形の書き換えた場所を読み上げやすい文字にする */
+/** テンプレートの書き換えた場所を読み上げやすい文字にする */
 function placeText(place: TemplatePlace): string {
   const times = place.scale > 1 ? ` (× ${place.scale})` : ''
   if (Array.isArray(place.key)) {
@@ -491,10 +493,10 @@ function placeText(place: TemplatePlace): string {
   return `${place.owner} の ${String(place.key)}${times}`
 }
 
-/** 雛形を書き換えた通知 (書き換えたことと, 渡した引数ごとの前と後の値と場所. 決まらなかった値と変えない出力の通知) */
+/** テンプレートを書き換えた通知 (書き換えたことと, 渡した引数ごとの前と後の値と場所. 決まらなかった値と変えない出力の通知) */
 function templateNotes(template: TemplateApplied, info: DatasetInfo, argNames: ArgNames): string[] {
   const notes = [
-    `定義が雛形 ${template.name} のままなので、データに合わせる引数を雛形の書き換え ` +
+    `定義がテンプレート ${template.name} のままなので、データに合わせる引数をテンプレートの書き換え ` +
       '(adapt_example) で書き換えました。関わるノードの引数と入力の形をそろえています。',
   ]
   const given = new Set(template.args.map((arg) => arg.name))
@@ -508,16 +510,16 @@ function templateNotes(template: TemplateApplied, info: DatasetInfo, argNames: A
       const output = Object.keys(template.spec.outputs).join('、')
       notes.push(
         arg.before === arg.after
-          ? `出力 ${output} の値の数は、${reason} のままです (雛形の引数 ${arg.name}: ${places})。`
+          ? `出力 ${output} の値の数は、${reason} のままです (テンプレートの引数 ${arg.name}: ${places})。`
           : `出力 ${output} の値の数を、${reason} にしました ` +
-              `(雛形の引数 ${arg.name} を ${arg.before} から ${arg.after} に: ${places})。`,
+              `(テンプレートの引数 ${arg.name} を ${arg.before} から ${arg.after} に: ${places})。`,
       )
       continue
     }
     notes.push(
       arg.before === arg.after
-        ? `雛形の引数 ${argText(arg.name, argNames)} は ${arg.after} のままです (${places})。`
-        : `雛形の引数 ${argText(arg.name, argNames)} を ${arg.before} から ${arg.after} にしました (${places})。`,
+        ? `テンプレートの引数 ${argText(arg.name, argNames)} は ${arg.after} のままです (${places})。`
+        : `テンプレートの引数 ${argText(arg.name, argNames)} を ${arg.before} から ${arg.after} にしました (${places})。`,
     )
   }
   notes.push(...(template.notes ?? []))
@@ -533,10 +535,10 @@ function templateNotes(template: TemplateApplied, info: DatasetInfo, argNames: A
   if (outputArg && !given.has(outputArg)) {
     notes.push('タスクを決めていないデータセットなので、出力の大きさは変えていません。')
   }
-  // 雛形の決まりのまま変えない出力
+  // テンプレートの決まりのまま変えない出力
   if (info.price) {
     notes.push(
-      '出力の値の数は変えていません (販売数の予測は 1 行に 1 つの値なので、雛形の 1 のまま使います)。',
+      '出力の値の数は変えていません (販売数の予測は 1 行に 1 つの値なので、テンプレートの 1 のまま使います)。',
     )
   } else if (info.rank) {
     notes.push(
@@ -547,7 +549,7 @@ function templateNotes(template: TemplateApplied, info: DatasetInfo, argNames: A
   } else if (info.uplift) {
     const outputs = Object.keys(template.spec.outputs)
     notes.push(
-      `出力 ${outputs.join(' と ')} の値の数は雛形の 1 のままです。` +
+      `出力 ${outputs.join(' と ')} の値の数はテンプレートの 1 のままです。` +
         (outputs.length > 1
           ? '効果の見積もりの 2 つの出力は、どちらも 1 行に 1 つの値を出します。'
           : '結果の予測は 1 行に 1 つの値を出します。'),
@@ -561,7 +563,7 @@ function templateNotes(template: TemplateApplied, info: DatasetInfo, argNames: A
     // 表の生成と異常の検知は, 出す値の数が入力の幅と同じで, 初めの通知に決め方を出す
     notes.push(
       `データセットが決める出力の値の数 ${info.outputs} は使っていません。` +
-        `雛形 ${template.name} の出力の大きさは、雛形の決まりに従います。${OUTPUT_RULES[template.name]}。`,
+        `テンプレート ${template.name} の出力の大きさは、テンプレートの決まりに従います。${OUTPUT_RULES[template.name]}。`,
     )
   }
   return notes
@@ -822,7 +824,7 @@ function levelsOrigin(demand: DemandWidth): string {
   return demand.problem ? `問題 ${demand.problem} の水準` : '問題の水準'
 }
 
-/** 需要の予測と発注の出力のつなぎ元からさかのぼる, 形を変えない部品 (雛形 tabular_demand の softplus と累積和) */
+/** 需要の予測と発注の出力のつなぎ元からさかのぼる, 形を変えない部品 (テンプレート tabular_demand の softplus と累積和) */
 const KEEP_SHAPE_UNITS = new Set(['nn.Softplus', 'op.CumSum'])
 
 /**
@@ -897,11 +899,11 @@ function pretrainedSource(item: DatasetInput): PretrainedSource | null {
   return item.tokenizer ?? item.feature_extractor ?? item.image_processor ?? null
 }
 
-/** 部品の中で行うことのある, 既製のモデルの前処理 (データセットの入力の項目) */
+/** 部品の中で行うことのある, 学習済みのモデルの前処理 (データセットの入力の項目) */
 type InnerStep = 'feature_extractor' | 'image_processor'
 
 /**
- * 既製のモデルの前処理を中で行う部品から, 同じ前処理をかけるレシピの手順への表. バックエンドの
+ * 学習済みのモデルの前処理を中で行う部品から, 同じ前処理をかけるレシピの手順への表. バックエンドの
  * project.py の INNER_STEPS と同じにする
  */
 const INNER_STEPS: ReadonlyMap<string, InnerStep> = new Map([
@@ -954,7 +956,7 @@ export function repeatedStepNotes(
 }
 
 /**
- * 既製の重みを名前とリビジョンで読むノード 1 つの model_name と revision を, データセットの
+ * 学習済みの重みを名前とリビジョンで読むノード 1 つの model_name と revision を, データセットの
  * 前処理 1 つのモデルの名前とリビジョンにそろえる. 前処理がリビジョンを持たない (既定の
  * リビジョンで読んだ) ときは, 部品のリビジョンも部品の既定に戻す (前の定義の別のリビジョンが
  * 残ると, 前処理と重みが合わなくなるため)
@@ -1000,7 +1002,7 @@ function fillNode(
 }
 
 /**
- * 前処理をかけた入力の値をそのまま読む既製のモデルのノード (model_name を持つ部品) と, その前処理.
+ * 前処理をかけた入力の値をそのまま読む学習済みのモデルのノード (model_name を持つ部品) と, その前処理.
  * 文の番号とマスクを重ねる部品などを通ったつながりもたどる (inputReaders). 同じ前処理を中で行う
  * 部品は, 名前をそろえても使えないので含めない (repeatedStepNotes で書き出し直す案内を出す)
  *
@@ -1034,7 +1036,7 @@ function nodeSources(
 }
 
 /**
- * 後ろの部品の幅を合わせる元の, 既製のモデルのノードの名前 (前処理をかけた入力を読むものと,
+ * 後ろの部品の幅を合わせる元の, 学習済みのモデルのノードの名前 (前処理をかけた入力を読むものと,
  * 問題の設定で選んだモデルと層を入れるもの)
  *
  * @param spec - 入力を入れた後の定義
@@ -1053,7 +1055,7 @@ export function pretrainedBodies(
 /**
  * 問題の設定で選んだモデルと層が, 今の定義に入っていないときの通知 (選んでいないか, 入っていれば null)
  *
- * @param opened - 開いた雛形の定義 (雛形から始めていなければ null)
+ * @param opened - 開いたテンプレートの定義 (テンプレートから始めていなければ null)
  */
 export function baseDifference(
   spec: Spec,
@@ -1065,7 +1067,7 @@ export function baseDifference(
   return baseNotice(spec, info.base, nodeSources(spec, info, units), units, opened)
 }
 
-/** 既製のモデルの出力の形が分からず, 後ろの部品の幅を合わせられなかったときの通知 */
+/** 学習済みのモデルの出力の形が分からず, 後ろの部品の幅を合わせられなかったときの通知 */
 export function unknownWidthNote(node: string): string {
   return (
     `${node} の出力の形が分からないので、後ろの部品の幅 (num_features と in_features) が、` +
@@ -1075,7 +1077,7 @@ export function unknownWidthNote(node: string): string {
 }
 
 /**
- * 既製の重みを読むノードの model_name と revision を, データセットの前処理のモデルの名前と
+ * 学習済みの重みを読むノードの model_name と revision を, データセットの前処理のモデルの名前と
  * リビジョンにそろえる. 前処理は同じモデルの同じリビジョンの重みとしか合わず, 違うとエラーに
  * ならずに予測だけが悪くなるため. 入力にかけた前処理 (tokenizer, feature extractor,
  * 画像の前処理器) はその入力の値をそのまま読むノードに, 正解の文を番号にした tokenizer は定義の lengths でない最初の
@@ -1137,10 +1139,10 @@ function fillPretrained(
  * 決まらない次元は定義の値のまま). 入力に直につながる in_features の引数は
  * 入力の最後の次元, in_channels の引数は 3 次元以上の入力の 2 番目の次元
  * (チャンネル), num_embeddings の引数は文の語の番号の入力の語彙の大きさにする.
- * 問題の設定で選んだ公開のモデルと層 (info.base) は, 開いた雛形 (opened) のままのノードに入れる
- * (入れずに違うままのときの通知は baseDifference). 既製のモデルの前処理 (tokenizer, feature extractor,
+ * 問題の設定で選んだ公開のモデルと層 (info.base) は, 開いたテンプレート (opened) のままのノードに入れる
+ * (入れずに違うままのときの通知は baseDifference). 学習済みのモデルの前処理 (tokenizer, feature extractor,
  * 画像の前処理器) をかけた入力の値をそのまま読む model_name と revision の引数は, 前処理のモデルの
- * 名前とリビジョンにする. その後ろの幅の引数は, 形の推定の結果 (inferred) があれば既製のモデルの
+ * 名前とリビジョンにする. その後ろの幅の引数は, 形の推定の結果 (inferred) があれば学習済みのモデルの
  * 出力に合わせる. 選んだ層を入れるノードの出力の形が分からなければ, 幅を確かめていないことを知らせる.
  * 3 チャンネルでない画像の入力に直につながる tv.Model には, RGB への変換を足す案内を出す.
  * 出す値の数: 部品の無い定義で入力が 2 次元なら全結合の head を置いて出力に
@@ -1161,13 +1163,13 @@ function fillPretrained(
  * 出力が 2 つ以上 (T-learner の treated と control) なら, それぞれのつなぎ元の
  * out_features を出す値の数にする. 価格の最適化のデータセット (info.price) では,
  * 入力の幅が特徴の列と値段の列の数なので, その決め方を初めに知らせ, 出力の値の数は
- * 変えない (売れた数の予測は常に 1 つの値で, 雛形 tabular_price の 1 のまま使うため).
+ * 変えない (売れた数の予測は常に 1 つの値で, テンプレート tabular_price の 1 のまま使うため).
  * 需要の記録のデータセット (info.demand) では, 入力の幅が学習に使う列の数なので, その決め方と
  * 水準の決め方の通知を初めに知らせ, 出力の値の数を学ぶ分位点の水準の数にする (出力の
  * つなぎ元から, 形を変えない softplus と累積和をさかのぼった out_features. 水準が分からなければ
  * 変えない).
  * 入力の形は, 骨組みの約束の入力の offset を最後の次元に足した形にする (contractInputs).
- * 雛形のままの定義 (template. バックエンドが ML-ModelControl の adapt_example で書き換えた結果)
+ * テンプレートのままの定義 (template. バックエンドが ML-ModelControl の adapt_example で書き換えた結果)
  * では, 書き換えた定義に入力を同じ決まりで入れ, 入力に直につながる引数と出す値の数をノードを
  * たどって決めずに, 書き換えた引数の前と後の値と場所を知らせる
  */
@@ -1185,7 +1187,7 @@ export function applyDatasetInputs(
   if (given.anomaly?.score === 'distance') {
     return { spec, notes: [anomalyDistanceNote(given.anomaly)] }
   }
-  // 雛形のままの定義は, 雛形の入力と同じ名前のデータセットの入力だけを入れる (雛形の入力の
+  // テンプレートのままの定義は, テンプレートの入力と同じ名前のデータセットの入力だけを入れる (テンプレートの入力の
   // 名前は学習のスクリプトとの約束なので変えない)
   const skipped = template
     ? given.inputs.filter((item) => !(item.name in template.spec.inputs))
@@ -1220,14 +1222,14 @@ export function applyDatasetInputs(
     return { spec, notes }
   }
   const names = info.inputs.map((item) => item.name)
-  // 雛形のままの定義は, ML-ModelControl で書き換えた定義から始める
+  // テンプレートのままの定義は, ML-ModelControl で書き換えた定義から始める
   if (template) {
     next = template.spec
     for (const item of skipped) {
       notes.push(
-        `データセットの入力 ${item.name} は雛形 ${template.name} の入力 ` +
+        `データセットの入力 ${item.name} はテンプレート ${template.name} の入力 ` +
           `(${Object.keys(template.spec.inputs).join('、')}) と名前が違うので、定義に入れていません ` +
-          '(雛形の入力の名前は学習のスクリプトとの約束なので変えません)。',
+          '(テンプレートの入力の名前は学習のスクリプトとの約束なので変えません)。',
       )
     }
   }
@@ -1284,7 +1286,7 @@ export function applyDatasetInputs(
   })
   next = { ...next, inputs }
 
-  // 雛形のままの定義は, ノードをたどって引数を決めない (ML-ModelControl で書き換え済み)
+  // テンプレートのままの定義は, ノードをたどって引数を決めない (ML-ModelControl で書き換え済み)
   if (template)
     return { spec: next, notes: [...notes, ...templateNotes(template, given, argNames)] }
 
@@ -1313,7 +1315,7 @@ export function applyDatasetInputs(
       nodes[wire.target] = { ...current, params: { ...current.params, [param]: size } }
       notes.push(`${wire.target} の ${param} を ${size} にしました。`)
     }
-    // 既製のモデル (tv.Model) は 3 チャンネルの画像だけを読み, チャンネルの引数を持たない
+    // 学習済みのモデル (tv.Model) は 3 チャンネルの画像だけを読み, チャンネルの引数を持たない
     if (shape.length === 4 && node.unit === TV_MODEL_UNIT && shape[1] !== 3) {
       notes.push(tvChannelsNote(wire.target, wire.source, shape[1]!))
     }
@@ -1356,8 +1358,8 @@ export function applyDatasetInputs(
   const first = info.inputs[0]!
   const outputNames = Object.keys(next.outputs)
   if (Object.keys(next.nodes).length === 0 && outputNames.length === 0) {
-    // 文の入力 (単語の番号) は全結合では読めず学習で止まるので, head を置かずに雛形へ案内する.
-    // 作り方が既製の重みを元に学ぶなら, 一から学習の雛形は合わないので, 文を既製のモデルの
+    // 文の入力 (単語の番号) は全結合では読めず学習で止まるので, head を置かずにテンプレートへ案内する.
+    // 作り方が学習済みの重みを元に学ぶなら, 一から学習のテンプレートは合わないので, 文を学習済みのモデルの
     // tokenizer で書き出し直す案内にする
     if (typeof first.vocabulary === 'number') {
       if (info.based) {
@@ -1367,7 +1369,7 @@ export function applyDatasetInputs(
       notes.push(TEXT_HEAD_NOTE)
       return { spec: next, notes }
     }
-    // 既製のモデルの tokenizer で番号にした文も全結合では読めないので, head を置かない
+    // 学習済みのモデルの tokenizer で番号にした文も全結合では読めないので, head を置かない
     if (first.tokenizer) {
       notes.push(
         pretrainedTextNote(
@@ -1409,7 +1411,7 @@ export function applyDatasetInputs(
   // 価格の最適化の売れた数の予測の値の数 (常に 1 つなので変えない)
   if (info.price) {
     notes.push(
-      '出力の値の数は変えていません (販売数の予測は 1 行に 1 つの値なので、雛形の 1 のまま使います)。',
+      '出力の値の数は変えていません (販売数の予測は 1 行に 1 つの値なので、テンプレートの 1 のまま使います)。',
     )
     return { spec: next, notes }
   }
@@ -1461,9 +1463,9 @@ export function applyDatasetInputs(
     last &&
     hasParam(units, last.unit, 'model_name')
   ) {
-    // 既製のモデルの頭をそのまま使う定義は, 語彙の数をモデルが決める (引数では変えない)
+    // 学習済みのモデルの頭をそのまま使う定義は, 語彙の数をモデルが決める (引数では変えない)
     notes.push(
-      `出力 ${outputNames[0]!} の語彙の数は、既製のモデルを読む ${source} が決めます。` +
+      `出力 ${outputNames[0]!} の語彙の数は、学習済みのモデルを読む ${source} が決めます。` +
         `正解の文の語彙の数 ${outputs} と同じかは、問題を選んで保存するときに確かめます。`,
     )
   } else {
@@ -1476,14 +1478,14 @@ export function applyDatasetInputs(
   return { spec: next, notes }
 }
 
-/** 数値の配列の出力の形を伝える文 (雛形を使わない定義に出す. 形に合う雛形か, それが無い理由も添える) */
+/** 数値の配列の出力の形を伝える文 (テンプレートを使わない定義に出す. 形に合うテンプレートか, それが無い理由も添える) */
 function arrayNotes(array: ArrayFit): string[] {
   const notes = [
     `正解の配列は 1 件が ${shapeText(array.target_shape)} (チャンネル数 ${array.target_shape[0]}) の形です。` +
       '出力の形は、件数の次元の後ろにこの形を続けたものにしてください。',
   ]
   if (array.note) notes.push(array.note)
-  else if (array.example) notes.push(`この形に合う雛形は ${array.example} です。`)
+  else if (array.example) notes.push(`この形に合うテンプレートは ${array.example} です。`)
   return notes
 }
 

@@ -71,10 +71,10 @@ function remember(key: string, value: string): void {
 }
 
 /**
- * データセットを入れる前の準備: 読んだときの定義 (入れる前に今の定義と照らすため), 雛形のままの
- * 定義を書き換えた結果 (雛形でなければ null), 雛形を照らせなかった通知と, 通知に出す雛形の引数の
+ * データセットを入れる前の準備: 読んだときの定義 (入れる前に今の定義と照らすため), テンプレートのままの
+ * 定義を書き換えた結果 (テンプレートでなければ null), テンプレートを照らせなかった通知と, 通知に出すテンプレートの引数の
  * 名前の表 (読んだときに読めた表. 定義に入れる通知も同じ表で作り, 名前の有無が混ざらないように),
- * 既製のモデルの出力の幅を知るための形の推定の結果 (要らないか, 推定できなければ null)
+ * 学習済みのモデルの出力の幅を知るための形の推定の結果 (要らないか, 推定できなければ null)
  */
 export type DatasetTemplate = {
   base: Spec
@@ -95,9 +95,9 @@ export type DatasetApplied = {
 }
 
 /**
- * 定義が書き換えられる雛形のままなら, データセットから決めた引数で ML-ModelControl の
- * adapt_example に書き換えさせる (雛形でないか, 距離に基づく度合いで定義が要らなければ applied は
- * null). 照らすか書き換えるのに失敗した場合も, 雛形でない定義の決め方で入れられるよう applied を
+ * 定義が書き換えられるテンプレートのままなら, データセットから決めた引数で ML-ModelControl の
+ * adapt_example に書き換えさせる (テンプレートでないか, 距離に基づく度合いで定義が要らなければ applied は
+ * null). 照らすか書き換えるのに失敗した場合も, テンプレートでない定義の決め方で入れられるよう applied を
  * null にして理由を知らせる (データセットを読んだ結果を捨てないため)
  */
 async function adaptToDataset(
@@ -125,7 +125,7 @@ async function adaptToDataset(
       base: spec,
       applied: null,
       notes: [
-        `雛形のままかを確認できなかったので、雛形でない定義の決め方で入れました (${withoutEnd(reason)})。`,
+        `テンプレートのままかを確認できなかったので、テンプレートでない定義の決め方で入れました (${withoutEnd(reason)})。`,
       ],
       argNames,
     }
@@ -133,8 +133,8 @@ async function adaptToDataset(
 }
 
 /**
- * 既製のモデルの名前と層を, 前処理と問題の設定で選んだものにそろえた定義の形を推定する (後ろの
- * 部品の幅を, 既製のモデルの出力に合わせるため). そろえる既製のモデルが無いか, 確認に失敗したら null
+ * 学習済みのモデルの名前と層を, 前処理と問題の設定で選んだものにそろえた定義の形を推定する (後ろの
+ * 部品の幅を, 学習済みのモデルの出力に合わせるため). そろえる学習済みのモデルが無いか, 確認に失敗したら null
  */
 async function inferBodies(
   api: Api,
@@ -253,9 +253,9 @@ function BaseWarning({
   onTemplate,
 }: {
   notice: BaseNotice
-  /** 役割に合う雛形の名前 (無ければ null) */
+  /** 役割に合うテンプレートの名前 (無ければ null) */
   example: string | null
-  /** 雛形を読んでいる間 (押し直しを止める) */
+  /** テンプレートを読んでいる間 (押し直しを止める) */
   opening: boolean
   onTemplate: () => void
 }) {
@@ -263,7 +263,7 @@ function BaseWarning({
     <StepWarning label="問題の設定で選んだモデルと層" badge="選んだ層と違う" text={notice.text}>
       {notice.restart && example !== null && (
         <Button disabled={opening} onClick={onTemplate}>
-          {opening ? '開いています…' : `雛形 ${example} から始める`}
+          {opening ? '開いています…' : `テンプレート ${example} から始める`}
         </Button>
       )}
     </StepWarning>
@@ -386,7 +386,7 @@ function StoredProblems({
       <section aria-labelledby={titleId} className="mt-2 space-y-2">
         <p className="text-[13px] text-ink-3">
           {STAGE_NAMES.problem}
-          の段階で、学習のプロジェクトを書き出した問題を選べます。選ぶと、記録のデータセットと保存先を下の欄に入れます。役割に合う雛形は、新しく始めるときに開きます。
+          の段階で、学習のプロジェクトを書き出した問題を選べます。選ぶと、記録のデータセットと保存先を下の欄に入れます。役割に合うテンプレートは、新しく始めるときに開きます。
         </p>
         {problems.isPending && <Spinner />}
         {problems.error && <ErrorBox error={problems.error} />}
@@ -435,7 +435,7 @@ function StoredProblems({
                     )}
                     {item.usable && item.example && (
                       <span className="block text-xs text-ink-2">
-                        雛形: <span className="font-mono">{item.example}</span>
+                        テンプレート: <span className="font-mono">{item.example}</span>
                       </span>
                     )}
                     {item.usable && !item.dataset && (
@@ -622,19 +622,19 @@ function DatasetSection({
   warnings: ReactNode
   /** 開いた同梱の例の定義 (選んだモデルと層を入れる先. 無ければ null) */
   opened: Spec | null
-  /** 入れる先の本体の定義 (雛形のままかを照らす) */
+  /** 入れる先の本体の定義 (テンプレートのままかを照らす) */
   spec: Spec
-  /** 部品の一覧 (既製のモデルのノードと, 後ろの部品を見分けるため) */
+  /** 部品の一覧 (学習済みのモデルのノードと, 後ろの部品を見分けるため) */
   units: Map<string, UnitSpec>
   /** 選べない理由 (部分モデルを編集している間. 選べる場合は null) */
   disabled: string | null
-  /** 終わるのを待つ理由 (保存先の確認と雛形の読み込みの間. 先に作ると, 後から開いた雛形で消えるため. 待たないなら null) */
+  /** 終わるのを待つ理由 (保存先の確認とテンプレートの読み込みの間. 先に作ると, 後から開いたテンプレートで消えるため. 待たないなら null) */
   waiting: string | null
   /** 学習のスクリプトが読むデータセットの場所 (問題の設定の記録か, 無ければ config の data.dataset. この欄に打つ前か, 一覧から問題の設定を選んだ場合に入れる) */
   suggested: Suggestion | null
   /** 最後に保存先を確かめた問題の設定のファイル (表の生成なら幅を符号化した行の幅に, 並べるなら入力の大きさを学習用のユーザーとアイテムの数に, 異常の検知なら度合いの決め方を, 効果を見積もるならデータセットの説明に無い処置の列と行の id の列の名前を, 価格の最適化ならデータセットの説明に無い値段, 原価, 商品の id と行の id の列の名前を, 需要の予測と発注なら出力の値の数にする学ぶ分位点の水準を読むため. 無ければ null) */
   problem: string | null
-  /** 読んだ結果 (と雛形のままの定義を書き換えた結果) を定義に入れ, 知らせる文と入れたかを返す */
+  /** 読んだ結果 (とテンプレートのままの定義を書き換えた結果) を定義に入れ, 知らせる文と入れたかを返す */
   onApply: (info: DatasetInputs, template: DatasetTemplate) => DatasetApplied
 }) {
   const api = useApi()
@@ -671,7 +671,7 @@ function DatasetSection({
   const read = useMutation({
     mutationFn: async ({ target, from }: { target: string; from: string | null }) => {
       const info = await api.datasetInputs(target, from)
-      // 通知に出す雛形の引数の名前 (読めなければ引数の名前だけで通知する)
+      // 通知に出すテンプレートの引数の名前 (読めなければ引数の名前だけで通知する)
       const names = await queryClient
         .fetchQuery({ queryKey: ['names'], queryFn: api.names, staleTime: Infinity })
         .catch(() => null)
@@ -792,7 +792,7 @@ function DatasetSection({
           があるもの）の絶対パスです。ランキングの問題では、学習のスクリプトが読む反応の表のファイルです。入力の名前、形、型と、出力の大きさを定義に入れます。元に戻すで戻せます。
         </p>
         <p>
-          作った入力と出力は、学習のプロジェクトに保存するまで、画面の定義にだけあります。済みかどうかは、今の定義の入力の形をデータセットと比べて決めます。保存する前に画面を開き直して雛形から始まった場合は、もう一度作ってください。
+          作った入力と出力は、学習のプロジェクトに保存するまで、画面の定義にだけあります。済みかどうかは、今の定義の入力の形をデータセットと比べて決めます。保存する前に画面を開き直してテンプレートから始まった場合は、もう一度作ってください。
         </p>
         {problem && (
           <div className="space-y-1">
@@ -835,7 +835,7 @@ function DatasetSection({
   )
 }
 
-/** 問題の設定の役割に合う雛形 (opened は開いたか) */
+/** 問題の設定の役割に合うテンプレート (opened は開いたか) */
 export type Template = {
   example: string
   problem: string | null
@@ -844,13 +844,13 @@ export type Template = {
 }
 
 /**
- * 確かめた雛形. 開かなかった理由の代わりに, 確かめた保存先のパス (`target`) と, そこに定義が
+ * 確かめたテンプレート. 開かなかった理由の代わりに, 確かめた保存先のパス (`target`) と, そこに定義が
  * あるかを持つ (確かめた保存先に書いたときだけ, 定義がある扱いにするため)
  */
 type FoundTemplate = Omit<Template, 'reason'> & { target: string; exists: boolean }
 
 /**
- * 問題の設定の役割に合う雛形 (ML-ModelControl の同梱の例) の通知. 開いていなければ「雛形を開く」を出す
+ * 問題の設定の役割に合うテンプレート (ML-ModelControl の同梱の例) の通知. 開いていなければ「テンプレートを開く」を出す
  */
 export function TemplateNote({
   template,
@@ -866,11 +866,11 @@ export function TemplateNote({
   number?: number
   /** 次に押す手順か (ボタンを緑にする) */
   primary?: boolean
-  /** 雛形を開くと部品の一覧を畳むか (ML-Studio で問題を選んでいるとき) */
+  /** テンプレートを開くと部品の一覧を畳むか (ML-Studio で問題を選んでいるとき) */
   folded?: boolean
-  /** 雛形を読んでいる間 (押し直しを止める) */
+  /** テンプレートを読んでいる間 (押し直しを止める) */
   opening: boolean
-  /** 雛形を読めなかったエラー */
+  /** テンプレートを読めなかったエラー */
   error: unknown
   onOpen: () => void
 }) {
@@ -884,24 +884,24 @@ export function TemplateNote({
         title={
           <>
             <LayoutTemplate size={14} className="text-accent" aria-hidden />
-            役割に合う雛形
+            役割に合うテンプレート
           </>
         }
         state={template.opened ? 'done' : primary ? 'next' : 'optional'}
       />
       <p role="status" className="text-[13px]">
         {template.opened
-          ? `${from}の役割に合う雛形 ${template.example} を開きました。入力と出力はデータセットから作れます。`
-          : `${from}の役割に合う雛形 ${template.example} があります。${template.reason ? `${withoutEnd(template.reason)}。` : '今は新しく始める定義なので、押すとそのまま開きます。'}`}
+          ? `${from}の役割に合うテンプレート ${template.example} を開きました。入力と出力はデータセットから作れます。`
+          : `${from}の役割に合うテンプレート ${template.example} があります。${template.reason ? `${withoutEnd(template.reason)}。` : '今は新しく始める定義なので、押すとそのまま開きます。'}`}
       </p>
       {template.opened && folded && (
         <p className="text-[13px] text-ink-2">
-          この雛形がおすすめの形なので、部品の一覧は畳みました。部品を足すときは、「調整する」を開き、キャンバスの左上の「部品の一覧を開く」で開きます。
+          このテンプレートがおすすめの形なので、部品の一覧は畳みました。部品を足すときは、「調整する」を開き、キャンバスの左上の「部品の一覧を開く」で開きます。
         </p>
       )}
       {!template.opened && (
         <Button variant={primary ? 'primary' : 'secondary'} disabled={opening} onClick={onOpen}>
-          {opening ? '開いています…' : `雛形 ${template.example} を開く`}
+          {opening ? '開いています…' : `テンプレート ${template.example} を開く`}
         </Button>
       )}
       {error ? <ErrorBox error={error} /> : null}
@@ -910,7 +910,7 @@ export function TemplateNote({
 }
 
 /**
- * 役割に合う雛形が無い理由の通知 (書き出した数値の配列のデータセットの形に合う雛形が無いとき. 理由と,
+ * 役割に合うテンプレートが無い理由の通知 (書き出した数値の配列のデータセットの形に合うテンプレートが無いとき. 理由と,
  * 自分で組めば使えることは ML-Quest の理由を使ってバックエンドが作る)
  */
 export function NoTemplateNote({ note }: { note: string }) {
@@ -922,7 +922,7 @@ export function NoTemplateNote({ note }: { note: string }) {
         title={
           <>
             <LayoutTemplate size={14} className="text-accent" aria-hidden />
-            役割に合う雛形
+            役割に合うテンプレート
           </>
         }
         state="blocked"
@@ -941,7 +941,7 @@ type Inherited = CarriedRead & { opened: boolean; target: string; exists: boolea
 const NOT_ASKED: CarriedRead = { carried: null, failure: null }
 
 /**
- * 前の問題で選んだモデルの定義の通知. 引き継いだ定義は雛形の代わりに開き, 引き継がなかったときは
+ * 前の問題で選んだモデルの定義の通知. 引き継いだ定義はテンプレートの代わりに開き, 引き継がなかったときは
  * 理由を出す. 頼まれていない問題では何も出さない
  */
 export function CarriedNote({
@@ -962,7 +962,7 @@ export function CarriedNote({
   number?: number
   /** 次に押す手順か (ボタンを緑にする) */
   primary?: boolean
-  /** 雛形を読んでいる間 (押させない) */
+  /** テンプレートを読んでいる間 (押させない) */
   disabled?: boolean
   onOpen: () => void
 }) {
@@ -1003,7 +1003,7 @@ export function CarriedNote({
 
 /**
  * データセットに合わせた後に残った, モデルの中で合わない所と, 次の選び方 (その部品を直すか,
- * 雛形から始めるか)
+ * テンプレートから始めるか)
  */
 export function MisfitNote({
   misfits,
@@ -1013,9 +1013,9 @@ export function MisfitNote({
   onTemplate,
 }: {
   misfits: Misfit[]
-  /** 役割に合う雛形の名前 (無ければ null) */
+  /** 役割に合うテンプレートの名前 (無ければ null) */
   example: string | null
-  /** 雛形を読んでいる間 (押し直しを止める) */
+  /** テンプレートを読んでいる間 (押し直しを止める) */
   opening: boolean
   /** 合わない部品を「調整する」で開く (部品の決まらない所は null) */
   onFix: (id: string | null) => void
@@ -1041,7 +1041,7 @@ export function MisfitNote({
         <Badge tone="fail">学習は失敗</Badge>
       </div>
       <p role="alert">
-        入力と出力の大きさは今の問題のデータセットに合わせましたが、モデルの中に合わない所が残っています。直すか、雛形から始めるかを選んでください。
+        入力と出力の大きさは今の問題のデータセットに合わせましたが、モデルの中に合わない所が残っています。直すか、テンプレートから始めるかを選んでください。
       </p>
       <ul className="list-disc space-y-1 pl-5">
         {misfits.map((item) => (
@@ -1055,7 +1055,7 @@ export function MisfitNote({
         <Button onClick={() => onFix(misfits[0]?.id ?? null)}>「調整する」で直す</Button>
         {example !== null && (
           <Button disabled={opening} onClick={onTemplate}>
-            {opening ? '開いています…' : `雛形 ${example} から始める`}
+            {opening ? '開いています…' : `テンプレート ${example} から始める`}
           </Button>
         )}
       </div>
@@ -1091,7 +1091,7 @@ function targetSource(target: ProjectTarget): string {
 
 /**
  * プロジェクトに保存する要求 (saved は送る定義, accept は骨組みの約束かデータセットの形に合わなくても
- * 書くか, acceptPretrained は既製のモデルがデータセットの前処理と違っても書くか)
+ * 書くか, acceptPretrained は学習済みのモデルがデータセットの前処理と違っても書くか)
  */
 type SaveRequest = {
   text: string
@@ -1116,7 +1116,7 @@ const REFUSALS: Record<
   { title: string; badge: string; tone: BadgeTone; lead: string | null; accept: string }
 > = {
   contract: {
-    title: '学習スクリプトの雛形に合わない所',
+    title: '学習スクリプトのテンプレートに合わない所',
     badge: '保存せず',
     tone: 'warn',
     lead: null,
@@ -1130,10 +1130,10 @@ const REFUSALS: Record<
     accept: '失敗すると分かったうえで保存',
   },
   pretrained: {
-    title: 'データセットの前処理と違う既製のモデル',
+    title: 'データセットの前処理と違う学習済みのモデル',
     badge: '予測が悪くなる',
     tone: 'warn',
-    lead: '保存しませんでした。「入力と出力を作る」を押すと、既製のモデルの名前とリビジョンをデータセットの前処理にそろえます。',
+    lead: '保存しませんでした。「入力と出力を作る」を押すと、学習済みのモデルの名前とリビジョンをデータセットの前処理にそろえます。',
     accept: 'そろえずに保存',
   },
 }
@@ -1158,7 +1158,7 @@ function refusalOf({ kind, findings }: ContractRefusal): (typeof REFUSALS)[Contr
     rates > 0 &&
       `データセットの音声の周波数がモデルに合いません。${STAGE_NAMES.data}の段階で、音声の周波数をモデルに合わせて書き出し直してください。`,
     repeated > 0 &&
-      `既製のモデルの前処理が 2 度かかります。${STAGE_NAMES.data}の段階で、下のとおりに前処理を替えて書き出し直してください。`,
+      `学習済みのモデルの前処理が 2 度かかります。${STAGE_NAMES.data}の段階で、下のとおりに前処理を替えて書き出し直してください。`,
   ]
     .filter(Boolean)
     .join('')
@@ -1177,7 +1177,7 @@ function refusalOf({ kind, findings }: ContractRefusal): (typeof REFUSALS)[Contr
 /**
  * 保存を断られた所 (直す場所と文) と, 直さずに保存するボタン. 骨組みの約束に合わない所は
  * バックエンドの文をそのまま出す. 列の予測でデータセットと形が合わない所 (学習が失敗する) と,
- * 既製のモデルがデータセットの前処理と違う所 (予測が悪くなる) は, 作り直す案内を先に出し,
+ * 学習済みのモデルがデータセットの前処理と違う所 (予測が悪くなる) は, 作り直す案内を先に出し,
  * バックエンドの文は「詳しく」に畳む
  */
 function ContractFindings({
@@ -1313,7 +1313,7 @@ function ProjectSaveSection({
   const network = networkFor(path.trim())
   const named = network === null ? name.trim() : ''
   // 書いたファイルと確認の通知 (確かめ直すか保存し直すまで出す)
-  // (warnings は既製のモデルのリビジョンを確かめられなかった警告)
+  // (warnings は学習済みのモデルのリビジョンを確かめられなかった警告)
   const [written, setWritten] = useState<{
     path: string
     notes: string[]
@@ -1546,7 +1546,7 @@ function ProjectSaveSection({
     })
   }
   // 合わない所を残したまま, 断られた保存と同じ保存先に書く. 飛ばすのは断られた種類の確認だけ
-  // (既製のモデルの比べは「そろえずに保存」でだけ飛ばし, 形の確認は飛ばさない. 逆も同じ)
+  // (学習済みのモデルの比べは「そろえずに保存」でだけ飛ばし, 形の確認は飛ばさない. 逆も同じ)
   const acceptSave = () => {
     if (!shownContract) return
     setWritten(null)
@@ -1657,7 +1657,7 @@ function ProjectSaveSection({
         <ContractFindings contract={shownContract} pending={save.isPending} onAccept={acceptSave} />
       )}
       {staleContract && (
-        <ErrorBox error="保存しませんでした。学習スクリプトの雛形に合わない所がありました。その後に定義を書き換えたので、もう一度保存してください。" />
+        <ErrorBox error="保存しませんでした。学習スクリプトのテンプレートに合わない所がありました。その後に定義を書き換えたので、もう一度保存してください。" />
       )}
       {save.error && !(save.error instanceof ApiError && save.error.status === 409) && (
         <ErrorBox error={save.error} />
@@ -1762,17 +1762,17 @@ export function ProjectDialog({
   units: Map<string, UnitSpec>
   /** 編集している部分モデルの名前 (本体なら null. データセットの入力は本体だけ) */
   editing: string | null
-  /** 今の定義が新しく始める定義か (雛形をそのまま開いてよいか) */
+  /** 今の定義が新しく始める定義か (テンプレートをそのまま開いてよいか) */
   fresh: boolean
-  /** 保存していない変更があるか (雛形を開く前に確かめる) */
+  /** 保存していない変更があるか (テンプレートを開く前に確かめる) */
   dirty: boolean
-  /** データセットから読んだ結果 (と雛形のままの定義を書き換えた結果) を本体の定義に入れ, 知らせる文と入れたかを返す */
+  /** データセットから読んだ結果 (とテンプレートのままの定義を書き換えた結果) を本体の定義に入れ, 知らせる文と入れたかを返す */
   onApply: (info: DatasetInputs, template: DatasetTemplate) => DatasetApplied
   /** プロジェクトに書いた (書いたファイルの場所と, 書いた定義) */
   onSaved: (path: string, spec: Spec) => void
   /** 開いた同梱の例の定義 (問題の設定で選んだモデルと層を入れる先. 無ければ null) */
   opened: Spec | null
-  /** 問題の設定の雛形 (同梱の例か, 前の問題から引き継いだ定義) を開き, 開いたかを返す (今の定義が, 読み込みを始めたときの定義 base から変わっていれば開かない. 開いた通知はこのダイアログに出す) */
+  /** 問題の設定のテンプレート (同梱の例か, 前の問題から引き継いだ定義) を開き, 開いたかを返す (今の定義が, 読み込みを始めたときの定義 base から変わっていれば開かない. 開いた通知はこのダイアログに出す) */
   onTemplate: (spec: Spec, base: Spec, source: 'example' | 'carried') => boolean
   /** ダイアログを閉じて, 直す部品 (決まらなければ null) を「調整する」で開く */
   onFix: (id: string | null) => void
@@ -1803,9 +1803,9 @@ export function ProjectDialog({
     if (problemPath !== stagePath) setChoice({ path: stagePath })
   }
   const [checked, setChecked] = useState<string | null>(null)
-  // 最後に確かめた問題の設定の雛形と, 保存先に定義があるか (無ければ null)
+  // 最後に確かめた問題の設定のテンプレートと, 保存先に定義があるか (無ければ null)
   const [found, setFound] = useState<FoundTemplate | null>(null)
-  // 最後に確かめた問題の設定の, 役割に合う雛形が無い理由 (雛形があるか, 理由が無ければ null)
+  // 最後に確かめた問題の設定の, 役割に合うテンプレートが無い理由 (テンプレートがあるか, 理由が無ければ null)
   const [noTemplate, setNoTemplate] = useState<string | null>(null)
   // 最後に確かめた問題の設定の, 前の問題から引き継いだ定義 (確かめていなければ null)
   const [inherited, setInherited] = useState<Inherited | null>(null)
@@ -1826,8 +1826,8 @@ export function ProjectDialog({
         ? '前の問題で選んだモデルの定義を開いたので開いていません'
         : templateReason({ fresh, dirty, exists: found.exists }),
   }
-  // 最後に送った雛形の読み込みの番号 (読み込みの間に別の問題の設定を確かめた
-  // 場合に, 前の雛形を開かないため)
+  // 最後に送ったテンプレートの読み込みの番号 (読み込みの間に別の問題の設定を確かめた
+  // 場合に, 前のテンプレートを開かないため)
   const latestTemplate = useRef(0)
   // このダイアログで入力と出力を作ったか, 保存の結果を出しているか (手順のラベルと緑のボタン)
   // (入力と出力を作ったかは, 今の定義を記録のデータセットと比べた結果も見る. 作った結果は
@@ -1869,7 +1869,7 @@ export function ProjectDialog({
         : fitting && fit.isPending
           ? 'モデルの中で合わない所が無いかを確認しています。無ければ「この場所に保存」を押せるようになります。'
           : misfits.length > 0
-            ? 'モデルの中に合わない所があるので、このまま保存すると学習が失敗します。上で、直すか、雛形から始めるかを選んでください。'
+            ? 'モデルの中に合わない所があるので、このまま保存すると学習が失敗します。上で、直すか、テンプレートから始めるかを選んでください。'
             : null
   const load = useMutation({
     mutationFn: ({
@@ -1884,7 +1884,7 @@ export function ProjectDialog({
     onSuccess: (model, { example, problem, id, base }) => {
       if (id !== latestTemplate.current) return
       // 読み込みの間に入力と出力を作るなどして定義が変わっていれば, 開かない (開かなかった
-      // 理由は, 今の定義をもとに決まり, 雛形の欄に出る)
+      // 理由は, 今の定義をもとに決まり, テンプレートの欄に出る)
       if (!onTemplate(model.spec as unknown as Spec, base, 'example')) return
       setFound((current) =>
         current
@@ -1892,7 +1892,7 @@ export function ProjectDialog({
           : { example, problem, opened: true, target: '', exists: false },
       )
       setInherited((current) => current && { ...current, opened: false })
-      // 雛形で定義を置き換えたので, 入力と出力は作り直す
+      // テンプレートで定義を置き換えたので, 入力と出力は作り直す
       setDatasetDone(false)
     },
   })
@@ -1902,7 +1902,7 @@ export function ProjectDialog({
     latestTemplate.current += 1
     load.mutate({ example, problem, id: latestTemplate.current, base: spec })
   }
-  // 今の定義を捨ててよいかを確かめてから雛形を開く
+  // 今の定義を捨ててよいかを確かめてからテンプレートを開く
   const chooseTemplate = () => {
     if (!template) return
     const question = templateConfirm({ fresh, dirty })
@@ -1932,17 +1932,17 @@ export function ProjectDialog({
   }
   // 保存先を確認している途中か
   const [resolving, setResolving] = useState(false)
-  // 確認が済むと雛形を開くことがあるので, 開き終わるまで入力と出力を作らせない (選んだ問題を
+  // 確認が済むとテンプレートを開くことがあるので, 開き終わるまで入力と出力を作らせない (選んだ問題を
   // 一覧から探している間も同じ. 探し終わると確認が始まるため)
   const waiting =
     resolving || stage?.pending
       ? '保存先を確認しています。終わると「入力と出力を作る」を押せます。'
       : load.isPending
-        ? '雛形を開いています。終わると「入力と出力を作る」を押せます。'
+        ? 'テンプレートを開いています。終わると「入力と出力を作る」を押せます。'
         : null
   // 次に押す手順 (緑のボタンは 1 つ). 書いた後は次の段階へのボタン (選んだモデルと層を入れずに
-  // 書いたなら, 入れる手順). 雛形は開かなかった理由の無いもの (読めずに開けなかったもの) だけを
-  // 次にする (理由があれば開くかを選ぶ手順). 引き継いだ定義があれば, 雛形より先に出す
+  // 書いたなら, 入れる手順). テンプレートは開かなかった理由の無いもの (読めずに開けなかったもの) だけを
+  // 次にする (理由があれば開くかを選ぶ手順). 引き継いだ定義があれば, テンプレートより先に出す
   const openedAny = Boolean(template?.opened || inherited?.opened)
   const next: 'carried' | 'template' | 'dataset' | 'save' | 'stage' =
     written && !baseWaiting
@@ -1955,7 +1955,7 @@ export function ProjectDialog({
             ? 'dataset'
             : 'save'
   const numbers = template || carriedSpec ? { dataset: 2, save: 3 } : { dataset: 1, save: 2 }
-  // 手順の 1 番は, 引き継いだ定義と雛形のうち開いた方 (どちらも開いていなければ引き継いだ定義)
+  // 手順の 1 番は, 引き継いだ定義とテンプレートのうち開いた方 (どちらも開いていなければ引き継いだ定義)
   const carriedFirst = carriedSpec !== null && !template?.opened
   const baseWarning = baseNotice && (
     <BaseWarning
@@ -2087,10 +2087,10 @@ export function ProjectDialog({
             setProblemPath(target.problem_path ?? null)
             setSuggested({ path: target.dataset ?? null, chosen })
             setComposed(target.composed)
-            // 雛形は, 新しく始める場合だけ開く (今の定義も保存先の定義も上書きしない)
+            // テンプレートは, 新しく始める場合だけ開く (今の定義も保存先の定義も上書きしない)
             const example = target.example ?? null
             setNoTemplate(example ? null : (target.example_note ?? null))
-            // 前の問題から引き継いだ定義があれば, 雛形の代わりに開く
+            // 前の問題から引き継いだ定義があれば, テンプレートの代わりに開く
             const carried = (read.carried?.spec ?? null) as unknown as Spec | null
             const action = templateAction({
               example: carried ? 'carried' : example,

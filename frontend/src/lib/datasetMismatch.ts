@@ -106,8 +106,8 @@ export function useDatasetMatch(
 
 /**
  * 問題の設定で選んだ公開のモデルと層が, 今の定義に入っていないときの通知 (選んでいないか, 入って
- * いるか, 読めなければ null). dataset と problem は useDatasetMatch と同じ. opened は開いた雛形の定義
- * (雛形から始めていなければ null)
+ * いるか, 読めなければ null). dataset と problem は useDatasetMatch と同じ. opened は開いたテンプレートの定義
+ * (テンプレートから始めていなければ null)
  */
 export function useBaseNotice(
   dataset: string | null,
