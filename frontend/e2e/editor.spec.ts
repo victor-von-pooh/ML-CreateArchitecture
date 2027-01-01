@@ -58,7 +58,7 @@ test('例を開くと, 層の名前が読める倍率 (1.2) で入力の側か�
     await page.getByRole('button', { name: example, exact: true }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect.poll(scale).toBe('1.2')
-    // 入力のノードは, キャンバスの枠の中に収まる
+    // 入力のノードはキャンバスの枠の中に収まる
     await expect
       .poll(async () => {
         const canvas = (await page.locator('.react-flow').boundingBox())!
@@ -325,7 +325,7 @@ test('出力を選んだ後も欄が残らず, 形の推定の失敗をエラー
   await expect(page.getByLabel('名前', { exact: true })).toHaveCount(1)
   await expect(page.getByLabel('名前', { exact: true })).toHaveValue('input1')
 
-  // 形の合わない全結合の層は, 形の推定の失敗としてエラーに数える
+  // 形の合わない全結合の層は形の推定の失敗としてエラーに数える
   await page.getByRole('button', { name: '開く' }).click()
   page.once('dialog', (dialog) => void dialog.accept())
   await page.getByRole('button', { name: /^cnn_classifier/ }).click()
@@ -584,7 +584,7 @@ test('部分モデルの中身を編集し, 本体に戻ると使うノードの
   await page.locator('[data-id="head"]').click()
   await page.getByLabel('out_features').fill('5')
   await page.getByLabel('out_features').press('Enter')
-  // 中の形は, 本体で使う所に入る形 (例の [8, 16] ではなく本体の [4, 16]) で推定
+  // 中の形は本体で使う所に入る形 (例の [8, 16] ではなく本体の [4, 16]) で推定
   await expect(page.locator('[data-id="head"]')).toContainText('[4, 5]', { timeout: 20_000 })
   // YAML は書いたままの入力の形 (推定に使った本体の形ではない)
   await openFold(page, '詳しく見る')
@@ -1022,7 +1022,7 @@ test('キャンバスへ移るリンク, 欄の Esc でノードに戻る, ノ�
   )
 })
 
-test('真偽値か null の引数は, 「-」と true, false, null から選ぶ', async ({ page }) => {
+test('真偽値か null の引数は「-」と true, false, null から選ぶ', async ({ page }) => {
   await openEditor(page)
   await page.getByPlaceholder('部品を探す').fill('nn.Upsample')
   await page.getByPlaceholder('部品を探す').press('Enter')
@@ -1034,7 +1034,7 @@ test('真偽値か null の引数は, 「-」と true, false, null から選ぶ'
   await expect(page.getByRole('dialog')).toContainText('align_corners: true')
 })
 
-test('保存していない定義は, 読み込み直した後に下書きから戻せる', async ({ page }) => {
+test('保存していない定義は読み込み直した後に下書きから戻せる', async ({ page }) => {
   page.on('dialog', (dialog) => void dialog.accept())
   await openEditor(page)
   await page.locator('[data-id="x"]').click()
@@ -1236,7 +1236,7 @@ test('1024 px の幅でも上の操作は 1 行に収まる', async ({ page }) =
   expect((await bar.boundingBox())!.height).toBeLessThan(64)
 })
 
-test('ポートが 2 つの演算 (行列の積, 再パラメータ化) は, ポートごとに点と選択の欄を出す', async ({
+test('ポートが 2 つの演算 (行列の積, 再パラメータ化) はポートごとに点と選択の欄を出す', async ({
   page,
 }) => {
   await openEditor(page)
@@ -1321,7 +1321,7 @@ test('VAE のテンプレートを開くと, エラー 0 件で形とパラメ�
   await expect(decide(page)).toContainText('エラー 0 件')
 })
 
-test('再パラメータ化のノードは, ポートの説明を詳細の入力元とノードのポートに出す', async ({
+test('再パラメータ化のノードはポートの説明を詳細の入力元とノードのポートに出す', async ({
   page,
 }) => {
   await openEditor(page)
@@ -1330,11 +1330,11 @@ test('再パラメータ化のノードは, ポートの説明を詳細の入力
   const node = page.locator('[data-id="z"]')
   await expect(node).toContainText('[8, 8]', { timeout: 20_000 })
 
-  // ノードのポートの行は, マウスを重ねるとポートの説明を出す
+  // ノードのポートの行はマウスを重ねるとポートの説明を出す
   await expect(node.getByTitle('mu: 平均')).toHaveCount(1)
   await expect(node.getByTitle(/^logvar: 対数分散/)).toHaveCount(1)
 
-  // 詳細の入力元は, ポートの説明を欄の下に出し, 欄の説明として読み上げる
+  // 詳細の入力元はポートの説明を欄の下に出し, 欄の説明として読み上げる
   // (ノードの真ん中はポートの点の近くなので, 名前の所を押して選ぶ)
   await node.getByText('z', { exact: true }).click()
   const details = page.getByRole('complementary', { name: '詳細' })
@@ -1346,7 +1346,7 @@ test('再パラメータ化のノードは, ポートの説明を詳細の入力
   await expect(details.getByText(/^対数分散/)).toBeVisible()
 })
 
-test('学習済みの重みを読むノードは, ライセンスと読めなかったことを警告として出す', async ({
+test('学習済みの重みを読むノードはライセンスと読めなかったことを警告として出す', async ({
   page,
 }) => {
   // E2E テストはネットワークを使わない設定で起動するので, 配布元は読めない
@@ -1380,7 +1380,7 @@ test('同梱の例を開く前に, 学習済みの重みのライセンスと引
   const bert = dialog.getByRole('region', { name: 'bert の学習済みの重み' })
   await expect(bert).toContainText('警告: 商用で使えるか分からない', { timeout: 20_000 })
   await expect(bert.getByText('分からない', { exact: true })).toBeVisible()
-  await expect(bert).toContainText('微調整したモデルは、元の重みのライセンスを引き継ぎます。')
+  await expect(bert).toContainText('微調整したモデルは元の重みのライセンスを引き継ぎます。')
   // 開く前に見る分だけ (推論パッケージの扱いなどは置いた後の詳細で見る)
   await expect(bert).not.toContainText('推論パッケージ')
   // 本体を backbone と呼ぶ学習済みの重みの例は 12 (torchvision と Hugging Face の
@@ -1442,7 +1442,7 @@ test('パラメータの状態: 凍結, 零初期化, 共有, 外部の重みを
   await expect(report.locator('[data-count="形の不一致"]')).toHaveText('0')
   await expect(report.locator('[data-count="ファイルに無い"]')).toHaveText('1')
   await expect(report.locator('[data-count="未使用"]')).toHaveText('1')
-  // ライセンスを書く前は, 出どころが分からないとだけ出し, 使う人の記載の印は付けない
+  // ライセンスを書く前は出どころが分からないとだけ出し, 使う人の記載の印は付けない
   await expect(report).toContainText('商用で使えるか分からない')
   await expect(report).not.toContainText('使う人の記載による')
 

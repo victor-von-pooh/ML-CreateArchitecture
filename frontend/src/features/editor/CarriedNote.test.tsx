@@ -34,7 +34,7 @@ describe('CarriedNote', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
-  it('開いていない定義は, 理由と開くボタンを出す', () => {
+  it('開いていない定義は理由と開くボタンを出す', () => {
     const onOpen = vi.fn()
     render(
       <CarriedNote

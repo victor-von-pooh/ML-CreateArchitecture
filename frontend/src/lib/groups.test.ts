@@ -22,7 +22,7 @@ function unit(name: string, source: string, module = ''): UnitSpec {
 }
 
 describe('部品のまとまり', () => {
-  it('起動の設定のモジュールの自作の部品は, モジュールごとに組み込みの部品の後', () => {
+  it('起動の設定のモジュールの自作の部品はモジュールごとに組み込みの部品の後', () => {
     const groups = groupUnits([
       unit('zeta.Block', 'custom', 'zeta_lab'),
       unit('nn.Linear', 'torch.nn'),

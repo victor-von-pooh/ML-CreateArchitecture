@@ -61,7 +61,7 @@ describe('よく使う呼び方', () => {
     expect(matchesQuery(unit('op.Max'), 'global max pool')).toBe(true)
   })
 
-  it('max pool の呼び方は, グラフのまとめと並べても op.Max を先に置く', () => {
+  it('max pool の呼び方はグラフのまとめと並べても op.Max を先に置く', () => {
     for (const names of [
       ['pyg.MaxAggregation', 'op.Max'],
       ['op.Max', 'pyg.MaxAggregation'],

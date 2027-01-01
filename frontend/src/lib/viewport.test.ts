@@ -56,7 +56,7 @@ describe('startNodes', () => {
 
   it('見せたいノードがあれば, 入力の代わりにそのノードから右を見せる', () => {
     expect(startNodes(row(6), frame(700), frame(500), 'n3')).toEqual(['n3', 'n4'])
-    // 縦は, 見せたいノードの高さを中心にする
+    // 縦は見せたいノードの高さを中心にする
     const nodes = [...row(2), ...row(2, 1000).map((node) => ({ ...node, id: `low${node.id}` }))]
     expect(startNodes(nodes, frame(1000), frame(400), 'lown0')).toEqual(['lown0', 'lown1'])
     // 全体が入るなら全体を見せ, 無い名前なら入力を基準にする

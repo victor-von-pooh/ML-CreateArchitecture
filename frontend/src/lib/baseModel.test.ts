@@ -176,7 +176,7 @@ describe('選んだモデルと層をテンプレートに入れる', () => {
       waiting: false,
       restart: true,
       text:
-        '問題の設定で選んだモデルと層は、openai/whisper-tiny の 3 番目の層の後 (層 3) ですが、今の定義とは違います。' +
+        '問題の設定で選んだモデルと層は openai/whisper-tiny の 3 番目の層の後 (層 3) ですが、今の定義とは違います。' +
         '今の定義では、backbone が openai/whisper-base の最後の層を使います。' +
         '選んだモデルと層を使うなら、「調整する」で部品の model_name と layer を直すか、勧めるテンプレートを開き直してください。わざと変えたのなら、このままで構いません。',
     })
@@ -451,7 +451,7 @@ describe('前処理を中で行う部品と, 前処理をかけた入力', () =>
     ])
   })
 
-  it('名前の表に無い手順は, 手順の値をそのまま出す', () => {
+  it('名前の表に無い手順は手順の値をそのまま出す', () => {
     expect(repeatedStepNotes(audioSpec(), EXTRACTED, units, {})).toEqual([
       expect.stringContaining('「pretrained_feature_extractor」を「fix_length」に替え'),
     ])
@@ -462,7 +462,7 @@ describe('前処理を中で行う部品と, 前処理をかけた入力', () =>
     const spec = audioSpec()
     spec.nodes.backbone!.unit = 'hf.AutoAudioModel'
     expect(repeatedStepNotes(spec, EXTRACTED, units, STEPS)).toEqual([])
-    // この部品は, 今までどおり前処理のモデルにそろえる
+    // この部品は今までどおり前処理のモデルにそろえる
     expect(pretrainedBodies(spec, EXTRACTED, units)).toEqual(['backbone'])
     const scaled = audioSpec()
     scaled.nodes.backbone!.inputs = 'scale'
@@ -477,7 +477,7 @@ describe('baseDifference', () => {
       waiting: true,
       restart: false,
       text:
-        '問題の設定で選んだモデルと層は、openai/whisper-tiny の 3 番目の層の後 (層 3) です。まだ定義に入っていません。' +
+        '問題の設定で選んだモデルと層は openai/whisper-tiny の 3 番目の層の後 (層 3) です。まだ定義に入っていません。' +
         '「データセットと学習のプロジェクト」の「入力と出力を作る」を押すと入ります。',
     })
   })

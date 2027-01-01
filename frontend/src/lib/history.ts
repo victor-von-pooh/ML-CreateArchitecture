@@ -108,7 +108,7 @@ export function useHistory<T>(initial: () => T): HistoryState<T> {
     setHistory({ past: [], present: next, future: [] })
   }, [])
 
-  // 戻した直後の変更は, 前の変更とまとめない
+  // 戻した直後の変更は前の変更とまとめない
   const undo = useCallback(() => {
     last.current = { merge: undefined, time: 0 }
     setHistory(undoHistory)

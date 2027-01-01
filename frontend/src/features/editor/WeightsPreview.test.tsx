@@ -145,7 +145,7 @@ describe('ExampleWeights', () => {
       { timeout: 3000 },
     )
     expect(
-      within(section).getByText('微調整したモデルは、元の重みのライセンスを引き継ぎます。'),
+      within(section).getByText('微調整したモデルは元の重みのライセンスを引き継ぎます。'),
     ).toBeInTheDocument()
     expect(pretrained).toHaveBeenCalledWith('tv.Model', {
       name: 'resnet18',

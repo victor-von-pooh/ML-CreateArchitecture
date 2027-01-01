@@ -4,7 +4,7 @@ import { emptySpec, type Spec } from './graph'
 import { startsFresh, templateAction, templateConfirm, templateReason } from './template'
 
 describe('startsFresh', () => {
-  it('新規の定義は, 保存していない変更が無ければ新しく始める定義', () => {
+  it('新規の定義は保存していない変更が無ければ新しく始める定義', () => {
     expect(startsFresh(emptySpec(), false)).toBe(true)
     // 入力の形だけを変えた (保存していない変更がある) 定義は含めない
     expect(startsFresh(emptySpec(), true)).toBe(false)

@@ -311,7 +311,7 @@ test('同梱の拡散の例に表のデータセットを入れると, 残す時
     'テンプレートの引数 features (学習に使う列の数) を 16 から 3 にしました (入力 x の形の 2 番目、x_fc の in_features、head の out_features)',
   )
   await expect(result).toContainText(
-    'データセットが決める出力の値の数 3 は使っていません。テンプレート diffusion_denoiser の出力の大きさは、テンプレートの決まりに従います。',
+    'データセットが決める出力の値の数 3 は使っていません。テンプレート diffusion_denoiser の出力の大きさはテンプレートの決まりに従います。',
   )
   await dialog.getByRole('button', { name: '閉じる' }).click()
 
@@ -320,7 +320,7 @@ test('同梱の拡散の例に表のデータセットを入れると, 残す時
   await expect(decide(page)).toContainText('エラー 0 件')
 })
 
-test('データセットでない場所は, 理由を出して定義を変えない', async ({ page }) => {
+test('データセットでない場所は理由を出して定義を変えない', async ({ page }) => {
   await openEditor(page)
   const dialog = await openDialog(page)
   const section = dialog.getByRole('region', { name: 'データセットから入力と出力を作る' })
@@ -418,7 +418,7 @@ test('名前を変えて学習のプロジェクトに保存すると, models/ �
   await expect(save.getByRole('alert')).toBeVisible()
   await expect(save).not.toContainText('保存先を確認し直してください')
 
-  // 既定の保存先と同じ名前は, 既定の定義を上書きすると添える
+  // 既定の保存先と同じ名前は既定の定義を上書きすると添える
   await save.getByRole('button', { name: '保存先を確認する' }).click()
   await expect(save.getByRole('group', { name: '保存先' })).toContainText(
     '既定の定義を上書きします',
@@ -429,7 +429,7 @@ test('名前を変えて学習のプロジェクトに保存すると, models/ �
   await save.getByRole('button', { name: '保存先を確認する' }).click()
   await expect(save.getByRole('group', { name: '保存先' })).toContainText('models/model.yaml')
 
-  // 規則に合わない名前は, 理由を出して確かめない
+  // 規則に合わない名前は理由を出して確かめない
   await save.getByLabel('models/ の下の名前').fill('../outside')
   await save.getByRole('button', { name: '保存先を確認する' }).click()
   await expect(save.getByRole('alert')).toContainText('使えません')
@@ -873,7 +873,7 @@ test('効果の見積もりの問題の設定を新しく始めるときに選�
       '入力に入れない列: 処置 (行動したかどうか。クーポンを配ったかなど) の列 coupon、' +
       '結果 (行動の後にどうなったか。買ったかなど) の列 purchased、行を見分ける id の列 customer_id。' +
       '効果は処置したときとしないときの結果の差として学ぶので、処置と結果は入力に入れません。' +
-      '効果の見積もりの 2 つの出力 (処置したときと、しないときの結果の予測) は、' +
+      '効果の見積もりの 2 つの出力 (処置したときと、しないときの結果の予測) は' +
       'どちらも 1 行に 1 つの値です',
   )
   await expect(result).toContainText(

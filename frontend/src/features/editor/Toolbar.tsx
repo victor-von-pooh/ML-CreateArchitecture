@@ -346,7 +346,7 @@ export function Toolbar({
   const [seenRequest, setSeenRequest] = useState(requestedDialog)
   if (requestedDialog !== seenRequest) {
     setSeenRequest(requestedDialog)
-    // 自動で頼んだ枠は, ユーザーが別の枠を開いている間は開かない (開いている枠を閉じないため)
+    // 自動で頼んだ枠はユーザーが別の枠を開いている間は開かない (開いている枠を閉じないため)
     if (requestedDialog === 'project' && (!autoRequested || dialog === null)) setDialog('project')
   }
   // 頼まれた枠を閉じたら (別の枠に替えたときも) 知らせる
@@ -431,13 +431,13 @@ export function Toolbar({
     ? 'パラメータ数が上限を超えるので、形は推定していません。'
     : check?.issues.find((issue) => issue.code === 'input_too_large')?.message
 
-  // エラーは, 定義のエラーと形の推定で失敗したノードの数
+  // エラーは定義のエラーと形の推定で失敗したノードの数
   const errors =
     (check?.issues ?? []).filter((issue) => issue.severity === 'error').length +
     failedNodes(check, spec).length
   const validName = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$/.test(name)
 
-  // 入力と出力は, 使われていない名前で右下に追加
+  // 入力と出力は使われていない名前で右下に追加
   // 入力は一番左のノードの左, 出力は一番右のノードの右 (流れの向きに合わせる)
   const placed = Object.values(spec.nodes).flatMap((node) =>
     node.ui?.x !== undefined && node.ui.y !== undefined ? [{ x: node.ui.x, y: node.ui.y }] : [],
@@ -692,7 +692,7 @@ export function Toolbar({
           </div>
         </Card>
       </div>
-      {/* 保存の通知は, 操作をずらさないように画面の右下に出す. 状態のラベルと 1 文 */}
+      {/* 保存の通知は操作をずらさないように画面の右下に出す. 状態のラベルと 1 文 */}
       <span
         role="status"
         title={savedNotice?.title}
@@ -781,7 +781,7 @@ export function Toolbar({
             <>
               {failedNodes(check, spec).length > 0 && (
                 <p className="mb-2 rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-xs text-warning-text">
-                  定義の入力の形では、形の推定に失敗したノードか出力があります。このコードは、そのままでは動かない可能性が高いです。理由は、「決めること」の「直すところ」で確認してください。
+                  定義の入力の形では、形の推定に失敗したノードか出力があります。このコードはそのままでは動かない可能性が高いです。理由は「決めること」の「直すところ」で確認してください。
                 </p>
               )}
               <TextView

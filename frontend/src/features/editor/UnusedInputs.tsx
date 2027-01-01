@@ -2,7 +2,7 @@ import { Button } from '../../components/ui'
 import type { UnusedInput } from '../../lib/issues'
 import { StepWarning } from './StepWarning'
 
-/** 入力の言い方 (部分モデルの中の入力は, 部分モデルの名前を添える) */
+/** 入力の言い方 (部分モデルの中の入力は部分モデルの名前を添える) */
 function inputLabel({ name, sub }: UnusedInput): string {
   return sub === null ? name : `sub.${sub} の ${name}`
 }

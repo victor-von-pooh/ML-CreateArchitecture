@@ -135,11 +135,11 @@ export function Canvas({
   const initialized = useNodesInitialized()
   const storeSize = useStore((state) => `${state.width}x${state.height}`)
   useEffect(() => {
-    // 上限で合わせた後で, まだ合わせ直していない頼みは, 続きの確認だけをする
+    // 上限で合わせた後で, まだ合わせ直していない頼みは続きの確認だけをする
     const late = fitted.current === fitRequest
     if (late && provisional.current !== fitRequest) return
     if (!frameShown(frame, observable)) return
-    // React Flow が今のノードを持ち, 全て測ってあるかは, 描いた時点の値でなくストアで確認する
+    // React Flow が今のノードを持ち, 全て測ってあるかは描いた時点の値でなくストアで確認する
     // (定義を開いた直後の描画では, React Flow はまだ前のノードを持っている)
     const ids = nodes.map((node) => node.id)
     if (!late) {
@@ -147,7 +147,7 @@ export function Canvas({
       if (!readyToFit(ids, nodeLookup, width, height)) return
     }
     // 次の描画の前に, 今の DOM のノードの大きさが測った大きさと同じかも確認する (前の定義と同じ
-    // 名前のノードは, 前に測った大きさが残っているため)
+    // 名前のノードは前に測った大きさが残っているため)
     // 違えば, 次の描画でもう一度確認する (React Flow が測り直しても, ここに来るきっかけが無い
     // ことがあるため). 2 秒たっても測り終えなければ今の大きさで合わせ, 後で測り終えたら, ユーザーが
     // 表示を動かしていなければ一度だけ合わせ直す (負荷が高い PC で, 小さい大きさのまま合わせないため)

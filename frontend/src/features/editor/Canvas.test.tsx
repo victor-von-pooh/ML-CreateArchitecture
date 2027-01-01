@@ -126,7 +126,7 @@ describe('Canvas の読める倍率への合わせ直し', () => {
     expect(late.check(true)).toBe('ready')
     late.options.refit?.()
     expect(showReadable).toHaveBeenCalledTimes(2)
-    // 合わせ直した後は, もう合わせ直さない
+    // 合わせ直した後はもう合わせ直さない
     expect(late.check(true)).toBe('cancel')
   })
 

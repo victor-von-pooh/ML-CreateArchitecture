@@ -28,7 +28,7 @@ function changedKeys(
 
 /**
  * 始めた定義 (開いた定義, テンプレート, データセットから作った定義など) から変えた項目の数.
- * 項目は, 入力, ノード, 出力, 部分モデルの 1 つずつ. 位置だけの変更は数えない
+ * 項目は入力, ノード, 出力, 部分モデルの 1 つずつ. 位置だけの変更は数えない
  */
 export function changedItems(base: Spec, current: Spec): number {
   return (

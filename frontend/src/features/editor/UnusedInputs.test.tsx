@@ -20,7 +20,7 @@ const MASK: UnusedInput = {
 afterEach(cleanup)
 
 describe('UnusedInputs', () => {
-  it('どこにもつないでいない入力は, 予測に使われないことと, op.Concat でのつなぎ方を出す', () => {
+  it('どこにもつないでいない入力は予測に使われないことと, op.Concat でのつなぎ方を出す', () => {
     render(<UnusedInputs inputs={[PITCH]} onPick={vi.fn()} />)
     const note = screen.getByRole('note', { name: '使われていない入力' })
     expect(note).toHaveTextContent(
@@ -31,7 +31,7 @@ describe('UnusedInputs', () => {
     expect(note).not.toHaveTextContent('出力まで、線が続くように')
   })
 
-  it('つないだ先が出力に届かない入力は, 出力までつなぐことを出す', () => {
+  it('つないだ先が出力に届かない入力は出力までつなぐことを出す', () => {
     render(<UnusedInputs inputs={[MASK]} onPick={vi.fn()} />)
     const note = screen.getByRole('note', { name: '使われていない入力' })
     expect(note).toHaveTextContent(
