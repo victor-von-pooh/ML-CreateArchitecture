@@ -114,9 +114,9 @@ async function expectSaved(page: Page, dialog: Locator, file: string, overwrite 
   // 画面の文は短いパス (ホームの下は ~) なので, 全体のパスは title で確かめる
   await expect(save.getByRole('status')).toContainText(`/${basename(file)} に保存しました`)
   await expect(save.getByRole('status')).toHaveAttribute('title', file)
-  await expect(save.getByRole('region', { name: '学習スクリプトのテンプレートに合わない所' })).toHaveCount(
-    0,
-  )
+  await expect(
+    save.getByRole('region', { name: '学習スクリプトのテンプレートに合わない所' }),
+  ).toHaveCount(0)
   page.off('dialog', ask)
   expect(asked).toBe('')
 }
@@ -275,7 +275,9 @@ test('同梱の数値の配列の例を, 数値の配列のデータセットの
   await expect(result).toContainText(
     'テンプレートの引数 height (出す配列の高さ) を 32 から 12 にしました (up1 の size の 1 番目、up2 の size の 1 番目、up3 の size の 1 番目、up_x の size の 1 番目)',
   )
-  await expect(result).toContainText('テンプレートの引数 width (出す配列の幅) を 32 から 16 にしました')
+  await expect(result).toContainText(
+    'テンプレートの引数 width (出す配列の幅) を 32 から 16 にしました',
+  )
   await dialog.getByRole('button', { name: '閉じる' }).click()
   await expect(page.locator('[data-id="head"]')).toContainText('[4, 2, 12, 16]', {
     timeout: 20_000,
@@ -716,7 +718,9 @@ test('保存先の確認とテンプレートの読み込みの間は「入力�
   await expect(make).toBeDisabled()
   releaseTemplate()
   const note = dialog.getByRole('region', { name: '役割に合うテンプレート' })
-  await expect(note.getByRole('status')).toContainText('テンプレート tabular_autoencoder を開きました')
+  await expect(note.getByRole('status')).toContainText(
+    'テンプレート tabular_autoencoder を開きました',
+  )
 
   // 開き終わると押せて, テンプレートの定義に入力と出力が入ったまま残る
   await make.click()
@@ -750,7 +754,9 @@ test('テンプレートの読み込みの間に入力と出力が入ったら, 
 
   // テンプレートで置き換えず, 開かなかった理由と「テンプレートを開く」を出す
   const note = dialog.getByRole('region', { name: '役割に合うテンプレート' })
-  await expect(note.getByRole('button', { name: 'テンプレート tabular_autoencoder を開く' })).toBeEnabled()
+  await expect(
+    note.getByRole('button', { name: 'テンプレート tabular_autoencoder を開く' }),
+  ).toBeEnabled()
   await expect(note.getByRole('status')).toContainText('保存していない変更があるので開いていません')
   await dialog.getByRole('button', { name: '閉じる' }).click()
   await expect(page.locator('[data-id="head"]')).toContainText('[4, 3]', { timeout: 20_000 })
@@ -876,7 +882,9 @@ test('効果の見積もりの問題の設定を新しく始めるときに選�
   await expect(result).toContainText(
     'テンプレートの引数 features (学習に使う列の数) を 16 から 2 にしました (入力 x の形の 2 番目、treated1 の in_features、control1 の in_features)',
   )
-  await expect(result).toContainText('出力 treated と control の値の数はテンプレートの 1 のままです')
+  await expect(result).toContainText(
+    '出力 treated と control の値の数はテンプレートの 1 のままです',
+  )
 
   // 作った定義は骨組みに合うので, 合わない所を出さずに書く
   await expectSaved(page, dialog, file)

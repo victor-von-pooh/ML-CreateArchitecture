@@ -1070,7 +1070,9 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
 
     // 勧めるテンプレートから始めると, 選んだモデルと層を入れられる
     vi.spyOn(window, 'confirm').mockReturnValue(true)
-    fireEvent.click(within(after).getByRole('button', { name: `テンプレート ${EXAMPLE} から始める` }))
+    fireEvent.click(
+      within(after).getByRole('button', { name: `テンプレート ${EXAMPLE} から始める` }),
+    )
     await within(dialog).findByText(new RegExp(`テンプレート ${EXAMPLE} を開きました`))
     expect(await noteIn(dialog, DATA)).toHaveTextContent(WAITING)
     await make(region(dialog, DATA))
@@ -2485,7 +2487,9 @@ describe('StageApp', () => {
       await within(data).findByText('済み')
       expect(greens(dialog)).toEqual(['この場所に保存'])
       // テンプレートで定義を置き換えたので, 入力と出力はもう一度作る
-      fireEvent.click(within(template).getByRole('button', { name: 'テンプレート tabular_mlp を開く' }))
+      fireEvent.click(
+        within(template).getByRole('button', { name: 'テンプレート tabular_mlp を開く' }),
+      )
       await within(dialog).findByText(/テンプレート tabular_mlp を開きました/)
       expect(within(data).getByText('次')).toBeInTheDocument()
       expect(within(data).queryByText('済み')).toBeNull()

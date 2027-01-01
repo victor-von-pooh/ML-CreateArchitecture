@@ -999,11 +999,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "spec",
-          "name",
-          "values"
-        ],
+        "required": ["spec", "name", "values"],
         "title": "AdaptBody"
       },
       "AnomalyWidth": {
@@ -1058,9 +1054,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "columns"
-        ],
+        "required": ["columns"],
         "title": "AnomalyWidth"
       },
       "AppInfo": {
@@ -1071,9 +1065,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "home"
-        ],
+        "required": ["home"],
         "title": "AppInfo"
       },
       "ArrayFit": {
@@ -1135,10 +1127,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "input_shape",
-          "target_shape"
-        ],
+        "required": ["input_shape", "target_shape"],
         "title": "ArrayFit"
       },
       "AssemblyParts": {
@@ -1186,9 +1175,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "output_part"
-        ],
+        "required": ["output_part"],
         "title": "AssemblyParts"
       },
       "BaseLayer": {
@@ -1209,10 +1196,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "text",
-          "params"
-        ],
+        "required": ["text", "params"],
         "title": "BaseLayer"
       },
       "BasedMethod": {
@@ -1241,10 +1225,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "value",
-          "label"
-        ],
+        "required": ["value", "label"],
         "title": "BasedMethod"
       },
       "CheckResult": {
@@ -1313,10 +1294,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "issues",
-          "inferred"
-        ],
+        "required": ["issues", "inferred"],
         "title": "CheckResult"
       },
       "CustomModule": {
@@ -1334,10 +1312,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "name",
-          "units"
-        ],
+        "required": ["name", "units"],
         "title": "CustomModule"
       },
       "DatasetBody": {
@@ -1361,9 +1336,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "path"
-        ],
+        "required": ["path"],
         "title": "DatasetBody"
       },
       "DatasetInput": {
@@ -1445,11 +1418,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "name",
-          "shape",
-          "dtype"
-        ],
+        "required": ["name", "shape", "dtype"],
         "title": "DatasetInput"
       },
       "DatasetInputs": {
@@ -1653,10 +1622,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "path",
-          "inputs"
-        ],
+        "required": ["path", "inputs"],
         "title": "DatasetInputs"
       },
       "DemandWidth": {
@@ -1782,9 +1748,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "columns"
-        ],
+        "required": ["columns"],
         "title": "DemandWidth"
       },
       "ExampleSummary": {
@@ -1807,10 +1771,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "name",
-          "description"
-        ],
+        "required": ["name", "description"],
         "title": "ExampleSummary"
       },
       "ExampleWeights": {
@@ -1831,10 +1792,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "node",
-          "unit"
-        ],
+        "required": ["node", "unit"],
         "title": "ExampleWeights"
       },
       "ExperimentBody": {
@@ -1863,10 +1821,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "path",
-          "run"
-        ],
+        "required": ["path", "run"],
         "title": "ExperimentBody"
       },
       "ExperimentEntry": {
@@ -1943,13 +1898,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "run",
-          "root",
-          "path",
-          "name",
-          "usable"
-        ],
+        "required": ["run", "root", "path", "name", "usable"],
         "title": "ExperimentEntry"
       },
       "ExperimentList": {
@@ -1981,11 +1930,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "project",
-          "roots",
-          "experiments"
-        ],
+        "required": ["project", "roots", "experiments"],
         "title": "ExperimentList"
       },
       "ExperimentSpec": {
@@ -2009,12 +1954,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "name",
-          "spec",
-          "run",
-          "path"
-        ],
+        "required": ["name", "spec", "run", "path"],
         "title": "ExperimentSpec"
       },
       "ExportBody": {
@@ -2031,9 +1971,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "spec"
-        ],
+        "required": ["spec"],
         "title": "ExportBody"
       },
       "ExportResult": {
@@ -2044,9 +1982,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "code"
-        ],
+        "required": ["code"],
         "title": "ExportResult"
       },
       "GatedInfo": {
@@ -2079,9 +2015,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "reason"
-        ],
+        "required": ["reason"],
         "title": "GatedInfo"
       },
       "GroupWidth": {
@@ -2125,13 +2059,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "width",
-          "numbers",
-          "categories",
-          "values",
-          "columns"
-        ],
+        "required": ["width", "numbers", "categories", "values", "columns"],
         "title": "GroupWidth"
       },
       "HTTPValidationError": {
@@ -2196,11 +2124,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "severity",
-          "code",
-          "message"
-        ],
+        "required": ["severity", "code", "message"],
         "title": "Issue"
       },
       "MatchBody": {
@@ -2212,9 +2136,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "spec"
-        ],
+        "required": ["spec"],
         "title": "MatchBody"
       },
       "ModelBody": {
@@ -2238,9 +2160,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "path"
-        ],
+        "required": ["path"],
         "title": "ModelBody"
       },
       "ModelCarried": {
@@ -2277,9 +2197,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "name"
-        ],
+        "required": ["name"],
         "title": "ModelCarried"
       },
       "ModelCarry": {
@@ -2308,10 +2226,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "path",
-          "previous"
-        ],
+        "required": ["path", "previous"],
         "title": "ModelCarry"
       },
       "ModelFile": {
@@ -2327,10 +2242,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "name",
-          "spec"
-        ],
+        "required": ["name", "spec"],
         "title": "ModelFile"
       },
       "ModelSummary": {
@@ -2345,10 +2257,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "name",
-          "updated_at"
-        ],
+        "required": ["name", "updated_at"],
         "title": "ModelSummary"
       },
       "ModulesInfo": {
@@ -2366,10 +2275,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "env",
-          "modules"
-        ],
+        "required": ["env", "modules"],
         "title": "ModulesInfo"
       },
       "Names": {
@@ -2425,15 +2331,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "tasks",
-          "entries",
-          "kinds",
-          "steps",
-          "licenses",
-          "states",
-          "args"
-        ],
+        "required": ["tasks", "entries", "kinds", "steps", "licenses", "states", "args"],
         "title": "Names"
       },
       "NodeResult": {
@@ -2471,9 +2369,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "status"
-        ],
+        "required": ["status"],
         "title": "NodeResult"
       },
       "OwnedDelete": {
@@ -2496,9 +2392,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "problem_id"
-        ],
+        "required": ["problem_id"],
         "title": "OwnedDelete"
       },
       "OwnedDeleted": {
@@ -2543,9 +2437,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "path"
-        ],
+        "required": ["path"],
         "title": "PathBody"
       },
       "PretrainedBody": {
@@ -2562,9 +2454,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "unit"
-        ],
+        "required": ["unit"],
         "title": "PretrainedBody"
       },
       "PretrainedInfo": {
@@ -2774,9 +2664,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "model"
-        ],
+        "required": ["model"],
         "title": "PretrainedRef"
       },
       "PriceWidth": {
@@ -2867,9 +2755,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "columns"
-        ],
+        "required": ["columns"],
         "title": "PriceWidth"
       },
       "ProblemEntry": {
@@ -2976,11 +2862,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "path",
-          "name",
-          "usable"
-        ],
+        "required": ["path", "name", "usable"],
         "title": "ProblemEntry"
       },
       "ProblemList": {
@@ -3009,10 +2891,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "root",
-          "problems"
-        ],
+        "required": ["root", "problems"],
         "title": "ProblemList"
       },
       "ProjectModel": {
@@ -3041,10 +2920,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "path",
-          "exists"
-        ],
+        "required": ["path", "exists"],
         "title": "ProjectModel"
       },
       "ProjectNetwork": {
@@ -3085,10 +2961,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "name",
-          "path"
-        ],
+        "required": ["name", "path"],
         "title": "ProjectNetwork"
       },
       "ProjectSaveBody": {
@@ -3157,10 +3030,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "path",
-          "spec"
-        ],
+        "required": ["path", "spec"],
         "title": "ProjectSaveBody"
       },
       "ProjectSaved": {
@@ -3191,10 +3061,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "path",
-          "updated_at"
-        ],
+        "required": ["path", "updated_at"],
         "title": "ProjectSaved"
       },
       "ProjectTarget": {
@@ -3327,11 +3194,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "path",
-          "source",
-          "exists"
-        ],
+        "required": ["path", "source", "exists"],
         "title": "ProjectTarget"
       },
       "RankSize": {
@@ -3400,11 +3263,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "users",
-          "items",
-          "rows"
-        ],
+        "required": ["users", "items", "rows"],
         "title": "RankSize"
       },
       "SpecBody": {
@@ -3421,9 +3280,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "spec"
-        ],
+        "required": ["spec"],
         "title": "SpecBody"
       },
       "TableWidth": {
@@ -3467,13 +3324,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "width",
-          "numbers",
-          "categories",
-          "values",
-          "columns"
-        ],
+        "required": ["width", "numbers", "categories", "values", "columns"],
         "title": "TableWidth"
       },
       "TargetBody": {
@@ -3509,9 +3360,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "path"
-        ],
+        "required": ["path"],
         "title": "TargetBody"
       },
       "TemplateAdapted": {
@@ -3534,11 +3383,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "name",
-          "spec",
-          "args"
-        ],
+        "required": ["name", "spec", "args"],
         "title": "TemplateAdapted"
       },
       "TemplateArg": {
@@ -3560,11 +3405,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "name",
-          "value",
-          "places"
-        ],
+        "required": ["name", "value", "places"],
         "title": "TemplateArg"
       },
       "TemplateChange": {
@@ -3590,12 +3431,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "name",
-          "before",
-          "after",
-          "places"
-        ],
+        "required": ["name", "before", "after", "places"],
         "title": "TemplateChange"
       },
       "TemplateMatch": {
@@ -3613,10 +3449,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "name",
-          "args"
-        ],
+        "required": ["name", "args"],
         "title": "TemplateMatch"
       },
       "TemplatePlace": {
@@ -3659,12 +3492,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "kind",
-          "owner",
-          "key",
-          "scale"
-        ],
+        "required": ["kind", "owner", "key", "scale"],
         "title": "TemplatePlace"
       },
       "UpliftWidth": {
@@ -3731,9 +3559,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "columns"
-        ],
+        "required": ["columns"],
         "title": "UpliftWidth"
       },
       "ValidationError": {
@@ -3769,11 +3595,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "loc",
-          "msg",
-          "type"
-        ],
+        "required": ["loc", "msg", "type"],
         "title": "ValidationError"
       },
       "WeightsBody": {
@@ -3785,9 +3607,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "spec"
-        ],
+        "required": ["spec"],
         "title": "WeightsBody"
       },
       "WeightsLicense": {
@@ -4057,15 +3877,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "node",
-          "source",
-          "strict",
-          "loaded",
-          "mismatched",
-          "new",
-          "unused"
-        ],
+        "required": ["node", "source", "strict", "loaded", "mismatched", "new", "unused"],
         "title": "WeightsReport"
       },
       "WeightsResult": {
@@ -4105,9 +3917,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "ok"
-        ],
+        "required": ["ok"],
         "title": "WeightsResult"
       }
     }

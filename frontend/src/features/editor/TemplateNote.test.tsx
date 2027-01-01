@@ -97,7 +97,9 @@ describe('TemplateNote', () => {
 describe('NoTemplateNote', () => {
   it('テンプレートが無い理由を「選べません」の表示と一緒に出し, 開くボタンは出さない', () => {
     render(<NoTemplateNote note="次元の数が違うので、形に合うテンプレートがありません。" />)
-    expect(screen.getByRole('region', { name: '役割に合うテンプレート' })).toHaveTextContent('選べません')
+    expect(screen.getByRole('region', { name: '役割に合うテンプレート' })).toHaveTextContent(
+      '選べません',
+    )
     expect(screen.getByRole('status')).toHaveTextContent(
       '次元の数が違うので、形に合うテンプレートがありません。',
     )

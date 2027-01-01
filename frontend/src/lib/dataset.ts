@@ -30,7 +30,9 @@ export const TEXT_HEAD_NOTE =
  * @param example - 書き出し直したときに勧める同梱の例の名前 (ML-Quest が決める. 無ければ null)
  */
 export function textBasedNote(label: string, example: string | null = null): string {
-  const after = example ? `書き出し直すと、学習済みのモデルを読むテンプレート ${example} を勧めます。` : ''
+  const after = example
+    ? `書き出し直すと、学習済みのモデルを読むテンプレート ${example} を勧めます。`
+    : ''
   return `作り方が「${label}」ですが、データセットの文は「語彙の作成とトークン化」で番号にしてあります。学習済みのモデルはこの番号を読めません。${STAGE_NAMES.data}の段階で、文の前処理を「学習済みのモデルの tokenizer でトークン化」に替えて書き出し直してください。${after}`
 }
 

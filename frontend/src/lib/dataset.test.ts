@@ -2403,7 +2403,9 @@ describe('applyDatasetInputs (数値の配列)', () => {
       args: [{ name: 'height', before: 16, after: 32, places: [itemAt('up', 'size', 0)] }],
     }
     const { notes } = applyDatasetInputs(field, finer, units, adapted)
-    expect(notes).toContain('テンプレートの引数 height を 16 から 32 にしました (up の size の 1 番目)。')
+    expect(notes).toContain(
+      'テンプレートの引数 height を 16 から 32 にしました (up の size の 1 番目)。',
+    )
   })
 
   it('形に合うテンプレートのままなら, ML-ModelControl が求めた値でチャンネル数と出す大きさを書き換える', () => {
@@ -2415,7 +2417,9 @@ describe('applyDatasetInputs (数値の配列)', () => {
     expect(notes).toContain(
       'テンプレートの引数 channels_out を 1 から 2 にしました (head の out_channels)。',
     )
-    expect(notes).toContain('テンプレートの引数 height を 16 から 12 にしました (up の size の 1 番目)。')
+    expect(notes).toContain(
+      'テンプレートの引数 height を 16 から 12 にしました (up の size の 1 番目)。',
+    )
     expect(notes).toContain('テンプレートの引数 width は 16 のままです (up の size の 2 番目)。')
   })
 
@@ -2452,9 +2456,16 @@ describe('applyDatasetInputs (数値の配列)', () => {
     expect(notes.join('')).not.toContain('最後の部品の引数に手で入れてください')
     const none: DatasetInfo = {
       ...finer,
-      array: { ...finer.array!, example: null, values: null, note: '形に合うテンプレートがありません。' },
+      array: {
+        ...finer.array!,
+        example: null,
+        values: null,
+        note: '形に合うテンプレートがありません。',
+      },
     }
-    expect(applyDatasetInputs(own, none, units).notes).toContain('形に合うテンプレートがありません。')
+    expect(applyDatasetInputs(own, none, units).notes).toContain(
+      '形に合うテンプレートがありません。',
+    )
   })
 
   it('入れた結果の頭には, 出力の値の数の代わりに正解の形を出す', () => {
