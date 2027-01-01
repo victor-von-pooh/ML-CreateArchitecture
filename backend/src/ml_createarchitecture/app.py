@@ -41,7 +41,8 @@ UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 TOKEN_ENV = "ML_CREATEARCHITECTURE_TOKEN"
 TOKEN_COOKIE = "ml_createarchitecture_token"
 
-# 単独の起動で API を置く頭と, トークンを受け取って Cookie に保存するパス
+# 単独の起動で API を置くプレフィックスと, トークンを受け取って Cookie
+# に保存するパス
 API_PREFIX = "/api"
 AUTH_PATH = "/api/auth"
 
@@ -49,7 +50,7 @@ AUTH_PATH = "/api/auth"
 TITLE = "ML-CreateArchitecture"
 VERSION = "0.1.0"
 
-# API だけのアプリに加える router (どれも頭なし)
+# API だけのアプリに加える router (どれもプレフィックスなし)
 ROUTERS = [
     router, project_router, experiments_router, templates_router,
     carried_router
@@ -188,7 +189,7 @@ def same_token(given: str, token: str) -> bool:
     Returns
     ----------
     same: bool
-        一致するかどうか
+        一致するかどうか (ASCII 以外の字も比べられるように encode する)
     """
     same = secrets.compare_digest(given.encode(), token.encode())
 
@@ -228,7 +229,8 @@ def static_file(static_dir: Path, path: str) -> Optional[Path]:
     Returns
     ----------
     target: Optional[Path]
-        画面の保存場所の中のファイル, 無い場合は None
+        画面の保存場所の中のファイル, 無い場合は None (NUL の字や
+        長すぎる名前のように調べられない場合も None)
     """
     if not path:
         return None
@@ -373,8 +375,8 @@ def create_api(
     """
     確認と画面の配信を持たない, API だけのアプリを組み立てる関数
 
-    ML-Studio が頭の下に mount する. トークン, Origin, ホスト名の確認は
-    ML-Studio が持つ
+    ML-Studio が /api/model のようなプレフィックスの下に mount する.
+    トークン, Origin, ホスト名の確認は ML-Studio が持つ
 
     Parameters
     ----------
@@ -388,7 +390,7 @@ def create_api(
     Returns
     ----------
     app: FastAPI
-        頭なしのパスを持つアプリ
+        プレフィックスを付けないパスを持つアプリ
 
     Raises
     ----------
@@ -430,7 +432,7 @@ def build_openapi() -> dict[str, Any]:
     単独の起動でのパス (/api の下) の OpenAPI の仕様を作る関数
 
     外側のアプリの仕様に mount した API が入らないので, API だけのアプリの
-    仕様に頭を付ける
+    仕様にプレフィックスを付ける
 
     Parameters
     ----------
@@ -490,7 +492,8 @@ def create_app(
     # トークン無し, 別サイトからの書き込み, 別ホスト名 (DNS rebinding) の拒否
     app.state.token = get_token(token)
     if not token and not os.environ.get(TOKEN_ENV):
-        # トークンを渡さずに作った場合は, ランダムに作ったものでの開き方を表示
+        # トークンを渡さずに (空で) 作った場合は, ランダムに作った
+        # ものでの開き方を表示
         print(
             "ML-CreateArchitecture のトークン: "
             f"{AUTH_PATH}?token={app.state.token}",

@@ -4,9 +4,13 @@
 定義を保存するときに models/<名前>.dataset.json へ書き出す. 進みは, 定義が
 古いかを比べるために読む
 
+目印には次を残す.
+
 - データセットの dataset.yaml の sha256 と, 入力と出力に関わる値の sha256
 - データセットの要らない問題では, 代わりに答えのバージョン
-- 定義の中には入れない (ML-ModelControl が知らない項目をエラーにするため)
+
+目印は定義の中には入れない. ML-ModelControl が知らない項目をエラーに
+するため
 """
 
 import hashlib
@@ -104,7 +108,8 @@ def hash_file(path: Path) -> tuple[Optional[str], Optional[str]]:
     sha256: Optional[str]
         中身の SHA-256 (16 進の小文字), 求められなかった場合は None
     reason: Optional[str]
-        求められなかった理由 (missing, invalid, not_file, unreadable)
+        求められなかった理由 (missing, invalid, not_file,
+        unreadable. 求められた場合は None)
     """
     # 一定の大きさずつ読み, 途中のエラーは読めないものと判定
     fd, reason = open_regular(path)
@@ -226,8 +231,9 @@ def dataset_sha256(
     return hash_file(target)
 
 
-# 求めた sha256 を, ファイルの状態が同じ間だけ使い回す入れ物. 鍵に ctime を
-# 入れるのは, utime で戻せず, 同じ大きさの書き換えも見逃さないため
+# 求めた sha256 を, ファイルの状態が同じ間だけ使い回す入れ物. キーに
+# ctime を入れるのは, ctime は utime で戻せないので, 時刻の刻みが粗くても
+# 同じ大きさの書き換えを見逃さないため. 上限を超えたら古い順に捨てる
 class Sha256Cache:
     def __init__(self, limit: int = CACHE_LIMIT):
         # キャッシュする数の上限
@@ -240,7 +246,7 @@ class Sha256Cache:
     @staticmethod
     def make_key(target: Path) -> tuple[str, int, int, int, int]:
         """
-        ファイルの今の状態から鍵を作る関数
+        ファイルの今の状態からキーを作る関数
 
         Parameters
         ----------
@@ -291,7 +297,7 @@ class Sha256Cache:
         if target is None:
             return None, reason
 
-        # 鍵を作れない場合は読んで理由を得る (結果はキャッシュしない)
+        # キーを作れない場合は読んで理由を得る (結果はキャッシュしない)
         try:
             key = self.make_key(target)
         except (OSError, ValueError):
@@ -302,7 +308,7 @@ class Sha256Cache:
                 self.items.move_to_end(key)
                 return found, None
 
-        # 読む間の書き換えを残さないよう, 鍵が前と同じときだけキャッシュ
+        # 読む間の書き換えを残さないよう, キーが前と同じときだけキャッシュ
         sha256, reason = hash_file(target)
         if sha256 is None:
             return sha256, reason
@@ -368,8 +374,8 @@ def write_mark(
     """
     書いた定義の隣に, データセットの目印を残す関数
 
-    読めない場合も書けない場合も前の目印を消し, 例外は出さない (保存を
-    落とさないため)
+    データセットを読めない場合は目印を残さず, 書けない場合は理由を返す.
+    どちらも前の目印を消し, 例外は出さない (保存を落とさないため)
 
     Parameters
     ----------

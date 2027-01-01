@@ -72,7 +72,7 @@ EXAMPLE_SIZE = 4
 PROJECT_CONFIG = Path("configs/default/train.yaml")
 DEFAULT_SPEC = Path("models/model.yaml")
 
-# 名前で選ぶ保存先のディレクトリ
+# 名前で選ぶ保存先のディレクトリ (ML-Dashboard のモデルの定義の候補の場所)
 MODELS_DIR = "models"
 
 # プロジェクトのディレクトリの問題の設定
@@ -124,23 +124,24 @@ TEXT_KINDS = ("text", "pretrained_text")
 WAVEFORM_KIND = "waveform"
 
 # 学習済みのモデルの前処理を中で行う部品から, 同じ前処理をかけるレシピの
-# 手順への表 (画面の INNER_STEPS と同じにする)
+# 手順 (ML-EDA の model_inputs の項目) への表. 画面の
+# frontend/src/lib/dataset.ts の INNER_STEPS と同じにする
 INNER_STEPS: Mapping[str, str] = MappingProxyType({
     "hf.AudioFeatures": "feature_extractor",
     "hf.ImageFeatures": "image_processor",
 })
 
-# その手順と, 部品の中で行うときに代わりに使う手順 (画面の
-# REPLACED_STEPS と同じにする)
+# その手順と, 部品の中で行うときに代わりに使う手順 (ML-Quest の
+# recipe_fault と同じ組で, 画面の REPLACED_STEPS と同じにする)
 REPLACED_STEPS: Mapping[str, tuple[str, str]] = MappingProxyType({
     "feature_extractor": ("pretrained_feature_extractor", "fix_length"),
     "image_processor": ("pretrained_image_processor", "resize"),
 })
 
 # 入力の値を変えずに, 重ねる, 並べ替える, 取り出すだけの部品 (画面の
-# CARRYING_UNITS と同じにする). 学習済みのモデルを前処理と比べるときは,
-# ここを通ったつながりもたどる. 値を変える部品 (op.Scale など) は前処理と
-# 違うモデルに合わせて置くことがあるので, たどらない
+# frontend/src/lib/graph.ts の CARRYING_UNITS と同じにする). 学習済みの
+# モデルを前処理と比べるときは, ここを通ったつながりもたどる. 値を変える部品
+# (op.Scale など) は前処理と違うモデルに合わせて置くことがあるので, たどらない
 CARRYING_UNITS = frozenset({
     "op.Stack", "op.Concat", "op.Reshape", "op.Permute", "op.Transpose",
     "op.Index", "op.Select", "op.Chunk", "op.CheckSize", "op.Detach",
@@ -258,7 +259,8 @@ class TableWidth(BaseModel):
 
 
 class GroupWidth(BaseModel):
-    # 群分けの符号化した行の幅と, その内訳
+    # 群分けの符号化した行の幅と, その内訳 (ML-Fathom の群の要約と
+    # 同じ数え方)
     width: int = Field(description="エンコード後の列数 (入力 x の幅)")
     numbers: int = Field(description="数の列の数 (1 ずつ)")
     categories: int = Field(description="種類の列の数")
@@ -816,7 +818,8 @@ def missing_reader(error: ImportError) -> HTTPException:
     Returns
     ----------
     exception: HTTPException
-        欠けている部品の名前と入れ方を書いた 501
+        欠けている部品の名前と入れ方を書いた 501 (pandas が部品を見つけ
+        られない場合は, 追加の依存 project で入れる pyarrow)
 
     Raises
     ----------
@@ -1114,7 +1117,7 @@ def table_width(problem: Any, dataset: Path) -> Optional[TableWidth]:
 
 def is_group(problem: Any) -> bool:
     """
-    骨組みが, 行の符号化器を学ぶまとめるかを返す関数
+    骨組みがクラスタリング (行の符号化器を学ぶもの) かを返す関数
 
     Parameters
     ----------
@@ -1141,9 +1144,9 @@ def group_width(problem: Any, table: Path) -> GroupWidth:
     """
     クラスタリングの問題で, 群を作る表の符号化した行の幅を求める関数
 
-    幅は ML-EDA の describe_groups の width. 群分けの骨組みも全ての行で
-    符号化を決めるため, 全ての行で数える. 群を作る列と表の読み方は問題の
-    設定の答え
+    幅は ML-EDA の describe_groups の width (ML-Fathom の群の要約と同じ
+    数え方). 群分けの骨組みは全ての行で符号化を決めるので, 全ての行で
+    数える. 群を作る列と表の読み方は問題の設定の答え
 
     Parameters
     ----------
@@ -1266,7 +1269,7 @@ def group_inputs(path: Path, group: GroupWidth) -> DatasetInputs:
 
 def project_config(problem: Any) -> tuple[bool, Optional[dict[str, Any]]]:
     """
-    記録したプロジェクトの学習の設定 (config) を読む関数
+    記録のプロジェクトの学習の設定 (config) を読む関数
 
     Parameters
     ----------
@@ -1303,7 +1306,7 @@ def project_config(problem: Any) -> tuple[bool, Optional[dict[str, Any]]]:
 
 def split_rates(problem: Any) -> tuple[dict[str, float], list[str]]:
     """
-    記録したプロジェクトの config から, 反応を分ける割合を読む関数
+    記録のプロジェクトの config から, 反応を分ける割合を読む関数
 
     Parameters
     ----------
@@ -1401,8 +1404,10 @@ def based_method(problem: Any) -> Optional[BasedMethod]:
     """
     作り方が学習済みの重みを元に学ぶなら, その作り方を返す関数
 
-    学習済みのモデルは自前の語彙の番号を読めないため, 画面はこれを見て,
-    入力が自前の語彙の文なら書き出し直す案内を出す (勧める例も添える)
+    作り方が学習済みの重みを元に学ぶのに, 定義に重みを読むノードが無いと,
+    学習のスクリプトは止まる. また学習済みのモデルは自前の語彙の番号を
+    読めないので, 画面はこれを見て, 入力が自前の語彙の文なら書き出し直す
+    案内を出す
 
     Parameters
     ----------
@@ -1488,7 +1493,7 @@ def logged_answers(
     problem: Any, keys: tuple[str, ...]
 ) -> Optional[dict[str, Any]]:
     """
-    役割が記録から学ぶ効果の見積もりなら, その答えを返す関数
+    役割が, 今ある記録から効果を見積もるものなら, その答えを返す関数
 
     Parameters
     ----------
@@ -1962,8 +1967,8 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
     データセットから, モデルの入力と出す値の数を読む関数
 
     問題の設定を渡すと, 問題の役割ごとに入力の幅と出す値の数を決め直し,
-    役割に要る列の名前も返す. 幅と列の決め方は ML-EDA と ML-Quest が持ち,
-    このアプリには写さない
+    役割ごとに必要な列の名前も返す. 幅の決め方は ML-EDA と ML-Quest が
+    持ち, このアプリには写さない
 
     Parameters
     ----------
@@ -1974,13 +1979,15 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
     ----------
     result: DatasetInputs
         入力 (形はバッチの次元を例の大きさにしたものと, データセットの形) と,
-        次の印
+        次の項目
 
         - task, target, classes, target_kind, target_tokenizer: 説明の値
         - outputs: 出す値の数
         - table, rank, group: 表の生成, 並べる, まとめるときの幅
         - anomaly, uplift, price, demand: 役割ごとの幅と列の名前
-        - array, based, base, offsets: 合うテンプレートと骨組みの約束
+        - group: クラスタリングの符号化した行の幅
+        - based: 学習済みの重みを元に学ぶ作り方
+        - array, base, offsets: 合うテンプレートと骨組みの約束
 
     Raises
     ----------
@@ -1990,7 +1997,7 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
         - 422: 説明を読めない, 幅を求められない, 問題の設定の役割と
           データセットの種類が合わない
     """
-    # 並べるは反応の表から, まとめるは群を作る表から入力を作る
+    # ランキングは反応の表から, クラスタリングは群を作る表から入力を作る
     path = absolute_path(body.path)
     problem = None
     if body.problem and body.problem.strip():
@@ -2309,7 +2316,7 @@ def array_target_fit(
     数値の配列の問題の, 書き出したデータセットの形に合うテンプレートを求める関数
 
     受け渡しの model.example は書き出し直しで変わることがあるので, 書き出した
-    後はこちらを使う
+    後は書き出したデータセットの形を使う
 
     Parameters
     ----------
@@ -2473,7 +2480,8 @@ def input_kind(dataset: Path) -> Optional[str]:
         次のどれか (どれにも当てはまらなければ None)
 
         - image: 4 次元の入力 1 つ
-        - text, pretrained_text: 自前の語彙の番号と, tokenizer の番号の文
+        - text, pretrained_text: 自前の語彙で番号にした文と, tokenizer で
+          番号にした文 (pretrained_text だけ入力が 2 つ)
         - pointcloud: (バッチ, 点の数, 3) の float32 の入力 1 つ
         - waveform, audio: 波形のままと, 特徴の抽出をかけた音声
         - table: 他の 2 次元の入力 1 つ
@@ -2547,8 +2555,11 @@ def quest_kind(problem: Any, kind: Optional[str]) -> Optional[str]:
     Returns
     ----------
     given: Optional[str]
-        入力の種類 (文と波形のままの音声は, 読むテンプレートに合うときだけ
-        渡す. 合わなければ None. 他はそのまま)
+        入力の種類 (合わなければ None. 他はそのまま)
+
+        - text: 番号の付け方が作り方に合うときだけ (学習済みの重みは
+          tokenizer の番号, 一から学習は自前の語彙の番号)
+        - waveform: 波形を読むテンプレートになるときだけ audio にする
     """
     given = kind
     if kind in TEXT_KINDS:
@@ -2607,7 +2618,8 @@ def dataset_recipe(dataset: Any) -> Optional[dict[str, Any]]:
     Returns
     ----------
     recipe: Optional[dict[str, Any]]
-        レシピ (読めない場合は None. ML-Quest は既定の戻し方とみなす)
+        レシピ (場所が無い, 相対の場所, 読めない, 辞書でない場合は
+        None. ML-Quest は None を既定の戻し方とみなす)
     """
     # 読めない理由は問わない (テンプレートと約束の確認は既定の戻し方で続けるため)
     recipe = None
@@ -3447,8 +3459,8 @@ def check_target(target: ProjectTarget) -> ProjectTarget:
     Raises
     ----------
     HTTPException
-        拡張子が小文字の YAML でない, 他の段階のファイル, 途中にフォルダで
-        ないものがある場合は 422
+        - 422: 拡張子が小文字の YAML でない, 他の段階のファイルの場所,
+          保存先がファイルでない, 途中にフォルダでないものがある
     """
     # YAML のファイルだけに書く
     path = Path(target.path)
@@ -3493,7 +3505,7 @@ def check_reserved(path: Path, parts: tuple[str, ...]) -> None:
     保存先が他の段階のファイルの場所でないかを確かめる関数
 
     configs/, problem.yaml, data/, outputs/ を定義で上書きしないため.
-    名前を大小を無視して比べるのは, 区別しないファイルシステムでも断るため
+    名前は大小を無視して比べる. 区別しないファイルシステムでも断るため
 
     Parameters
     ----------
@@ -3627,7 +3639,9 @@ def problem_entry(path: Path) -> ProblemEntry:
     Returns
     ----------
     entry: ProblemEntry
-        場所, 名前, 時刻, 使えるか, 各場所と保存先
+        場所, 名前, 時刻, 使えるか (使えない理由), プロジェクトと
+        データセットの場所, 保存先 (読めない 1 件のために一覧の全てを
+        止めない)
     """
     # 読めないものも理由を付けて並べる (名前はディレクトリの名前)
     entry = ProblemEntry(
@@ -3674,7 +3688,7 @@ def problem_entry(path: Path) -> ProblemEntry:
 
 def updated_of(entry: ProblemEntry) -> str:
     """
-    一覧の 1 件の更新時刻を, 並べ替えの鍵にする関数
+    一覧の 1 件の更新時刻を, 並べ替えのキーにする関数
 
     Parameters
     ----------
@@ -3737,21 +3751,21 @@ def list_problems(request: Request) -> ProblemList:
 
 
 # 定義の形がデータセットと合わないかの結果のキャッシュ. 何度も読み直す GET
-# で形の推定を毎回しないため. 鍵は定義と問題の設定のファイル (file_key) と
+# で形の推定を毎回しないため. キーは定義と問題の設定のファイル (file_key) と
 # データセット (場所, sha256). 確かめられない結果と途中で変わった結果は残さない
 class ShapeCache:
     # キャッシュする結果の上限 (超えたら全て捨てる)
     LIMIT = 64
 
     def __init__(self) -> None:
-        # 鍵から結果と, 複数のリクエストで共有するためのロック
+        # キーから結果と, 複数のリクエストで共有するためのロック
         self.results: dict[tuple[Any, ...], bool] = {}
         self.lock = threading.Lock()
 
     @staticmethod
     def file_key(path: Path) -> tuple[Any, ...]:
         """
-        ファイルの使い回しの鍵を作る関数
+        ファイルの使い回しのキーを作る関数
 
         Parameters
         ----------
@@ -3806,7 +3820,7 @@ class ShapeCache:
         try:
             if not is_column(problem):
                 return False
-            # 段ごとに答えが違うので, 選んだ段も鍵に入れる
+            # 段ごとに答えが違うので, 選んだ段もキーに入れる
             key = (self.file_key(spec), self.file_key(problem_path),
                    str(dataset), sha256, CURRENT_PART.get())
         except (HTTPException, OSError):
@@ -3949,7 +3963,7 @@ def inputs_sha256(
     return sha256
 
 
-# 入力と出力に関わる値の sha256 のキャッシュ. 鍵はデータセット (場所,
+# 入力と出力に関わる値の sha256 のキャッシュ. キーはデータセット (場所,
 # sha256) と問題の設定のファイル (file_key). 求められない値と途中で変わった
 # 値は残さない
 class InputsCache:
@@ -3957,7 +3971,7 @@ class InputsCache:
     LIMIT = 64
 
     def __init__(self) -> None:
-        # 鍵から値と, 複数のリクエストで共有するためのロック
+        # キーから値と, 複数のリクエストで共有するためのロック
         self.results: dict[tuple[Any, ...], str] = {}
         self.lock = threading.Lock()
 
@@ -3982,7 +3996,7 @@ class InputsCache:
             値の sha256 (求められなければ None)
         """
         try:
-            # 段ごとに入力と出力が違うので, 選んだ段も鍵に入れる
+            # 段ごとに入力と出力が違うので, 選んだ段もキーに入れる
             key = (str(dataset), sha256, ShapeCache.file_key(problem_path),
                    CURRENT_PART.get())
         except OSError:
@@ -4169,7 +4183,7 @@ def progress_state(
     summary: str
         短い文
     back: Optional[str]
-        戻る段階の鍵
+        戻る段階のキー (無ければ None)
     action: Optional[Mapping[str, Optional[str]]]
         次の操作 (label, detail, path). コピーを返す
 
@@ -4585,7 +4599,7 @@ def get_progress(
     progress: dict[str, Any]
         - state: skip, blocked, stale, done, none
         - summary: 短い文
-        - back: 戻る段階の鍵 problem か data (blocked と stale 以外は None)
+        - back: 戻る段階のキー problem か data (blocked と stale 以外は None)
         - next: 次の操作の label, detail, path (none と stale 以外は None)
 
     Raises
@@ -4632,7 +4646,7 @@ def project_target(body: TargetBody) -> ProjectTarget:
 
 def contract_widths(kind: str, info: DatasetInputs) -> dict[str, int]:
     """
-    データセットから入力と出力を作るときの数を, 約束の鍵の数にする関数
+    データセットから入力と出力を作るときの数を, 約束のキーの数にする関数
 
     Parameters
     ----------
@@ -4644,7 +4658,7 @@ def contract_widths(kind: str, info: DatasetInputs) -> dict[str, int]:
     Returns
     ----------
     widths: dict[str, int]
-        最後の大きさの鍵 (features, users, items) から数
+        最後の大きさのキー (features, users, items) から数
     """
     # 骨組みの型ごとに同じ意味の数だけ使う (別の役割の数と比べないため)
     widths = {}
@@ -4683,9 +4697,9 @@ def dataset_widths(
     Returns
     ----------
     widths: dict[str, int]
-        最後の大きさの鍵から数 (読めなければ空)
+        最後の大きさのキーから数 (読めなければ空)
     note: Optional[str]
-        数を求められない理由
+        数を求められない理由 (求められれば None)
     """
     # 読めないデータセットは名前と出力だけ確認 (保存を止めないため)
     note: Optional[str]
@@ -4945,14 +4959,14 @@ def unchecked_widths(contract: Any, widths: dict[str, int]) -> list[str]:
     contract: Any
         骨組みの約束 (ML-Quest の model_contract)
     widths: dict[str, int]
-        求めた最後の大きさの鍵から数
+        求めた最後の大きさのキーから数
 
     Returns
     ----------
     notes: list[str]
         確かめなかった入力と出力ごとの通知
     """
-    # 約束の数も渡した数も無い, 鍵を持つ入力と出力 (崩れた約束は通知無し)
+    # 約束の数も渡した数も無い, キーを持つ入力と出力 (崩れた約束は通知無し)
     notes = []
     for key, word in (("inputs", "入力"), ("outputs", "出力")):
         items = contract.get(key) if isinstance(contract, dict) else None
@@ -5166,7 +5180,7 @@ def output_size(item: dict[str, Any], widths: dict[str, int]) -> Any:
     item: dict[str, Any]
         約束の出力の項目
     widths: dict[str, int]
-        データセットから求めた最後の大きさの鍵から数
+        データセットから求めた最後の大きさのキーから数
 
     Returns
     ----------
@@ -5200,7 +5214,7 @@ def output_size_findings(
     spec: dict[str, Any]
         保存する定義
     widths: dict[str, int]
-        データセットから求めた最後の大きさの鍵から数
+        データセットから求めた最後の大きさのキーから数
 
     Returns
     ----------
@@ -5385,7 +5399,8 @@ def input_findings(
     return found, notes
 
 
-# 推定の結果に効く外部のライブラリ. 入っているかとバージョンを土台に入れる
+# 推定の結果に効く外部のライブラリ (ML-ModelControl の任意の依存で, 部品
+# を持つもの). 入っているかとバージョンを土台に入れる
 UNIT_LIBRARIES = (
     "torch", "torchvision", "timm", "torchaudio", "torch-geometric",
     "transformers", "diffusers", "einops", "kornia", "monai",
@@ -5674,7 +5689,7 @@ def column_findings(
     関数
 
     この骨組みは約束を持たず, データセットの入力をそのままモデルに渡すので,
-    形が違えば学習は必ず失敗するため
+    形が違えば学習は必ず失敗する
 
     Parameters
     ----------
@@ -5989,7 +6004,7 @@ def only_input_shape(inputs: Any) -> Optional[tuple[int, ...]]:
 
 class SourceWords(NamedTuple):
     # 比べる前処理を画面の文で呼ぶ言葉 (入力の前処理と正解の文の tokenizer
-    # で文を分けるため)
+    # で文を分けるため. 日本語に直に足すので, 英字の前後の空白も持つ)
     subject: str
     step: str
     lead: str
@@ -6255,7 +6270,8 @@ def carried_inputs(
     Returns
     ----------
     found: list[str]
-        本体の入力の名前 (つないだ順)
+        本体の入力の名前 (つないだ順. ノードに無い名前はどれも入力と
+        みなす)
     """
     # 輪になったつながりでも止まるように, 見た名前は 2 度たどらない
     found: list[str] = []
@@ -6299,7 +6315,8 @@ def node_place(place: Optional[str], name: str) -> NodePlace:
     Returns
     ----------
     found: NodePlace
-        id の頭の path と, 画面の文で呼ぶ label
+        id の頭の path (nodes.<名前> か
+        subgraphs.<部分モデル>.nodes.<名前>) と, 画面の文で呼ぶ label
     """
     if place is None:
         found = NodePlace(f"nodes.{name}", name)
@@ -6498,7 +6515,8 @@ def pretrained_findings(
     - 部品が中で行う前処理
 
     入力の前処理と周波数は入力を読むノード (carried_inputs) と, 正解の文の
-    tokenizer は文を出すノードと比べる (周波数は部分モデルの中も見る)
+    tokenizer は文を出すノードと比べる. 周波数と, 前処理が 2 度かかる所は
+    部分モデルの中のノードも比べる
 
     Parameters
     ----------
@@ -7054,14 +7072,16 @@ def save_project_model(body: ProjectSaveBody) -> ProjectSaved:
         次の場合に投げる (他は保存先を決めるときと同じ)
 
         - 409: 確かめた保存先 (target) と違うか, 既にあり上書きしない
-        - 409: 合わない所があり, 飛ばす旗 (accept_contract か
-          accept_pretrained) が無い (detail に message, kind, findings,
-          notes, widths)
+        - 409: 合わない所があり, 飛ばすフラグが無い (約束と
+          データセットは accept_contract, 学習済みの重みは
+          accept_pretrained).
+          detail に message, kind (contract, dataset か pretrained),
+          findings, notes, widths
         - 422: 定義を読めない
         - 500: 書けない
     """
     # 押した時点の保存先を決め直し, 確かめた保存先と違うか, 既にあれば
-    # 確認を求める (上書きの旗を確かめた保存先にだけ効かせるため)
+    # 確認を求める (上書きのフラグを確かめた保存先にだけ効かせるため)
     target = resolve_target(body.path, body.name, body.network)
     path = Path(target.path)
     if body.target is not None and body.target != target.path:

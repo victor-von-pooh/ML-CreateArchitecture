@@ -2,7 +2,8 @@
 学習の実験に残ったモデルの定義のコピーを開く API
 
 - 実験のディレクトリは <output_dir>/<名前>/<日付>/<時刻>/
-- コピーは model_spec.yaml, その sha256 は source.yaml の model_spec
+- コピーは model_spec.yaml で, その sha256 は source.yaml の model_spec
+  に入る
 - プロジェクトの中の保存場所だけを読み, リンクはたどらない
 """
 
@@ -38,7 +39,8 @@ from ml_createarchitecture.unexpected import message_of
 
 router = APIRouter()
 
-# 実験の保存場所を書く config (既定, default, experiment の順に集める)
+# 実験の保存場所を書く config (ML-Dashboard の get_output_dirs と同じ.
+# プロジェクトの config, configs/default, configs/experiment の順)
 DEFAULT_DIR = Path("configs/default")
 EXPERIMENT_DIR = Path("configs/experiment")
 DEFAULT_OUTPUT = "outputs"
@@ -47,11 +49,12 @@ DEFAULT_OUTPUT = "outputs"
 SPEC_COPY = "model_spec.yaml"
 RUN_FILES = ("config.yaml", "source.yaml")
 
-# 読む大きさの上限 (コピーは 16 MiB, config と記録は 1 MiB)
+# 読む大きさの上限 (コピーは ML-Found が写す上限と同じ 16 MiB, config と
+# 記録は 1 MiB)
 MAX_SPEC_BYTES = 16 * 1024 * 1024
 MAX_RECORD_BYTES = 1024 * 1024
 
-# コピーの入れ子の深さの上限
+# コピーの入れ子の深さの上限 (ML-Dashboard がコピーを使う決まりと同じ)
 MAX_SPEC_DEPTH = 100
 OPEN_EVENTS = (yaml.MappingStartEvent, yaml.SequenceStartEvent)
 CLOSE_EVENTS = (yaml.MappingEndEvent, yaml.SequenceEndEvent)
@@ -62,7 +65,7 @@ MAX_VISITS = 5000
 # 実験の 3 段 (<名前>/<日付>/<時刻>)
 RUN_DEPTH = 3
 
-# リンクを辿らず (O_NOFOLLOW), 待たずに (O_NONBLOCK) 開く旗
+# リンクを辿らず (O_NOFOLLOW), 待たずに (O_NONBLOCK) 開くフラグ
 FILE_FLAGS = (
     os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
 )
@@ -178,8 +181,9 @@ def read_plain(path: Path, limit: int) -> Optional[bytes]:
     """
     リンクでない普通のファイルを, 上限の大きさまで読む関数
 
-    確かめてから開くまでの間に置き換えられても外を読まないように, リンクを
-    辿らず待たずに開き, lstat と fstat で同じファイルかを確かめる
+    確かめてから開くまでの間にリンクや FIFO に置き換えられても, 外を読まず
+    止まらないように, リンクを辿らず待たずに開き, lstat と fstat で同じ
+    普通のファイルかを確かめる
 
     Parameters
     ----------
@@ -260,7 +264,8 @@ def output_values(project: Path) -> list[str]:
     Returns
     ----------
     values: list[str]
-        既定 (無ければ outputs), default, experiment の config の値
+        プロジェクトの config, configs/default, configs/experiment の値
+        (どこにも無ければ既定の outputs)
     """
     def value_of(path: Path) -> Optional[str]:
         value = section(read_record(path), "experiment").get("output_dir")
@@ -727,7 +732,7 @@ def find_run(
     project: Path, run: str, root_text: Optional[str]
 ) -> tuple[Path, Path]:
     """
-    一覧の run の実験のディレクトリを探す関数
+    一覧に並べた run から, 実験のディレクトリを探す関数
 
     送られた文字は子のディレクトリの名前と比べるだけで, 場所を組み立てない
 
@@ -749,7 +754,7 @@ def find_run(
     ----------
     HTTPException
         - 404: 実験が無い
-        - 409: 複数の保存場所で run が重なる
+        - 409: 保存場所を送っておらず, 複数の保存場所で run が重なる
     """
     parts = run.split("/")
     roots, _ = output_roots(project)

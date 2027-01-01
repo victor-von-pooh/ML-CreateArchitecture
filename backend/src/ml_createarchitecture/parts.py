@@ -1,9 +1,10 @@
 """
 段に分けた問題 (ML-Quest) の段を選ぶ仕組み
 
-- 画面は選んだ段の名前をヘッダー x-ml-part で送る
-- middleware がその名前をリクエストの間の値にする
+- 画面は選んだ段の名前を, URL エンコードしてヘッダー x-ml-part で送る
+- middleware がその名前を戻し, リクエストの間の値にする
 - 問題の設定は選んだ段だけに絞り, 段が 1 つの問題と同じに扱う
+- この段階は問題の設定を書き換えない
 """
 from contextvars import ContextVar
 from typing import Any, Optional
