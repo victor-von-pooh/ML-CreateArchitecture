@@ -195,7 +195,7 @@ def read_plain(path: Path, limit: int) -> Optional[bytes]:
     Returns
     ----------
     content: Optional[bytes]
-        中身 (無い, リンク, 普通でない, 上限を超える, 読めない場合は None)
+        中身 (普通のファイルでない, 上限を超える, 読めない場合は None)
     """
     try:
         found = path.lstat()
@@ -239,7 +239,7 @@ def read_record(path: Path) -> Any:
     Returns
     ----------
     value: Any
-        読んだ値 (読めない場合は None)
+        読んだ値 (1 MiB を超える, 読めない場合は None)
     """
     content = read_plain(path, MAX_RECORD_BYTES)
     if content is None:
@@ -573,7 +573,8 @@ def suggested_name(spec_path: Optional[str], run: str) -> str:
     Returns
     ----------
     name: str
-        元の定義の名前 (規則に合わなければ実験の名前か model)
+        元の定義の名前, 規則に合わなければ実験の名前, どちらも合わなければ
+        model
     """
     # コピーから起動し直した実験の元は model_spec.yaml なので実験の名前に
     stem = Path(spec_path).stem if spec_path else ""
@@ -597,7 +598,8 @@ def updated_time(run_dir: Path) -> Optional[str]:
     Returns
     ----------
     stamp: Optional[str]
-        定義のコピーの更新時刻, 無ければ実験のディレクトリの更新時刻
+        定義のコピーの更新時刻 (コピーが普通のファイルでなければ, 実験の
+        ディレクトリのもの)
     """
     # コピーは lstat で見て, リンクはたどらない
     try:

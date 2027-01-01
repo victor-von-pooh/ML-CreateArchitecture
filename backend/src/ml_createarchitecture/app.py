@@ -467,7 +467,7 @@ def create_app(
     data_dir: Optional[Path] = None
         アプリのデータの保存場所, None の場合は既定の場所
     token: Optional[str] = None
-        API の呼び出しに求めるトークン, None の場合は環境変数かランダム
+        API の呼び出しに求めるトークン, None か空の場合は環境変数かランダム
     allowed_hosts: Optional[list[str]] = None
         受け付けるホスト名, None の場合は 127.0.0.1 と localhost
     modules: Optional[list[str]] = None

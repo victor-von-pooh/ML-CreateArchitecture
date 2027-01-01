@@ -85,7 +85,7 @@ export interface paths {
          *         - tasks: ML-Quest の TASK_NAMES
          *         - entries, kinds, steps: ML-EDA の項目, データ, 手順の表
          *         - licenses, args: ML-ModelControl のライセンスと引数の表
-         *         - states: ML-Found の RUN_STATUS_NAMES
+         *         - states: ML-Found の RUN_STATUS_NAMES と UNKNOWN_RUN_STATUS_NAME
          */
         get: operations["get_names"];
         put?: never;
@@ -436,7 +436,7 @@ export interface paths {
          *
          *         - task, target, classes, target_kind, target_tokenizer: 説明の値
          *         - outputs: 出す値の数
-         *         - table, rank: 表の生成の幅と, 並べるときのユーザーと品物の数
+         *         - table, rank, group: 表の生成, 並べる, まとめるときの幅
          *         - anomaly, uplift, price, demand: 役割ごとの幅と列の名前
          *         - group: クラスタリングの符号化した行の幅
          *         - based: 学習済みの重みを元に学ぶ作り方
@@ -520,10 +520,8 @@ export interface paths {
          *     progress: dict[str, Any]
          *         - state: skip, blocked, stale, done, none
          *         - summary: 短い文
-         *         - back: blocked と stale で戻る段階のキー problem か data
-         *           (他は None)
-         *         - next: none と stale で次の操作の label, detail, path
-         *           (他は None)
+         *         - back: 戻る段階のキー problem か data (blocked と stale 以外は None)
+         *         - next: 次の操作の label, detail, path (none と stale 以外は None)
          *
          *     Raises
          *     ----------

@@ -1318,7 +1318,7 @@ def split_rates(problem: Any) -> tuple[dict[str, float], list[str]]:
     rates: dict[str, float]
         valid と test のうち config に数で書いてあるもの (無ければ空)
     notes: list[str]
-        config を読めない場合の, 既定の割合に戻した通知 (他は空)
+        config があるのに読めない場合の, 既定の割合に戻した通知 (他は空)
     """
     # 既定に任せるだけなので, 読めない config は止めずに知らせる
     found, config = project_config(problem)
@@ -1505,7 +1505,8 @@ def logged_answers(
     Returns
     ----------
     values: Optional[dict[str, Any]]
-        場所から答え (varied も含む. 役割が違えば None)
+        場所から答え (varied も含む. 答えていない場所は None). 役割が違えば
+        None
     """
     # 答えの読み方は ML-Quest に任せる
     quest = load_library("ml_quest", "active_value")
@@ -1734,9 +1735,9 @@ def demand_answers(problem: Any) -> Optional[dict[str, Any]]:
     answers: Optional[dict[str, Any]]
         需要の予測と発注の役割でなければ None
 
-        - product, date, units, stock, id: 列の答え
-        - levels: 受け渡しの demand.levels
-        - error: 受け渡しにできない理由
+        - product, date, units, stock, id: 列の答え (答えていなければ None)
+        - levels: 受け渡しの demand.levels (できなければ None)
+        - error: 受け渡しにできない理由 (できれば None)
     """
     # 役割の見分け方は ML-Quest の需要の予測と発注の役割と同じ
     quest = load_library("ml_quest", "active_value")
@@ -1982,7 +1983,7 @@ def read_dataset_inputs(body: DatasetBody) -> DatasetInputs:
 
         - task, target, classes, target_kind, target_tokenizer: 説明の値
         - outputs: 出す値の数
-        - table, rank: 表の生成の幅と, 並べるときのユーザーと品物の数
+        - table, rank, group: 表の生成, 並べる, まとめるときの幅
         - anomaly, uplift, price, demand: 役割ごとの幅と列の名前
         - group: クラスタリングの符号化した行の幅
         - based: 学習済みの重みを元に学ぶ作り方
@@ -2235,7 +2236,7 @@ def array_fit(info: Any) -> Optional[ArrayFit]:
     ----------
     fit: Optional[ArrayFit]
         入力と正解の形, 合うテンプレート, 引数の値と, 求められないときの
-        案内 (正解が数値の配列でないときは None)
+        案内 (正解が数値の配列でないか, ML-Quest が無いか古いときは None)
     """
     # 正解が数値の配列のデータセットだけ
     fit = None
@@ -2586,7 +2587,7 @@ def assembly_parts(stages: Any) -> Optional[AssemblyParts]:
     Returns
     ----------
     parts: Optional[AssemblyParts]
-        部品の組 (読めない問題と古い ML-Quest では None)
+        部品の組 (型 assembly でない問題と古い ML-Quest では None)
     """
     # 文字列でない値は無いものとして読む (後ろの比べで止まらないため)
     value = stages.get("assembly") if isinstance(stages, dict) else None
@@ -4124,7 +4125,7 @@ def record_place(value: Any) -> Optional[Path]:
     Returns
     ----------
     path: Optional[Path]
-        リンクをたどった絶対のパス (相対なら None)
+        リンクをたどった絶対のパス (無いか相対なら None)
     """
     # 起動した場所に依る相対のパスは読まない
     if not value:
@@ -4282,7 +4283,7 @@ def answers_progress(
     Returns
     ----------
     progress: dict[str, Any]
-        バージョンが今と違えば stale, 同じか目印が無ければ done
+        バージョンが今と違えば stale, 同じか比べる値が無ければ done
 
     Raises
     ----------
@@ -4330,6 +4331,7 @@ def missing_questions(quest: Any, problem: Any) -> list[dict[str, Any]]:
     ----------
     missing: list[dict[str, Any]]
         問いの順の id, section, section_title, title, answered, message
+        (問いに結べない直すところは section, title, answered が None)
     """
     # 問いの識別子ごとの最初の直すところ (同じ問いの 2 つ目からは数えない)
     errors: dict[str, str] = {}
@@ -4597,10 +4599,8 @@ def get_progress(
     progress: dict[str, Any]
         - state: skip, blocked, stale, done, none
         - summary: 短い文
-        - back: blocked と stale で戻る段階のキー problem か data
-          (他は None)
-        - next: none と stale で次の操作の label, detail, path
-          (他は None)
+        - back: 戻る段階のキー problem か data (blocked と stale 以外は None)
+        - next: 次の操作の label, detail, path (none と stale 以外は None)
 
     Raises
     ----------
@@ -5532,9 +5532,9 @@ def output_shape(spec: dict[str, Any]) -> Optional[dict[str, Any]]:
         次の項目の辞書 (出力が 1 つでない定義は None)
 
         - name: 出力の名前
-        - value: 推定した出力の kind と shape
+        - value: 推定した出力の kind と shape (推定できなければ None)
         - error: 出力かノードの計算がエラーになるか
-        - reason: 推定できなかった理由の文
+        - reason: 推定できなかった理由の文 (推定できれば None)
         - basis: 推定の土台 (inference_basis)
     """
     # 出力が 1 つの定義だけ (比べるのも 1 つの定義だけのため)
@@ -5658,7 +5658,8 @@ def is_column(problem: Any) -> bool:
     Returns
     ----------
     column: bool
-        ML-Quest の skeleton_type が column なら True
+        ML-Quest の skeleton_type が column なら True (型を返さない古い
+        ML-Quest と, 型を決められない問題は False)
 
     Raises
     ----------
@@ -5953,7 +5954,7 @@ def wave_rates(
     ----------
     rates: dict[str, Optional[int]]
         入力の名前から, レシピのリサンプリングの手順の周波数 (分からな
-        ければ None. 比べない入力なら空の表)
+        ければ None. 入力が 1 つでないか, 前処理をかけた入力なら空の表)
     """
     rates: dict[str, Optional[int]] = {}
     if not isinstance(inputs, list) or len(inputs) != 1:
@@ -6137,7 +6138,8 @@ def pretrained_node(
     Returns
     ----------
     found: Optional[tuple[dict[str, Any], Any]]
-        引数と revision の既定 (名前で重みを読まないノードは None)
+        引数と revision の既定 (ノードが無いか, 名前で重みを読まなければ
+        None)
     """
     node = nodes.get(name)
     if not isinstance(node, dict):
