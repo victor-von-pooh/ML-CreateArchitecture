@@ -279,7 +279,7 @@ def get_names() -> Names:
         - tasks: ML-Quest の TASK_NAMES
         - entries, kinds, steps: ML-EDA の項目, データ, 手順の表
         - licenses, args: ML-ModelControl のライセンスと引数の表
-        - states: ML-Found の RUN_STATUS_NAMES
+        - states: ML-Found の RUN_STATUS_NAMES と UNKNOWN_RUN_STATUS_NAME
     """
     names = Names(
         tasks=task_names(),

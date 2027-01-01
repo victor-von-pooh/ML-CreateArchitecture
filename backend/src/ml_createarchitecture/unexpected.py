@@ -169,7 +169,7 @@ def leaks(detail: str, error: BaseException) -> bool:
     Returns
     ----------
     leaked: bool
-        固定の文でなく, 例外の文か種類の名前が入っていれば True
+        固定の文でなく, 例外の文 (空でない) か種類の名前が入っていれば True
     """
     if UNEXPECTED_REASON in detail:
         return False

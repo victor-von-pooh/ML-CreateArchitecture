@@ -368,7 +368,7 @@ def write_mark(
     """
     書いた定義の隣に, データセットの目印を残す関数
 
-    読めない場合も書けない場合も前の目印を消すだけで, 例外は出さない (保存を
+    読めない場合も書けない場合も前の目印を消し, 例外は出さない (保存を
     落とさないため)
 
     Parameters
@@ -460,9 +460,12 @@ def read_mark(spec_path: Path) -> Optional[dict[str, Any]]:
         次のキーを持つ辞書. 目印が無い場合は None
 
         - path, sha256: データセットの場所と dataset.yaml の sha256
+          (答えのバージョンだけを残した目印は None)
         - inputs: 入力と出力に関わる値の sha256
         - answers: 答えのバージョン
         - output: 出力の形を推定した結果
+
+        inputs, answers と output は残していなければ None
     """
     # 小さいファイルだけを待たずに読む
     fd, _ = open_regular(mark_path(spec_path))
@@ -534,8 +537,9 @@ def output_shape(value: Any, spec_sha256: str) -> Optional[dict[str, Any]]:
     Returns
     ----------
     output: Optional[dict[str, Any]]
-        name, value, error, reason, basis, spec_sha256 を持つ辞書. 無いか形の
-        違う値は None
+        name, value, error, reason, basis, spec_sha256 を持つ辞書 (無いか形の
+        違う値は None). 推定できなければ value が, 推定できれば reason が
+        None
     """
     # 形の違う値は残していないものと同じ (推定し直せば正しい答えになる)
     if not isinstance(value, dict):
