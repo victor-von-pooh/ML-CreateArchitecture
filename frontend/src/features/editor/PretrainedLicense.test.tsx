@@ -111,7 +111,7 @@ describe('LicenseCard の選ぶ前に見る値', () => {
     expect(count).toHaveTextContent('11.69M')
     expect(count).toHaveAttribute('title', '11,689,512 個')
     expect(
-      screen.getByText('微調整したモデルは、元の重みのライセンスを引き継ぎます。'),
+      screen.getByText('微調整したモデルは元の重みのライセンスを引き継ぎます。'),
     ).toBeInTheDocument()
   })
 
@@ -222,7 +222,7 @@ describe('LicenseCard の分類の元', () => {
 })
 
 describe('WeightsError', () => {
-  it('申請制の重みは, エラーの文と配布元のページへの案内を出す', () => {
+  it('申請制の重みはエラーの文と配布元のページへの案内を出す', () => {
     render(
       <WeightsError
         result={{

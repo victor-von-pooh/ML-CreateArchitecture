@@ -159,7 +159,7 @@ export function nodeInputs(node: NodeDef, unit: UnitSpec | undefined): Record<st
   const inputs = node.inputs
   if (inputs === undefined) return {}
   if (typeof inputs === 'string') {
-    // 省略形は, 必須のポートがちょうど 1 つの部品はそのポート, 必須のポートが無く可変の
+    // 省略形は必須のポートがちょうど 1 つの部品はそのポート, 必須のポートが無く可変の
     // 数のポートだけの部品 (op.Add など) はそのポート (ML-ModelControl と同じ規則)
     const required = (unit?.inputs ?? []).filter((port) => !port.optional && !port.variadic)
     const port = required.length === 1 ? required[0]!.name : (unit?.inputs[0]?.name ?? 'input')
@@ -299,7 +299,7 @@ export function connect(spec: Spec, units: Map<string, UnitSpec>, wire: Omit<Wir
  * つなぎ元の出力ポートは最初のもの (出力が複数の部品も, 最初のポートが主な出力.
  * nn.MultiheadAttention の output, nn.LSTM の output など. 参照は
  * 「ノード:ポート」になるので違えば選び直せる). 接続先は必須のポートか可変の数のポート
- * (必須のポートが複数ならその最初). 無ければそのまま. 他の必須のポートは, 同じ名前の
+ * (必須のポートが複数ならその最初). 無ければそのまま. 他の必須のポートは同じ名前の
  * モデルの入力があればつなぐ
  */
 export function connectFrom(
@@ -323,7 +323,7 @@ export function connectFrom(
     unit.inputs.find((item) => item.variadic)
   if (!port) return spec
   let next = connect(spec, units, { source, sourcePort, target, targetPort: port.name })
-  // 他の必須のポートは, 同じ名前のモデルの入力があればつなぐ (GNN の edge_index など)
+  // 他の必須のポートは同じ名前のモデルの入力があればつなぐ (GNN の edge_index など)
   for (const other of unit.inputs) {
     if (
       other.name === port.name ||

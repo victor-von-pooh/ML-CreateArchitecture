@@ -56,7 +56,7 @@ function essence(spec: Spec, units: Map<string, UnitSpec>): string {
 }
 
 /**
- * 2 つの定義が同じモデルか. 入力と出力の大きさは, 今の問題のデータセットに合わせると変わるので,
+ * 2 つの定義が同じモデルか. 入力と出力の大きさは今の問題のデータセットに合わせると変わるので,
  * 違っていても同じとみなす
  */
 export function sameModel(first: Spec, second: Spec, units: Map<string, UnitSpec>): boolean {
@@ -69,7 +69,7 @@ export function notCarriedText(carried: Pick<CarriedModel, 'name' | 'reason'>): 
 }
 
 /**
- * 段階を開いた人に見せる, 前の問題のモデルの定義を引き継いだかの文. 引き継いだものは, 画面の定義と
+ * 段階を開いた人に見せる, 前の問題のモデルの定義を引き継いだかの文. 引き継いだものは画面の定義と
  * 比べて, 引き継いだままか, 変わったかを分ける
  */
 export function carriedText(
@@ -84,7 +84,7 @@ export function carriedText(
   }
   return sameModel(carried.spec as unknown as Spec, current, units)
     ? `${source}の定義を引き継いでいます。`
-    : `今の定義は、${source}から変わっています。引き継いだ定義は「データセットと学習のプロジェクト」で開き直せます。`
+    : `今の定義は${source}から変わっています。引き継いだ定義は「データセットと学習のプロジェクト」で開き直せます。`
 }
 
 /** 引き継いだ定義を読んだ結果 (carried は頼まれていない問題なら null, failure は読めなかった理由) */

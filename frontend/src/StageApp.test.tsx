@@ -389,7 +389,7 @@ describe('データセットの入力の形の食い違い', () => {
     await within(data).findByText(/今の定義の入力の形が、データセットと合いません/)
     const saving = await within(dialog).findByRole('group', { name: '保存先' })
     expect(within(saving).getByRole('button', { name: 'この場所に保存' })).toBeDisabled()
-    // データセットの欄は, 選び替えた課題の場所
+    // データセットの欄は選び替えた課題の場所
     expect(within(data).getByRole('textbox', { name: 'データセットのフォルダ' })).toHaveValue(
       '/work/bbbbbbbbbbbb/outputs/dataset',
     )
@@ -492,7 +492,7 @@ describe('データセットの入力の形の食い違い', () => {
     scroll.mockRestore()
   })
 
-  it('データセットの入力で定義に無い名前は, 違うに数える', async () => {
+  it('データセットの入力で定義に無い名前は違うに数える', async () => {
     stubApi('/api/model', null, 404, {
       ...IMAGE_INPUTS,
       inputs: [
@@ -663,7 +663,7 @@ describe('学習済みのモデルの画像の前処理器で書き出したデ�
         within(data).getByText(`${text} を、backbone の出力に合わせて 384 にしました。`),
       ).toBeInTheDocument()
     }
-    // 画面の定義に入ったかは, 落ち着いた後の確認に渡った定義で見る
+    // 画面の定義に入ったかは落ち着いた後の確認に渡った定義で見る
     await waitFor(() => {
       const { nodes } = checked.at(-1)!
       expect(nodes.norm!.params).toEqual({ num_features: 384 })
@@ -678,7 +678,7 @@ describe('学習済みのモデルの画像の前処理器で書き出したデ�
     fireEvent.click(screen.getByRole('button', { name: '元に戻す' }))
     // 戻す前の定義はもう無い (入れたときの変更が 1 回にまとまっている)
     expect(screen.getByRole('button', { name: '元に戻す' })).toBeDisabled()
-    // 戻った定義は, 学習のプロジェクトに書く中身で見る
+    // 戻った定義は学習のプロジェクトに書く中身で見る
     const again = await openProjectDialog()
     const saving = await within(again).findByRole('group', { name: '保存先' })
     fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
@@ -940,7 +940,7 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
     expect(within(dialog).queryByRole('note', { name: CHOSEN })).toBeNull()
   })
 
-  it('入力と出力を作った後は, 同じデータセットをもう一度読まずに保存できる', async () => {
+  it('入力と出力を作った後は同じデータセットをもう一度読まずに保存できる', async () => {
     const { fetchMock, dialog, data } = await openTemplate()
     const reads = () =>
       fetchMock.mock.calls.filter(([input]) => String(input).endsWith('/dataset/inputs')).length
@@ -1283,7 +1283,7 @@ describe('問題の設定で選んだ公開のモデルと層', () => {
     expect(band()).toBeNull()
   })
 
-  it('データセットを読み直している間と, 読み直しに失敗した後は, 前に読んだ値と比べない', async () => {
+  it('データセットを読み直している間と, 読み直しに失敗した後は前に読んだ値と比べない', async () => {
     recordedModels = { aaaaaaaaaaaa: LAYER_TEMPLATE }
     const base = stubLayers()
     let open = () => undefined as void
@@ -1526,7 +1526,7 @@ describe('素早い切り替えと編集', () => {
     expect(confirm).toHaveBeenCalledTimes(2)
   })
 
-  it('問題を選ぶ前の書きかけは, 選んだ問題に確認なしで保存できる', async () => {
+  it('問題を選ぶ前の書きかけは選んだ問題に確認なしで保存できる', async () => {
     const fetchMock = stubApi('/api/model')
     const view = renderStage()
     await openAdjust()
@@ -1662,7 +1662,7 @@ describe('2 つ以上のモデルを学ぶ課題', () => {
   it('定義がまだ無いモデルは白紙で開き, 守ることを添える. 読めないモデルは開かない', async () => {
     await openFormula()
     fireEvent.change(picker(), { target: { value: 'T' } })
-    expect(await screen.findByText(/モデル T の定義は、まだありません/)).toBeInTheDocument()
+    expect(await screen.findByText(/モデル T の定義はまだありません/)).toBeInTheDocument()
     expect(picker()).toHaveDisplayValue('T（G を追う）')
     expect(picker()).toHaveAccessibleDescription('G と同じにしてください。')
     expect(screen.queryByText('head')).toBeNull()
@@ -1951,7 +1951,7 @@ describe('StageApp', () => {
     }
   })
 
-  it('URL で開いた保存の枠は, 記録した定義を読んで上の操作が作り直されても開いたまま', async () => {
+  it('URL で開いた保存の枠は記録した定義を読んで上の操作が作り直されても開いたまま', async () => {
     recordedModels = { aaaaaaaaaaaa: RECORDED }
     recordedName = 'cnn'
     let open = () => {}
@@ -1966,7 +1966,7 @@ describe('StageApp', () => {
       expect(await screen.findByText(/この問題に記録した定義を開きました/)).toBeInTheDocument()
       // 保存する名前の欄が記録の名前で作り直された後も開いたまま
       expect(screen.getByDisplayValue('cnn')).toBeInTheDocument()
-      // 画面の上の操作 (Toolbar) を作り直すとダイアログも新しく作られる. 描画した直後は, まだ
+      // 画面の上の操作 (Toolbar) を作り直すとダイアログも新しく作られる. 描画した直後はまだ
       // 開いていない (showModal は描画した後の effect で呼ぶ). そのため, 開くまで待つ. 開く前の
       // ダイアログは名前を持たない
       const dialog = await screen.findByRole('dialog', {
@@ -2239,7 +2239,7 @@ describe('StageApp', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('テンプレートを開かなかった理由は, 学習のプロジェクトに保存した後の定義に合わせて出し直す', async () => {
+  it('テンプレートを開かなかった理由は学習のプロジェクトに保存した後の定義に合わせて出し直す', async () => {
     stubApi('/api/model', 'tabular_mlp')
     renderStage({ project: 'aaaaaaaaaaaa' })
     await openAdjust()
@@ -2298,7 +2298,7 @@ describe('StageApp', () => {
     ).toBeInTheDocument()
   })
 
-  it('学習のプロジェクトに保存した直後は, 前のファイルの文でなく今保存した通知を出す', async () => {
+  it('学習のプロジェクトに保存した直後は前のファイルの文でなく今保存した通知を出す', async () => {
     const fetchMock = stubApi('/api/model', 'tabular_mlp')
     // 既にファイルがある保存先 (保存した後の再確認も既にあると返す)
     const base = fetchMock.getMockImplementation()!
@@ -2769,7 +2769,7 @@ describe('StageApp', () => {
       ])
     })
 
-    it('保存できたときの警告は, 保存した文の下に通知より先に出す', async () => {
+    it('保存できたときの警告は保存した文の下に通知より先に出す', async () => {
       const { saving } = await saveToProject({ onStageChange: vi.fn(), nextStage: 'train' }, () =>
         Response.json({
           path: '/work/aaaaaaaaaaaa/models/model.yaml',
@@ -3101,7 +3101,7 @@ describe('進捗の次の操作がダイアログのときに自動で開く', (
     ).toHaveLength(1)
   })
 
-  it('閉じた後は, 進捗を読み直しても開き直さない', async () => {
+  it('閉じた後は進捗を読み直しても開き直さない', async () => {
     stubApi('/api/model', null, BUILD)
     const { rerender } = renderStage({ project: 'aaaaaaaaaaaa', onStageChange: vi.fn() })
     const dialog = await findDialog()
@@ -3367,7 +3367,7 @@ describe('3 つの欄', () => {
     ).toBe(false)
   })
 
-  it('Ctrl+S の案内は, ② を見出しから開くと消える', async () => {
+  it('Ctrl+S の案内は② を見出しから開くと消える', async () => {
     recordedModels = { aaaaaaaaaaaa: RECORDED }
     stubApi('/api/model')
     renderStage({ project: 'aaaaaaaaaaaa' })
@@ -3384,7 +3384,7 @@ describe('3 つの欄', () => {
     expect(screen.queryByText(hint)).toBeNull()
   })
 
-  it('Ctrl+S の案内は, ③ の見出しを押しても残る', async () => {
+  it('Ctrl+S の案内は③ の見出しを押しても残る', async () => {
     recordedModels = { aaaaaaaaaaaa: RECORDED }
     stubApi('/api/model')
     renderStage({ project: 'aaaaaaaaaaaa' })
@@ -3398,7 +3398,7 @@ describe('3 つの欄', () => {
     expect(screen.getByText(hint)).toBeInTheDocument()
   })
 
-  it('Ctrl+S の案内は, ② を閉じるときには消さない', async () => {
+  it('Ctrl+S の案内は② を閉じるときには消さない', async () => {
     recordedModels = { aaaaaaaaaaaa: RECORDED }
     stubApi('/api/model')
     renderStage({ project: 'aaaaaaaaaaaa' })
@@ -3418,7 +3418,7 @@ describe('3 つの欄', () => {
     expect(screen.getByText(hint)).toBeInTheDocument()
   })
 
-  it('Ctrl+S の案内は, / で ② を開いても消える', async () => {
+  it('Ctrl+S の案内は / で ② を開いても消える', async () => {
     recordedModels = { aaaaaaaaaaaa: RECORDED }
     stubApi('/api/model')
     renderStage({ project: 'aaaaaaaaaaaa' })
@@ -3697,7 +3697,7 @@ describe('使っていない入力', () => {
     await waitFor(() => expect(pick).toBeEnabled())
   })
 
-  it('ダイアログの入力を選ぶ操作は, ダイアログを閉じて ② を開き, キャンバスでその入力を選ぶ', async () => {
+  it('ダイアログの入力を選ぶ操作はダイアログを閉じて ② を開き, キャンバスでその入力を選ぶ', async () => {
     await openRecorded(HALF)
     await screen.findByRole('note', NOTE)
     const dialog = await openProjectDialog()
@@ -3765,7 +3765,7 @@ describe('使っていない入力', () => {
     )
   })
 
-  it('使っている部分モデルの中の入力は, 部分モデルの名前を添えて知らせ, 選ぶとその中を開く', async () => {
+  it('使っている部分モデルの中の入力は部分モデルの名前を添えて知らせ, 選ぶとその中を開く', async () => {
     await openRecorded(NESTED)
     const note = await screen.findByRole('note', NOTE)
     expect(note).toHaveTextContent('部分モデル blk: 入力 mask は使われていません。')

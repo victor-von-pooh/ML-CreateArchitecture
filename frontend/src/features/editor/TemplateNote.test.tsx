@@ -67,7 +67,7 @@ describe('TemplateNote', () => {
     expect(onOpen).toHaveBeenCalledTimes(1)
   })
 
-  it('理由の無い開いていないテンプレートは, そのまま開けることを出す', () => {
+  it('理由の無い開いていないテンプレートはそのまま開けることを出す', () => {
     render(
       <TemplateNote
         template={{ example: 'vae', problem: null, opened: false, reason: null }}

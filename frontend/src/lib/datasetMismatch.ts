@@ -7,7 +7,7 @@ import type { Spec, UnitSpec } from './graph'
 import { problemIdOf } from './stage'
 import { useStepNames } from './useNames'
 
-/** 形の文 (決まらない次元は, 先頭ならバッチ, 他は「不定」と書く) */
+/** 形の文 (決まらない次元は先頭ならバッチ, 他は「不定」と書く) */
 function shapeLabel(dims: (number | null)[]): string {
   const words = dims.map((dim, at) => (dim !== null ? String(dim) : at === 0 ? 'バッチ' : '不定'))
   return `[${words.join(', ')}]`

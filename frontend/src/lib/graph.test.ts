@@ -164,7 +164,7 @@ describe('params', () => {
     expect(parseShape('(4, 16]')).toBeNull()
   })
 
-  it('ノードのコピーは, 入力元を除いて独立に写す', () => {
+  it('ノードのコピーは入力元を除いて独立に写す', () => {
     const source = {
       unit: 'nn.Linear',
       params: { in_features: 4, sizes: [1, 2] },

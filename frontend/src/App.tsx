@@ -128,7 +128,7 @@ function Editor() {
     history.reset(placed)
     setBaseline(placed)
   }
-  // 開いた同梱の例の定義 (他の定義を開いたら null). 問題の設定で選んだモデルと層は, この定義のままの
+  // 開いた同梱の例の定義 (他の定義を開いたら null). 問題の設定で選んだモデルと層はこの定義のままの
   // ノードにだけ入れる (使う人の値を戻さないため). 例の値のまま保存しても, 後から入れられるように残す
   const [example, setExample] = useState<OpenedExample | null>(null)
   const opened = fillableExample(example, whole)
@@ -273,7 +273,7 @@ function Editor() {
   })
 
   // 前の確認の結果を出している間 (placeholderData と, 白紙の定義の結果のまま定義が落ち着くのを
-  // 待つ間) は, 何も作っていない定義の確認の結果 (部品が無いなど) を除く. 最初の部品を置いた直後と,
+  // 待つ間) は何も作っていない定義の確認の結果 (部品が無いなど) を除く. 最初の部品を置いた直後と,
   // 開いた直後にテンプレートを読み込んだ直後に, 前の白紙の結果がエラーとして出ないため
   const stale = check.isPlaceholderData || (debounced !== target && isUnstarted(debounced))
   const checkData = useMemo(
@@ -365,7 +365,7 @@ function Editor() {
       // 描いていない間 (幅 0) は決めない
       if (width === 0) return
       const narrow = width < OVERLAY_WIDTH
-      // 開こうとした欄は, ② を開いて最初に測るときだけ使う
+      // 開こうとした欄は② を開いて最初に測るときだけ使う
       const requested = previous === null ? requestedPanelRef.current : null
       if (previous === null) requestedPanelRef.current = null
       if (narrow && previous !== true) {
@@ -392,7 +392,7 @@ function Editor() {
   const [adjustTarget, setAdjustTarget] = useState<HTMLElement | null>(null)
   const [detailTarget, setDetailTarget] = useState<HTMLElement | null>(null)
   // 定義を開いた結果の通知 (問題に記録した定義を開いた, 開かなかった, 実験のコピーを開いた). ① に出す.
-  // kind は, 消すときに見分ける目印 (save-hint: ② を開く前の Ctrl+S の案内)
+  // kind は消すときに見分ける目印 (save-hint: ② を開く前の Ctrl+S の案内)
   const [startNotice, setStartNotice] = useState<{
     text: string
     title?: string
@@ -403,7 +403,7 @@ function Editor() {
     setStartNotice((current) => (current?.kind === 'save-hint' ? null : current))
   // ② を開き直した回数 (① の直すところを押したときなどに, たたんでいれば開いて作り直す)
   const [adjustKey, setAdjustKey] = useState(0)
-  // panel は, 開いた後に残す欄 (重ねる幅で両方の欄が開いていても, その欄は畳まない)
+  // panel は開いた後に残す欄 (重ねる幅で両方の欄が開いていても, その欄は畳まない)
   const openAdjust = (panel: 'left' | 'right' | null = null) => {
     // 開いていれば作り直さない (部品の一覧の検索の文字などを残すため)
     if (adjustTarget?.isConnected && !adjustTarget.closest('[hidden]')) return
@@ -442,7 +442,7 @@ function Editor() {
   const back = backStage(progress?.back)
   // ML-Studio で選んだ問題の進捗 (`GET /api/progress`) で, 次の操作の `next.path` がこのダイアログ
   // (入力と出力を作って保存する) を指すなら, 段階を開いた後の最初の一度だけ開く. 前の段階の結果を
-  // 受け取るだけの操作 (ダイアログを開くボタンを押す) をユーザーにさせないため. 閉じた後は, この
+  // 受け取るだけの操作 (ダイアログを開くボタンを押す) をユーザーにさせないため. 閉じた後はこの
   // 画面の中では開き直さない (問題を替えたときは, 替えた先の問題で一度だけ開く). 記録するのはこの
   // 部品の中だけなので, ML-Studio で段階を開き直すと (部品を作り直す), 保存するまでは再び開く.
   // ユーザーが先に別のダイアログを開いていれば, 開かない (autoRequested を Toolbar に渡す)
@@ -521,7 +521,7 @@ function Editor() {
           JSON.stringify(projectSaved.spec)),
     [dirty, whole, projectSaved, screenScope.project],
   )
-  // 保存していない変更は, 少し待ってからブラウザに下書きとして残す (閉じたり
+  // 保存していない変更は少し待ってからブラウザに下書きとして残す (閉じたり
   // 読み込み直したりしても失わないように. 保存, 新規, 開く, 捨てるで消し, プロジェクトに
   // 書いた定義と同じ間は残さない).
   // 部品が外されるときと ML-Studio で選んだ問題の設定が替わるときは待たずに書く
@@ -561,7 +561,7 @@ function Editor() {
     const placed = withStateVersion(placeMissing(loaded, unitsFor(loaded)))
     setProjectSaved(null)
     setTypedName(null)
-    // 保存する名前の欄は, 名前を打っているときだけ作り直す (開く定義の名前が替わるときは
+    // 保存する名前の欄は名前を打っているときだけ作り直す (開く定義の名前が替わるときは
     // key の fileName で作り直すので, 開いている「データセットと学習のプロジェクト」のダイアログは
     // 閉じる. 名前が同じなら閉じない)
     if (typedName !== null) setNameEpoch((count) => count + 1)
@@ -701,7 +701,7 @@ function Editor() {
       showRecorded(found.path, spec, {
         text: spec
           ? `モデル ${name} の定義を開きました (${short(found.path)})。`
-          : `モデル ${name} の定義は、まだありません。学習を始めると、式に合う定義を自動で書きます。その前に直す場合は、ここで組み立てて保存してください。`,
+          : `モデル ${name} の定義はまだありません。学習を始めると、式に合う定義を自動で書きます。その前に直す場合は、ここで組み立てて保存してください。`,
         title: found.path,
       })
     } catch (error) {
@@ -722,7 +722,7 @@ function Editor() {
     if (draft !== null && inScope(draft, scope)) setDraft(null)
   }
 
-  // 新しく置くものは, キャンバスに見えている範囲の真ん中の近くで, 他の
+  // 新しく置くものはキャンバスに見えている範囲の真ん中の近くで, 他の
   // ノードと重ならない所
   const center = (size = { width: 200, height: 100 }, near?: { x: number; y: number }) => {
     const box = document.querySelector('.react-flow')?.getBoundingClientRect()
@@ -1037,7 +1037,7 @@ function Editor() {
       if (outsideStage(event.target)) return
       const target = event.target as HTMLElement | null
       // Ctrl+S (Mac は Cmd+S) は文字の欄の中でも保存 (ブラウザのページの保存の
-      // 代わり). 欄の打ちかけの値は, 欄を離れて反映してから保存. ダイアログの
+      // 代わり). 欄の打ちかけの値は欄を離れて反映してから保存. ダイアログの
       // 中では何もしない
       const modifier = (event.ctrlKey || event.metaKey) && !event.altKey
       if (modifier && event.key.toLowerCase() === 's' && !event.shiftKey) {
@@ -1052,7 +1052,7 @@ function Editor() {
           })
           return
         }
-        // 保存の後は, 前にいた所に戻る (focus を失わない)
+        // 保存の後は前にいた所に戻る (focus を失わない)
         const before = document.activeElement instanceof HTMLElement ? document.activeElement : null
         before?.blur()
         window.requestAnimationFrame(() => {
@@ -1424,7 +1424,7 @@ function Editor() {
             setProjectSaved(null)
             setTypedName(null)
             setNameEpoch((count) => count + 1)
-            // 前の定義の部分モデルの通知は消す. 実験のコピーは, 保存の仕方を知らせる
+            // 前の定義の部分モデルの通知は消す. 実験のコピーは保存の仕方を知らせる
             setNotice(null)
             setStartNotice(
               source === 'experiment'

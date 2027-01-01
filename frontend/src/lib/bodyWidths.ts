@@ -38,7 +38,7 @@ export function bodyShapeKnown(inferred: InferredShapes | null, name: string): b
  * in_features) を, 形の推定で分かった学習済みのモデルの特徴の幅に合わせる. 前処理に合わせて
  * model_name を変えると特徴の幅も変わり, 後ろの部品の引数を手で直さないと学習できないため
  *
- * 引数を変えるのは, 部品に入る幅が学習済みのモデルの特徴の幅と同じときだけ. 違うのは, 途中の部品が
+ * 引数を変えるのは部品に入る幅が学習済みのモデルの特徴の幅と同じときだけ. 違うのは途中の部品が
  * 特徴の次元を平均でつぶすなど, つなぎ方がモデルに合わないとき. 引数を合わせると, 特徴の
  * ほとんどを捨てた定義がエラーにならずに学習できてしまうので, 変えずに画面のエラーに任せる
  *
@@ -60,7 +60,7 @@ export function fitBodyWidths(
   // 形の推定が止まった部品のうち, 入力と同じ形を出すものの形
   const passed = new Map<string, number[]>()
   const visited = new Set(bodies)
-  // feature は, たどり始めた学習済みのモデルの出力の特徴の幅 (学習済みのモデルのノードでは出力ごとに決める)
+  // feature はたどり始めた学習済みのモデルの出力の特徴の幅 (学習済みのモデルのノードでは出力ごとに決める)
   const queue: { name: string; body: string; feature?: number }[] = bodies.map((name) => ({
     name,
     body: name,

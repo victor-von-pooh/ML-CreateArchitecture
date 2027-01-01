@@ -499,7 +499,7 @@ describe('applyDatasetInputs', () => {
     )
     // 語彙の数は学習済みのモデルが決めるので, 引数を手で入れる案内を出さない
     expect(notes).toContain(
-      '出力 logits の語彙の数は、学習済みのモデルを読む whisper が決めます。正解の文の語彙の数 51865 と同じかは、問題を選んで保存するときに確かめます。',
+      '出力 logits の語彙の数は学習済みのモデルを読む whisper が決めます。正解の文の語彙の数 51865 と同じかは問題を選んで保存するときに確かめます。',
     )
     expect(notes.join('\n')).not.toContain('手で入れて')
     expect(datasetSummary(SPEECH, {}, { text: '文' })).toBe(
@@ -565,7 +565,7 @@ describe('applyDatasetInputs', () => {
     expect(revised.notes.join('\n')).toContain('別のモデルかリビジョンなので')
   })
 
-  it('正解が文で, 最後が全結合の定義は, 出す値の数を語彙の数にする', () => {
+  it('正解が文で, 最後が全結合の定義は出す値の数を語彙の数にする', () => {
     const spec = speechSpec()
     spec.nodes.head = {
       unit: 'nn.Linear',
@@ -1074,7 +1074,7 @@ describe('applyDatasetInputs (並べる)', () => {
     expect(datasetSummary(reactions, TASKS, {}, KINDS)).toBe(
       '反応の表から入れました: 入力 user [4, 6]、item [4, 4]。',
     )
-    // 名前の表を読む前は, データの種類のキーのまま出す
+    // 名前の表を読む前はデータの種類のキーのまま出す
     expect(datasetSummary(reactions, TASKS)).toBe(
       'reactionsから入れました: 入力 user [4, 6]、item [4, 4]。',
     )
@@ -1222,7 +1222,7 @@ describe('applyDatasetInputs (異常の検知)', () => {
     expect(spec.nodes.dec2!.params).toMatchObject({ out_features: 3 })
     expect(notes[0]).toBe(
       '異常の検知のデータセットなので、入力と出力の幅を、学習に使う列の数 3 にしました ' +
-        '(出力の値の数は、データセットの決まり (異常の検知では学習に使う列の数) のままです)。',
+        '(出力の値の数はデータセットの決まり (異常の検知では学習に使う列の数) のままです)。',
     )
     expect(notes[0]).not.toContain('オートエンコーダー')
   })
@@ -1236,7 +1236,7 @@ describe('applyDatasetInputs (異常の検知)', () => {
     expect(spec.nodes.dec2!.params).toMatchObject({ out_features: 3 })
     expect(notes[0]).toBe(
       '問題 機械の異常 は異常の検知なので、入力と出力の幅を、学習に使う列の数 3 にしました ' +
-        '(異常スコアの決め方がまだ決まっていないので、出力の値の数は、データセットの決まり (異常の検知では学習に使う列の数) のままです。' +
+        '(異常スコアの決め方がまだ決まっていないので、出力の値の数はデータセットの決まり (異常の検知では学習に使う列の数) のままです。' +
         '正解ラベルの列 is_anomaly は数えません)。',
     )
   })
@@ -1306,7 +1306,7 @@ describe('applyDatasetInputs (効果を見積もる)', () => {
         '入力に入れない列: 処置 (行動したかどうか。クーポンを配ったかなど) の列 coupon、' +
         '結果 (行動の後にどうなったか。買ったかなど) の列 purchased、行を見分ける id の列 customer_id。' +
         '効果は処置したときとしないときの結果の差として学ぶので、処置と結果は入力に入れません。' +
-        '効果の見積もりの 2 つの出力 (処置したときと、しないときの結果の予測) は、' +
+        '効果の見積もりの 2 つの出力 (処置したときと、しないときの結果の予測) は' +
         'どちらも 1 行に 1 つの値です。',
     )
     expect(notes).toContain('treated1 の in_features を 5 にしました。')
@@ -1334,7 +1334,7 @@ describe('applyDatasetInputs (効果を見積もる)', () => {
     )
     expect(notes.at(-1)).toBe(
       '出力 treated と control の値の数はテンプレートの 1 のままです。' +
-        '効果の見積もりの 2 つの出力は、どちらも 1 行に 1 つの値を出します。',
+        '効果の見積もりの 2 つの出力はどちらも 1 行に 1 つの値を出します。',
     )
   })
 
@@ -1357,7 +1357,7 @@ describe('applyDatasetInputs (効果を見積もる)', () => {
         '入力に入れない列: 処置 (行動したかどうか。クーポンを配ったかなど) の列、' +
         '結果 (行動の後にどうなったか。買ったかなど) の列 purchased、行を見分ける id の列。' +
         '効果は処置したときとしないときの結果の差として学ぶので、処置と結果は入力に入れません。' +
-        '効果の見積もりの 2 つの出力 (処置したときと、しないときの結果の予測) は、' +
+        '効果の見積もりの 2 つの出力 (処置したときと、しないときの結果の予測) は' +
         'どちらも 1 行に 1 つの値です。',
     )
   })
@@ -1400,7 +1400,7 @@ describe('applyDatasetInputs (効果を見積もる)', () => {
         '(学習のスクリプトが、処置の値の 1 か 0 を入力の最後の列に足します)。' +
         '入力に入れない列: 結果 (行動の後にどうなったか。買ったかなど) の列 purchased、' +
         '行を見分ける id の列 customer_id。' +
-        '出力 (結果の予測) は 1 行に 1 つの値です。効果は、処置を 1 にした予測から 0 にした予測を引いて求めます。',
+        '出力 (結果の予測) は 1 行に 1 つの値です。効果は処置を 1 にした予測から 0 にした予測を引いて求めます。',
     )
     expect(notes).toContain('outcome1 の in_features を 6 にしました。')
     // データセットの要約は書き出した表の幅のまま
@@ -1635,7 +1635,7 @@ describe('applyDatasetInputs (需要の予測と発注)', () => {
     expect(spec.nodes.demand2!.params).toEqual({ in_features: 32, out_features: 3 })
     expect(notes[1]).toBe('学習の設定の水準の数 3 は問題の水準の数 4 と違います')
     expect(notes.at(-1)).toBe(
-      '出力 quantiles の値の数は、学ぶ分位点の水準 (0.25, 0.5, 0.75) の数 3 ' +
+      '出力 quantiles の値の数は学ぶ分位点の水準 (0.25, 0.5, 0.75) の数 3 ' +
         '(学習のプロジェクトの設定にある水準。水準ごとに 1 つの値) のままです (demand2 の out_features)。',
     )
   })
@@ -1661,7 +1661,7 @@ describe('applyDatasetInputs (需要の予測と発注)', () => {
     )
   })
 
-  it('形を変える部品の後ろの出力は, 手で入れるよう知らせる', () => {
+  it('形を変える部品の後ろの出力は手で入れるよう知らせる', () => {
     const reshaped: Spec = {
       ...quantiles,
       nodes: {
@@ -1672,7 +1672,7 @@ describe('applyDatasetInputs (需要の予測と発注)', () => {
     const { spec, notes } = applyDatasetInputs(reshaped, record, units)
     expect(spec.nodes.demand2!.params).toEqual({ in_features: 32, out_features: 9 })
     expect(notes.at(-1)).toBe(
-      '出力の値の数 4 (学ぶ分位点の水準 (0.1, 0.5, 0.75, 0.9) の数。問題 発注の見直し の水準) は、' +
+      '出力の値の数 4 (学ぶ分位点の水準 (0.1, 0.5, 0.75, 0.9) の数。問題 発注の見直し の水準) は' +
         '最後の部品の引数に手で入れてください。',
     )
   })
@@ -1879,7 +1879,7 @@ describe('applyDatasetInputs (テンプレートのままのファイルの組)'
       'テンプレートの引数 noise (ノイズの幅) はデータの幅でないので、データセットから決めずに今の 16 のままです。',
     )
     expect(notes.at(-1)).toBe(
-      'データセットが決める出力の値の数 3 は使っていません。テンプレート gan_generator の出力の大きさは、テンプレートの決まりに従います。' +
+      'データセットが決める出力の値の数 3 は使っていません。テンプレート gan_generator の出力の大きさはテンプレートの決まりに従います。' +
         '出力 fake は生成する行なので 1 行の幅。',
     )
   })
@@ -2226,7 +2226,7 @@ describe('applyDatasetInputs (文を出す学習済みのモデル)', () => {
     // 正解の tokenizer は入力の前処理と同じなので, 同じことを 2 度知らせない
     expect(notes.join('\n')).not.toContain('正解の文の tokenizer')
     expect(notes).toContain(
-      '出力 logits の語彙の数は、学習済みのモデルを読む marian が決めます。正解の文の語彙の数 60716 と同じかは、問題を選んで保存するときに確かめます。',
+      '出力 logits の語彙の数は学習済みのモデルを読む marian が決めます。正解の文の語彙の数 60716 と同じかは問題を選んで保存するときに確かめます。',
     )
     expect(datasetSummary(TRANSLATION, {}, { text: '文' })).toBe(
       'データセットから入れました: 入力 input_ids [4, 64]、attention_mask [4, 64]、正解 en (文)、語彙の数 60716。',
@@ -2302,7 +2302,7 @@ describe('applyDatasetInputs (文を出す学習済みのモデル)', () => {
     )
     expect(notes.join('\n')).not.toContain('正解の文の tokenizer')
     expect(notes).toContain(
-      '出力 logits の語彙の数は、学習済みのモデルを読む wav2vec が決めます。正解の文の語彙の数 32 と同じかは、問題を選んで保存するときに確かめます。',
+      '出力 logits の語彙の数は学習済みのモデルを読む wav2vec が決めます。正解の文の語彙の数 32 と同じかは問題を選んで保存するときに確かめます。',
     )
     // 入力の前処理が無くても, 正解の tokenizer で文を出すノードをそろえる
     const other = ctcSpec()
@@ -2450,7 +2450,7 @@ describe('applyDatasetInputs (数値の配列)', () => {
     const own: Spec = { ...emptySpec(), nodes: { ...field.nodes } }
     const { notes } = applyDatasetInputs(own, finer, units)
     expect(notes).toContain(
-      '正解の配列は 1 件が [2, 12, 16] (チャンネル数 2) の形です。出力の形は、件数の次元の後ろにこの形を続けたものにしてください。',
+      '正解の配列は 1 件が [2, 12, 16] (チャンネル数 2) の形です。出力の形は件数の次元の後ろにこの形を続けたものにしてください。',
     )
     expect(notes).toContain('この形に合うテンプレートは field_to_field_2d です。')
     expect(notes.join('')).not.toContain('最後の部品の引数に手で入れてください')

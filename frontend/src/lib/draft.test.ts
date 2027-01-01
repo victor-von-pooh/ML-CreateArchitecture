@@ -172,7 +172,7 @@ describe('問題ごとの下書き', () => {
     expect(readDraft(A)).toBeNull()
   })
 
-  it('他の画面の下書きは, 同じ問題でこの画面の下書きより新しいときだけ返す', () => {
+  it('他の画面の下書きは同じ問題でこの画面の下書きより新しいときだけ返す', () => {
     const old = new Date(Date.now() - 60_000).toISOString()
     const now = new Date().toISOString()
     put(A, 'own', now)
@@ -195,7 +195,7 @@ describe('問題ごとの下書き', () => {
     expect(readDraft(B)?.fileName).toBe('b')
   })
 
-  it('問題を持つ変更は, その問題の下書きに書く', () => {
+  it('問題を持つ変更はその問題の下書きに書く', () => {
     vi.useFakeTimers()
     try {
       const { unmount } = renderHook(() =>

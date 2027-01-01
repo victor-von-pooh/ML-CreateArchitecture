@@ -202,7 +202,7 @@ describe('subgraphs', () => {
       mask: { ...shape, dtype: 'uint8' },
     })
     expect(used.inputs.x?.dtype).toBe('complex64')
-    // 入力の例に使えない型は, 書いた型のまま
+    // 入力の例に使えない型は書いた型のまま
     expect(used.inputs.mask?.dtype).toBe(target.inputs.mask?.dtype)
   })
 

@@ -386,7 +386,7 @@ function StoredProblems({
       <section aria-labelledby={titleId} className="mt-2 space-y-2">
         <p className="text-[13px] text-ink-3">
           {STAGE_NAMES.problem}
-          の段階で、学習のプロジェクトを書き出した問題を選べます。選ぶと、記録のデータセットと保存先を下の欄に入れます。役割に合うテンプレートは、新しく始めるときに開きます。
+          の段階で、学習のプロジェクトを書き出した問題を選べます。選ぶと、記録のデータセットと保存先を下の欄に入れます。役割に合うテンプレートは新しく始めるときに開きます。
         </p>
         {problems.isPending && <Spinner />}
         {problems.error && <ErrorBox error={problems.error} />}
@@ -461,7 +461,7 @@ function StoredProblems({
  * 学習の実験に残った定義のコピー (model_spec.yaml) を選んで開く欄 (「定義を開く」のダイアログの中)
  *
  * 候補を比べて選んだ定義を, 開いた後に「プロジェクトに保存」で models/ に名前を付けて保存するため.
- * 探したプロジェクトの場所は, 「プロジェクトに保存」の欄にも入るように保存する
+ * 探したプロジェクトの場所は「プロジェクトに保存」の欄にも入るように保存する
  */
 export function ExperimentCopies({
   onOpen,
@@ -587,7 +587,7 @@ export function ExperimentCopies({
 /**
  * データセットのディレクトリを書き, ML-EDA で読んだ入力と出す値の数を定義に入れる
  *
- * 入れた結果の通知は, 閉じるまでダイアログに出す
+ * 入れた結果の通知は閉じるまでダイアログに出す
  */
 function DatasetSection({
   spec,
@@ -792,7 +792,7 @@ function DatasetSection({
           があるもの）の絶対パスです。ランキングの問題では、学習のスクリプトが読む反応の表のファイルです。入力の名前、形、型と、出力の大きさを定義に入れます。元に戻すで戻せます。
         </p>
         <p>
-          作った入力と出力は、学習のプロジェクトに保存するまで、画面の定義にだけあります。済みかどうかは、今の定義の入力の形をデータセットと比べて決めます。保存する前に画面を開き直してテンプレートから始まった場合は、もう一度作ってください。
+          作った入力と出力は、学習のプロジェクトに保存するまで、画面の定義にだけあります。済みかどうかは今の定義の入力の形をデータセットと比べて決めます。保存する前に画面を開き直してテンプレートから始まった場合は、もう一度作ってください。
         </p>
         {problem && (
           <div className="space-y-1">
@@ -807,7 +807,7 @@ function DatasetSection({
               </li>
               <li>
                 ランキング: 入力 user と item
-                の大きさを、学習用の反応に出るユーザーとアイテムの数にします。学習用の反応は、時刻の順に分けたものです。
+                の大きさを、学習用の反応に出るユーザーとアイテムの数にします。学習用の反応は時刻の順に分けたものです。
               </li>
               <li>
                 異常の検知:
@@ -827,7 +827,7 @@ function DatasetSection({
                 出力の値の数を、学習する分位点の水準の数にします。水準は学習の設定にあればそれを、無ければ問題の水準を使います。
               </li>
             </ul>
-            <p>列の名前は、データセットに書いていなければ問題から読みます。</p>
+            <p>列の名前はデータセットに書いていなければ問題から読みます。</p>
           </div>
         )}
       </More>
@@ -989,7 +989,7 @@ export function CarriedNote({
           : !usable
             ? notCarriedText(carried)
             : opened
-              ? `前の問題「${carried.name}」で選んだモデルの定義を開きました。入力と出力の大きさは、「入力と出力を作る」で今の問題のデータセットに合わせます。`
+              ? `前の問題「${carried.name}」で選んだモデルの定義を開きました。入力と出力の大きさは「入力と出力を作る」で今の問題のデータセットに合わせます。`
               : `前の問題「${carried.name}」で選んだモデルの定義があります。${reason ? `${withoutEnd(reason)}。` : ''}`}
       </p>
       {usable && !opened && (
@@ -1081,7 +1081,7 @@ function targetSource(target: ProjectTarget): string {
     return `models/ の下の名前で決めた保存先です。config の model.spec は変えません。${STAGE_NAMES.train}の段階で、学習を起動するときに「モデルの定義の候補」から選べます。`
   }
   if (target.source === 'network') {
-    return `モデル ${target.network} の定義の場所です。学習のスクリプトは、ここから読みます。`
+    return `モデル ${target.network} の定義の場所です。学習のスクリプトはここから読みます。`
   }
   if (target.source === 'problem') {
     return `問題${target.problem ? ` ${target.problem}` : ''} の記録の保存先です。`
@@ -1500,7 +1500,7 @@ function ProjectSaveSection({
   const blockedId = useId()
   const pathHintId = useId()
   const nameHintId = useId()
-  // 断られた保存は, 同じ定義と同じ保存先の間だけ出す (定義を直したら消す)
+  // 断られた保存は同じ定義と同じ保存先の間だけ出す (定義を直したら消す)
   const specText = useMemo(() => JSON.stringify(spec), [spec])
   const shownContract =
     contract !== null &&
@@ -1717,7 +1717,7 @@ function ProjectSaveSection({
           に書きます。名前は英数字、_、- で、64 文字までです。先頭に -
           は使えません。拡張子は書きません。同じ名前の .yml
           があればそこに書きます。空なら上の既定の保存先に書きます。config の model.spec
-          は変えません。ここに書いた名前は、定義の「保存する名前」ごとに覚えます。同じ「保存する名前」でこのダイアログを開き直すと、欄に入ります。
+          は変えません。ここに書いた名前は定義の「保存する名前」ごとに覚えます。同じ「保存する名前」でこのダイアログを開き直すと、欄に入ります。
           {STAGE_NAMES.train}
           の段階で、学習を起動するときに「モデルの定義の候補」から選びます。
         </p>
@@ -1814,7 +1814,7 @@ export function ProjectDialog({
     inherited && !inherited.opened
       ? templateReason({ fresh, dirty, exists: inherited.exists })
       : null
-  // 開かなかった理由は, 描くたびに今の定義と保存先から決める (確かめた時点の理由を残すと,
+  // 開かなかった理由は描くたびに今の定義と保存先から決める (確かめた時点の理由を残すと,
   // 保存した後も「保存していない変更がある」と出るため)
   const template: Template | null = found && {
     example: found.example,
@@ -1830,7 +1830,7 @@ export function ProjectDialog({
   // 場合に, 前のテンプレートを開かないため)
   const latestTemplate = useRef(0)
   // このダイアログで入力と出力を作ったか, 保存の結果を出しているか (手順のラベルと緑のボタン)
-  // (入力と出力を作ったかは, 今の定義を記録のデータセットと比べた結果も見る. 作った結果は
+  // (入力と出力を作ったかは今の定義を記録のデータセットと比べた結果も見る. 作った結果は
   // 保存するまで画面の定義にだけあり, ダイアログを開き直すと datasetDone は消えるため)
   const [datasetDone, setDatasetDone] = useState(false)
   const [written, setWritten] = useState(false)
@@ -1858,7 +1858,7 @@ export function ProjectDialog({
     staleTime: Infinity,
   })
   const misfits = fitting && fit.data ? misfitsOf(fit.data, spec) : []
-  // 形の合わない定義は, 学習が必ず失敗するので保存させない (保存先の確認は止めない). データセットを
+  // 形の合わない定義は学習が必ず失敗するので保存させない (保存先の確認は止めない). データセットを
   // 読んでいる間も, 合うかがまだ分からないので保存させない (読み終わりとボタンを押すのが重なって,
   // 押したことが消えることも無くすため). 読めなければ止めない
   const blocked =
@@ -1884,7 +1884,7 @@ export function ProjectDialog({
     onSuccess: (model, { example, problem, id, base }) => {
       if (id !== latestTemplate.current) return
       // 読み込みの間に入力と出力を作るなどして定義が変わっていれば, 開かない (開かなかった
-      // 理由は, 今の定義をもとに決まり, テンプレートの欄に出る)
+      // 理由は今の定義をもとに決まり, テンプレートの欄に出る)
       if (!onTemplate(model.spec as unknown as Spec, base, 'example')) return
       setFound((current) =>
         current
@@ -1955,7 +1955,7 @@ export function ProjectDialog({
             ? 'dataset'
             : 'save'
   const numbers = template || carriedSpec ? { dataset: 2, save: 3 } : { dataset: 1, save: 2 }
-  // 手順の 1 番は, 引き継いだ定義とテンプレートのうち開いた方 (どちらも開いていなければ引き継いだ定義)
+  // 手順の 1 番は引き継いだ定義とテンプレートのうち開いた方 (どちらも開いていなければ引き継いだ定義)
   const carriedFirst = carriedSpec !== null && !template?.opened
   const baseWarning = baseNotice && (
     <BaseWarning

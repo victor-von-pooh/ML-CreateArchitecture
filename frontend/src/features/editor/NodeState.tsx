@@ -326,7 +326,7 @@ function ShareField({
 }) {
   const share = node.share
   const mode = share === undefined ? 'none' : typeof share === 'string' ? 'node' : 'params'
-  // ノード全体を共有できるのは, 同じ部品で自分も共有していないノード
+  // ノード全体を共有できるのは同じ部品で自分も共有していないノード
   // (このノードを元に共有しているノードがあれば, 連鎖になるので選べない)
   const candidates = Object.entries(spec.nodes)
     .filter(([key, other]) => key !== name && other.unit === node.unit && other.share === undefined)
@@ -688,7 +688,7 @@ const GATED_LINK: Record<string, string> = {
   invalid_token: '配布元のページを開く',
 }
 
-/** 重みを読めなかったエラーメッセージ. 申請制の重みは, 理由に合わせて配布元のページへの案内も出す */
+/** 重みを読めなかったエラーメッセージ. 申請制の重みは理由に合わせて配布元のページへの案内も出す */
 export function WeightsError({ result }: { result: WeightsResult }) {
   const gated = result.gated
   // 配布元のページは https の URL だけをリンクにする (バックエンドの設定の値をそのまま開かないため)

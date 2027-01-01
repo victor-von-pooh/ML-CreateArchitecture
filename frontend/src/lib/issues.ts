@@ -14,7 +14,7 @@ export function friendlyLocation(issue: Issue): string | null {
   return location.replace(/^(params|forward_params|inputs)\./, '')
 }
 
-/** 画面の操作で直すエラーは, 画面の言葉の文にする (定義の項目の名前を出さない) */
+/** 画面の操作で直すエラーは画面の言葉の文にする (定義の項目の名前を出さない) */
 export function friendlyMessage(issue: Issue): string {
   if (issue.code === 'no_nodes') return '部品を 1 つ以上置いてください。'
   if (issue.code === 'no_outputs') return '出力を 1 つ以上足してください (「調整する」の「出力」)。'
@@ -95,7 +95,7 @@ export function unusedInputs(whole: Spec, issues: Issue[]): UnusedInput[] {
 
 /**
  * 前の確認の結果のうち, 今の定義でも言えるものだけを残す. 確認の後に消した入力, つないだ入力,
- * つなぎを外した入力は, 次の確認を待たずに除く (別の定義を開いた直後に, 前の定義の注意が出ないように)
+ * つなぎを外した入力は次の確認を待たずに除く (別の定義を開いた直後に, 前の定義の注意が出ないように)
  */
 export function stillUnused(whole: Spec, unused: UnusedInput[]): UnusedInput[] {
   if (Object.keys(whole.outputs).length === 0) return []

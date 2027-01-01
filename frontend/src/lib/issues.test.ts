@@ -86,7 +86,7 @@ describe('unusedInputs', () => {
     )
   })
 
-  it('部分モデルの中の入力は, その部分モデルを使っているときだけ選ぶ', () => {
+  it('部分モデルの中の入力はその部分モデルを使っているときだけ選ぶ', () => {
     const issues = [unusedIssue('mask', 'blk')]
     const used = wired({
       nodes: { head: { unit: 'sub.blk', inputs: { h: 'x', mask: 'pitch' } } },

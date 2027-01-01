@@ -183,7 +183,7 @@ export function LicenseCard({
           </>
         )}
       </dl>
-      <p className="text-ink-2">微調整したモデルは、元の重みのライセンスを引き継ぎます。</p>
+      <p className="text-ink-2">微調整したモデルは元の重みのライセンスを引き継ぎます。</p>
       {info.url && (
         <a
           href={info.url}

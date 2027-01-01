@@ -57,7 +57,7 @@ export function startNodes(
         ? node
         : best,
     )
-  // 横は, 基準のノードから右の範囲. 縦は, 基準のノードの真ん中を中心にした範囲
+  // 横は基準のノードから右の範囲. 縦は基準のノードの真ん中を中心にした範囲
   const middle = anchor.position.y + heightOf(anchor) / 2
   const windowTop = middle - visibleHeight / 2
   const windowBottom = middle + visibleHeight / 2
@@ -91,10 +91,10 @@ export function frameShown(frame: Size | undefined, observable: boolean): boolea
 
 /**
  * 読める倍率に合わせてよいか. 画面のノード (ids) が全て React Flow に入って大きさが測れ, 枠にも
- * 大きさがあるときだけ true. 定義を開いた直後は, React Flow がまだ前のノードを持っていたり,
+ * 大きさがあるときだけ true. 定義を開いた直後は React Flow がまだ前のノードを持っていたり,
  * 新しいノードを測っていなかったりする. そのまま合わせると, 入らないモデルでも全体の真ん中に
  * 合わせてしまい, 入力の側が枠の外に出る. domSize を渡すと, 今の DOM のノードの大きさが測った
- * 大きさと同じかも見る (前の定義と同じ名前のノードは, 前に測った大きさが残っているため)
+ * 大きさと同じかも見る (前の定義と同じ名前のノードは前に測った大きさが残っているため)
  */
 export function readyToFit(
   ids: string[],
@@ -143,7 +143,7 @@ export const REFIT_LIMIT_MS = 10000
 
 /**
  * check を次の描画ごとに呼び, ready になれば fit を呼ぶ (引数は false). limitMs を過ぎても wait が
- * 続いたら, 今の大きさで fit を呼ぶ (引数は true) (測り直しが知らされずに止まらないように). 回数でなく時間で区切るのは, 負荷が
+ * 続いたら, 今の大きさで fit を呼ぶ (引数は true) (測り直しが知らされずに止まらないように). 回数でなく時間で区切るのは負荷が
  * 高い PC では描画の間が長く, 回数では測り終える前に合わせてしまうため.
  * refit を渡すと, 上限で合わせた後も settleMs の間は確認を続け, ready になったら refit を一度だけ
  * 呼ぶ (測り終えた大きさで合わせ直す). check の引数は上限で合わせた後か. cancel なら何もしない.

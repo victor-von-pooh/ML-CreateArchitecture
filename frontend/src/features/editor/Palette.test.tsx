@@ -90,7 +90,7 @@ describe('Palette の学習済みの重みの確認', () => {
 describe('Palette の使えない部品', () => {
   const missing = 'timm がインストールされていません (make setup EXTRAS="project timm")。'
 
-  it('ライブラリが入っていないまとまりは, 入れ方を見出しの下に 1 回だけ出し, 部品の行には説明を出す', () => {
+  it('ライブラリが入っていないまとまりは入れ方を見出しの下に 1 回だけ出し, 部品の行には説明を出す', () => {
     const off = { source: 'timm', available: false, reason: missing }
     renderPalette([unit('timm.Model', off), unit('timm.Features', off)])
     // まとまりを開くまでは出さない
@@ -105,7 +105,7 @@ describe('Palette の使えない部品', () => {
     expect(row).toHaveAttribute('title', missing)
   })
 
-  it('一部の部品だけが使えないまとまりは, 理由をその部品の行に出す', () => {
+  it('一部の部品だけが使えないまとまりは理由をその部品の行に出す', () => {
     renderPalette([
       unit('timm.Model', { source: 'timm', weights_params: [] }),
       unit('timm.Features', { source: 'timm', available: false, reason: missing }),

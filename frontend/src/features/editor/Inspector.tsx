@@ -108,13 +108,13 @@ export function Inspector({
         <ul className="list-disc space-y-0.5 pl-4 text-ink-3">
           <li>ポートはノードの左右の点です。左が入力、右が出力です。</li>
           <li>
-            名前の後の <span className="font-mono">?</span> は、省略できるポートです。
+            名前の後の <span className="font-mono">?</span> は省略できるポートです。
           </li>
           <li>
-            名前の後の <span className="font-mono">…</span> は、複数つなげるポートです。
+            名前の後の <span className="font-mono">…</span> は複数つなげるポートです。
           </li>
           <li>
-            引数の <span className="text-critical-text">*</span> は、必須の引数です。
+            引数の <span className="text-critical-text">*</span> は必須の引数です。
           </li>
         </ul>
         <dl className="grid grid-cols-2 gap-1">
