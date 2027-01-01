@@ -458,7 +458,7 @@
     "/api/dataset/inputs": {
       "post": {
         "summary": "Read Dataset Inputs",
-        "description": "データセットから, モデルの入力と出す値の数を読む関数\n\n問題の設定を渡し, それが表の生成なら, 入力の最後の次元と出す値の数を\n符号化した行の幅 (ML-Quest の table_encoding) にする (学習のスクリプト\nが学ぶ行の幅. 列の数とは違う). 並べるなら, 場所は反応の表のファイルで,\n入力 user と item の大きさを学習用のユーザーと品物の数 (ML-Quest の\nrank_encoding) にする. まとめるなら, 場所は群を作る表のファイルで,\n入力 x の幅を符号化した行の幅 (ML-EDA の describe_groups) にする.\n異常の検知のデータセットでは, 学習に使う列の数\n(ML-EDA の outputs) と, 問題の設定の度合いの決め方も返す. 効果を\n効果の見積もりのデータセットでは, 学習に使う列の数 (ML-EDA の入力 x の幅)\nと, 処置の列と行の id の列 (データセットの説明を先, 無ければ問題の設定の\n答え) も返す. 価格の最適化のデータセットでは, 特徴の列と値段の列の数\n(ML-EDA の入力 x の幅) と, 値段, 売れた数, 原価, 商品の id と行の id の列\n(データセットの説明を先, 説明に無ければ問題の設定の答え) も返す. 需要の\n記録のデータセットでは, 学習に使う列の数 (ML-EDA の入力 x の幅), 数えない列\n(データセットの説明を先, 説明に無ければ問題の設定の答え) と, 需要の予測と\n発注の問題の設定なら学ぶ分位点の水準 (記録のプロジェクトの学習の設定を先,\n無ければ問題の設定の受け渡し) も返し, 出す値の数を水準の数にする (水準が\n分からなければ無し). 元にする公開のモデルと層の記録があれば, 雛形の部品に\n入れる値 (ML-Quest の example_params) も返す\n\nParameters\n----------\nbody: DatasetBody\n    データセットのディレクトリ (並べるなら反応の表, まとめるなら群を\n    作る表のファイル) と, 問題の設定のファイル (任意)\n\nReturns\n----------\nresult: DatasetInputs\n    入力 (形はバッチの次元を例の大きさにしたものと, データセットの\n    形), タスク, 目的の列, クラス, 正解の種類, 出す値の数, 表の生成の\n    符号化した行の幅, ランキングの学習用のユーザーと品物の数,\n    クラスタリングの符号化した行の幅, 異常の検知の学習に使う列の数と\n    度合いの決め方, 効果の見積もりの学習に使う列の数と数えない列, 価格の\n    最適化の特徴の列と値段の列の数と列の名前, 需要の学習に使う列の数,\n    数えない列と学ぶ分位点の水準\n\nRaises\n----------\nHTTPException\n    ML-EDA か ML-Quest が要るのに無い場合と, 表を読む部品\n    (parquet の pyarrow) が無い場合は 501, ディレクトリ, 説明か\n    問題の設定が無い場合は 404, 読めない場合 (知らないバージョン,\n    知らない項目の組など) と, 表の生成の幅かランキングの数を\n    求められない場合と, 表の生成で入力が表の行 (バッチと列の 2 次元の 1 つ)\n    でない場合と, 異常の検知の問題の設定でデータセットが異常の検知の\n    表でない場合と, 効果の見積もりの問題の設定でデータセットが介入の\n    記録の表でない場合と, 価格の最適化の問題の設定でデータセットが\n    値段を変えた記録の表でない場合と, 需要の予測と発注の問題の設定で\n    データセットが需要の記録の表でない場合と, クラスタリングで群を作る列に\n    答えていないか幅を求められない場合は 422. ランキングで反応の表が\n    無い場合と, クラスタリングで群を作る表が無い場合は 404",
+        "description": "データセットから, モデルの入力と出す値の数を読む関数\n\n問題の設定を渡し, それが表の生成なら, 入力の最後の次元と出す値の数を\n符号化した行の幅 (ML-Quest の table_encoding) にする (学習のスクリプト\nが学ぶ行の幅. 列の数とは違う). 並べるなら, 場所は反応の表のファイルで,\n入力 user と item の大きさを学習用のユーザーと品物の数 (ML-Quest の\nrank_encoding) にする. まとめるなら, 場所は群を作る表のファイルで,\n入力 x の幅を符号化した行の幅 (ML-EDA の describe_groups) にする.\n異常の検知のデータセットでは, 学習に使う列の数\n(ML-EDA の outputs) と, 問題の設定の度合いの決め方も返す. 効果を\n効果の見積もりのデータセットでは, 学習に使う列の数 (ML-EDA の入力 x の幅)\nと, 処置の列と行の id の列 (データセットの説明を先, 無ければ問題の設定の\n答え) も返す. 価格の最適化のデータセットでは, 特徴の列と値段の列の数\n(ML-EDA の入力 x の幅) と, 値段, 売れた数, 原価, 商品の id と行の id の列\n(データセットの説明を先, 説明に無ければ問題の設定の答え) も返す. 需要の\n記録のデータセットでは, 学習に使う列の数 (ML-EDA の入力 x の幅), 数えない列\n(データセットの説明を先, 説明に無ければ問題の設定の答え) と, 需要の予測と\n発注の問題の設定なら学ぶ分位点の水準 (記録のプロジェクトの学習の設定を先,\n無ければ問題の設定の受け渡し) も返し, 出す値の数を水準の数にする (水準が\n分からなければ無し). 元にする公開のモデルと層の記録があれば, テンプレートの部品に\n入れる値 (ML-Quest の example_params) も返す\n\nParameters\n----------\nbody: DatasetBody\n    データセットのディレクトリ (並べるなら反応の表, まとめるなら群を\n    作る表のファイル) と, 問題の設定のファイル (任意)\n\nReturns\n----------\nresult: DatasetInputs\n    入力 (形はバッチの次元を例の大きさにしたものと, データセットの\n    形), タスク, 目的の列, クラス, 正解の種類, 出す値の数, 表の生成の\n    符号化した行の幅, ランキングの学習用のユーザーと品物の数,\n    クラスタリングの符号化した行の幅, 異常の検知の学習に使う列の数と\n    度合いの決め方, 効果の見積もりの学習に使う列の数と数えない列, 価格の\n    最適化の特徴の列と値段の列の数と列の名前, 需要の学習に使う列の数,\n    数えない列と学ぶ分位点の水準\n\nRaises\n----------\nHTTPException\n    ML-EDA か ML-Quest が要るのに無い場合と, 表を読む部品\n    (parquet の pyarrow) が無い場合は 501, ディレクトリ, 説明か\n    問題の設定が無い場合は 404, 読めない場合 (知らないバージョン,\n    知らない項目の組など) と, 表の生成の幅かランキングの数を\n    求められない場合と, 表の生成で入力が表の行 (バッチと列の 2 次元の 1 つ)\n    でない場合と, 異常の検知の問題の設定でデータセットが異常の検知の\n    表でない場合と, 効果の見積もりの問題の設定でデータセットが介入の\n    記録の表でない場合と, 価格の最適化の問題の設定でデータセットが\n    値段を変えた記録の表でない場合と, 需要の予測と発注の問題の設定で\n    データセットが需要の記録の表でない場合と, クラスタリングで群を作る列に\n    答えていないか幅を求められない場合は 422. ランキングで反応の表が\n    無い場合と, クラスタリングで群を作る表が無い場合は 404",
         "operationId": "read_dataset_inputs",
         "requestBody": {
           "content": {
@@ -613,7 +613,7 @@
     "/api/project/model": {
       "put": {
         "summary": "Save Project Model",
-        "description": "定義をプロジェクトの保存先に書く関数\n\nParameters\n----------\nbody: ProjectSaveBody\n    保存先を決める場所, models/ の下の名前か選んだモデル, 定義, 上書き\n    するか\n\nReturns\n----------\nsaved: ProjectSaved\n    書いたファイル, 更新時刻, 骨組みの約束の確認の通知と, 既製のモデル\n    のリビジョンの警告\n\n問題の記録から決めた保存先では, 定義の隣の models/<名前>.dataset.json\nにデータセットの目印 (dataset.yaml か, ファイル 1 つのデータセットの\nファイルの sha256 と, 書いた定義の sha256) を残す\n\nRaises\n----------\nHTTPException\n    確かめた保存先 (target) と違う場合と, 既にあり上書きしない場合は\n    409, 定義を読めない場合は 422, 骨組みの約束に合わない所か, 列の\n    予測でデータセットと形が合わない所か, 正解が文か部品の組の問題で\n    最初の出力の形が合わない所か, 既製のモデルの名前と\n    リビジョンか, 音声の周波数がデータセットの前処理と違う所か, 前処理\n    が 2 度かかる所があり, それぞれを飛ばす旗\n    (前の 3 つは accept_contract, 最後は accept_pretrained) が無い場合は\n    409 (detail に画面の文 message, 種類 kind (contract,\n    dataset か pretrained), 直す\n    場所 findings, 通知 notes と比べた数 widths), 書けない場合は 500\n    (他は保存先を決めるときと同じ)",
+        "description": "定義をプロジェクトの保存先に書く関数\n\nParameters\n----------\nbody: ProjectSaveBody\n    保存先を決める場所, models/ の下の名前か選んだモデル, 定義, 上書き\n    するか\n\nReturns\n----------\nsaved: ProjectSaved\n    書いたファイル, 更新時刻, 骨組みの約束の確認の通知と, 学習済みのモデル\n    のリビジョンの警告\n\n問題の記録から決めた保存先では, 定義の隣の models/<名前>.dataset.json\nにデータセットの目印 (dataset.yaml か, ファイル 1 つのデータセットの\nファイルの sha256 と, 書いた定義の sha256) を残す\n\nRaises\n----------\nHTTPException\n    確かめた保存先 (target) と違う場合と, 既にあり上書きしない場合は\n    409, 定義を読めない場合は 422, 骨組みの約束に合わない所か, 列の\n    予測でデータセットと形が合わない所か, 正解が文か部品の組の問題で\n    最初の出力の形が合わない所か, 学習済みのモデルの名前と\n    リビジョンか, 音声の周波数がデータセットの前処理と違う所か, 前処理\n    が 2 度かかる所があり, それぞれを飛ばす旗\n    (前の 3 つは accept_contract, 最後は accept_pretrained) が無い場合は\n    409 (detail に画面の文 message, 種類 kind (contract,\n    dataset か pretrained), 直す\n    場所 findings, 通知 notes と比べた数 widths), 書けない場合は 500\n    (他は保存先を決めるときと同じ)",
         "operationId": "save_project_model",
         "requestBody": {
           "content": {
@@ -769,7 +769,7 @@
     "/api/templates/match": {
       "post": {
         "summary": "Match Template",
-        "description": "定義が書き換えられる雛形のままかを照らす関数\n\nParameters\n----------\nbody: MatchBody\n    照らす定義\n\nReturns\n----------\nmatch: Optional[TemplateMatch]\n    雛形の名前と, 引数ごとの今の値と場所 (雛形でなければ None)",
+        "description": "定義が書き換えられるテンプレートのままかを照らす関数\n\nParameters\n----------\nbody: MatchBody\n    照らす定義\n\nReturns\n----------\nmatch: Optional[TemplateMatch]\n    テンプレートの名前と, 引数ごとの今の値と場所 (テンプレートでなければ None)",
         "operationId": "match_template",
         "requestBody": {
           "content": {
@@ -816,7 +816,7 @@
     "/api/templates/adapt": {
       "post": {
         "summary": "Adapt Template",
-        "description": "雛形のままの定義を, 渡した引数の値に書き換える関数\n\nParameters\n----------\nbody: AdaptBody\n    雛形のままの定義, 雛形の名前, 引数の名前ごとの値 (書かない引数は\n    今の定義の値のまま)\n\nReturns\n----------\nadapted: TemplateAdapted\n    書き換えた定義と, 渡した引数ごとの前と後の値と場所",
+        "description": "テンプレートのままの定義を, 渡した引数の値に書き換える関数\n\nParameters\n----------\nbody: AdaptBody\n    テンプレートのままの定義, テンプレートの名前, 引数の名前ごとの値 (書かない引数は\n    今の定義の値のまま)\n\nReturns\n----------\nadapted: TemplateAdapted\n    書き換えた定義と, 渡した引数ごとの前と後の値と場所",
         "operationId": "adapt_template",
         "requestBody": {
           "content": {
@@ -999,7 +999,11 @@
           }
         },
         "type": "object",
-        "required": ["spec", "name", "values"],
+        "required": [
+          "spec",
+          "name",
+          "values"
+        ],
         "title": "AdaptBody"
       },
       "AnomalyWidth": {
@@ -1054,7 +1058,9 @@
           }
         },
         "type": "object",
-        "required": ["columns"],
+        "required": [
+          "columns"
+        ],
         "title": "AnomalyWidth"
       },
       "AppInfo": {
@@ -1065,7 +1071,9 @@
           }
         },
         "type": "object",
-        "required": ["home"],
+        "required": [
+          "home"
+        ],
         "title": "AppInfo"
       },
       "ArrayFit": {
@@ -1096,7 +1104,7 @@
               }
             ],
             "title": "Example",
-            "description": "形に合う雛形 (ML-ModelControl の同梱の例の名前. 合うものが無ければ無し)"
+            "description": "形に合うテンプレート (ML-ModelControl の同梱の例の名前. 合うものが無ければ無し)"
           },
           "values": {
             "anyOf": [
@@ -1111,7 +1119,7 @@
               }
             ],
             "title": "Values",
-            "description": "雛形の引数の名前ごとの, 形から求めた値 (array_values. 雛形が無いか, 値を求められなければ無し)"
+            "description": "テンプレートの引数の名前ごとの, 形から求めた値 (array_values. テンプレートが無いか, 値を求められなければ無し)"
           },
           "note": {
             "anyOf": [
@@ -1123,11 +1131,14 @@
               }
             ],
             "title": "Note",
-            "description": "形に合う雛形が無い理由か, 値を求められなかった理由の案内"
+            "description": "形に合うテンプレートが無い理由か, 値を求められなかった理由の案内"
           }
         },
         "type": "object",
-        "required": ["input_shape", "target_shape"],
+        "required": [
+          "input_shape",
+          "target_shape"
+        ],
         "title": "ArrayFit"
       },
       "AssemblyParts": {
@@ -1175,7 +1186,9 @@
           }
         },
         "type": "object",
-        "required": ["output_part"],
+        "required": [
+          "output_part"
+        ],
         "title": "AssemblyParts"
       },
       "BaseLayer": {
@@ -1196,7 +1209,10 @@
           }
         },
         "type": "object",
-        "required": ["text", "params"],
+        "required": [
+          "text",
+          "params"
+        ],
         "title": "BaseLayer"
       },
       "BasedMethod": {
@@ -1221,11 +1237,14 @@
               }
             ],
             "title": "Text Example",
-            "description": "入力が既製のモデルの tokenizer で番号にした文のときに, この作り方で勧める同梱の例の名前 (ML-Quest の column_model_example. 無ければ無し)"
+            "description": "入力が学習済みのモデルの tokenizer で番号にした文のときに, この作り方で勧める同梱の例の名前 (ML-Quest の column_model_example. 無ければ無し)"
           }
         },
         "type": "object",
-        "required": ["value", "label"],
+        "required": [
+          "value",
+          "label"
+        ],
         "title": "BasedMethod"
       },
       "CheckResult": {
@@ -1294,7 +1313,10 @@
           }
         },
         "type": "object",
-        "required": ["issues", "inferred"],
+        "required": [
+          "issues",
+          "inferred"
+        ],
         "title": "CheckResult"
       },
       "CustomModule": {
@@ -1312,7 +1334,10 @@
           }
         },
         "type": "object",
-        "required": ["name", "units"],
+        "required": [
+          "name",
+          "units"
+        ],
         "title": "CustomModule"
       },
       "DatasetBody": {
@@ -1332,11 +1357,13 @@
               }
             ],
             "title": "Problem",
-            "description": "問題の設定のファイルの絶対のパス. 渡すと, 問題の種類ごとに次のように入力と出力の大きさを決める. 表の生成は, 入力と出力の幅をエンコード後の列数にする. ランキングは, path を反応の表のファイルにし, 入力 user と item の大きさを学習用のユーザーの数とアイテムの数にする. クラスタリングは, path を群を作る表のファイルにし, 入力 x の幅をエンコード後の列数にする. 異常の検知は, 度合いの決め方を問題の設定で答えた内容から読む. 効果の見積もりは, データセットの説明に無い処置の列と行の id の列を, 問題の設定で答えた内容から読む. 価格の最適化は, データセットの説明に無い値段, 原価, 商品の id, 行の id の列を, 問題の設定で答えた内容から読む. 需要の予測と発注は, 出す値の数を学ぶ分位点の水準の数にする. 水準は, 記録したプロジェクトの学習の設定の demand.levels から読み, 無ければ問題の設定の demand.levels から読む. 作り方が既製の重みを元に学ぶ場合は, その作り方を応答の based に入れる. 元にする公開のモデルと層の記録があれば, 部品に入れる値を応答の base に入れる"
+            "description": "問題の設定のファイルの絶対のパス. 渡すと, 問題の種類ごとに次のように入力と出力の大きさを決める. 表の生成は, 入力と出力の幅をエンコード後の列数にする. ランキングは, path を反応の表のファイルにし, 入力 user と item の大きさを学習用のユーザーの数とアイテムの数にする. クラスタリングは, path を群を作る表のファイルにし, 入力 x の幅をエンコード後の列数にする. 異常の検知は, 度合いの決め方を問題の設定で答えた内容から読む. 効果の見積もりは, データセットの説明に無い処置の列と行の id の列を, 問題の設定で答えた内容から読む. 価格の最適化は, データセットの説明に無い値段, 原価, 商品の id, 行の id の列を, 問題の設定で答えた内容から読む. 需要の予測と発注は, 出す値の数を学ぶ分位点の水準の数にする. 水準は, 記録したプロジェクトの学習の設定の demand.levels から読み, 無ければ問題の設定の demand.levels から読む. 作り方が学習済みの重みを元に学ぶ場合は, その作り方を応答の based に入れる. 元にする公開のモデルと層の記録があれば, 部品に入れる値を応答の base に入れる"
           }
         },
         "type": "object",
-        "required": ["path"],
+        "required": [
+          "path"
+        ],
         "title": "DatasetBody"
       },
       "DatasetInput": {
@@ -1392,7 +1419,7 @@
                 "type": "null"
               }
             ],
-            "description": "既製のモデルの tokenizer で番号にした文の入力 (input_ids) の, 当てはめた tokenizer のモデルの名前と revision"
+            "description": "学習済みのモデルの tokenizer で番号にした文の入力 (input_ids) の, 当てはめた tokenizer のモデルの名前と revision"
           },
           "feature_extractor": {
             "anyOf": [
@@ -1403,7 +1430,7 @@
                 "type": "null"
               }
             ],
-            "description": "既製のモデルの feature extractor で特徴を取り出した音声の入力の, 当てはめた feature extractor のモデルの名前と revision"
+            "description": "学習済みのモデルの feature extractor で特徴を取り出した音声の入力の, 当てはめた feature extractor のモデルの名前と revision"
           },
           "image_processor": {
             "anyOf": [
@@ -1414,11 +1441,15 @@
                 "type": "null"
               }
             ],
-            "description": "画像の前処理器 (既製のモデルのもの) で書き出した pixel_values に当てはめた, 前処理器のモデルの名前と revision"
+            "description": "画像の前処理器 (学習済みのモデルのもの) で書き出した pixel_values に当てはめた, 前処理器のモデルの名前と revision"
           }
         },
         "type": "object",
-        "required": ["name", "shape", "dtype"],
+        "required": [
+          "name",
+          "shape",
+          "dtype"
+        ],
         "title": "DatasetInput"
       },
       "DatasetInputs": {
@@ -1511,7 +1542,7 @@
                 "type": "null"
               }
             ],
-            "description": "正解が数値の配列のデータセットの, 入力と正解の形と, 形に合う雛形の引数の値 (他の種類のデータセットは無し)"
+            "description": "正解が数値の配列のデータセットの, 入力と正解の形と, 形に合うテンプレートの引数の値 (他の種類のデータセットは無し)"
           },
           "table": {
             "anyOf": [
@@ -1599,7 +1630,7 @@
                 "type": "null"
               }
             ],
-            "description": "問題の設定の作り方が既製の重みを元に学ぶ (頭だけ, 一部, 全体の微調整) なら, その作り方 (他と, 問題の設定を渡していなければ無し)"
+            "description": "問題の設定の作り方が学習済みの重みを元に学ぶ (頭だけ, 一部, 全体の微調整) なら, その作り方 (他と, 問題の設定を渡していなければ無し)"
           },
           "base": {
             "anyOf": [
@@ -1610,7 +1641,7 @@
                 "type": "null"
               }
             ],
-            "description": "問題の設定に, 元にする公開のモデルと層の記録があり, このデータセットで使うなら, 雛形の部品に入れる値 (記録が無いか使わない問題と, 問題の設定を渡していなければ無し)"
+            "description": "問題の設定に, 元にする公開のモデルと層の記録があり, このデータセットで使うなら, テンプレートの部品に入れる値 (記録が無いか使わない問題と, 問題の設定を渡していなければ無し)"
           },
           "offsets": {
             "additionalProperties": {
@@ -1622,7 +1653,10 @@
           }
         },
         "type": "object",
-        "required": ["path", "inputs"],
+        "required": [
+          "path",
+          "inputs"
+        ],
         "title": "DatasetInputs"
       },
       "DemandWidth": {
@@ -1748,7 +1782,9 @@
           }
         },
         "type": "object",
-        "required": ["columns"],
+        "required": [
+          "columns"
+        ],
         "title": "DemandWidth"
       },
       "ExampleSummary": {
@@ -1771,7 +1807,10 @@
           }
         },
         "type": "object",
-        "required": ["name", "description"],
+        "required": [
+          "name",
+          "description"
+        ],
         "title": "ExampleSummary"
       },
       "ExampleWeights": {
@@ -1792,7 +1831,10 @@
           }
         },
         "type": "object",
-        "required": ["node", "unit"],
+        "required": [
+          "node",
+          "unit"
+        ],
         "title": "ExampleWeights"
       },
       "ExperimentBody": {
@@ -1821,7 +1863,10 @@
           }
         },
         "type": "object",
-        "required": ["path", "run"],
+        "required": [
+          "path",
+          "run"
+        ],
         "title": "ExperimentBody"
       },
       "ExperimentEntry": {
@@ -1898,7 +1943,13 @@
           }
         },
         "type": "object",
-        "required": ["run", "root", "path", "name", "usable"],
+        "required": [
+          "run",
+          "root",
+          "path",
+          "name",
+          "usable"
+        ],
         "title": "ExperimentEntry"
       },
       "ExperimentList": {
@@ -1930,7 +1981,11 @@
           }
         },
         "type": "object",
-        "required": ["project", "roots", "experiments"],
+        "required": [
+          "project",
+          "roots",
+          "experiments"
+        ],
         "title": "ExperimentList"
       },
       "ExperimentSpec": {
@@ -1954,7 +2009,12 @@
           }
         },
         "type": "object",
-        "required": ["name", "spec", "run", "path"],
+        "required": [
+          "name",
+          "spec",
+          "run",
+          "path"
+        ],
         "title": "ExperimentSpec"
       },
       "ExportBody": {
@@ -1971,7 +2031,9 @@
           }
         },
         "type": "object",
-        "required": ["spec"],
+        "required": [
+          "spec"
+        ],
         "title": "ExportBody"
       },
       "ExportResult": {
@@ -1982,7 +2044,9 @@
           }
         },
         "type": "object",
-        "required": ["code"],
+        "required": [
+          "code"
+        ],
         "title": "ExportResult"
       },
       "GatedInfo": {
@@ -2015,7 +2079,9 @@
           }
         },
         "type": "object",
-        "required": ["reason"],
+        "required": [
+          "reason"
+        ],
         "title": "GatedInfo"
       },
       "GroupWidth": {
@@ -2059,7 +2125,13 @@
           }
         },
         "type": "object",
-        "required": ["width", "numbers", "categories", "values", "columns"],
+        "required": [
+          "width",
+          "numbers",
+          "categories",
+          "values",
+          "columns"
+        ],
         "title": "GroupWidth"
       },
       "HTTPValidationError": {
@@ -2124,7 +2196,11 @@
           }
         },
         "type": "object",
-        "required": ["severity", "code", "message"],
+        "required": [
+          "severity",
+          "code",
+          "message"
+        ],
         "title": "Issue"
       },
       "MatchBody": {
@@ -2136,7 +2212,9 @@
           }
         },
         "type": "object",
-        "required": ["spec"],
+        "required": [
+          "spec"
+        ],
         "title": "MatchBody"
       },
       "ModelBody": {
@@ -2160,7 +2238,9 @@
           }
         },
         "type": "object",
-        "required": ["path"],
+        "required": [
+          "path"
+        ],
         "title": "ModelBody"
       },
       "ModelCarried": {
@@ -2197,7 +2277,9 @@
           }
         },
         "type": "object",
-        "required": ["name"],
+        "required": [
+          "name"
+        ],
         "title": "ModelCarried"
       },
       "ModelCarry": {
@@ -2226,7 +2308,10 @@
           }
         },
         "type": "object",
-        "required": ["path", "previous"],
+        "required": [
+          "path",
+          "previous"
+        ],
         "title": "ModelCarry"
       },
       "ModelFile": {
@@ -2242,7 +2327,10 @@
           }
         },
         "type": "object",
-        "required": ["name", "spec"],
+        "required": [
+          "name",
+          "spec"
+        ],
         "title": "ModelFile"
       },
       "ModelSummary": {
@@ -2257,7 +2345,10 @@
           }
         },
         "type": "object",
-        "required": ["name", "updated_at"],
+        "required": [
+          "name",
+          "updated_at"
+        ],
         "title": "ModelSummary"
       },
       "ModulesInfo": {
@@ -2275,7 +2366,10 @@
           }
         },
         "type": "object",
-        "required": ["env", "modules"],
+        "required": [
+          "env",
+          "modules"
+        ],
         "title": "ModulesInfo"
       },
       "Names": {
@@ -2331,7 +2425,15 @@
           }
         },
         "type": "object",
-        "required": ["tasks", "entries", "kinds", "steps", "licenses", "states", "args"],
+        "required": [
+          "tasks",
+          "entries",
+          "kinds",
+          "steps",
+          "licenses",
+          "states",
+          "args"
+        ],
         "title": "Names"
       },
       "NodeResult": {
@@ -2369,7 +2471,9 @@
           }
         },
         "type": "object",
-        "required": ["status"],
+        "required": [
+          "status"
+        ],
         "title": "NodeResult"
       },
       "OwnedDelete": {
@@ -2392,7 +2496,9 @@
           }
         },
         "type": "object",
-        "required": ["problem_id"],
+        "required": [
+          "problem_id"
+        ],
         "title": "OwnedDelete"
       },
       "OwnedDeleted": {
@@ -2437,7 +2543,9 @@
           }
         },
         "type": "object",
-        "required": ["path"],
+        "required": [
+          "path"
+        ],
         "title": "PathBody"
       },
       "PretrainedBody": {
@@ -2454,7 +2562,9 @@
           }
         },
         "type": "object",
-        "required": ["unit"],
+        "required": [
+          "unit"
+        ],
         "title": "PretrainedBody"
       },
       "PretrainedInfo": {
@@ -2664,7 +2774,9 @@
           }
         },
         "type": "object",
-        "required": ["model"],
+        "required": [
+          "model"
+        ],
         "title": "PretrainedRef"
       },
       "PriceWidth": {
@@ -2755,7 +2867,9 @@
           }
         },
         "type": "object",
-        "required": ["columns"],
+        "required": [
+          "columns"
+        ],
         "title": "PriceWidth"
       },
       "ProblemEntry": {
@@ -2852,7 +2966,7 @@
               }
             ],
             "title": "Example",
-            "description": "役割に合う雛形 (ML-ModelControl の同梱の例の名前)"
+            "description": "役割に合うテンプレート (ML-ModelControl の同梱の例の名前)"
           },
           "composed": {
             "type": "boolean",
@@ -2862,7 +2976,11 @@
           }
         },
         "type": "object",
-        "required": ["path", "name", "usable"],
+        "required": [
+          "path",
+          "name",
+          "usable"
+        ],
         "title": "ProblemEntry"
       },
       "ProblemList": {
@@ -2891,7 +3009,10 @@
           }
         },
         "type": "object",
-        "required": ["root", "problems"],
+        "required": [
+          "root",
+          "problems"
+        ],
         "title": "ProblemList"
       },
       "ProjectModel": {
@@ -2920,7 +3041,10 @@
           }
         },
         "type": "object",
-        "required": ["path", "exists"],
+        "required": [
+          "path",
+          "exists"
+        ],
         "title": "ProjectModel"
       },
       "ProjectNetwork": {
@@ -2961,7 +3085,10 @@
           }
         },
         "type": "object",
-        "required": ["name", "path"],
+        "required": [
+          "name",
+          "path"
+        ],
         "title": "ProjectNetwork"
       },
       "ProjectSaveBody": {
@@ -3019,18 +3146,21 @@
           "accept_contract": {
             "type": "boolean",
             "title": "Accept Contract",
-            "description": "骨組みの約束に合わない所か, データセットと形が合わない所があっても書くか (偽なら, 合わない所を detail の findings に付けて 409). 既製のモデルの名前とリビジョンの比べは飛ばさない",
+            "description": "骨組みの約束に合わない所か, データセットと形が合わない所があっても書くか (偽なら, 合わない所を detail の findings に付けて 409). 学習済みのモデルの名前とリビジョンの比べは飛ばさない",
             "default": false
           },
           "accept_pretrained": {
             "type": "boolean",
             "title": "Accept Pretrained",
-            "description": "既製のモデルの名前かリビジョンか, 音声の周波数がデータセットの前処理と違うか, 前処理が 2 度かかっても書くか (偽なら, 合わない所を detail の findings に付けて 409. 約束と形の確認は飛ばさない)",
+            "description": "学習済みのモデルの名前かリビジョンか, 音声の周波数がデータセットの前処理と違うか, 前処理が 2 度かかっても書くか (偽なら, 合わない所を detail の findings に付けて 409. 約束と形の確認は飛ばさない)",
             "default": false
           }
         },
         "type": "object",
-        "required": ["path", "spec"],
+        "required": [
+          "path",
+          "spec"
+        ],
         "title": "ProjectSaveBody"
       },
       "ProjectSaved": {
@@ -3057,11 +3187,14 @@
             },
             "type": "array",
             "title": "Warnings",
-            "description": "既製のモデルのリビジョンがデータセットの前処理と同じ中身かを確かめられなかった警告 (どちらかがコミットのハッシュでない場合) と, データセットの入力の形では計算できない警告"
+            "description": "学習済みのモデルのリビジョンがデータセットの前処理と同じ中身かを確かめられなかった警告 (どちらかがコミットのハッシュでない場合) と, データセットの入力の形では計算できない警告"
           }
         },
         "type": "object",
-        "required": ["path", "updated_at"],
+        "required": [
+          "path",
+          "updated_at"
+        ],
         "title": "ProjectSaved"
       },
       "ProjectTarget": {
@@ -3135,7 +3268,7 @@
               }
             ],
             "title": "Example",
-            "description": "問題の設定の役割に合う雛形 (ML-ModelControl の同梱の例の名前. 合うものが無ければ無し)"
+            "description": "問題の設定の役割に合うテンプレート (ML-ModelControl の同梱の例の名前. 合うものが無ければ無し)"
           },
           "example_note": {
             "anyOf": [
@@ -3147,7 +3280,7 @@
               }
             ],
             "title": "Example Note",
-            "description": "役割に合う雛形が無い理由の案内 (書き出した数値の配列のデータセットの形に合う雛形が無いときだけ. 他は無し)"
+            "description": "役割に合うテンプレートが無い理由の案内 (書き出した数値の配列のデータセットの形に合うテンプレートが無いときだけ. 他は無し)"
           },
           "assembly": {
             "anyOf": [
@@ -3194,7 +3327,11 @@
           }
         },
         "type": "object",
-        "required": ["path", "source", "exists"],
+        "required": [
+          "path",
+          "source",
+          "exists"
+        ],
         "title": "ProjectTarget"
       },
       "RankSize": {
@@ -3263,7 +3400,11 @@
           }
         },
         "type": "object",
-        "required": ["users", "items", "rows"],
+        "required": [
+          "users",
+          "items",
+          "rows"
+        ],
         "title": "RankSize"
       },
       "SpecBody": {
@@ -3280,7 +3421,9 @@
           }
         },
         "type": "object",
-        "required": ["spec"],
+        "required": [
+          "spec"
+        ],
         "title": "SpecBody"
       },
       "TableWidth": {
@@ -3324,7 +3467,13 @@
           }
         },
         "type": "object",
-        "required": ["width", "numbers", "categories", "values", "columns"],
+        "required": [
+          "width",
+          "numbers",
+          "categories",
+          "values",
+          "columns"
+        ],
         "title": "TableWidth"
       },
       "TargetBody": {
@@ -3360,7 +3509,9 @@
           }
         },
         "type": "object",
-        "required": ["path"],
+        "required": [
+          "path"
+        ],
         "title": "TargetBody"
       },
       "TemplateAdapted": {
@@ -3383,7 +3534,11 @@
           }
         },
         "type": "object",
-        "required": ["name", "spec", "args"],
+        "required": [
+          "name",
+          "spec",
+          "args"
+        ],
         "title": "TemplateAdapted"
       },
       "TemplateArg": {
@@ -3405,7 +3560,11 @@
           }
         },
         "type": "object",
-        "required": ["name", "value", "places"],
+        "required": [
+          "name",
+          "value",
+          "places"
+        ],
         "title": "TemplateArg"
       },
       "TemplateChange": {
@@ -3431,7 +3590,12 @@
           }
         },
         "type": "object",
-        "required": ["name", "before", "after", "places"],
+        "required": [
+          "name",
+          "before",
+          "after",
+          "places"
+        ],
         "title": "TemplateChange"
       },
       "TemplateMatch": {
@@ -3449,7 +3613,10 @@
           }
         },
         "type": "object",
-        "required": ["name", "args"],
+        "required": [
+          "name",
+          "args"
+        ],
         "title": "TemplateMatch"
       },
       "TemplatePlace": {
@@ -3492,7 +3659,12 @@
           }
         },
         "type": "object",
-        "required": ["kind", "owner", "key", "scale"],
+        "required": [
+          "kind",
+          "owner",
+          "key",
+          "scale"
+        ],
         "title": "TemplatePlace"
       },
       "UpliftWidth": {
@@ -3559,7 +3731,9 @@
           }
         },
         "type": "object",
-        "required": ["columns"],
+        "required": [
+          "columns"
+        ],
         "title": "UpliftWidth"
       },
       "ValidationError": {
@@ -3595,7 +3769,11 @@
           }
         },
         "type": "object",
-        "required": ["loc", "msg", "type"],
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
         "title": "ValidationError"
       },
       "WeightsBody": {
@@ -3607,7 +3785,9 @@
           }
         },
         "type": "object",
-        "required": ["spec"],
+        "required": [
+          "spec"
+        ],
         "title": "WeightsBody"
       },
       "WeightsLicense": {
@@ -3877,7 +4057,15 @@
           }
         },
         "type": "object",
-        "required": ["node", "source", "strict", "loaded", "mismatched", "new", "unused"],
+        "required": [
+          "node",
+          "source",
+          "strict",
+          "loaded",
+          "mismatched",
+          "new",
+          "unused"
+        ],
         "title": "WeightsReport"
       },
       "WeightsResult": {
@@ -3917,7 +4105,9 @@
           }
         },
         "type": "object",
-        "required": ["ok"],
+        "required": [
+          "ok"
+        ],
         "title": "WeightsResult"
       }
     }
