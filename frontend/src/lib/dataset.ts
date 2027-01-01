@@ -760,7 +760,7 @@ export function upliftWidthNote(uplift: UpliftWidth, offset = 0): string {
     `${from}なので、入力の幅を、学習に使う列の数 ${uplift.columns ?? '?'} にしました。` +
     `入力に入れない列: ${skipped}。` +
     '効果は処置したときとしないときの結果の差として学ぶので、処置と結果は入力に入れません。' +
-    '効果の見積もりの 2 つの出力 (処置したときと、しないときの結果の予測) は' +
+    '効果の見積もりの 2 つの出力 (処置したときと、しないときの結果の予測) は、' +
     'どちらも 1 行に 1 つの値です。'
   )
 }
@@ -862,7 +862,7 @@ function fitDemandOutputs(
   const node = name ? spec.nodes[name] : undefined
   if (!output || !name || !node || !hasParam(units, node.unit, 'out_features')) {
     notes.push(
-      `出力の値の数 ${size} (学ぶ分位点の水準 (${levels.join(', ')}) の数。${levelsOrigin(demand)}) は` +
+      `出力の値の数 ${size} (学ぶ分位点の水準 (${levels.join(', ')}) の数。${levelsOrigin(demand)}) は、` +
         '最後の部品の引数に手で入れてください。',
     )
     return { spec, notes }

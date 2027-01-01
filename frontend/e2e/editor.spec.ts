@@ -1236,7 +1236,7 @@ test('1024 px の幅でも上の操作は 1 行に収まる', async ({ page }) =
   expect((await bar.boundingBox())!.height).toBeLessThan(64)
 })
 
-test('ポートが 2 つの演算 (行列の積, 再パラメータ化) はポートごとに点と選択の欄を出す', async ({
+test('ポートが 2 つの演算 (行列の積, 再パラメータ化) は, ポートごとに点と選択の欄を出す', async ({
   page,
 }) => {
   await openEditor(page)
