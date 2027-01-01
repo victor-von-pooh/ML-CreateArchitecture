@@ -1,11 +1,9 @@
 """
 前の問題で選んだモデルの定義を, 次の問題の始まりの定義として預かる API
 
-ML-Studio が次の問題を作った直後に, 2 つの問題の場所と, 選んだモデルを学習した
-実験を渡す. 次の問題はまだ学習のプロジェクトを持たないので, 定義はこのアプリの
-保存場所に写しておき, 次の問題を開いたときに画面がテンプレートの代わりに開く. 写す元を
-プロジェクトの models/model.yaml にしないのは, 候補を比べて選んだときや, 学習の
-後に定義を直したときに, 選んだモデルの定義と違うため
+ML-Studio が次の問題を作った直後に頼み, 次の問題を開いた画面がテンプレートの
+代わりに開く. 写す元は実験に残る定義にする (models/model.yaml は, 候補を比べた
+ときや学習の後に直したときに, 選んだモデルの定義と違うため)
 """
 
 import json
@@ -40,8 +38,7 @@ router = APIRouter()
 
 LOGGER = logging.getLogger(__name__)
 
-# 引き継がなかった理由 (画面では「前の問題「…」のモデルの定義は引き継いでい
-# ません。」の後に出す)
+# 引き継がなかった理由 (画面では「…引き継いでいません。」の後に出す)
 NO_RUN = (
     "どの学習で作ったモデルかが分からないためです（学習・評価の段階を使わずに"
     "学習したときなど）。"
@@ -177,8 +174,8 @@ class CarriedStore:
         problem_id: str
             次の問題の識別子 (形を確かめたもの)
         record: dict[str, Any]
-            created (次の問題を作った時刻), name (前の問題の名前), sorts
-            (前の問題の sorts_of の値), spec と reason (Copied の値)
+            created (作った時刻), name (前の問題の名前), sorts (sorts_of の
+            値), spec と reason (Copied の値)
 
         Returns
         ----------
@@ -306,7 +303,8 @@ def read_whole(path: Path) -> dict[str, Any]:
     Raises
     ----------
     HTTPException
-        ML-Quest が無い場合は 501, 読めないファイルは 422
+        - 501: ML-Quest が無い
+        - 422: ファイルを読めない
     """
     quest = load_library("ml_quest", "handoff")
     try:
@@ -333,8 +331,7 @@ def sorts_of(problem: dict[str, Any]) -> Optional[dict[str, str]]:
     Returns
     ----------
     sorts: Optional[dict[str, str]]
-        CHANGED の鍵ごとの, 比べるための文字 (答えが揃わず, 受け渡しの値を
-        作れなければ None)
+        CHANGED の鍵ごとの, 比べるための文字 (作れなければ None)
     """
     quest = load_library("ml_quest", "handoff")
     try:
@@ -431,16 +428,14 @@ def carry_model(request: Request, body: ModelCarry) -> ModelCarried:
     """
     前の問題で選んだモデルの定義を, 次の問題の始まりの定義として預かる関数
 
-    今の定義を写しておくので, 後で前の問題を変えても消しても, 次の問題は
-    変わらない. 引き継げないときも, 理由を画面に出すために記録を残す. 同じ
-    問題にもう一度頼まれたら, 前の記録と入れ替える
+    引き継げないときも, 理由を画面に出すために記録を残す
 
     Parameters
     ----------
     request: Request
         リクエスト
     body: ModelCarry
-        次の問題と前の問題の場所と, 選んだモデルを学習した実験
+        次の問題と前の問題の場所, 選んだモデルを学習した実験
 
     Returns
     ----------
@@ -450,7 +445,8 @@ def carry_model(request: Request, body: ModelCarry) -> ModelCarried:
     Raises
     ----------
     HTTPException
-        保存場所に無い問題は 404, 読めないか, 記録を書けなければ 422
+        - 404: 保存場所に無い問題
+        - 422: 問題を読めないか, 記録を書けない
     """
     problem_id, path = problem_id_of(request, body.path)
     previous = problem_id_of(request, body.previous)[1]
@@ -483,8 +479,7 @@ def read_carried(request: Request, problem: str) -> Optional[ModelCarried]:
     """
     問題の始まりの定義として預かった, 前の問題のモデルの定義を返す関数
 
-    次の問題を作った後に, 使う人が問題の答えを変えることがあるので, 引き継げる
-    かは開くたびに確かめる
+    使う人が後から問題の答えを変えることがあるので, 開くたびに確かめる
 
     Parameters
     ----------
@@ -501,7 +496,8 @@ def read_carried(request: Request, problem: str) -> Optional[ModelCarried]:
     Raises
     ----------
     HTTPException
-        問題が無いか識別子の形が違えば 404, 読めない問題は 422
+        - 404: 問題が無いか, 識別子の形が違う
+        - 422: 問題を読めない
     """
     path = stored_place(request, problem)
     record = get_carried(request).read(problem)
@@ -528,8 +524,7 @@ def delete_owned(request: Request, body: OwnedDelete) -> OwnedDeleted:
     """
     消す問題のために預かった定義を消す関数
 
-    呼び方と返す形はほかの段階の消す API と同じ. 学習のプロジェクトに
-    保存した定義はプロジェクトのフォルダと一緒に扱うので触らない
+    学習のプロジェクトに保存した定義は, フォルダと一緒に扱うので触らない
 
     Parameters
     ----------
@@ -546,7 +541,8 @@ def delete_owned(request: Request, body: OwnedDelete) -> OwnedDeleted:
     Raises
     ----------
     HTTPException
-        形の違う識別子は 404, 消せなければ 500
+        - 404: 識別子の形が違う
+        - 500: 消せない
     """
     if not ID_PATTERN.fullmatch(body.problem_id):
         raise HTTPException(404, f"問題 {body.problem_id} が見つかりません。")

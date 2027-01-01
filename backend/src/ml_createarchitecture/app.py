@@ -68,7 +68,7 @@ def route_id(route: APIRoute) -> str:
     Returns
     ----------
     operation_id: str
-        関数名 (画面の型の名前に使われる)
+        関数名 (画面の型の名前になる)
     """
     operation_id = route.name
 
@@ -93,7 +93,7 @@ async def check_origin(
     response: Response
         応答, 別の Origin からの書き込みは 403
     """
-    # ブラウザが付ける Origin が, 接続先 (Host) と同じホストとポートかの確認
+    # Origin が接続先 (Host) と同じホストとポートかの確認
     origin = request.headers.get("origin")
     if request.method in UNSAFE_METHODS and origin is not None:
         if urlsplit(origin).netloc != request.headers.get("host"):
@@ -117,20 +117,19 @@ async def check_token(
     Parameters
     ----------
     request: Request
-        リクエスト (request.app は外側のアプリ. token を持つ)
+        リクエスト (request.app が token を持つ)
     call_next: Callable[[Request], Awaitable[Response]]
         次の処理
 
     Returns
     ----------
     response: Response
-        応答, Cookie かヘッダーのトークンが合わない API の呼び出しは 401
+        応答, トークンが合わない API の呼び出しは 401
     """
-    # モデルの取得 (Hugging Face) などを起こせるので, 同じ端末の他のユーザー
-    # からも使えないように確認する
+    # モデルの取得を起こせるので, 同じ端末の他のユーザーからは使えないように確認
     token: str = request.app.state.token
     path = request.url.path
-    # トークンを受け取る GET /api/auth だけを除く (他のメソッドは確かめる)
+    # トークンを受け取る GET /api/auth だけを除く
     opening = path == AUTH_PATH and request.method == "GET"
     if path.startswith(API_PREFIX) and not opening:
         given = [
@@ -156,8 +155,8 @@ def cookie_name(token: str) -> str:
     """
     トークンを保存する Cookie の名前を作る関数
 
-    Cookie はポートを区別しないので, 同じ端末で動かす別のインスタンス
-    (開発用のサーバーなど) と重ならないように, トークンから名前を作る
+    Cookie はポートを区別しないので, 同じ端末の別のインスタンスと重ならない
+    ようにトークンから作る
 
     Parameters
     ----------
@@ -189,7 +188,7 @@ def same_token(given: str, token: str) -> bool:
     Returns
     ----------
     same: bool
-        一致するかどうか (ASCII 以外の文字も比較可能)
+        一致するかどうか
     """
     same = secrets.compare_digest(given.encode(), token.encode())
 
@@ -203,7 +202,7 @@ def get_token(token: Optional[str]) -> str:
     Parameters
     ----------
     token: Optional[str]
-        指定されたトークン, None か空の場合は環境変数かランダムに作成
+        指定されたトークン, None の場合は環境変数かランダムに作成
 
     Returns
     ----------
@@ -217,7 +216,7 @@ def get_token(token: Optional[str]) -> str:
 
 def static_file(static_dir: Path, path: str) -> Optional[Path]:
     """
-    要求されたパスに当たる画面の保存場所のファイルを探す関数
+    要求されたパスに当たる画面のファイルを探す関数
 
     Parameters
     ----------
@@ -230,7 +229,6 @@ def static_file(static_dir: Path, path: str) -> Optional[Path]:
     ----------
     target: Optional[Path]
         画面の保存場所の中のファイル, 無い場合は None
-        (NUL の字や長すぎる名前のように調べられない場合も None)
     """
     if not path:
         return None
@@ -247,12 +245,12 @@ def static_file(static_dir: Path, path: str) -> Optional[Path]:
 
 def serve_index(request: Request, path: str) -> FileResponse:
     """
-    画面のファイルか, 画面の中の移動先として index.html を返す関数
+    画面のファイルか, 画面の中の移動先の index.html を返す関数
 
     Parameters
     ----------
     request: Request
-        リクエスト (request.app は画面のディレクトリを持つ)
+        リクエスト (request.app が画面のディレクトリを持つ)
     path: str
         要求されたパス
 
@@ -261,7 +259,7 @@ def serve_index(request: Request, path: str) -> FileResponse:
     response: FileResponse
         ファイルか index.html
     """
-    # 存在しない API は画面ではなく 404 として返却
+    # 存在しない API は画面ではなく 404 で返却
     if path == "api" or path.startswith("api/"):
         raise HTTPException(404, f"API のエンドポイント /{path} が見つかりません。")
 
@@ -294,8 +292,7 @@ def mount_frontend(app: FastAPI, static_dir: Path) -> None:
     if not (static_dir / "index.html").is_file():
         return
 
-    # JavaScript や CSS などのファイルと, 他のパスの index.html の配信
-    # (HEAD も GET と同じく受け付け)
+    # ファイルと, 他のパスの index.html の配信 (HEAD も GET と同じ)
     app.state.static_dir = static_dir
     app.mount(
         "/assets", StaticFiles(directory=static_dir / "assets"), name="assets"
@@ -313,7 +310,7 @@ def authenticate(request: Request, token: str = "") -> Response:
     Parameters
     ----------
     request: Request
-        リクエスト (request.app は外側のアプリ. token を持つ)
+        リクエスト (request.app が token を持つ)
     token: str = ""
         URL で渡されたトークン
 
@@ -357,7 +354,7 @@ def load_custom_modules(modules: list[str]) -> dict[str, list[str]]:
     ValueError
         読み込めないモジュールがある場合 (起動を止める)
     """
-    # モジュールごとに, どの部品を読み込んだかを表示
+    # 読み込んだ部品の表示
     loaded: dict[str, list[str]] = register_units_from(modules)
     for module, names in loaded.items():
         print(
@@ -376,24 +373,22 @@ def create_api(
     """
     確認と画面の配信を持たない, API だけのアプリを組み立てる関数
 
-    ML-Studio は /api/model のような頭の下に mount し, トークン,
-    Origin, ホスト名の確認は ML-Studio が持つ
+    ML-Studio が頭の下に mount する. トークン, Origin, ホスト名の確認は
+    ML-Studio が持つ
 
     Parameters
     ----------
     data_dir: Optional[Path] = None
         アプリのデータの保存場所, None の場合は既定の場所
     problems_dir: Optional[Path] = None
-        ML-Pathfinder の問題の設定の保存場所, None の場合は既定の場所
-        (環境変数 ML_PATHFINDER_HOME か, ホームの下)
+        問題の設定の保存場所, None の場合は既定の場所
     modules: Optional[list[str]] = None
         読み込む自作の部品のモジュール, None の場合は起動の設定
-        (ML_CREATEARCHITECTURE_MODULES)
 
     Returns
     ----------
     app: FastAPI
-        頭なしのパスを持つアプリ (仕様の画面は閉じる)
+        頭なしのパスを持つアプリ
 
     Raises
     ----------
@@ -401,21 +396,17 @@ def create_api(
         読み込めないモジュールがある場合
     """
     # 手元のファイルを読めるので, 仕様の画面は出さない
-    # (仕様の書き出しは build_openapi)
     app = FastAPI(
         title=TITLE, version=VERSION, generate_unique_id_function=route_id,
         docs_url=None, redoc_url=None, openapi_url=None
     )
 
-    # 起動の設定に書いた自作の部品のモジュールだけを読み込み
-    # (画面と API と定義からは選べない. 登録簿はプロセスで 1 つで, 読み
-    # 込み済みのモジュールは前の結果なので, 何度呼んでも重ねて登録しない)
+    # 起動の設定に書いた自作の部品のモジュールだけを読み込み (重ねて登録しない)
     app.state.custom_modules = load_custom_modules(
         get_custom_modules() if modules is None else modules
     )
 
-    # モデルの定義のファイルと, 次の問題のために預かった定義の保存場所と,
-    # 問題の設定の保存場所をアプリに保存 (ルートは request.app.state から)
+    # 定義, 預かった定義, 問題の設定の保存場所をアプリに保存
     home = data_dir or get_data_dir()
     app.state.store = ModelStore(home / "models")
     app.state.carried = CarriedStore(home / "carried")
@@ -425,12 +416,10 @@ def create_api(
     for part in ROUTERS:
         app.include_router(part)
 
-    # 画面が送る段の名前 (段に分けた問題. ヘッダー x-ml-part) を, リクエストの
-    # 間の値にする
+    # 画面が送る段の名前 (x-ml-part) をリクエストの間の値にする
     app.add_middleware(PartMiddleware)
 
-    # 想定外の例外は英語の文を出さずに固定の日本語の文にする (一番外の
-    # ミドルウェアを置くので最後に呼ぶ)
+    # 想定外の例外を固定の日本語の文にする (一番外なので最後に呼ぶ)
     install_unexpected(app)
 
     return app
@@ -440,8 +429,8 @@ def build_openapi() -> dict[str, Any]:
     """
     単独の起動でのパス (/api の下) の OpenAPI の仕様を作る関数
 
-    外側のアプリの仕様には mount した API が入らないので, API だけの
-    アプリの仕様のパスに頭を付ける. 自作の部品のモジュールは読み込まない
+    外側のアプリの仕様に mount した API が入らないので, API だけのアプリの
+    仕様に頭を付ける
 
     Parameters
     ----------
@@ -468,21 +457,19 @@ def create_app(
     """
     単独で起動するアプリを組み立てる関数
 
-    トークン, Origin, ホスト名の確認, /api/auth, 画面の配信を持つ外側の
-    アプリに, API だけのアプリ (create_api) を /api で mount する
+    確認と /api/auth と画面の配信を持つ外側のアプリに, create_api を /api で
+    mount する
 
     Parameters
     ----------
     data_dir: Optional[Path] = None
         アプリのデータの保存場所, None の場合は既定の場所
     token: Optional[str] = None
-        API の呼び出しに求めるトークン, None か空の場合は環境変数か
-        ランダムに作成
+        API の呼び出しに求めるトークン, None の場合は環境変数かランダム
     allowed_hosts: Optional[list[str]] = None
         受け付けるホスト名, None の場合は 127.0.0.1 と localhost
     modules: Optional[list[str]] = None
         読み込む自作の部品のモジュール, None の場合は起動の設定
-        (ML_CREATEARCHITECTURE_MODULES)
 
     Returns
     ----------
@@ -500,12 +487,10 @@ def create_app(
         openapi_url=None
     )
 
-    # トークンの無い呼び出し, 他のサイトからの書き込み,
-    # 他のホスト名での接続 (DNS rebinding) の拒否
+    # トークン無し, 別サイトからの書き込み, 別ホスト名 (DNS rebinding) の拒否
     app.state.token = get_token(token)
     if not token and not os.environ.get(TOKEN_ENV):
-        # 開発用のサーバーなど, トークンを渡さずに (空で) 作った場合は
-        # ランダムに作ったトークンでの開き方を表示
+        # トークンを渡さずに作った場合は, ランダムに作ったものでの開き方を表示
         print(
             "ML-CreateArchitecture のトークン: "
             f"{AUTH_PATH}?token={app.state.token}",

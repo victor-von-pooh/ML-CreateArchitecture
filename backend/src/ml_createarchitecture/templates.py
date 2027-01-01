@@ -1,10 +1,9 @@
 """
 テンプレートのままの定義を見分け, データに合わせて書き換える API
 
-「データセットから入力と出力を作る」で, 本体の定義が ML-ModelControl の
-書き換えられるテンプレート (TEMPLATE_ARGS にある同梱の例) のままなら, 画面がノード
-をたどって引数を決めずに, テンプレートの引数の値を adapt_example に渡して定義を
-作る. テンプレートごとの書き換える場所を ML-ModelControl の 1 か所にまとめるため
+- 対象は TEMPLATE_ARGS にある同梱の例のままの定義
+- 画面はノードを辿らず, 引数の値を adapt_example に渡して定義を作る
+- 書き換える場所を ML-ModelControl の 1 か所にまとめるため
 """
 
 import copy
@@ -32,9 +31,7 @@ READ_ERRORS = (KeyError, IndexError, TypeError, ValueError, AttributeError)
 
 
 class TemplatePlace(BaseModel):
-    # 種類 (input は入力の shape の軸, param はノードの引数, shape はノード
-    # の引数 shape の要素, item はノードの引数の並びの 1 つの要素), 入力か
-    # ノードの名前, 軸か引数の名前 (item は (引数の名前, 並びの番号)), 倍率
+    # 書き換える場所の種類 (input, param, shape, item), 名前, 鍵, 倍率
     kind: str
     owner: str
     key: Union[int, str, tuple[str, int]]
@@ -93,7 +90,7 @@ def loose_spec(spec: dict[str, Any]) -> dict[str, Any]:
     Returns
     ----------
     loose: dict[str, Any]
-        位置, 名前と説明, 入力の形と型と, 空の項目を除いたコピー
+        照らさない項目と空の項目を除いたコピー
     """
     # 上の段の位置, 名前, 説明と空の項目
     loose = {
@@ -170,8 +167,8 @@ def current_args(
     """
     定義がテンプレートのままなら, 書き換える引数の今の値を返す関数
 
-    引数の最初の場所の値を倍率で割って今の値とし, その値で adapt_example
-    した定義と, 照らさない項目を除いて同じならテンプレートのままとみなす
+    最初の場所の値を倍率で割った値で adapt_example し, 照らさない項目を
+    除いて元の定義と同じならテンプレートのままとみなす
 
     Parameters
     ----------
@@ -180,15 +177,14 @@ def current_args(
     name: str
         テンプレートの名前 (TEMPLATE_ARGS にある同梱の例)
     loose: Optional[dict[str, Any]] = None
-        定義の照らさない項目を除いたコピー (無ければ求める. テンプレートごとに
-        照らすときに 1 回だけ求めるため)
+        照らさない項目を除いたコピー (1 回だけ求めるため渡す)
 
     Returns
     ----------
     values: Optional[dict[str, int]]
         引数の名前ごとの今の値 (テンプレートのままでなければ None)
     """
-    # 最初の場所の今の値 (読めないか, 倍率で割り切れない 1 未満はテンプレートでない)
+    # 最初の場所の今の値 (読めないか合わない値はテンプレートでない)
     places = template_places(name)
     values: dict[str, int] = {}
     for arg, found in places.items():
@@ -213,7 +209,7 @@ def current_args(
 
 def find_template(spec: dict[str, Any]) -> Optional[TemplateMatch]:
     """
-    定義が書き換えられるテンプレートのままかを照らし, テンプレートと引数を返す関数
+    定義がどのテンプレートのままかを照らす関数
 
     Parameters
     ----------
@@ -223,7 +219,7 @@ def find_template(spec: dict[str, Any]) -> Optional[TemplateMatch]:
     Returns
     ----------
     match: Optional[TemplateMatch]
-        テンプレートの名前と, 引数ごとの今の値と場所 (テンプレートでなければ None)
+        テンプレートの名前と, 引数ごとの今の値と場所 (無ければ None)
     """
     # テンプレートの順に照らし, 最初に合ったもの
     loose = loose_spec(spec)
@@ -248,7 +244,7 @@ def kept_spec(
     adapted: dict[str, Any], spec: dict[str, Any], name: str
 ) -> dict[str, Any]:
     """
-    書き換えたテンプレートに, 今の定義の位置, 名前と説明, 入力の形と型を残す関数
+    書き換えたテンプレートに今の定義の項目を残す関数
 
     Parameters
     ----------
@@ -262,8 +258,7 @@ def kept_spec(
     Returns
     ----------
     kept: dict[str, Any]
-        書き換える軸以外の入力の形と型, 位置, 名前と説明を今の定義にした
-        定義
+        今の定義の位置, 名前, 説明と, 書き換える軸以外の形を残した定義
     """
     # 上の段の位置, 名前, 説明 (今の定義に無ければ消す)
     kept = adapted
@@ -336,7 +331,7 @@ def match_template(body: MatchBody) -> Optional[TemplateMatch]:
     Returns
     ----------
     match: Optional[TemplateMatch]
-        テンプレートの名前と, 引数ごとの今の値と場所 (テンプレートでなければ None)
+        テンプレートの名前と, 引数ごとの今の値と場所 (無ければ None)
     """
     match = find_template(body.spec)
 
@@ -351,15 +346,14 @@ def adapt_template(body: AdaptBody) -> TemplateAdapted:
     Parameters
     ----------
     body: AdaptBody
-        テンプレートのままの定義, テンプレートの名前, 引数の名前ごとの値 (書かない引数は
-        今の定義の値のまま)
+        定義, テンプレートの名前, 引数の値 (書かない引数は今のまま)
 
     Returns
     ----------
     adapted: TemplateAdapted
         書き換えた定義と, 渡した引数ごとの前と後の値と場所
     """
-    # 書き換えられるテンプレート (無ければ 404) と, テンプレートのままか (でなければ 409)
+    # テンプレートがあるか (404) と, 定義がそのままか (409) の確認
     try:
         places = template_places(body.name)
     except KeyError as error:

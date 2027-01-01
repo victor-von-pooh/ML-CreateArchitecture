@@ -1,13 +1,12 @@
 """
 モデルの定義の隣に残す, データセットの目印
 
-定義を保存するときに, 元にしたデータセットの dataset.yaml の sha256 と,
-モデルの入力と出力に関わる値の sha256 を models/<名前>.dataset.json に残す.
-データセットの要らない問題では, データセットの代わりに, 問題の設定の答えの
-うちモデルの定義の形に効くもののバージョン (ML-Quest の
-model_answer_version) を残す. 定義の中には入れない (ML-ModelControl が
-知らない項目をエラーにし, 定義の sha256 も替わるため). 進みが, データ
-セットか問題の設定が変わった後に定義が古いかを比べるために読む
+定義を保存するときに models/<名前>.dataset.json へ書き出す. 進みは, 定義が
+古いかを比べるために読む
+
+- データセットの dataset.yaml の sha256 と, 入力と出力に関わる値の sha256
+- データセットの要らない問題では, 代わりに答えのバージョン
+- 定義の中には入れない (ML-ModelControl が知らない項目をエラーにするため)
 """
 
 import hashlib
@@ -22,8 +21,8 @@ from typing import Any, Optional
 
 from ml_createarchitecture.store import FILE_MODE
 
-# 目印のファイルの拡張子 (YAML でない. 学習・評価の段階が models/ の下の YAML
-# を定義の候補に並べるため)
+# 目印のファイルの拡張子 (学習・評価の段階が models/ の下の YAML を定義の候補に
+# 並べるので, YAML にしない)
 MARK_SUFFIX = ".dataset.json"
 
 # データセットのディレクトリが持つ説明のファイルの名前
@@ -49,8 +48,8 @@ def open_regular(path: Path) -> tuple[Optional[int], Optional[str]]:
     """
     普通のファイルを待たずに開く関数
 
-    FIFO で止まらないよう O_NONBLOCK で開き, 開いたものが普通のファイルか
-    を開いた後に確かめる (確かめた後の入れ替えに備えるため)
+    FIFO で止まらないよう O_NONBLOCK で開き, 開いた後に普通のファイルかを
+    確かめる (確かめた後の入れ替えに備えるため)
 
     Parameters
     ----------
@@ -105,8 +104,7 @@ def hash_file(path: Path) -> tuple[Optional[str], Optional[str]]:
     sha256: Optional[str]
         中身の SHA-256 (16 進の小文字), 求められなかった場合は None
     reason: Optional[str]
-        求められなかった理由 (missing, invalid, not_file, unreadable),
-        求めた場合は None
+        求められなかった理由 (missing, invalid, not_file, unreadable)
     """
     # 一定の大きさずつ読み, 途中のエラーは読めないものと判定
     fd, reason = open_regular(path)
@@ -126,8 +124,7 @@ def hash_file(path: Path) -> tuple[Optional[str], Optional[str]]:
 
 def climb_reason(path: Path) -> Optional[str]:
     """
-    正規化する前の場所の .. が, OS の辿り方と同じ場所に上がるかを確かめる
-    関数
+    正規化する前の .. が, OS の辿り方と同じ場所に上がるかを確かめる関数
 
     Parameters
     ----------
@@ -137,9 +134,8 @@ def climb_reason(path: Path) -> Optional[str]:
     Returns
     ----------
     reason: Optional[str]
-        .. の直前がリンクなら link (正規化で .. を消すと OS が開く場所と
-        違う場所を求めるため), 無いかディレクトリでなければ missing. 問題が
-        無ければ None
+        .. の直前がリンクなら link (正規化すると OS が開く場所と違う場所を
+        求めるため), 無いかディレクトリでなければ missing. 問題が無ければ None
     """
     # 先頭から 1 つずつ辿り, .. の直前の場所を確認
     current = Path(path.anchor)
@@ -162,8 +158,7 @@ def dataset_target(
     """
     データセットの場所から, sha256 を求めるファイルの場所を決める関数
 
-    ディレクトリは中の dataset.yaml, ファイル 1 つのデータセットはその
-    ファイル自身にする
+    ディレクトリは中の dataset.yaml, ファイル 1 つならそのファイル自身
 
     Parameters
     ----------
@@ -196,8 +191,7 @@ def dataset_target(
     if reason is not None:
         return None, reason
 
-    # 末尾が区切りの書き方はディレクトリの書き方なので, ファイルがあっても
-    # 普通のファイルとは見なさない
+    # 末尾が区切りなら, ファイルがあってもディレクトリの書き方と見なす
     if not is_dir and value.endswith(TRAILING_SEPARATORS):
         return None, "not_file" if path.exists() else "missing"
     target = path / DATASET_FILE if is_dir else path
@@ -211,13 +205,10 @@ def dataset_sha256(
     """
     データセットの場所から, 目印にする sha256 を求める関数
 
-    ディレクトリは中の dataset.yaml, ファイル 1 つのデータセットはその
-    ファイルの中身の sha256 にする
-
     Parameters
     ----------
     value: str
-        データセットの場所 (相対ならプロジェクトから. ~ から書ける)
+        データセットの場所
     project: Path
         プロジェクトのディレクトリ
 
@@ -235,10 +226,8 @@ def dataset_sha256(
     return hash_file(target)
 
 
-# 求めた sha256 を, 場所と ino と大きさと更新の時刻と状態の変わった時刻が
-# 同じ間だけ使い回す入れ物. 状態の変わった時刻 (ctime) は utime で戻せない
-# ので, 時刻の刻みが粗くても同じ大きさの書き換えを見逃さない. 上限を超えたら
-# 古い順に捨て, 排他で同時の要求でも壊れない
+# 求めた sha256 を, ファイルの状態が同じ間だけ使い回す入れ物. 鍵に ctime を
+# 入れるのは, utime で戻せず, 同じ大きさの書き換えも見逃さないため
 class Sha256Cache:
     def __init__(self, limit: int = CACHE_LIMIT):
         # キャッシュする数の上限
@@ -261,8 +250,7 @@ class Sha256Cache:
         Returns
         ----------
         key: tuple[str, int, int, int, int]
-            解決後の場所, ino, 大きさ, 更新の時刻 (ns), 状態の変わった時刻
-            (ns)
+            解決後の場所, ino, 大きさ, mtime, ctime (時刻は ns)
 
         Raises
         ----------
@@ -314,7 +302,7 @@ class Sha256Cache:
                 self.items.move_to_end(key)
                 return found, None
 
-        # 読んだ後の鍵が前と同じときだけキャッシュする (読む間の書き換えをキャッシュしない)
+        # 読む間の書き換えを残さないよう, 鍵が前と同じときだけキャッシュ
         sha256, reason = hash_file(target)
         if sha256 is None:
             return sha256, reason
@@ -380,45 +368,37 @@ def write_mark(
     """
     書いた定義の隣に, データセットの目印を残す関数
 
-    データセットを読めない場合は目印を残さず前の目印を消し (読めない通知は
-    骨組みの約束の確認が出す), 目印を書けない場合は前の目印を消して理由を
-    返す. どちらも例外は出さない (保存を落とさない). データセットの要らない
-    問題では, データセットの代わりにモデルの定義の形に効く答えのバージョン
-    を残す
+    読めない場合も書けない場合も前の目印を消すだけで, 例外は出さない (保存を
+    落とさないため)
 
     Parameters
     ----------
     spec_path: Path
         書いたモデルの定義のファイル
     dataset: Optional[str]
-        記録のデータセットの場所 (無ければ目印を残さない)
+        データセットの場所 (無ければ目印を残さない)
     project: Path
         プロジェクトのディレクトリ
     inputs: Optional[str] = None
-        モデルの入力と出力に関わる値の sha256 (求められなければ None で,
-        目印に残さない)
+        モデルの入力と出力に関わる値の sha256
     answers: Optional[str] = None
-        データセットの要らない問題の, モデルの定義の形に効く答えの
-        バージョン (データセットの要る問題と, 求められない場合は None)
+        データセットの要らない問題の, 答えのバージョン
     output: Optional[dict[str, Any]] = None
-        列の予測の問題で, 書いた定義から出力の形を推定した結果 (進みが
-        推定せずに形を比べるため. 無ければ残さない)
+        書いた定義から出力の形を推定した結果
     spec_sha256: Optional[str] = None
-        output を求めたときに読んだ定義の中身の sha256 (無ければ定義の
-        ファイルを読んで求める. 推定の結果と同じ中身を指すため)
+        output を求めたときに読んだ定義の sha256 (無ければ読んで求める)
 
     Returns
     ----------
     note: Optional[str]
-        目印を書けなかった理由の文 (残した場合と, 残さない場合は None)
+        目印を書けなかった理由の文 (書けた場合と, 残さない場合は None)
     """
     # データセットの記録も答えのバージョンも無い場合は前の目印の削除だけ
     if not dataset and answers is None:
         remove_mark(spec_path)
         return None
 
-    # 書いた定義の sha256 は, 書いたファイルを読んで求める (学習・評価の
-    # 段階が求める値と同じにするため)
+    # 書いた定義の sha256 は読んで求める (学習・評価の段階と同じ値にするため)
     sha256, _ = dataset_sha256(dataset, project) if dataset else (None, None)
     if spec_sha256 is None:
         spec_sha256, _ = hash_file(spec_path)
@@ -467,8 +447,7 @@ def read_mark(spec_path: Path) -> Optional[dict[str, Any]]:
     """
     定義の隣の目印を, 今の定義の目印として読む関数
 
-    目印が無い, 読めない, 形が違う, 目印と一緒に書いた定義の sha256 が今の定義
-    と合わない (定義を他で書き換えた) 場合は, 目印が無いものとして None
+    目印が無い, 読めない, 形が違う, 今の定義と sha256 が合わない場合は None
 
     Parameters
     ----------
@@ -478,11 +457,12 @@ def read_mark(spec_path: Path) -> Optional[dict[str, Any]]:
     Returns
     ----------
     dataset: Optional[dict[str, Any]]
-        データセットの目印 (path, sha256 と, 入力と出力に関わる値の
-        sha256 の inputs と, モデルの定義の形に効く答えのバージョンの
-        answers と, 出力の形を推定した結果の output. データセットを
-        残していない目印は path と sha256 が None. inputs, answers と output
-        は残していなければ None). 目印が無い場合は None
+        次のキーを持つ辞書. 目印が無い場合は None
+
+        - path, sha256: データセットの場所と dataset.yaml の sha256
+        - inputs: 入力と出力に関わる値の sha256
+        - answers: 答えのバージョン
+        - output: 出力の形を推定した結果
     """
     # 小さいファイルだけを待たずに読む
     fd, _ = open_regular(mark_path(spec_path))
@@ -526,8 +506,7 @@ def read_mark(spec_path: Path) -> Optional[dict[str, Any]]:
     if current is None or current != record["spec_sha256"]:
         return None
 
-    # 入力と出力に関わる値と出力の形は無くてもよい (残せなかった目印と,
-    # 欄を足す前の目印)
+    # 入力と出力に関わる値と出力の形は無くてもよい
     inputs = record.get("inputs_sha256")
 
     return {
@@ -550,15 +529,13 @@ def output_shape(value: Any, spec_sha256: str) -> Optional[dict[str, Any]]:
     value: Any
         目印の output_shape の値
     spec_sha256: str
-        目印の spec_sha256 (結果に添え, 進みが読んだ定義と同じ中身かを
-        確かめる)
+        目印の spec_sha256 (結果に添える)
 
     Returns
     ----------
     output: Optional[dict[str, Any]]
-        name, value (kind と shape を持つ辞書か None), error, reason,
-        basis (推定の土台) と spec_sha256. 無いか形の違う値は None (進みが
-        推定し直す)
+        name, value, error, reason, basis, spec_sha256 を持つ辞書. 無いか形の
+        違う値は None
     """
     # 形の違う値は残していないものと同じ (推定し直せば正しい答えになる)
     if not isinstance(value, dict):

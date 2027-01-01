@@ -60,9 +60,7 @@ def main() -> None:
             "Hugging Face からのモデルの取得などを実行できます"
         )
 
-    # 起動ごとのトークン付きの URL の表示
-    # 全てのアドレスで待ち受ける場合も, 手元のブラウザで開ける URL を表示
-    # 自作の部品のモジュールを読み込めない場合は, 理由を出して止める
+    # 起動ごとのトークン付きの URL の表示 (部品を読み込めなければ理由を出して停止)
     try:
         app = create_app(token=get_token(None))
     except ValueError as error:

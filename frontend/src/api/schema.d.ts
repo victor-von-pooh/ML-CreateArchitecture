@@ -42,8 +42,7 @@ export interface paths {
         };
         /**
          * Get Info
-         * @description 画面が場所を ~ から書くための, このアプリを動かしているユーザーのホームを
-         *     返す関数
+         * @description 画面が場所を ~ から書くための, ユーザーのホームを返す関数
          *
          *     Parameters
          *     ----------
@@ -52,8 +51,7 @@ export interface paths {
          *     Returns
          *     ----------
          *     info: AppInfo
-         *         home (ホームの実パス. 記録や表示の場所は expanduser().resolve() なので,
-         *         リンクを通るホームでも合うように解決する)
+         *         home (リンクを通る場合も合うように解決した実パス)
          */
         get: operations["get_info"];
         put?: never;
@@ -82,11 +80,12 @@ export interface paths {
          *     Returns
          *     ----------
          *     names: Names
-         *         tasks (ML-Quest の TASK_NAMES), entries (ML-EDA の
-         *         ENTRY_KIND_NAMES), kinds (ML-EDA の KIND_NAMES), steps (ML-EDA の
-         *         STEP_NAMES), licenses (ML-ModelControl の LICENSE_STATUS_NAMES),
-         *         states (ML-Found の RUN_STATUS_NAMES と, unknown に
-         *         UNKNOWN_RUN_STATUS_NAME), args (ML-ModelControl の ARG_NAMES)
+         *         画面に出す名前の表. 元は次のライブラリの表
+         *
+         *         - tasks: ML-Quest の TASK_NAMES
+         *         - entries, kinds, steps: ML-EDA の項目, データ, 手順の表
+         *         - licenses, args: ML-ModelControl のライセンスと引数の表
+         *         - states: ML-Found の RUN_STATUS_NAMES
          */
         get: operations["get_names"];
         put?: never;
@@ -200,8 +199,7 @@ export interface paths {
          * Read Pretrained
          * @description ノードが読む学習済みの重みのライセンスを, 配布元から読んで返す関数
          *
-         *     結果は ML-ModelControl がプロセスの中にキャッシュするので, 同じモデルを何度
-         *     選んでもネットワークは 1 回だけ使う
+         *     結果は ML-ModelControl がキャッシュするので, ネットワークは 1 回だけ使う
          *
          *     Parameters
          *     ----------
@@ -233,20 +231,19 @@ export interface paths {
          * Read Weights
          * @description 定義を組み立てて外部の重みを読み, ノードごとの報告を返す関数
          *
-         *     ファイルとネットワークを使い重みも作るので, 編集のたびの確認では
-         *     呼ばず, 画面のボタンを押したときだけ呼ぶ
+         *     ファイルとネットワークを使うので, 画面のボタンを押したときだけ呼ぶ
          *
          *     Parameters
          *     ----------
          *     body: WeightsBody
          *         モデルの定義
          *     request: Request
-         *         リクエスト (相対のパスの元にする定義の保存場所を取り出す)
+         *         リクエスト (定義の保存場所を取り出す)
          *
          *     Returns
          *     ----------
          *     result: WeightsResult
-         *         読めたか, ノードごとの報告, 読めない場合のエラーメッセージ
+         *         読めたか, ノードごとの報告, エラーメッセージ
          */
         post: operations["read_weights"];
         delete?: never;
@@ -422,58 +419,34 @@ export interface paths {
          * Read Dataset Inputs
          * @description データセットから, モデルの入力と出す値の数を読む関数
          *
-         *     問題の設定を渡し, それが表の生成なら, 入力の最後の次元と出す値の数を
-         *     符号化した行の幅 (ML-Quest の table_encoding) にする (学習のスクリプト
-         *     が学ぶ行の幅. 列の数とは違う). 並べるなら, 場所は反応の表のファイルで,
-         *     入力 user と item の大きさを学習用のユーザーと品物の数 (ML-Quest の
-         *     rank_encoding) にする. まとめるなら, 場所は群を作る表のファイルで,
-         *     入力 x の幅を符号化した行の幅 (ML-EDA の describe_groups) にする.
-         *     異常の検知のデータセットでは, 学習に使う列の数
-         *     (ML-EDA の outputs) と, 問題の設定の度合いの決め方も返す. 効果を
-         *     効果の見積もりのデータセットでは, 学習に使う列の数 (ML-EDA の入力 x の幅)
-         *     と, 処置の列と行の id の列 (データセットの説明を先, 無ければ問題の設定の
-         *     答え) も返す. 価格の最適化のデータセットでは, 特徴の列と値段の列の数
-         *     (ML-EDA の入力 x の幅) と, 値段, 売れた数, 原価, 商品の id と行の id の列
-         *     (データセットの説明を先, 説明に無ければ問題の設定の答え) も返す. 需要の
-         *     記録のデータセットでは, 学習に使う列の数 (ML-EDA の入力 x の幅), 数えない列
-         *     (データセットの説明を先, 説明に無ければ問題の設定の答え) と, 需要の予測と
-         *     発注の問題の設定なら学ぶ分位点の水準 (記録のプロジェクトの学習の設定を先,
-         *     無ければ問題の設定の受け渡し) も返し, 出す値の数を水準の数にする (水準が
-         *     分からなければ無し). 元にする公開のモデルと層の記録があれば, テンプレートの部品に
-         *     入れる値 (ML-Quest の example_params) も返す
+         *     問題の設定を渡すと, 問題の役割ごとに入力の幅と出す値の数を決め直し,
+         *     役割に要る列の名前も返す. 幅と列の決め方は ML-EDA と ML-Quest が持ち,
+         *     このアプリには写さない
          *
          *     Parameters
          *     ----------
          *     body: DatasetBody
-         *         データセットのディレクトリ (並べるなら反応の表, まとめるなら群を
-         *         作る表のファイル) と, 問題の設定のファイル (任意)
+         *         データセットのディレクトリと, 問題の設定のファイル (任意)
          *
          *     Returns
          *     ----------
          *     result: DatasetInputs
-         *         入力 (形はバッチの次元を例の大きさにしたものと, データセットの
-         *         形), タスク, 目的の列, クラス, 正解の種類, 出す値の数, 表の生成の
-         *         符号化した行の幅, ランキングの学習用のユーザーと品物の数,
-         *         クラスタリングの符号化した行の幅, 異常の検知の学習に使う列の数と
-         *         度合いの決め方, 効果の見積もりの学習に使う列の数と数えない列, 価格の
-         *         最適化の特徴の列と値段の列の数と列の名前, 需要の学習に使う列の数,
-         *         数えない列と学ぶ分位点の水準
+         *         入力 (形はバッチの次元を例の大きさにしたものと, データセットの形) と,
+         *         次の印
+         *
+         *         - task, target, classes, target_kind, target_tokenizer: 説明の値
+         *         - outputs: 出す値の数
+         *         - table, rank: 表の生成の幅と, 並べるときのユーザーと品物の数
+         *         - anomaly, uplift, price, demand: 役割ごとの幅と列の名前
+         *         - array, based, base, offsets: 合うテンプレートと骨組みの約束
          *
          *     Raises
          *     ----------
          *     HTTPException
-         *         ML-EDA か ML-Quest が要るのに無い場合と, 表を読む部品
-         *         (parquet の pyarrow) が無い場合は 501, ディレクトリ, 説明か
-         *         問題の設定が無い場合は 404, 読めない場合 (知らないバージョン,
-         *         知らない項目の組など) と, 表の生成の幅かランキングの数を
-         *         求められない場合と, 表の生成で入力が表の行 (バッチと列の 2 次元の 1 つ)
-         *         でない場合と, 異常の検知の問題の設定でデータセットが異常の検知の
-         *         表でない場合と, 効果の見積もりの問題の設定でデータセットが介入の
-         *         記録の表でない場合と, 価格の最適化の問題の設定でデータセットが
-         *         値段を変えた記録の表でない場合と, 需要の予測と発注の問題の設定で
-         *         データセットが需要の記録の表でない場合と, クラスタリングで群を作る列に
-         *         答えていないか幅を求められない場合は 422. ランキングで反応の表が
-         *         無い場合と, クラスタリングで群を作る表が無い場合は 404
+         *         - 501: ML-EDA か ML-Quest, 表を読む部品が無い
+         *         - 404: ディレクトリ, 説明, 問題の設定か表が無い
+         *         - 422: 説明を読めない, 幅を求められない, 問題の設定の役割と
+         *           データセットの種類が合わない
          */
         post: operations["read_dataset_inputs"];
         delete?: never;
@@ -496,18 +469,17 @@ export interface paths {
          *     Parameters
          *     ----------
          *     request: Request
-         *         リクエスト (request.app は問題の設定の保存場所を持つ)
+         *         リクエスト (app.state に保存場所)
          *
          *     Returns
          *     ----------
          *     result: ProblemList
-         *         保存場所の problems, 問題の設定 (更新の新しい順), 保存場所を読めない
-         *         場合の理由
+         *         root (保存場所), problems (更新の新しい順), error (読めない理由)
          *
          *     Raises
          *     ----------
          *     HTTPException
-         *         ML-Quest が無い場合は 501
+         *         - 501: ML-Quest が無い
          */
         get: operations["list_problems"];
         put?: never;
@@ -527,34 +499,33 @@ export interface paths {
         };
         /**
          * Get Progress
-         * @description ML-Studio の段階の並びに出す, モデルの作成・選定の段階の進みを問題の単位で
-         *     返す関数
+         * @description ML-Studio の段階の並びに出す, 問題ごとの進みを返す関数
          *
-         *     記録の場所の定義だけを数え (models/ の下の別の名前の定義は数えない),
-         *     読むだけでファイルは動かさない. 動いている処理は無いので running は
-         *     返さない
+         *     記録の場所の定義だけを数え, 読むだけでファイルは動かさない. 動いて
+         *     いる処理は無いので running は返さない
          *
          *     Parameters
          *     ----------
          *     request: Request
          *         リクエスト
          *     problem: str
-         *         問題の識別子 (保存場所の直下のディレクトリの名前)
+         *         問題の識別子
          *     part: Optional[str] = None
          *         段に分けた問題で見る段の名前
          *
          *     Returns
          *     ----------
          *     progress: dict[str, Any]
-         *         state (skip, blocked, stale, done, none), summary (短い文), back
-         *         (blocked と stale では戻る段階の鍵 problem か data. 他は None),
-         *         next (none と stale では次の操作の label, detail, path. 他は None)
+         *         - state: skip, blocked, stale, done, none
+         *         - summary: 短い文
+         *         - back: 戻る段階の鍵 problem か data
+         *         - next: 次の操作の label, detail, path
          *
          *     Raises
          *     ----------
          *     HTTPException
-         *         問題が無いか識別子の形が違えば 404, 壊れた問題のファイルと読めない
-         *         場所は 422
+         *         - 404: 問題が無いか識別子の形が違う
+         *         - 422: 壊れた問題のファイルと読めない場所
          */
         get: operations["get_progress"];
         put?: never;
@@ -581,8 +552,7 @@ export interface paths {
          *     Parameters
          *     ----------
          *     body: TargetBody
-         *         プロジェクトのディレクトリか問題の設定のファイルと, models/ の下の
-         *         名前か選んだモデル
+         *         プロジェクトか問題の設定のファイルと, models/ の下の名前かモデル
          *
          *     Returns
          *     ----------
@@ -608,6 +578,9 @@ export interface paths {
          * Save Project Model
          * @description 定義をプロジェクトの保存先に書く関数
          *
+         *     問題の記録から決めた保存先では, 定義の隣の models/<名前>.dataset.json
+         *     にデータセットの目印を残す
+         *
          *     Parameters
          *     ----------
          *     body: ProjectSaveBody
@@ -617,27 +590,19 @@ export interface paths {
          *     Returns
          *     ----------
          *     saved: ProjectSaved
-         *         書いたファイル, 更新時刻, 骨組みの約束の確認の通知と, 学習済みのモデル
-         *         のリビジョンの警告
-         *
-         *     問題の記録から決めた保存先では, 定義の隣の models/<名前>.dataset.json
-         *     にデータセットの目印 (dataset.yaml か, ファイル 1 つのデータセットの
-         *     ファイルの sha256 と, 書いた定義の sha256) を残す
+         *         書いたファイル, 更新時刻, 約束の確認の通知と, リビジョンの警告
          *
          *     Raises
          *     ----------
          *     HTTPException
-         *         確かめた保存先 (target) と違う場合と, 既にあり上書きしない場合は
-         *         409, 定義を読めない場合は 422, 骨組みの約束に合わない所か, 列の
-         *         予測でデータセットと形が合わない所か, 正解が文か部品の組の問題で
-         *         最初の出力の形が合わない所か, 学習済みのモデルの名前と
-         *         リビジョンか, 音声の周波数がデータセットの前処理と違う所か, 前処理
-         *         が 2 度かかる所があり, それぞれを飛ばす旗
-         *         (前の 3 つは accept_contract, 最後は accept_pretrained) が無い場合は
-         *         409 (detail に画面の文 message, 種類 kind (contract,
-         *         dataset か pretrained), 直す
-         *         場所 findings, 通知 notes と比べた数 widths), 書けない場合は 500
-         *         (他は保存先を決めるときと同じ)
+         *         次の場合に投げる (他は保存先を決めるときと同じ)
+         *
+         *         - 409: 確かめた保存先 (target) と違うか, 既にあり上書きしない
+         *         - 409: 合わない所があり, 飛ばす旗 (accept_contract か
+         *           accept_pretrained) が無い (detail に message, kind, findings,
+         *           notes, widths)
+         *         - 422: 定義を読めない
+         *         - 500: 書けない
          */
         put: operations["save_project_model"];
         post?: never;
@@ -658,7 +623,7 @@ export interface paths {
         put?: never;
         /**
          * List Experiments
-         * @description プロジェクトの実験と, 定義のコピーを開けるかの一覧を返す関数
+         * @description プロジェクトの実験の一覧を返す関数
          *
          *     Parameters
          *     ----------
@@ -688,8 +653,7 @@ export interface paths {
         put?: never;
         /**
          * Read Project Model
-         * @description プロジェクトの保存先の定義を読む関数 (ML-Studio で選んだ問題の定義を
-         *     開くため)
+         * @description プロジェクトの保存先の定義を読む関数
          *
          *     Parameters
          *     ----------
@@ -699,13 +663,13 @@ export interface paths {
          *     Returns
          *     ----------
          *     found: ProjectModel
-         *         保存先と, あればその定義 (バージョンを今のバージョンに直したもの)
+         *         保存先と, あればその定義
          *
          *     Raises
          *     ----------
          *     HTTPException
-         *         保存先を決められない場合は保存先を決めるときと同じ, 保存先を
-         *         開けないか定義として読めない場合は 422
+         *         - 422: 保存先を開けないか, 定義として読めない
+         *         - 保存先を決められない場合は resolve_target と同じ
          */
         post: operations["read_project_model"];
         delete?: never;
@@ -740,8 +704,9 @@ export interface paths {
          *     Raises
          *     ----------
          *     HTTPException
-         *         実験が無い場合は 404, 保存場所が重なる場合は 409, コピーを開けないか
-         *         定義として読めない場合は 422
+         *         - 404: 実験が無い
+         *         - 409: 保存場所が重なる
+         *         - 422: コピーを開けないか定義として読めない
          */
         post: operations["open_experiment_spec"];
         delete?: never;
@@ -771,7 +736,7 @@ export interface paths {
          *     Returns
          *     ----------
          *     match: Optional[TemplateMatch]
-         *         テンプレートの名前と, 引数ごとの今の値と場所 (テンプレートでなければ None)
+         *         テンプレートの名前と, 引数ごとの今の値と場所 (無ければ None)
          */
         post: operations["match_template"];
         delete?: never;
@@ -796,8 +761,7 @@ export interface paths {
          *     Parameters
          *     ----------
          *     body: AdaptBody
-         *         テンプレートのままの定義, テンプレートの名前, 引数の名前ごとの値 (書かない引数は
-         *         今の定義の値のまま)
+         *         定義, テンプレートの名前, 引数の値 (書かない引数は今のまま)
          *
          *     Returns
          *     ----------
@@ -824,16 +788,14 @@ export interface paths {
          * Carry Model
          * @description 前の問題で選んだモデルの定義を, 次の問題の始まりの定義として預かる関数
          *
-         *     今の定義を写しておくので, 後で前の問題を変えても消しても, 次の問題は
-         *     変わらない. 引き継げないときも, 理由を画面に出すために記録を残す. 同じ
-         *     問題にもう一度頼まれたら, 前の記録と入れ替える
+         *     引き継げないときも, 理由を画面に出すために記録を残す
          *
          *     Parameters
          *     ----------
          *     request: Request
          *         リクエスト
          *     body: ModelCarry
-         *         次の問題と前の問題の場所と, 選んだモデルを学習した実験
+         *         次の問題と前の問題の場所, 選んだモデルを学習した実験
          *
          *     Returns
          *     ----------
@@ -843,7 +805,8 @@ export interface paths {
          *     Raises
          *     ----------
          *     HTTPException
-         *         保存場所に無い問題は 404, 読めないか, 記録を書けなければ 422
+         *         - 404: 保存場所に無い問題
+         *         - 422: 問題を読めないか, 記録を書けない
          */
         post: operations["carry_model"];
         delete?: never;
@@ -863,8 +826,7 @@ export interface paths {
          * Read Carried
          * @description 問題の始まりの定義として預かった, 前の問題のモデルの定義を返す関数
          *
-         *     次の問題を作った後に, 使う人が問題の答えを変えることがあるので, 引き継げる
-         *     かは開くたびに確かめる
+         *     使う人が後から問題の答えを変えることがあるので, 開くたびに確かめる
          *
          *     Parameters
          *     ----------
@@ -881,7 +843,8 @@ export interface paths {
          *     Raises
          *     ----------
          *     HTTPException
-         *         問題が無いか識別子の形が違えば 404, 読めない問題は 422
+         *         - 404: 問題が無いか, 識別子の形が違う
+         *         - 422: 問題を読めない
          */
         get: operations["read_carried"];
         put?: never;
@@ -905,8 +868,7 @@ export interface paths {
          * Delete Owned
          * @description 消す問題のために預かった定義を消す関数
          *
-         *     呼び方と返す形はほかの段階の消す API と同じ. 学習のプロジェクトに
-         *     保存した定義はプロジェクトのフォルダと一緒に扱うので触らない
+         *     学習のプロジェクトに保存した定義は, フォルダと一緒に扱うので触らない
          *
          *     Parameters
          *     ----------
@@ -923,7 +885,8 @@ export interface paths {
          *     Raises
          *     ----------
          *     HTTPException
-         *         形の違う識別子は 404, 消せなければ 500
+         *         - 404: 識別子の形が違う
+         *         - 500: 消せない
          */
         post: operations["delete_owned"];
         delete?: never;
