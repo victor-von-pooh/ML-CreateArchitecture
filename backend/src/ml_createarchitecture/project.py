@@ -4874,7 +4874,7 @@ def formula_findings(
         if len(wanted) != len(listed):
             found.append({
                 "level": "error", "id": key,
-                "message": (f"式がこのモデル{verb}は {len(wanted)} つ "
+                "message": (f"学習のスクリプトがこのモデル{verb}は {len(wanted)} つ "
                             f"({'、'.join(map(str, wanted))}) です。定義の"
                             f"{label}を {len(wanted)} つにしてください (今は "
                             f"{len(listed)} つ)。")
@@ -4915,7 +4915,7 @@ def formula_findings(
         ):
             found.append({
                 "level": "error", "id": f"inputs.{own}",
-                "message": (f"入力 {own} の形を、式が渡す {name} の形 "
+                "message": (f"入力 {own} の形を、学習のスクリプトが渡す {name} の形 "
                             f"{shape_text(dims)} にしてください (今は "
                             f"{shape_text(shape)})。")
             })

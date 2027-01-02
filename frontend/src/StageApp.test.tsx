@@ -373,7 +373,9 @@ describe('データセットの入力の形の食い違い', () => {
     const { dialog, saving, data } = await openWithRecorded(IMAGE_INPUTS)
     // 作る欄は出さない (押すと, 式に合う定義の入力がデータセットの入力に替わるため)
     expect(within(data).getByText('不要')).toBeInTheDocument()
-    expect(within(data).getByText(/問題の設定で書いた式が決めます/)).toBeInTheDocument()
+    expect(
+      within(data).getByText(/モデルの入力と出力が問題の設定で決まっています/),
+    ).toBeInTheDocument()
     expect(within(data).queryByRole('button')).toBeNull()
     expect(screen.queryByText(BAND)).toBeNull()
     fireEvent.click(within(saving).getByRole('button', { name: 'この場所に保存' }))
