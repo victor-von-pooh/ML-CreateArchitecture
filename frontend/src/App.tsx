@@ -701,7 +701,7 @@ function Editor() {
       showRecorded(found.path, spec, {
         text: spec
           ? `モデル ${name} の定義を開きました (${short(found.path)})。`
-          : `モデル ${name} の定義はまだありません。学習を始めると、式に合う定義を自動で書きます。その前に直す場合は、ここで組み立てて保存してください。`,
+          : `モデル ${name} の定義はまだありません。学習を始めると、この問題に合う定義を自動で書きます。その前に直す場合は、ここで組み立てて保存してください。`,
         title: found.path,
       })
     } catch (error) {

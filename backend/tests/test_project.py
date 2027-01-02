@@ -5219,16 +5219,16 @@ def test_formula_model_is_not_compared_with_dataset(
     assert detail["kind"] == "contract"
     assert detail["findings"] == [{
         "level": "error", "id": "inputs",
-        "message": "式がこのモデルに渡すものは 2 つ (place、time) です。定義の"
-                   "入力を 2 つにしてください (今は 1 つ)。"
+        "message": "学習のスクリプトがこのモデルに渡すものは 2 つ (place、time) "
+                   "です。定義の入力を 2 つにしてください (今は 1 つ)。"
     }]
     wide = {**spec, "inputs": {**spec["inputs"], "b": {"shape": [2, 3]}}}
     response = client.put("/api/project/model", json={**body, "spec": wide})
     assert response.status_code == 409, response.text
     assert response.json()["detail"]["findings"] == [{
         "level": "error", "id": "inputs.b",
-        "message": "入力 b の形を、式が渡す time の形 [バッチ, 1] にしてください "
-                   "(今は [2, 3])。"
+        "message": "入力 b の形を、学習のスクリプトが渡す time の形 [バッチ, 1] に"
+                   "してください (今は [2, 3])。"
     }]
     response = client.put("/api/project/model", json={
         **body, "spec": wide, "accept_contract": True
@@ -5272,12 +5272,12 @@ def test_formula_model_takes_data(
     assert response.status_code == 409, response.text
     assert response.json()["detail"]["findings"] == [{
         "level": "error", "id": "outputs",
-        "message": "式がこのモデルから受け取るものは 1 つ (out) です。定義の"
-                   "出力を 1 つにしてください (今は 0 つ)。"
+        "message": "学習のスクリプトがこのモデルから受け取るものは 1 つ (out) "
+                   "です。定義の出力を 1 つにしてください (今は 0 つ)。"
     }, {
         "level": "error", "id": "inputs.x",
-        "message": "入力 x の形を、式が渡す image の形 [バッチ, 2] にしてください "
-                   "(今は [4, 3])。"
+        "message": "入力 x の形を、学習のスクリプトが渡す image の形 [バッチ, 2] に"
+                   "してください (今は [4, 3])。"
     }]
     spec = {
         **SPEC, "inputs": {"photo": {"shape": [4, 2]}},
