@@ -867,7 +867,7 @@ describe('applyDatasetInputs (ファイルの組)', () => {
 })
 
 describe('applyDatasetInputs (表の生成)', () => {
-  /** 同梱の例 diffusion_denoiser の形 (雑音を加えた行 x と時刻 t から雑音を当てる) */
+  /** 同梱の例 diffusion_denoiser の形 (ノイズを加えた行 x と時刻 t からノイズを当てる) */
   const denoiser: Spec = {
     ...emptySpec(),
     inputs: {
@@ -1855,7 +1855,7 @@ describe('applyDatasetInputs (テンプレートのままのファイルの組)'
     ])
   })
 
-  it('GAN の生成器は雑音の幅を決めず, 出す 1 行の幅をデータセットの幅にし, 出す値の数を使わないと知らせる', () => {
+  it('GAN の生成器はノイズの幅を決めず, 出す 1 行の幅をデータセットの幅にし, 出す値の数を使わないと知らせる', () => {
     const generator: Spec = {
       ...emptySpec(),
       inputs: { z: { shape: [8, 16] } },
@@ -1968,7 +1968,7 @@ describe('applyDatasetInputs (学習済みの重みの画像の分類のテン�
   })
 })
 
-describe('applyDatasetInputs (雑音の除去のテンプレート)', () => {
+describe('applyDatasetInputs (ノイズ除去のテンプレート)', () => {
   /** 同梱の例 denoise_audio を縮めた定義 (波形 x から差分を推定して入力に足す. 1 チャンネル) */
   function denoiseSpec(): Spec {
     return {
@@ -1992,7 +1992,7 @@ describe('applyDatasetInputs (雑音の除去のテンプレート)', () => {
     }
   }
 
-  /** 雑音の入った波形と, 入力にそろえた正解の音声のデータセット (ML-EDA の model_inputs. 2 チャンネルを 4 秒) */
+  /** ノイズの入った波形と, 入力にそろえた正解の音声のデータセット (ML-EDA の model_inputs. 2 チャンネルを 4 秒) */
   const STEREO: DatasetInfo = {
     path: '/data/noisy',
     inputs: [

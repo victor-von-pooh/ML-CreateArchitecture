@@ -7040,7 +7040,7 @@ def test_audio_form_findings() -> None:
     ----------
     None
     """
-    # 雑音の除去の部品の組 (並び. チャンネル数を幅にする)
+    # ノイズ除去の部品の組 (並び. チャンネル数を幅にする)
     outline = DatasetOutline({}, target_kind="audio", outputs=1)
     assembly = project_module.AssemblyParts(
         output_part="denoise", method_part="scratch", shape="sequence",
@@ -7089,7 +7089,7 @@ def test_audio_form_findings() -> None:
 
 def test_project_save_denoise(client: TestClient, tmp_path: Path) -> None:
     """
-    音声から雑音を除く問題で, 勧めるテンプレートが denoise_audio になり, 例の
+    音声からノイズを除く問題で, 勧めるテンプレートが denoise_audio になり, 例の
     まま約束の確認を通って保存でき, チャンネル数が違えば止まることを
     確かめる関数
 
@@ -7107,7 +7107,7 @@ def test_project_save_denoise(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 雑音の入った 0.5 秒の WAV を noisy/ に, 正解を clean/ に 12 組と,
+    # ノイズの入った 0.5 秒の WAV を noisy/ に, 正解を clean/ に 12 組と,
     # 正解の表 metadata.csv
     quest = pytest.importorskip("ml_quest")
     eda = pytest.importorskip("ml_eda")
@@ -7126,7 +7126,7 @@ def test_project_save_denoise(client: TestClient, tmp_path: Path) -> None:
         lines.append(f"noisy/{number}.wav,clean/{number}.wav")
     (folder / "metadata.csv").write_text("\n".join(lines) + "\n")
 
-    # 問題の設定の段階: 雑音を除く問題を書き出して記録
+    # 問題の設定の段階: ノイズを除く問題を書き出して記録
     part = quest.PART
     columns = [str(name) for name in eda.load_data(folder).frame.columns]
     problem = quest.example_problem("解約の引き止め")
@@ -7160,7 +7160,7 @@ def test_project_save_denoise(client: TestClient, tmp_path: Path) -> None:
                          **(load["options"] or {}))
     eda.export_dataset(data, recipe, Path(problem["project"]["dataset"]))
 
-    # 勧めるテンプレートは雑音の除去の例で, 部品の組はチャンネル数を幅にした並び
+    # 勧めるテンプレートはノイズ除去の例で, 部品の組はチャンネル数を幅にした並び
     response = client.post("/api/project/target", json={"path": str(path)})
     assert response.status_code == 200, response.text
     assert response.json()["example"] == "denoise_audio"

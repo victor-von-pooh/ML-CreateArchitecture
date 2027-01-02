@@ -314,7 +314,7 @@ const OUTPUT_ARGS: Record<string, string> = {
 /** テンプレートの, 学ぶ分位点の水準の数にする引数 */
 const LEVELS_ARGS: Record<string, string> = { tabular_demand: 'levels' }
 
-/** テンプレートの, データの幅でない入力の軸の引数 (GAN の生成器の雑音の幅. データセットから決めない) */
+/** テンプレートの, データの幅でない入力の軸の引数 (GAN の生成器のノイズの幅. データセットから決めない) */
 const NOT_DATA_ARGS: Record<string, string[]> = { gan_generator: ['noise'] }
 
 /** テンプレートの, データセットの 1 行の幅 (2 次元の入力 1 つの 2 番目の大きさ) にする, 入力の軸でない引数 */
@@ -380,7 +380,7 @@ export function contractInputs(info: DatasetInfo): DatasetInfo {
  *
  * 入力の形の軸に書く引数は同じ名前のデータセットの入力 (定義の入力とデータセットの入力が
  * 1 つずつなら名前の違う入力) のその軸の大きさ (データセットで決まらない軸と, 次元の数が
- * テンプレートの入力と違う入力からは決めない). GAN の生成器の雑音の幅 (noise) はデータの幅でないので
+ * テンプレートの入力と違う入力からは決めない). GAN の生成器のノイズの幅 (noise) はデータの幅でないので
  * 決めず, 出す 1 行の幅 (features) をデータセットの 2 次元の入力 1 つの幅にする.
  * unet_segmentation と point_cloud_classifier の classes, point_cloud_predictor の points_out は
  * 出す値の数,

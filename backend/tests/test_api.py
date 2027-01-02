@@ -624,7 +624,7 @@ def test_examples(client: TestClient) -> None:
     assert model["spec"]["outputs"] == {"recon": "dec2"}
     assert model["spec"]["nodes"]["dec2"]["params"]["out_features"] == 16
     assert model["spec"]["inputs"]["x"]["shape"] == [8, 16]
-    # 雑音の除去は, 入力の波形 x と同じ形の denoised を出す (1 チャンネル.
+    # ノイズ除去は, 入力の波形 x と同じ形の denoised を出す (1 チャンネル.
     # 入力の名前はデータセットの入力と同じ x)
     model = client.get("/api/examples/denoise_audio").json()
     assert model["spec"]["outputs"] == {"denoised": "add"}
